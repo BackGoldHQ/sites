@@ -181,6 +181,23 @@ const res = await fetch(`https://api.backgold.com/api/content/v1/events/live?ids
 const { events: counts } = await res.json()
 ```
 
+**`event(slug)`**: one public event for its own page, or `null`. BackGold
+links every event to `/events/<slug>` on the organization's site (the event's
+button in an email, a ticket, its share link), so a site draws a page at that
+address from this read: the event's list row, its `description` (sanitized
+prose HTML), `venue`, `address`, `image_url` and `directions_url`, and
+BackGold's RSVP and tickets as `embed`, plus the page's `areas`. An unlisted
+event opens from its link and an ended one stays readable, so an old link
+keeps its page; `events()` lists neither. Answer a 404 when it is `null`.
+
+```ts
+const found = await bg.event('liberty-dinner')
+if (!found) return new Response(null, { status: 404 })
+const { event, areas } = found
+// event.title, event.starts_at (show it in event.timezone), event.venue,
+// event.description, and event.embed.iframe for the RSVP and tickets frame
+```
+
 **`shifts({ cursor?, limit? })`**: the organization's open volunteer shifts,
 soonest first, one page at a time (1 to 50, default 20), with `next_cursor`.
 Each row has its title, `starts_at` and `ends_at` (show them in `timezone`),

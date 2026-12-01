@@ -272,6 +272,7 @@ What `@backgold/content` reads, one method per endpoint: `site()` (name,
 brand, social links, SEO defaults, the legal line and the content version),
 `menu(key)`, `pages()`, `page(slug)`, `section(key)`, `types()`,
 `entries(type)` and `allEntries(type)`, `entry(type, slug)`, `events()`,
+`event(slug)` (one event, for its page at `/events/<slug>`),
 `products()`, `product(slug)`, `productsLive({ ids })`, `collections()` and
 `collection(slug)`,
 `terms(taxonomy)`, `authors()` and `author(slug)`, `redirects()`,

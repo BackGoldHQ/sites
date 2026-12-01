@@ -43,6 +43,7 @@ import type {
   CreateClient,
   EntriesResponse,
   Entry,
+  EventResponse,
   EventsResponse,
   LessonProgressResponse,
   LessonResponse,
@@ -82,6 +83,9 @@ const DEFAULT_MAX_VERSION_AGE_SECONDS = 60
 const DEFAULT_CACHE_TTL_SECONDS = 3600
 /** The version record is rewritten for a new version, or when its confirmation is older than this. */
 const VERSION_WRITE_INTERVAL_MS = 5000
+/** `GET /events/live` is the events' live counts, so no event's page is read at that slug. */
+const EVENTS_LIVE_SEGMENT = 'live'
+
 /** How long `live()` holds an answer: the api's own `max-age` for GET /live. */
 const LIVE_HOLD_MS = 60_000
 
@@ -625,6 +629,7 @@ export const createClient: CreateClient = (opts) => {
         undefined,
         'throw',
       ))!,
+    event: async (slug) => (slug === EVENTS_LIVE_SEGMENT ? null : read<EventResponse>(`/events/${seg(slug)}`, {}, undefined, 'null')),
     shifts: async (shiftsOpts = {}) =>
       (await read<ShiftsResponse>(
         '/shifts',

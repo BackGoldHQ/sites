@@ -212,14 +212,15 @@ Everything you see is in `src/`, and none of it is generated:
 src/
   layouts/Site.astro           the head, header, menus and header button, Top banner,
                                Above the footer, footer and legal line
-  pages/[...path].astro        every address: pages, lists, entries, authors, tags, feeds;
-                               the Sidebar beside a page or an entry
+  pages/[...path].astro        every address: pages, lists, entries, authors, tags, feeds,
+                               an event's page at /events/<slug>; the Sidebar beside a
+                               page or an entry
   pages/preview.astro          drafts, opened from BackGold's "Preview on your site"
   pages/404.astro              the not-found page
   pages/backgold-setup.astro   shown until the site key is set
   components/sections/         one component per section type, and index.ts
-  components/EntryArticle.astro, EntryCard.astro, FieldValue.astro, PageSections.astro,
-             LeadingHero.astro
+  components/EntryArticle.astro, EntryCard.astro, EventPage.astro, FieldValue.astro,
+             PageSections.astro, LeadingHero.astro
   styles/site.css              the whole look
   lib/brand.ts                 the brand colours and the five band grounds
 ```

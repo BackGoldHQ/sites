@@ -2886,6 +2886,32 @@ async function checkConfigured(origin, fixture, disclaimer) {
   check(!res.headers.has('x-backgold-page') && !res.headers.has('x-backgold-entry'), 'the 404 names no page and no entry')
   check(tags(html, 'h1').length === 1, 'the 404 has one <h1>')
 
+  // One event's page, where BackGold links every event: the starter draws it
+  // from the client's event(slug). (The kit's is checked with the party boards.)
+  if (TEMPLATE_NAME === 'astro-starter') {
+    res = await get(origin, '/events/gotv-dinner')
+    html = await res.text()
+    check(
+      res.status === 200 && tags(html, 'h1').length === 1 && plain(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? '') === 'Get-out-the-vote dinner' && /<title>Get-out-the-vote dinner · /.test(html),
+      `/events/gotv-dinner is the event's page: its title the one <h1> and the lead of its <title> (got ${res.status})`,
+    )
+    check(
+      /<time datetime="2026-11-01T18:30:00\.000Z">Sunday, November 1, 2026 at 11:30\sAM MST<\/time>/.test(html) && /Fenwick Union Depot[\s\S]{0,80}<a href="https:\/\/www\.google\.com\/maps\/dir\/\?api=1&amp;destination=39\.5%2C-105\.25"[^>]*>Get directions<\/a>/.test(html),
+      "the event page says when, in the event's own zone, and where, with Get directions",
+    )
+    check(
+      /<iframe[^>]*data-bg-embed[^>]*src="https:\/\/secure\.backgold\.com\/embed\/e\/pine-valley\/gotv-dinner"/.test(html) && html.indexOf('data-bg-embed') > html.indexOf('</h1>') && html.includes('Dinner with every candidate on the ballot.'),
+      "the event page draws the description, then BackGold's RSVP and tickets frame",
+    )
+    check(/<link rel="canonical" href="[^"]*\/events\/gotv-dinner"/.test(html), '/events/gotv-dinner is its own canonical address')
+    check(fixture.state.seen.some((s) => s.path === '/events/gotv-dinner'), 'it read GET /events/gotv-dinner')
+    for (const path of ['/events/no-such-event', '/events/live']) {
+      res = await get(origin, path)
+      html = await res.text()
+      check(res.status === 404 && html.includes('Page not found'), `${path} (no event has the slug) is the 404 (got ${res.status})`)
+    }
+  }
+
   res = await get(origin, '/preview')
   html = await res.text()
   check(res.status === 400, `/preview without a token is 400 (got ${res.status})`)
@@ -3969,7 +3995,8 @@ async function checkPartyBoards(origin, fixture) {
     fixture.state.seen.some((s) => s.path === '/events' && new URLSearchParams(s.search).get('type') === 'volunteer' && new URLSearchParams(s.search).get('limit') === '50'),
     "it read GET /events?type=volunteer with limit=50, the agenda's cap of 80 held to the api's maximum (the api answers 400 BAD_LIMIT above 50)",
   )
-  for (const path of ['/events/rally', '/events/no-such-type']) {
+  // `/events/live` is the api's live counts, never an event's page: the client reads no event there.
+  for (const path of ['/events/rally', '/events/no-such-type', '/events/live']) {
     res = await get(origin, path)
     await res.text()
     check(res.status === 404, `${path} (no upcoming event, or no such type, or no such event) is a 404 (got ${res.status})`)
