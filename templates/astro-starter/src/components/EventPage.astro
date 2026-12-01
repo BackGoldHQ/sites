@@ -1,0 +1,42 @@
+---
+// One event's page at /events/<slug>, where BackGold links every event (the
+// event's button in an email, a ticket, the events list): the title, when it
+// is (in the event's own zone) and where, with a directions link, the cover
+// picture and the description, then BackGold's RSVP and tickets frame, which
+// is where a seat is taken (never build an RSVP form here). An ended event
+// keeps its page: the frame says it has ended.
+import type { EventDetail } from '@backgold/content'
+import { Embed } from '@backgold/astro/components'
+import { relFor, safeHref, safeSrc } from '@backgold/astro/server'
+import Prose from './Prose.astro'
+import { formatWhen } from '../lib/format'
+
+interface Props {
+  event: EventDetail
+}
+
+const { event } = Astro.props
+const when = formatWhen(event.starts_at, event.timezone)
+const place = event.venue ?? event.location ?? (event.is_virtual ? 'Online' : null)
+// The address sits under the venue's name; without a venue, `location` already is the place.
+const address = event.venue ? event.address : null
+const directions = safeHref(event.directions_url)
+const picture = safeSrc(event.image_url)
+---
+<article class="entry">
+  <header class="entry-header">
+    <h1>{event.title}</h1>
+    {when && <p class="event-when"><time datetime={event.starts_at}>{when}</time></p>}
+    {(place || directions) && (
+      <p class="event-where">
+        {place}
+        {address && <>, {address}</>}
+        {place && directions && ' · '}
+        {directions && <a href={directions} rel={relFor(directions)}>Get directions</a>}
+      </p>
+    )}
+  </header>
+  {picture && <img class="entry-hero" src={picture} alt="" decoding="async" fetchpriority="high" />}
+  <Prose value={event.description} class="entry-body" />
+  <Embed embed={event.embed} title={`RSVP and tickets: ${event.title}`} />
+</article>

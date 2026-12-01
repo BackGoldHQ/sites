@@ -7,7 +7,7 @@
 // once per request however many sections ask for it.
 //
 // Each event's own page is `/events/<slug>` on this site (board A7), read
-// from `GET /events/<slug>` the same way. An event row's `url` is its page on
+// from `GET /events/<slug>` with the client's `event(slug)`. An event row's `url` is its page on
 // BackGold; eventPagePath turns it into the address here, so every list,
 // card and agenda row opens the event on the site.
 
@@ -358,7 +358,7 @@ export async function eventPage(client: BackgoldContent, pathname: string): Prom
   if (slug === null) return null
   let body: unknown
   try {
-    body = await client.raw<unknown>(`${EVENTS_PATH}/${encodeURIComponent(slug)}`)
+    body = await client.event(slug)
   } catch (error) {
     if (error instanceof BackgoldApiError && error.status === 404) return null
     throw error

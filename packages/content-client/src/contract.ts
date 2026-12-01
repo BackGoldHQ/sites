@@ -25,6 +25,7 @@ import type {
   Entry,
   EntryDetail,
   EntryResponse,
+  EventResponse,
   EventsResponse,
   LessonProgressRequest,
   LessonProgressResponse,
@@ -76,7 +77,9 @@ export type {
   EntryLock,
   EntryResponse,
   EntryTerm,
+  EventDetail,
   EventLiveCounts,
+  EventResponse,
   EventsListRow,
   EventsLiveResponse,
   EventsResponse,
@@ -403,6 +406,18 @@ export interface BackgoldContent {
    * cached 30 seconds and never by version, so not through `raw`).
    */
   events(opts?: EventsOptions): Promise<EventsResponse>
+  /**
+   * `GET /events/:slug`: one public event for its own page at
+   * `/events/<slug>`, where BackGold links every event: its list row, its
+   * description, venue, address, picture and directions link, BackGold's RSVP
+   * and tickets as `embed`, and the page's areas. An unlisted event opens
+   * from its link and an ended one stays readable, so a link in an old email
+   * keeps its page; `events()` lists neither. Null when the organization has
+   * no public event with the slug. The slug `live` is never an event's: the
+   * api answers the live counts at that address, so it is null with no
+   * request made.
+   */
+  event(slug: string): Promise<EventResponse | null>
   /**
    * `GET /shifts`: the organization's open volunteer shifts, soonest first,
    * one page at a time, each with its counts and signup state and its

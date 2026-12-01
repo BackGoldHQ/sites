@@ -10,6 +10,7 @@ import {
   collectionsExample,
   entriesExample,
   entryExample,
+  eventExample,
   eventsExample,
   menuExample,
   pageExample,
@@ -69,6 +70,8 @@ const ROUTES: Record<string, Handler> = {
     url.searchParams.get('type') === 'gala'
       ? { status: 400, body: { error: 'type must be one of rally, convention, fundraiser, blank', code: 'BAD_TYPE' } }
       : ok(eventsExample),
+  [`/events/${eventExample.event.slug}`]: () => ok(eventExample),
+  '/events/live': () => ({ status: 400, body: { error: 'ids must list 1 to 50 event ids, separated by commas', code: 'BAD_IDS' } }),
   '/shifts': () => ok(shiftsExample),
   '/products': (url) =>
     url.searchParams.get('department') === 'Not A Slug'
@@ -165,6 +168,7 @@ describe('createClient: every named method', () => {
     assert.deepEqual(await client.entries('post'), entriesExample)
     assert.deepEqual(await client.entry('post', 'levy-explained'), entryExample)
     assert.deepEqual(await client.events(), eventsExample)
+    assert.deepEqual(await client.event(eventExample.event.slug), eventExample)
     assert.deepEqual(await client.shifts(), shiftsExample)
     assert.deepEqual(await client.terms('tag'), termsExample)
     assert.deepEqual(await client.authors(), authorsExample)
@@ -179,6 +183,16 @@ describe('createClient: every named method', () => {
     const post = await client.entry('post', 'levy-explained')
     assert.deepEqual(post?.areas, areasExample)
     assert.deepEqual(post?.entry, entryExample.entry)
+  })
+
+  it('reads one event by its slug: null for an unknown slug, and for `live` with no request', async () => {
+    const { api, client } = setup()
+    const found = await client.event(eventExample.event.slug)
+    assert.deepEqual(found?.event, eventExample.event)
+    assert.deepEqual(found?.areas, eventExample.areas)
+    assert.equal(await client.event('no-such-event'), null)
+    assert.equal(await client.event('live'), null)
+    assert.equal(api.callsTo('/events/live').length, 0)
   })
 
   it('reads the preview link with a secret key', async () => {

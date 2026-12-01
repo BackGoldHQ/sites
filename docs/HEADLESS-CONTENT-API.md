@@ -1269,6 +1269,7 @@ site (`site`, `pages`, `types`, `events`, `authors`, `redirects`, `sitemap`,
 | `allEntries(type, { term?, limit?, preview? })` | `GET /entries/{type}`, every page, as an async iterator of entries | yields nothing |
 | `entry(type, slug, { preview? })` | `GET /entries/{type}/{slug}` | `null` |
 | `events({ type?, cursor?, limit? })` | `GET /events`, the upcoming public events, one page | throws |
+| `event(slug)` | `GET /events/{slug}`, one public event for its page at `/events/<slug>` (unlisted and ended ones included) | `null` |
 | `shifts({ cursor?, limit? })` | `GET /shifts`, the open volunteer shifts, one page | throws |
 | `terms(taxonomy)` | `GET /terms/{taxonomy}` | `null` |
 | `authors()` | `GET /authors` | throws |

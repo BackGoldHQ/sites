@@ -5,6 +5,11 @@
 // Redirects were already answered by the middleware. A kind this page does
 // not draw (a course's lesson, `lesson`) is the 404, as an unknown path is.
 //
+// `/events/<slug>` that is no page and no entry is that event's own page
+// (src/components/EventPage.astro), read with the client's `event(slug)`:
+// BackGold links every event there, an ended one included. A slug the
+// organization has no public event for is the 404.
+//
 // A page passes itself to the layout as `{ id, takes_donations }`, so the
 // menus apply each link's Shows on rule; every other route passes null. A
 // page, an entry, a list and a tag pass their areas to the layout (Top banner
@@ -26,9 +31,11 @@ import { areaEntriesOf, atomFeed, isBlogType, jsonLdFor, pagerOf, relFor, resolv
 import Site from '../layouts/Site.astro'
 import EntryArticle from '../components/EntryArticle.astro'
 import EntryCard from '../components/EntryCard.astro'
+import EventPage from '../components/EventPage.astro'
 import NotFound from '../components/NotFound.astro'
 import PageSections from '../components/PageSections.astro'
 import { sections } from '../components/sections'
+import { formatWhen } from '../lib/format'
 import { entryCard } from '../lib/section'
 import { signInHref, signInReady, signOutHref } from '../lib/visitor'
 
@@ -46,9 +53,14 @@ if (resolved.kind === 'feed') {
     headers: { 'Content-Type': 'application/atom+xml; charset=utf-8' },
   })
 }
-/** The kinds this page draws; any other is answered as not found. */
+/** `/events/<slug>`, with the slugs the api accepts. */
+const EVENT_PATH = /^\/events\/([A-Za-z0-9_-]{1,200})\/?$/
+const eventSlug = resolved.kind === 'not_found' ? (EVENT_PATH.exec(pathname)?.[1] ?? null) : null
+const found = eventSlug ? await client.event(eventSlug) : null
+
+/** The kinds this page draws; any other is answered as not found, unless the path is an event's. */
 const DRAWN: readonly string[] = ['page', 'index', 'entry', 'author', 'term']
-const missing = !DRAWN.includes(resolved.kind)
+const missing = !DRAWN.includes(resolved.kind) && !found
 if (missing) Astro.response.status = 404
 
 /**
@@ -110,7 +122,14 @@ switch (resolved.kind) {
     }
     break
   default:
-    head = { title: `Page not found · ${siteName}`, canonicalPath: pathname, noindex: true }
+    head = found
+      ? {
+          title: `${found.event.title} · ${siteName}`,
+          description: [formatWhen(found.event.starts_at, found.event.timezone), found.event.venue ?? found.event.location].filter(Boolean).join(' · ') || undefined,
+          image: safeSrc(found.event.image_url) ?? undefined,
+          canonicalPath: `/events/${found.event.slug}`,
+        }
+      : { title: `Page not found · ${siteName}`, canonicalPath: pathname, noindex: true }
 }
 const menuPage: MenuPage | null =
   resolved.kind === 'page' ? { id: resolved.page.page.id, takes_donations: resolved.page.page.takes_donations } : null
@@ -119,7 +138,7 @@ const areas: Areas | null =
     ? resolved.page.areas
     : resolved.kind === 'entry' || resolved.kind === 'index' || resolved.kind === 'term'
       ? resolved.areas
-      : null
+      : (found?.areas ?? null)
 const sidebar = (resolved.kind === 'page' || resolved.kind === 'entry') && areaEntriesOf(areas, 'sidebar').length > 0
 const pager = pagerOf(resolved, pathname)
 // A gated entry's line about signing in: the way in for someone signed out, who is signed in for everyone else.
@@ -203,6 +222,8 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
       )}
     </div>
   )}
+
+  {found && <EventPage event={found.event} />}
 
   {missing && <NotFound />}
 </Site>
