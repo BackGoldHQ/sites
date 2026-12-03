@@ -1,8 +1,9 @@
 ---
 // The speakers on a convention's published program, board V5 (the grid) and
 // board V10 (the strip). The grid: each speaker in the api's order with their
-// portrait (their initials on a tint of the theme when they have none, or one
-// that is not a safe address), their name, their role when the organization
+// portrait over their initials on a tint of the theme, so the initials show
+// when they have none, one that is not a safe address, or one that does not
+// load (the portrait removes itself when it fails), their name, their role when the organization
 // wrote one, and their sessions from the program, each its day, start time and
 // title (the start in `timezone`; the day alone when the page passes no
 // zone). `limit` draws that many as a strip of round portraits with the name
@@ -40,11 +41,10 @@ const sessions = strip ? new Map<string, SpeakerSession[]>() : sessionsBySpeaker
         const theirs = sessions.get(person.id) ?? []
         return (
           <li class="speaker">
-            {photo ? (
-              <img class="speaker-photo" src={photo} alt="" loading="lazy" decoding="async" />
-            ) : (
-              <span class="speaker-photo speaker-initials" aria-hidden="true">{initials(person.name)}</span>
-            )}
+            <span class="speaker-photo speaker-initials" aria-hidden="true">
+              {initials(person.name)}
+              {photo && <img class="speaker-img" src={photo} alt="" loading="lazy" decoding="async" onerror="this.remove()" />}
+            </span>
             <h3 class="speaker-name">{person.name}</h3>
             {person.title && <p class="speaker-role">{person.title}</p>}
             {theirs.length > 0 && (
@@ -89,8 +89,10 @@ const sessions = strip ? new Map<string, SpeakerSession[]>() : sessionsBySpeaker
     border-radius: var(--radius-card);
     background: var(--surface);
   }
-  /* A speaker without a portrait: their initials, drawn in the display face on a quiet tint of the ink, the board's monogram. */
+  /* Their initials, drawn in the display face on a quiet tint of the ink, the board's monogram; the portrait covers it when it loads. */
   .speaker-initials {
+    position: relative;
+    overflow: hidden;
     display: grid;
     place-items: center;
     background: color-mix(in srgb, var(--ink) 9%, var(--surface));
@@ -99,6 +101,13 @@ const sessions = strip ? new Map<string, SpeakerSession[]>() : sessionsBySpeaker
     font-size: clamp(1.75rem, 1.2rem + 2vw, 2.75rem);
     font-weight: 800;
     letter-spacing: 0.04em;
+  }
+  .speaker-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
   .speaker .speaker-name {
     margin-top: 0.875rem;

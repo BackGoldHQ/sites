@@ -11,6 +11,7 @@
 import type { ConventionPackage, EventPhase } from '#contract/content-api'
 import { choosePath, conventionPaths, nextPriceLine, stateWords } from '../../lib/convention'
 import { money } from '../../lib/store'
+import { formatCount } from '../../lib/format'
 
 interface Props {
   pkg: ConventionPackage
@@ -18,17 +19,19 @@ interface Props {
   slug: string
   timezone: string | null
   phase: EventPhase
+  /** The price, the state's word and Choose alone (the slim table's heads). */
+  slim?: boolean
 }
 
-const { pkg, slug, timezone, phase } = Astro.props
+const { pkg, slug, timezone, phase, slim = false } = Astro.props
 const code = pkg.state === 'code'
 const price = !code && pkg.price_cents !== null ? money(pkg.price_cents) : null
-const next = pkg.state === 'on_sale' || pkg.state === 'not_open' ? nextPriceLine(pkg.window, pkg.next_window, timezone) : null
-const left = pkg.state === 'on_sale' && pkg.seats_left !== null && pkg.seats_left > 0 ? `${pkg.seats_left} left` : null
+const next = !slim && (pkg.state === 'on_sale' || pkg.state === 'not_open') ? nextPriceLine(pkg.window, pkg.next_window, timezone) : null
+const left = !slim && pkg.state === 'on_sale' && pkg.seats_left !== null && pkg.seats_left > 0 ? `${formatCount(pkg.seats_left)} left` : null
 const word = stateWords(pkg, timezone)
 const choose = pkg.state === 'on_sale' && phase !== 'announced'
 ---
-<div class="cv-offer" data-state={pkg.state}>
+<div class="cv-offer" data-state={pkg.state} data-slim={slim ? '' : undefined}>
   {price && <span class="cv-price">{price}</span>}
   {next && <span class="cv-next">{next}</span>}
   {left && <span class="cv-left">{left}</span>}
@@ -53,6 +56,9 @@ const choose = pkg.state === 'on_sale' && phase !== 'announced'
     line-height: 1.05;
     letter-spacing: -0.02em;
     white-space: nowrap;
+  }
+  .cv-offer[data-slim] .cv-price {
+    font-size: 1.375rem;
   }
   .cv-next,
   .cv-left {

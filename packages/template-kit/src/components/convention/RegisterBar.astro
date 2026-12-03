@@ -1,12 +1,14 @@
 ---
 // The register bar (BRIEF §5B.3, board V7): on a phone, while registration
 // is open, a bar pinned to the foot of the screen with the price line and
-// Register, the page's gold action. It shows only while none of the page's
-// own Register calls, the Packages section or the site's footer is on
-// screen (each carries `data-cv-hides-bar`), so the gold action is never
-// doubled in a view and the bar never sits over the footer. It starts
-// hidden and its script shows it, so with scripts off it never draws; it
-// clears the screen's safe area at the foot.
+// Register, the page's gold action. It shows only while none of the hero's
+// Register, the Packages section, the closing Register band or the site's
+// footer is on screen (each but the footer carries `data-cv-hides-bar`), so
+// the gold action is never doubled in a view and the bar never sits over the
+// footer. It starts hidden and its script shows it, so with scripts off it
+// never draws; once the script runs, the footer ends with the bar's height
+// of room, so nothing at the foot of the page is ever under it. It clears
+// the screen's safe area at the foot.
 interface Props {
   priceLine: string | null
   registerHref: string
@@ -22,6 +24,7 @@ const { priceLine, registerHref } = Astro.props
   ;(function () {
     var bar = document.querySelector('[data-cv-bar]')
     if (!bar || !('IntersectionObserver' in window)) return
+    document.documentElement.setAttribute('data-cv-bar-shows', '')
     var hiders = Array.prototype.slice.call(document.querySelectorAll('[data-cv-hides-bar], .site-footer'))
     var seen = new Set()
     var observer = new IntersectionObserver(function (entries) {
@@ -67,6 +70,13 @@ const { priceLine, registerHref } = Astro.props
   }
   .cv-bar .button {
     flex: 0 0 auto;
+  }
+  @media (max-width: 47.99rem) {
+    :global(html[data-cv-bar-shows] .site-footer)::after {
+      content: '';
+      display: block;
+      height: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+    }
   }
   @media (min-width: 48rem) {
     .cv-bar {

@@ -114,6 +114,9 @@ export function formatCents(cents: unknown): string | null {
   return typeof cents === 'number' && Number.isFinite(cents) ? DOLLARS.format(Math.round(cents / 100)) : null
 }
 
+/** A count a visitor reads, grouped: 1500 → "1,500". */
+export const formatCount = (n: number): string => n.toLocaleString('en-US')
+
 /** A file size: 2048 → "2 KB". */
 export function formatBytes(bytes: unknown): string | null {
   if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return null

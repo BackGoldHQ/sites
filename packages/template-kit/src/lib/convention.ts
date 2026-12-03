@@ -12,8 +12,9 @@
 // is the event's own day in its own time zone (UTC without one).
 
 import type { BackgoldContent } from '@backgold/content'
-import type { ConventionPackage, ConventionPackageWindow, EventConvention } from '#contract/content-api'
+import type { ConventionAddon, ConventionOffer, ConventionPackage, ConventionPackageWindow, EventConvention } from '#contract/content-api'
 import { EVENTS_PATH } from './events'
+import { formatCount, listOf } from './format'
 import { money } from './store'
 
 /** The query parameter /register reads the chosen package from (`?package=<id>`). */
@@ -221,3 +222,34 @@ export function entitlementRows(packages: ConventionPackage[]): EntitlementRow[]
 
 /** How many of a kind a seat of the package holds; 0 for none. */
 export const countOf = (p: ConventionPackage, kind: string): number => p.entitlements.find((e) => e.kind === kind)?.count ?? 0
+
+/**
+ * Which listed packages already hold an add-on, in sentences. The read's
+ * `included_in` names every package whose seat holds the kind the add-on is
+ * grouped under, but a package may hold a count of that kind (two speaker
+ * meals) while several add-ons grant it (five speaker meals to choose from).
+ * So for an add-on whose kind n add-ons grant: the packages that hold at
+ * least n are "Included in Full and Patron"; a package that holds fewer, c,
+ * chooses: "Weekend includes one of your choice", "Market and Gold include 2
+ * of your choice", one sentence a count, in the order the packages are
+ * listed. An add-on with no group (merchandise) is "Included in" the packages
+ * the read names. Empty when no listed package holds it.
+ */
+export function includedWords(addon: Pick<ConventionAddon, 'group' | 'included_in'>, offer: Pick<ConventionOffer, 'packages' | 'addons'>): string[] {
+  const holders = offer.packages.filter((p) => addon.included_in.includes(p.id))
+  if (holders.length === 0) return []
+  const kind = addon.group?.kind
+  if (!kind) return [`Included in ${listOf(holders.map((p) => p.name))}`]
+  const granted = Math.max(1, offer.addons.filter((a) => a.entitlements.some((e) => e.kind === kind)).length)
+  const whole = holders.filter((p) => countOf(p, kind) <= 0 || countOf(p, kind) >= granted)
+  const choosing = new Map<number, string[]>()
+  for (const p of holders) {
+    const count = countOf(p, kind)
+    if (count <= 0 || count >= granted) continue
+    choosing.set(count, [...(choosing.get(count) ?? []), p.name])
+  }
+  return [
+    ...(whole.length > 0 ? [`Included in ${listOf(whole.map((p) => p.name))}`] : []),
+    ...[...choosing].map(([count, names]) => `${listOf(names)} ${names.length === 1 ? 'includes' : 'include'} ${count === 1 ? 'one' : formatCount(count)} of your choice`),
+  ]
+}

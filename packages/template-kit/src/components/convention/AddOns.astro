@@ -4,10 +4,11 @@
 // the groups in the order the add-ons first name them and the add-ons with
 // no group last, under "More". Each says what it is, how it is sold (with a
 // package, on its own, or either way), which listed packages already hold
-// it, what is left or "Sold out", and its price. They are chosen in
+// it or let a seat choose it (includedWords), what is left or "Sold out", and its price. They are chosen in
 // BackGold's registration, not here.
 import type { ConventionAddon, ConventionPackage } from '#contract/content-api'
-import { listOf } from '../../lib/format'
+import { formatCount } from '../../lib/format'
+import { includedWords } from '../../lib/convention'
 import { money } from '../../lib/store'
 
 interface Props {
@@ -36,8 +37,7 @@ for (const addon of addons) {
   groups.set(addon.group.kind, group)
 }
 const listed = [...groups.values(), ...(ungrouped.length > 0 ? [{ label: 'More', addons: ungrouped }] : [])]
-const names = new Map(packages.map((p) => [p.id, p.name]))
-const includedIn = (addon: ConventionAddon) => listOf(addon.included_in.flatMap((id) => (names.has(id) ? [names.get(id)!] : [])))
+const offer = { packages, addons }
 ---
 {addons.length > 0 && (
   <section class="bg-section bg-band-plain bg-bleed-full cv-addons" aria-labelledby="cv-addons-heading">
@@ -53,15 +53,15 @@ const includedIn = (addon: ConventionAddon) => listOf(addon.included_in.flatMap(
           <h3>{group.label}</h3>
           <ul role="list">
             {group.addons.map((addon) => {
-              const included = includedIn(addon)
-              const left = !addon.sold_out && addon.seats_left !== null && addon.seats_left > 0 ? `${addon.seats_left} left` : null
+              const included = includedWords(addon, offer)
+              const left = !addon.sold_out && addon.seats_left !== null && addon.seats_left > 0 ? `${formatCount(addon.seats_left)} left` : null
               return (
                 <li class="cv-addon" data-addon={addon.id}>
                   <div class="cv-addon-words">
                     <p class="cv-addon-name">{addon.name}</p>
                     {addon.description && <p class="cv-addon-desc">{addon.description}</p>}
                     <p class="cv-addon-meta">
-                      {included && <span>Included in {included}</span>}
+                      {included.map((words) => <span>{words}</span>)}
                       <span>{SOLD_WITH[addon.sold_with]}</span>
                       {left && <span class="cv-addon-left">{left}</span>}
                       {addon.sold_out && <span class="cv-addon-out">Sold out</span>}

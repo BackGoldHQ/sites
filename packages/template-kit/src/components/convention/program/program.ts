@@ -3,9 +3,9 @@
 // the zone's name for the line that says it once a day; a day's anchor on the
 // page; the speakers, rooms and tracks a session names; each speaker's
 // sessions in program order; a session kind in words where it says something
-// the title and track do not; and whole dollars from cents.
+// the title and track do not.
 import type { ConventionDay, ConventionProgram, ConventionRoom, ConventionSession, ConventionSpeaker, ConventionTrack } from '#contract/content-api'
-import { zoneName } from '../../../lib/format'
+import { formatCount, zoneName } from '../../../lib/format'
 
 // One clock formatter per zone, built on first use; null for a zone Intl does not know.
 const CLOCKS = new Map<string, Intl.DateTimeFormat | null>()
@@ -48,14 +48,14 @@ export function dayAnchor(day: ConventionDay): string {
 
 /** A day's sessions in words: "1 session", "12 sessions". */
 export function sessionCount(n: number): string {
-  return n === 1 ? '1 session' : `${n} sessions`
+  return n === 1 ? '1 session' : `${formatCount(n)} sessions`
 }
 
 /** "8 places left", "1 place left", "Full"; null when the session counts no places. */
 export function placesLeft(seats: number | null): string | null {
   if (seats === null) return null
   if (seats <= 0) return 'Full'
-  return seats === 1 ? '1 place left' : `${seats} places left`
+  return seats === 1 ? '1 place left' : `${formatCount(seats)} places left`
 }
 
 /**
@@ -125,15 +125,4 @@ export function sessionsBySpeaker(program: ConventionProgram, timezone: string |
     }
   })
   return out
-}
-
-/** Dollars from cents: 250000 → "$2,500", 2550 → "$25.50". */
-export function dollars(cents: number): string {
-  const whole = cents % 100 === 0
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: whole ? 0 : 2,
-    maximumFractionDigits: whole ? 0 : 2,
-  }).format(cents / 100)
 }

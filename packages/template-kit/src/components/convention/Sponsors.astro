@@ -8,7 +8,7 @@
 //
 // Under them, when the event sells sponsorships, "Become a sponsor": each
 // sponsorship's name, description, price, what is left ("Sold out" once none
-// is), and what it includes ("Logo on the event page × 1"), then one call to
+// is), and what it includes ("A table", "Weekend badges × 4": a count only past one), then one call to
 // `becomeHref` (BackGold's page for the event) while sponsorships are open,
 // or the words that they have closed. The call is a quiet outline button:
 // the page's one gold call is Register. With no tier and sponsorships on sale
@@ -16,7 +16,8 @@
 import type { ConventionSponsors } from '#contract/content-api'
 import { relFor, safeHref, safeSrc } from '@backgold/astro/server'
 import SectionHead from '../sections/SectionHead.astro'
-import { dollars } from './program/program'
+import { formatCount } from '../../lib/format'
+import { money } from '../../lib/store'
 
 interface Props {
   sponsors: ConventionSponsors
@@ -76,17 +77,17 @@ const alone = tiers.length === 0
             <li class="sponsorship">
               <h4 class="sponsorship-name">{s.name}</h4>
               {s.description && <p class="sponsorship-about">{s.description}</p>}
-              <p class="sponsorship-price">{dollars(s.price_cents)}</p>
+              <p class="sponsorship-price">{money(s.price_cents)}</p>
               {s.sold_out ? (
                 <p class="sponsorship-left sponsorship-sold-out">Sold out</p>
               ) : (
-                s.left !== null && <p class="sponsorship-left">{s.left} left</p>
+                s.left !== null && <p class="sponsorship-left">{formatCount(s.left)} left</p>
               )}
               {s.benefits.length > 0 && (
                 <ul class="sponsorship-benefits" role="list" aria-label={`What ${s.name} includes`}>
                   {s.benefits.map((b) => (
                     <li>
-                      {b.label} <span class="sponsorship-count">× {b.count}</span>
+                      {b.label}{b.count > 1 && <> <span class="sponsorship-count">× {formatCount(b.count)}</span></>}
                     </li>
                   ))}
                 </ul>

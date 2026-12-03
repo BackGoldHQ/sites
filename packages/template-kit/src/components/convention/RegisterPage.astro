@@ -6,13 +6,16 @@
 // then BackGold's registration frame (ModuleFrame) at the page's full
 // content width. Seats, add-ons, guests, the compliance fields, the
 // attestations and the charge are all the frame's; the page draws nothing
-// that competes with it. The frame does not read a chosen package, so the
+// that competes with it, only, under the frame, a line to the event's page on
+// BackGold for a visitor whose frame does not load. The frame does not read a chosen package, so the
 // choice is shown here and made again in the frame.
 import type { EventConvention } from '#contract/content-api'
+import { relFor, safeHref } from '@backgold/astro/server'
 import ModuleFrame from '../sections/modules/ModuleFrame.astro'
 import { EVENTS_PATH, type EventDetail } from '../../lib/events'
 import { conventionPaths, dateRange } from '../../lib/convention'
 import { money } from '../../lib/store'
+import { formatCount } from '../../lib/format'
 
 interface Props {
   event: EventDetail
@@ -26,6 +29,8 @@ const range = dateRange(event.starts_at, event.ends_at, event.timezone)
 const place = event.venue ?? event.location
 const pkg = chosen && convention.phase !== 'after' ? (convention.offer.packages.find((p) => p.id === chosen) ?? null) : null
 const price = pkg && pkg.state !== 'code' && pkg.price_cents !== null ? money(pkg.price_cents) : null
+/** The event's page on BackGold, for a visitor whose frame does not load. */
+const elsewhere = safeHref(event.url)
 ---
 <div class="cv-page">
   <nav class="crumbs" aria-label="Breadcrumb">
@@ -39,11 +44,12 @@ const price = pkg && pkg.state !== 'code' && pkg.price_cents !== null ? money(pk
     <section class="cv-chosen" aria-label="Your package">
       <p class="cv-chosen-name"><span class="cv-chosen-kicker">Your package</span> {pkg.name}{price && <> · <b>{price}</b></>}</p>
       {pkg.entitlements.length > 0 && (
-        <p class="cv-chosen-holds">{pkg.entitlements.map((e) => (e.count > 1 ? `${e.label} × ${e.count}` : e.label)).join(' · ')}</p>
+        <p class="cv-chosen-holds">{pkg.entitlements.map((e) => (e.count > 1 ? `${e.label} × ${formatCount(e.count)}` : e.label)).join(' · ')}</p>
       )}
     </section>
   )}
   <ModuleFrame embed={event.embed} band="plain" type="Event" layout="detail" title={`Register: ${event.title}`} height="48rem" class="cv-frame" />
+  {elsewhere && <p class="cv-elsewhere">If the registration does not show here, <a class="text-link" href={elsewhere} rel={relFor(elsewhere)}>register on the event’s page on BackGold</a>.</p>}
 </div>
 
 <style>
@@ -87,6 +93,11 @@ const price = pkg && pkg.state !== 'code' && pkg.price_cents !== null ? money(pk
   }
   .cv-chosen-name {
     font-weight: 700;
+  }
+  .cv-elsewhere {
+    margin: 1.25rem 0 0;
+    color: var(--muted);
+    font-size: var(--text-sm);
   }
   .cv-chosen-holds {
     color: var(--muted);

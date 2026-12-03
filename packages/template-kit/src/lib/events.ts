@@ -309,6 +309,8 @@ export interface EventDetail {
   lng: number | null
   /** A maps link out to the venue; null for an online event or one with no place. */
   directions_url: string | null
+  /** The event's own page on BackGold; null when the answer has none. */
+  url: string | null
   embed: SectionEmbed
 }
 
@@ -339,6 +341,7 @@ function detailOf(body: unknown): { event: EventDetail; areas: Areas } | null {
       lat: num(e.lat),
       lng: num(e.lng),
       directions_url: str(e.directions_url),
+      url: str(e.url),
       embed: { iframe: embed.iframe as string | null, script: embed.script },
     },
     areas: body.areas as Areas,

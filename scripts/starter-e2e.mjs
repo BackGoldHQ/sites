@@ -46,7 +46,9 @@
 //                                         convention (the fixture answers
 //                                         its convention read); change its
 //                                         phase while serving with
-//                                         POST <fixture>/__convention?phase=<phase>
+//                                         POST <fixture>/__convention?phase=<phase>;
+//                                         with CONVENTION_JSON=<file>, it
+//                                         answers that saved convention read
 //   node scripts/starter-e2e.mjs --lighthouse
 //                                         also score home and an entry page with
 //                                         Lighthouse (performance, accessibility,
@@ -6611,6 +6613,14 @@ async function main() {
   // --serve --news (and --serve --template candidate, with the intro the seed writes, C10): the organization at /news.
   const fixture = await startFixture(examples, kitchen.sections, SERVE_NEWS ? 'news' : 'blog')
   log(`Fixture Content API: ${fixture.origin}`)
+  // --serve with CONVENTION_JSON=<file>: the candidate forum answers that
+  // convention read (a GET /events/<slug>/convention answer saved from an
+  // api) in place of the contract's example, to look at a convention of
+  // another shape.
+  if (SERVE && process.env.CONVENTION_JSON) {
+    const saved = JSON.parse(readFileSync(process.env.CONVENTION_JSON, 'utf8'))
+    fixture.data.events.conventions['candidate-forum'] = { convention: { ...(saved.convention ?? saved), id: 'evt_w1', slug: 'candidate-forum' } }
+  }
   // ── petition-drive (begin) ──
   // --serve: home is the drive's starter page, under its menus; a JSON brand
   // in PETITION_DRIVE_BRAND ({ primary_color, secondary_color, accent_color,

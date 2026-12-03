@@ -41,6 +41,7 @@ import Sponsors from './Sponsors.astro'
 import RegisterBar from './RegisterBar.astro'
 import { EVENTS_PATH, eventCalendarPath, type EventDetail } from '../../lib/events'
 import { anyOnSale, conventionPaths, dateRange, priceLine, registering, weekdays } from '../../lib/convention'
+import { formatCount } from '../../lib/format'
 
 interface Props {
   event: EventDetail
@@ -69,8 +70,8 @@ const pinned =
   !event.is_virtual && event.lat !== null && event.lng !== null && Math.abs(event.lat) <= 90 && Math.abs(event.lng) <= 180
     ? { lat: event.lat, lng: event.lng }
     : null
-const going = convention.going > 0 ? `${convention.going.toLocaleString('en-US')} registered` : null
-const left = !after && convention.seats_left !== null && convention.seats_left > 0 ? `${convention.seats_left.toLocaleString('en-US')} seats left` : null
+const going = convention.going > 0 ? `${formatCount(convention.going)} registered` : null
+const left = !after && convention.seats_left !== null && convention.seats_left > 0 ? `${formatCount(convention.seats_left)} seats left` : null
 /** The hero's calls, by phase (see the header). */
 const calls = {
   register: open,
@@ -186,13 +187,13 @@ const daysWord = range ? (range.days === 1 ? 'One day' : `${range.days} days`) :
   )}
 
   {open && (
-    <section class="bg-section bg-band-contrast bg-bleed-full cv-closing" aria-labelledby="cv-closing-heading">
+    <section class="bg-section bg-band-contrast bg-bleed-full cv-closing" aria-labelledby="cv-closing-heading" data-cv-hides-bar>
       <div class="bg-section-inner">
         {range && <p class="kicker">{range.label}</p>}
         <h2 id="cv-closing-heading">Register for {event.title}</h2>
         {line && <p class="cv-price-line">{line}</p>}
         <div class="cv-calls">
-          <a class="button" href={paths.register} data-cv-hides-bar>Register</a>
+          <a class="button" href={paths.register}>Register</a>
         </div>
       </div>
     </section>
