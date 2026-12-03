@@ -10,11 +10,13 @@
 //
 // `teaser` (the event's own page, board V10): each day's first five sessions,
 // how many more the day holds, and "The whole program" to `moreHref`. In full,
-// every session, each one's description behind a disclosure, and, with two
-// tracks or more, the tracks as chips over the days: with scripts on they
-// become buttons that show one track's sessions; with scripts off they are
-// labels and every session shows. With no session it draws nothing.
-import type { ConventionProgram } from '#contract/content-api'
+// every session under an hour row wherever the start changes ("10:30 AM"),
+// each one's description behind a disclosure, and, with two tracks or more,
+// the tracks as chips over the days: with scripts on they become buttons that
+// show one track's sessions; with scripts off they are labels and every
+// session shows. With scripts on, the strip also marks the day in view as
+// current. With no session it draws nothing.
+import type { ConventionProgram, ConventionSession } from '#contract/content-api'
 import { safeHref } from '@backgold/astro/server'
 import SectionHead from '../sections/SectionHead.astro'
 import { dayAnchor, daysWithSessions, kindWords, placesLeft, programClock, programIndex, sessionCount } from './program/program'
@@ -37,6 +39,17 @@ const { rooms, tracks, speakers } = programIndex(program)
 const clock = programClock(timezone)
 const more = teaser ? safeHref(moreHref, { anchors: true }) : null
 const filter = !teaser && program.tracks.length >= 2
+/** A day's sessions as they are drawn: in full, a group a start time, with the time as its row; in a teaser, one group with no row. */
+function groupsOf(sessions: ConventionSession[]): { start: string | null; at: string; sessions: ConventionSession[] }[] {
+  if (teaser) return sessions.length > 0 ? [{ start: null, at: '', sessions }] : []
+  const groups: { start: string | null; at: string; sessions: ConventionSession[] }[] = []
+  for (const session of sessions) {
+    const last = groups.at(-1)
+    if (last && last.at === session.starts_at) last.sessions.push(session)
+    else groups.push({ start: clock.time(session.starts_at), at: session.starts_at, sessions: [session] })
+  }
+  return groups
+}
 /** The whole program at one day's heading, for a teaser day's "more" line; the whole program when `moreHref` carries its own anchor. */
 const moreAt = (anchor: string) => (more ? (more.includes('#') ? more : `${more}#${anchor}`) : null)
 ---
@@ -82,8 +95,12 @@ const moreAt = (anchor: string) => (more ? (more.includes('#') ? more : `${more}
           <h3 class="program-day-head" id={dayAnchor(day)}>
             {day.label} <span class="program-day-zone">Times in {clock.zone}</span>
           </h3>
-          <ol class="program-sessions" role="list">
-            {shown.map((session) => {
+          <div class="program-sessions">
+            {groupsOf(shown).map((group) => (
+            <div class="program-group" data-program-group>
+            {group.start && <p class="program-hour"><time datetime={group.at}>{group.start}</time></p>}
+            <ol class="program-list" role="list">
+            {group.sessions.map((session) => {
               const start = clock.time(session.starts_at)
               const end = clock.time(session.ends_at)
               const room = session.room_id ? rooms.get(session.room_id)?.name : undefined
@@ -117,7 +134,10 @@ const moreAt = (anchor: string) => (more ? (more.includes('#') ? more : `${more}
                 </li>
               )
             })}
-          </ol>
+            </ol>
+            </div>
+            ))}
+          </div>
           {filter && <p class="program-none" hidden data-program-none>No sessions in this track on {day.label}.</p>}
           {rest > 0 && (
             <p class="program-rest">
@@ -131,14 +151,50 @@ const moreAt = (anchor: string) => (more ? (more.includes('#') ? more : `${more}
         </section>
       )
     })}
-    {filter && (
+    {(filter || days.length >= 2) && (
       <script is:inline>
         ;(function (root) {
           if (!root) return
+          // The day in view, marked current in the strip: the last day whose top has passed a third of the way down the window.
+          var dayLinks = root.querySelectorAll('.program-strip a')
+          if (dayLinks.length > 0) {
+            var marked = -1
+            var mark = function () {
+              var line = window.innerHeight / 3
+              var current = 0
+              for (var i = 0; i < dayLinks.length; i++) {
+                var target = document.getElementById(dayLinks[i].getAttribute('href').slice(1))
+                var day = target && target.closest('[data-program-day]')
+                if (day && day.getBoundingClientRect().top <= line) current = i
+              }
+              if (current === marked) return
+              marked = current
+              for (var j = 0; j < dayLinks.length; j++) {
+                if (j === current) dayLinks[j].setAttribute('aria-current', 'location')
+                else dayLinks[j].removeAttribute('aria-current')
+              }
+            }
+            var queued = false
+            window.addEventListener(
+              'scroll',
+              function () {
+                if (queued) return
+                queued = true
+                window.requestAnimationFrame(function () {
+                  queued = false
+                  mark()
+                })
+              },
+              { passive: true },
+            )
+            mark()
+          }
           var bar = root.querySelector('[data-program-tracks]')
+          if (!bar) return
           var showing = root.querySelector('[data-program-showing]')
           var rows = root.querySelectorAll('.program-session')
           var days = root.querySelectorAll('[data-program-day]')
+          var groups = root.querySelectorAll('[data-program-group]')
           var all = bar.querySelector('[data-track-all]')
           all.hidden = false
           var buttons = []
@@ -163,6 +219,7 @@ const moreAt = (anchor: string) => (more ? (more.includes('#') ? more : `${more}
               rows[r].hidden = !match
               if (match) shown++
             }
+            for (var g = 0; g < groups.length; g++) groups[g].hidden = groups[g].querySelector('.program-session:not([hidden])') === null
             for (var d = 0; d < days.length; d++) {
               var none = days[d].querySelector('[data-program-none]')
               if (none) none.hidden = days[d].querySelector('.program-session:not([hidden])') !== null
@@ -277,6 +334,11 @@ const moreAt = (anchor: string) => (more ? (more.includes('#') ? more : `${more}
   }
   .program-strip a:hover {
     border-color: var(--ink);
+  }
+  /* The day in view (scripts on): a firmer edge and a bar in the accent along its foot, as the board's chosen tab. */
+  .program-strip a[aria-current] {
+    border-color: var(--ink);
+    box-shadow: inset 0 -3px 0 var(--accent);
   }
   .program-strip b {
     font-family: var(--font-display);
@@ -417,10 +479,27 @@ const moreAt = (anchor: string) => (more ? (more.includes('#') ? more : `${more}
     letter-spacing: 0;
   }
   .program-sessions {
+    border-top: 1px solid var(--line-strong);
+  }
+  .program-list {
     margin: 0;
     padding: 0;
     list-style: none;
-    border-top: 1px solid var(--line-strong);
+  }
+  /* An hour row (board V4): the start time as a small kicker over the sessions that begin at it. */
+  .program-hour {
+    margin: 0;
+    padding: 1.125rem 0 0.5rem;
+    border-bottom: 1px solid var(--line);
+    color: var(--accent);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+  }
+  .program-group[hidden] {
+    display: none;
   }
   .program-session {
     display: grid;

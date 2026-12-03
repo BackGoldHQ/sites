@@ -89,11 +89,11 @@ const sessions = strip ? new Map<string, SpeakerSession[]>() : sessionsBySpeaker
     border-radius: var(--radius-card);
     background: var(--surface);
   }
-  /* A speaker without a portrait: their initials, drawn in the display face on a tint of the accent. */
+  /* A speaker without a portrait: their initials, drawn in the display face on a quiet tint of the ink, the board's monogram. */
   .speaker-initials {
     display: grid;
     place-items: center;
-    background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+    background: color-mix(in srgb, var(--ink) 9%, var(--surface));
     color: var(--ink);
     font-family: var(--font-display);
     font-size: clamp(1.75rem, 1.2rem + 2vw, 2.75rem);
