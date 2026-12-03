@@ -1,0 +1,33 @@
+---
+// DebtClock, the clock layout: the kicker over the heading, the body line
+// with the section's link after it, and the United States' national debt
+// counting large beneath (Clock.astro), with its pace and the Treasury's own
+// figure and date under it. A section with no heading is headed "The national
+// debt": the figure needs its name.
+import type { Section } from '@backgold/content'
+import Band from '../Band.astro'
+import Clock from './Clock.astro'
+import { links } from '../../../lib/section'
+import { text } from '../../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const kicker = text(section.copy.kicker)
+const heading = text(section.copy.heading) ?? 'The national debt'
+const body = text(section.copy.body)
+const [link] = links(section)
+---
+<Band section={section} class="debt-clock">
+  {kicker && <p class="kicker">{kicker}</p>}
+  <h2>{heading}</h2>
+  {(body || link) && (
+    <p class="debt-clock-body">
+      {body}{body && link && ' '}{link && <a class="text-link" href={link.href} rel={link.rel}>{link.label}</a>}
+    </p>
+  )}
+  <Clock />
+</Band>

@@ -149,7 +149,7 @@ var siteExample = {
     social: [{ platform: "facebook", url: "https://facebook.com/pinevalleyliberty" }],
     seo: { title: "Pine Valley for Liberty", description: "Lower taxes, open books, school choice." },
     chrome: {
-      header: { layout: "bar" },
+      header: { layout: "bar", show_name: false },
       footer: {
         layout: "columns",
         blurb: "A party for people who would rather be left alone.",
@@ -740,6 +740,8 @@ var shiftsExample = {
       waitlisted: 0,
       state: "open",
       subject: { kind: "event", slug: "town-hall" },
+      access: "public",
+      lock: null,
       signup_url: "https://pinevalleyliberty.org/volunteer/town-hall-greeters",
       signup_embed: { iframe: "https://api.backgold.com/embed/shift/pine-valley/town-hall-greeters", script: "https://secure.backgold.com/embed.js" }
     },
@@ -757,6 +759,8 @@ var shiftsExample = {
       waitlisted: 0,
       state: "full",
       subject: { kind: "standalone", slug: null },
+      access: "members",
+      lock: { reason: "members", tag_label: null, org_name: "Pine Valley Liberty" },
       signup_url: "https://pinevalleyliberty.org/volunteer/saturday-sign-crew",
       signup_embed: { iframe: "https://api.backgold.com/embed/shift/pine-valley/saturday-sign-crew", script: "https://secure.backgold.com/embed.js" }
     }

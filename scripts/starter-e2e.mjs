@@ -736,6 +736,16 @@ function kitchenSinkDocument() {
           { category: 'Overhead', share: 6, amount: '$40,000', note: '' },
         ],
       }),
+      // The national debt clock (CONTRACT §2, added 2026-12-03): words and a
+      // link; the figure is read in the browser, never projected.
+      block('DebtClock', {
+        kicker: 'Every second',
+        heading: 'The national debt',
+        body: 'Washington borrows it. Your children pay it back.',
+        linkLabel: 'Read our plan',
+        linkHref: '/platform',
+        layout: 'clock',
+      }),
       // The services sections (CONTRACT §2, added 2026-10-14), each on its
       // default layout, in the voice of a consulting firm, a training program
       // and a show.
@@ -3594,6 +3604,15 @@ async function checkKitchenSink(origin, kitchen, disclaimer) {
         failures.push(`Hero: expected ${want} iframe(s)${want ? ` of ${section.embed.iframe}` : ''}, found ${frames.length}`)
       }
       if (!want) failures.push('Hero: the kitchen sink hero has its capture on, so it must carry an embed')
+    }
+
+    // A DebtClock on the kit: the slot its script counts in and the link to
+    // the Treasury's page, and no figure from the server (the page is cached;
+    // the visitor's browser reads the day's total).
+    if (type === 'DebtClock' && ON_KIT) {
+      if (!/<p class="debt-clock-figure"[^>]*data-debt-figure[^>]*><\/p>/.test(markup)) failures.push('DebtClock: expected the empty figure slot its script counts in')
+      if (!markup.includes('href="https://fiscaldata.treasury.gov/datasets/debt-to-the-penny/"')) failures.push("DebtClock: expected the link to the Treasury's Debt to the Penny")
+      if (/\$\s?\d/.test(text)) failures.push('DebtClock: the server wrote a dollar figure')
     }
 
     const rowText = ROW_TEXT[type]

@@ -1,0 +1,67 @@
+---
+// The counting figure of a DebtClock section, for both layouts. The page is
+// cached until its content changes, so the server writes no figure: the
+// visitor's browser reads the Treasury's Debt to the Penny (lib/debt-clock.ts)
+// and counts on from the latest day's total, ten times a second, or once for
+// a visitor who asked for less motion. Until the read lands the figure's line
+// stands empty at its own height; when it fails, or without script, the line
+// closes up and the source line still links to the Treasury's page. One copy
+// of the script serves every clock on the page, with one read between them.
+import { DEBT_TO_THE_PENNY_PAGE } from '../../../lib/debt-clock'
+
+interface Props {
+  /** Leave out the pace line (the strip). */
+  compact?: boolean
+}
+
+const { compact = false } = Astro.props
+---
+<div class="debt-clock-count" data-debt-clock>
+  <p class="debt-clock-figure" data-debt-figure></p>
+  {!compact && <p class="debt-clock-pace" data-debt-pace></p>}
+  <p class="debt-clock-source">
+    <span data-debt-source>The U.S. Treasury publishes the total every business day.</span>
+    {' '}<a class="text-link" href={DEBT_TO_THE_PENNY_PAGE} rel="noopener">Debt to the Penny</a>
+  </p>
+</div>
+<noscript><style>.debt-clock-figure, .debt-clock-pace { display: none; }</style></noscript>
+
+<script>
+  import { debtAt, debtPace, debtReadUrl, debtReading, paceLine, paceStart, sourceLine, wholeDollars, type DebtReading } from '../../../lib/debt-clock'
+
+  async function read(onOrBefore?: string): Promise<DebtReading | null> {
+    const response = await fetch(debtReadUrl(onOrBefore), { credentials: 'omit', referrerPolicy: 'no-referrer' })
+    return response.ok ? debtReading(await response.json()) : null
+  }
+
+  async function start(clocks: HTMLElement[]) {
+    const part = (clock: HTMLElement, name: string) => clock.querySelector<HTMLElement>(`[data-debt-${name}]`)
+    const close = () => {
+      for (const clock of clocks) for (const name of ['figure', 'pace']) part(clock, name)?.setAttribute('hidden', '')
+    }
+    const latest = await read().catch(() => null)
+    const earlier = latest ? await read(paceStart(latest.date)).catch(() => null) : null
+    const pace = latest && earlier ? debtPace(latest, earlier) : null
+    if (!latest || pace === null) return close()
+
+    const draw = () => {
+      const figure = wholeDollars(debtAt(latest, pace, Date.now()))
+      for (const clock of clocks) part(clock, 'figure')!.textContent = figure
+    }
+    for (const clock of clocks) {
+      const paceNode = part(clock, 'pace')
+      const words = paceLine(pace)
+      if (paceNode && words) paceNode.textContent = words
+      else paceNode?.setAttribute('hidden', '')
+      part(clock, 'source')!.textContent = sourceLine(latest)
+    }
+    draw()
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    setInterval(() => {
+      if (!document.hidden) draw()
+    }, 100)
+  }
+
+  const clocks = [...document.querySelectorAll<HTMLElement>('[data-debt-clock]')]
+  if (clocks.length) void start(clocks)
+</script>

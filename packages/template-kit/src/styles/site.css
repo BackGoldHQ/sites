@@ -1338,6 +1338,50 @@ main:focus {
   letter-spacing: -0.02em;
 }
 
+/* The national debt clock: the figure in tabular digits, so it counts without
+   its width moving, sized to hold fifteen digits on one line of a phone. Its
+   line keeps its height while the Treasury's figure is on its way. */
+.debt-clock-body {
+  max-width: var(--measure);
+  color: var(--muted);
+}
+.debt-clock-figure {
+  min-height: 1.1em;
+  margin-block: 0.75rem 0.5rem;
+  font-size: clamp(1.5rem, 6.4vw, 4.5rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.debt-clock-pace {
+  font-size: var(--text-lg);
+}
+.debt-clock-source {
+  max-width: var(--measure);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+/* The strip: the heading, the figure and the link on one baseline, the source beneath the figure. */
+.debt-clock-strip > .bg-section-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1.5rem;
+}
+.debt-clock-strip h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+.debt-clock-strip .debt-clock-figure {
+  margin-block: 0 0.25rem;
+  font-size: clamp(1.5rem, 1rem + 2.4vw, 2.5rem);
+}
+.debt-clock-strip .debt-clock-link {
+  margin-left: auto;
+}
+
 /* Regions */
 .region-list {
   padding-left: 1.1rem;

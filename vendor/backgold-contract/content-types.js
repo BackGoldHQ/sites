@@ -1,6 +1,6 @@
-import { OPERATOR_TAG_CATEGORIES, TAG_CATEGORIES, CONTENT_ACCESS_LEVELS, BYLINE_ROLE_LABELS, PARTY_CONTENT_TYPE_KEYS, NEWSLETTER_CONTENT_TYPE_KEY, CONTENT_TYPE_ICONS, CONTENT_FIELD_KINDS, BLOG_CONTENT_TYPE_KEYS, CONTENT_REFERENCE_TARGETS, CONTENT_ENTRY_REFERENCE_PREFIX, TEAM_MEMBER_GROUPS } from './chunk-CUMSUDL3.js';
+import { OPERATOR_TAG_CATEGORIES, TAG_CATEGORIES, CONTENT_ACCESS_LEVELS, BYLINE_ROLE_LABELS, PARTY_CONTENT_TYPE_KEYS, NEWSLETTER_CONTENT_TYPE_KEY, CONTENT_TYPE_ICONS, CONTENT_FIELD_KINDS, BLOG_CONTENT_TYPE_KEYS, CONTENT_REFERENCE_TARGETS, CONTENT_ENTRY_REFERENCE_PREFIX, TEAM_MEMBER_GROUPS } from './chunk-X7JJCFGD.js';
 import { z } from 'zod';
-import MarkdownIt from 'markdown-it';
+import 'markdown-it';
 
 var TAG_NAME_MAX = 80;
 var TAG_DESCRIPTION_MAX = 280;
@@ -30,12 +30,6 @@ z.object({
 // src/content.ts
 var CONTENT_KINDS = ["article", "podcast", "vlog"];
 var CONTENT_STATUSES = ["draft", "published"];
-var CONTENT_DIRECTIVE_LABELS = {
-  petition: "Petition",
-  donate: "Donate",
-  form: "Form",
-  ticker: "Movement ticker"
-};
 var CONTENT_LIMITS = {
   TITLE_MAX: 200,
   SUMMARY_MAX: 500,
@@ -46,6 +40,8 @@ var CONTENT_LIMITS = {
   SITE_ID_MAX: 64,
   /** How many sites one item may be cross-published to beyond its home. */
   ALSO_SITES_MAX: 50,
+  /** How many entries one request may move to the trash together. */
+  TRASH_TOGETHER_MAX: 200,
   /** Id length bound for a content type / term / byline reference. */
   REF_ID_MAX: 64,
   /** How many terms one entry may carry. */
@@ -186,6 +182,9 @@ contentBaseSchema.partial().extend({ status: z.enum(CONTENT_STATUSES).optional()
   refineMedia(data, ctx, true);
   refineAccess(data, ctx);
 });
+z.strictObject({
+  ids: z.array(z.string().min(1).max(CONTENT_LIMITS.REF_ID_MAX)).min(1).max(CONTENT_LIMITS.TRASH_TOGETHER_MAX)
+});
 contentBaseSchema.pick({ title: true, summary: true, body_md: true, media_url: true, data: true }).partial();
 var COURSE_LESSONS_MAX = 200;
 z.strictObject({
@@ -194,112 +193,6 @@ z.strictObject({
 z.strictObject({
   publish_at: z.string().datetime({ offset: true }).nullable().optional()
 });
-var DIRECTIVE_LINE_RE = /^::([a-z][a-z0-9-]*)(?:\{([^}]*)\})?[ \t]*$/;
-var DIRECTIVE_ARG_SRC = /([a-z][a-zA-Z0-9_-]*)=(?:"([^"]*)"|([^\s"'{}=]+))/y;
-var DIRECTIVE_REF_RE = /^[A-Za-z0-9_-]{1,128}$/;
-function parseDirectiveArgs(raw) {
-  const args = {};
-  const pair = new RegExp(DIRECTIVE_ARG_SRC.source, "y");
-  let i = 0;
-  while (i < raw.length) {
-    while (i < raw.length && (raw[i] === " " || raw[i] === "	")) i++;
-    if (i >= raw.length) break;
-    pair.lastIndex = i;
-    const m = pair.exec(raw);
-    if (!m) return null;
-    const key = m[1];
-    if (key in args) return null;
-    args[key] = m[2] ?? m[3] ?? "";
-    i = pair.lastIndex;
-    if (i < raw.length && raw[i] !== " " && raw[i] !== "	") return null;
-  }
-  return args;
-}
-function onlyKeys(args, allowed) {
-  return Object.keys(args).every((k) => allowed.includes(k));
-}
-function parseContentDirective(module, args) {
-  switch (module) {
-    case "petition": {
-      if (!onlyKeys(args, ["slug"])) return null;
-      const slug2 = args.slug ?? "";
-      return DIRECTIVE_REF_RE.test(slug2) ? { module: "petition", slug: slug2 } : null;
-    }
-    case "donate": {
-      if (!onlyKeys(args, ["campaign", "form"])) return null;
-      const campaign = args.campaign ?? "";
-      const form = args.form ?? "";
-      if (!!campaign === !!form) return null;
-      const ref = campaign || form;
-      if (!DIRECTIVE_REF_RE.test(ref)) return null;
-      return { module: "donate", target: campaign ? "campaign" : "form", ref };
-    }
-    case "form": {
-      if (!onlyKeys(args, ["page", "block"])) return null;
-      const page = args.page ?? "";
-      const block = args.block ?? "";
-      if (!DIRECTIVE_REF_RE.test(page) || !DIRECTIVE_REF_RE.test(block)) return null;
-      return { module: "form", page, block };
-    }
-    // `map` deliberately falls through to the default and renders nothing —
-    // see CONTENT_DIRECTIVE_MODULES for why (no way to author coverage rows
-    // from a directive; the future shape is `::map{page=… block=…}`).
-    case "ticker": {
-      return Object.keys(args).length === 0 ? { module: "ticker" } : null;
-    }
-    default:
-      return null;
-  }
-}
-function contentDirectivePlugin(md) {
-  md.block.ruler.before(
-    "paragraph",
-    "gg_content_directive",
-    (state, startLine, _endLine, silent) => {
-      if ((state.sCount[startLine] ?? 0) - state.blkIndent >= 4) return false;
-      const pos = (state.bMarks[startLine] ?? 0) + (state.tShift[startLine] ?? 0);
-      const max = state.eMarks[startLine] ?? 0;
-      const m = DIRECTIVE_LINE_RE.exec(state.src.slice(pos, max));
-      if (!m) return false;
-      const args = parseDirectiveArgs(m[2] ?? "");
-      if (!args) return false;
-      if (silent) return true;
-      state.line = startLine + 1;
-      const token = state.push("gg_content_directive", "", 0);
-      token.block = true;
-      token.map = [startLine, state.line];
-      token.meta = {
-        module: m[1],
-        args,
-        source: m[0].trimEnd()
-      };
-      return true;
-    },
-    // Registered as a paragraph/list/blockquote terminator so a directive on
-    // the line right after prose is still its own block, not trailing text.
-    { alt: ["paragraph", "reference", "blockquote", "list"] }
-  );
-  md.renderer.rules.gg_content_directive = (tokens, idx, _options, env) => {
-    const meta = tokens[idx]?.meta;
-    if (!meta) return "";
-    const directive = parseContentDirective(meta.module, meta.args);
-    if (!directive) return "";
-    const resolve = env?.resolveDirective;
-    if (!resolve) return "";
-    return resolve(directive) ?? "";
-  };
-}
-new MarkdownIt({ html: false, linkify: true }).use(contentDirectivePlugin);
-var proseCanvasMarkdown = new MarkdownIt("zero").enable(["heading", "list", "blockquote"]).enable(["emphasis", "link", "image", "escape", "newline", "entity"]).use(contentDirectivePlugin);
-proseCanvasMarkdown.renderer.rules.gg_content_directive = (tokens, idx) => {
-  const meta = tokens[idx]?.meta;
-  if (!meta) return "";
-  const directive = parseContentDirective(meta.module, meta.args);
-  const text = directive ? `${CONTENT_DIRECTIVE_LABELS[directive.module]} module \u2014 shows live on your published post.` : "Unknown module \u2014 not shown on your published post.";
-  const esc = proseCanvasMarkdown.utils.escapeHtml;
-  return `<div class="gg-md-directive" contenteditable="false" data-gg-directive="${esc(meta.source)}">${esc(text)}</div>
-`;
-};
 
 // src/content-types.ts
 var CONTENT_TYPE_LIMITS = {
