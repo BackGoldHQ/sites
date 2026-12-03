@@ -31,7 +31,7 @@ const range = dateRange(event.starts_at, event.ends_at, event.timezone)
   )}
   {convention.program.speakers.length > 0 && (
     <section class="bg-section bg-band-plain bg-bleed-full">
-      <div class="bg-section-inner"><Speakers program={convention.program} /></div>
+      <div class="bg-section-inner"><Speakers program={convention.program} timezone={event.timezone} /></div>
     </section>
   )}
 </div>

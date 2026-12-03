@@ -1,6 +1,6 @@
 {
   "name": "@backgold/templates",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "The source of BackGold's Astro templates, the one `backgold eject` scaffolds a project from",
   "license": "MIT",
   "type": "module",

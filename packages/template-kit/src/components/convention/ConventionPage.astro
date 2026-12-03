@@ -6,14 +6,16 @@
 //
 // - The hero (contrast): a breadcrumb back to Events, the title as the one
 //   <h1>, the days as a range in the event's zone, the venue, the event's
-//   words, the calls and the price line. A cover picture beside them when
-//   the event has one. Never a countdown.
+//   words, then the calls and the price line: under the words beside the
+//   cover picture when the event has one, else beside the words. Never a
+//   countdown.
 // - The facts (plain): the days, the venue with Get directions, how many
 //   have registered and the seats left, Add to calendar.
 // - The packages (Packages), the add-ons (AddOns), the program as a teaser
 //   of each day with a link to the whole of it at /events/<slug>/program
-//   (Program), the speakers as a strip of eight (Speakers), the venue and
-//   its map (EventMap, when the event has coordinates), the sponsors
+//   (Program), the speakers as a strip of eight (Speakers), the venue (its
+//   name, address and Get directions beside its map, EventMap, when the
+//   event has coordinates), the sponsors
 //   (Sponsors), then the closing band (contrast): Register and the price line
 //   again.
 //
@@ -69,11 +71,20 @@ const pinned =
     : null
 const going = convention.going > 0 ? `${convention.going.toLocaleString('en-US')} registered` : null
 const left = !after && convention.seats_left !== null && convention.seats_left > 0 ? `${convention.seats_left.toLocaleString('en-US')} seats left` : null
+/** The hero's calls, by phase (see the header). */
+const calls = {
+  register: open,
+  seePackages: open && packages.length > 0,
+  seePackagesButton: phase === 'announced' && packages.length > 0,
+  whatIsLeft: phase === 'sold_out' && onSale && packages.length > 0,
+  registerLink: phase === 'during' && onSale,
+}
+const offer = line !== null || Object.values(calls).some(Boolean)
 const daysWord = range ? (range.days === 1 ? 'One day' : `${range.days} days`) : null
 ---
 <div class="convention" data-phase={phase}>
   <section class="bg-section bg-band-contrast bg-bleed-full cv-hero" aria-labelledby="cv-title">
-    <div class:list={['bg-section-inner', cover && 'cv-hero-split']}>
+    <div class:list={['bg-section-inner', 'cv-hero-grid', cover ? 'cv-hero-cover' : 'cv-hero-solo']}>
       <div class="cv-hero-words">
         <nav class="cv-crumbs" aria-label="Breadcrumb"><a href={EVENTS_PATH}>Events</a></nav>
         <h1 id="cv-title">{event.title}</h1>
@@ -86,15 +97,19 @@ const daysWord = range ? (range.days === 1 ? 'One day' : `${range.days} days`) :
         <Prose value={event.description} class="cv-lede" />
         {after && <p class="cv-status">This convention has ended.</p>}
         {phase === 'sold_out' && <p class="cv-status">Sold out</p>}
-        <div class="cv-calls">
-          {open && <a class="button" href={paths.register} data-cv-hides-bar>Register</a>}
-          {open && packages.length > 0 && <a class="text-link" href="#packages">See the packages</a>}
-          {phase === 'announced' && packages.length > 0 && <a class="button button-quiet" href="#packages">See the packages</a>}
-          {phase === 'sold_out' && onSale && packages.length > 0 && <a class="button button-quiet" href="#packages">See what is left</a>}
-          {phase === 'during' && onSale && <a class="text-link" href={paths.register}>Register</a>}
-        </div>
-        {line && <p class="cv-price-line">{line}</p>}
       </div>
+      {offer && (
+        <div class="cv-hero-offer">
+          <div class="cv-calls">
+            {calls.register && <a class="button" href={paths.register} data-cv-hides-bar>Register</a>}
+            {calls.seePackages && <a class="text-link" href="#packages">See the packages</a>}
+            {calls.seePackagesButton && <a class="button button-quiet" href="#packages">See the packages</a>}
+            {calls.whatIsLeft && <a class="button button-quiet" href="#packages">See what is left</a>}
+            {calls.registerLink && <a class="text-link" href={paths.register}>Register</a>}
+          </div>
+          {line && <p class="cv-price-line">{line}</p>}
+        </div>
+      )}
       {cover && (
         <figure class="cv-cover">
           <img src={cover} alt="" loading="eager" decoding="async" />
@@ -153,12 +168,12 @@ const daysWord = range ? (range.days === 1 ? 'One day' : `${range.days} days`) :
   )}
   {pinned && (
     <section class="bg-section bg-band-plain bg-bleed-full cv-venue" aria-labelledby="cv-venue-heading">
-      <div class="bg-section-inner">
-        <div class="section-head">
-          <div>
-            <p class="kicker">The venue</p>
-            <h2 id="cv-venue-heading">{place ?? event.title}</h2>
-          </div>
+      <div class="bg-section-inner cv-venue-split">
+        <div class="cv-venue-words">
+          <p class="kicker">The venue</p>
+          <h2 id="cv-venue-heading">{place ?? event.title}</h2>
+          {where && <p class="cv-venue-address">{where}</p>}
+          {event.directions_url && <p><a class="text-link" href={event.directions_url} rel="noopener">Get directions</a></p>}
         </div>
         <EventMap lat={pinned.lat} lng={pinned.lng} place={place} address={where} title={event.title} />
       </div>
@@ -197,18 +212,62 @@ const daysWord = range ? (range.days === 1 ? 'One day' : `${range.days} days`) :
   .convention > :global(.bg-band-plain + .bg-band-plain:not(.cv-facts)) {
     border-top: 1px solid var(--line);
   }
+  /*
+    The hero's grid. With a cover: the words and the offer (the calls and the
+    price line) at the left, the picture at the right. Without one (board
+    V9's hero): the words at the left at a reading measure and the offer at
+    the right, on the words' last line and ruled off from them, so the band
+    is balanced without a picture and no taller than its words. Stacked on a
+    phone, the picture first.
+  */
   .cv-hero {
     padding-block: clamp(2.5rem, 1.5rem + 3.5vw, 5rem);
   }
-  .cv-hero-split {
+  .cv-hero:has(.cv-hero-solo) {
+    padding-block: clamp(2.25rem, 1.25rem + 3vw, 4rem);
+  }
+  .cv-hero-grid {
     display: grid;
-    gap: 2rem;
-    align-items: center;
+    gap: 0 2rem;
+    grid-template-areas: 'cover' 'words' 'offer';
+  }
+  .cv-hero-words {
+    grid-area: words;
+    min-width: 0;
+  }
+  .cv-hero-offer {
+    grid-area: offer;
+    min-width: 0;
   }
   @media (min-width: 56rem) {
-    .cv-hero-split {
+    .cv-hero-cover {
       grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-      gap: 3.5rem;
+      grid-template-areas: 'words cover' 'offer cover';
+      grid-template-rows: auto 1fr;
+      column-gap: 3.5rem;
+      align-items: start;
+    }
+    .cv-hero-cover .cv-cover {
+      align-self: center;
+    }
+    .cv-hero-solo {
+      grid-template-columns: minmax(0, 40rem) minmax(16rem, 1fr);
+      grid-template-areas: 'words offer';
+      column-gap: clamp(2.5rem, 1rem + 4vw, 5rem);
+      align-items: end;
+    }
+    .cv-hero-solo .cv-hero-offer {
+      padding-left: clamp(1.5rem, 0.75rem + 2vw, 2.5rem);
+      border-left: 1px solid var(--line);
+    }
+    .cv-hero-solo .cv-calls {
+      margin-top: 0;
+    }
+    .cv-hero-solo :global(.cv-lede) {
+      margin-bottom: 0;
+    }
+    .cv-hero-solo :global(.cv-lede > :last-child) {
+      margin-bottom: 0;
     }
   }
   .cv-crumbs {
@@ -266,7 +325,8 @@ const daysWord = range ? (range.days === 1 ? 'One day' : `${range.days} days`) :
     max-width: var(--measure);
   }
   .cv-cover {
-    margin: 0;
+    grid-area: cover;
+    margin: 0 0 2rem;
   }
   .cv-cover img {
     display: block;
@@ -275,9 +335,9 @@ const daysWord = range ? (range.days === 1 ? 'One day' : `${range.days} days`) :
     object-fit: cover;
     border-radius: var(--radius-card);
   }
-  @media (max-width: 55.99rem) {
+  @media (min-width: 56rem) {
     .cv-cover {
-      order: -1;
+      margin: 0;
     }
   }
   .cv-facts {
@@ -311,6 +371,30 @@ const daysWord = range ? (range.days === 1 ? 'One day' : `${range.days} days`) :
   .cv-fact-more {
     color: var(--muted);
     font-size: var(--text-sm);
+  }
+  /* The venue (board V10): its name, address and Get directions beside the map; stacked on a phone. */
+  .cv-venue-split {
+    display: grid;
+    gap: 1.5rem;
+    align-items: center;
+  }
+  .cv-venue-words h2 {
+    margin: 0 0 0.75rem;
+  }
+  .cv-venue-words p {
+    margin: 0 0 0.5rem;
+  }
+  .cv-venue-address {
+    font-size: var(--text-lg);
+  }
+  .cv-venue-split :global(.event-map) {
+    margin-top: 0;
+  }
+  @media (min-width: 48rem) {
+    .cv-venue-split {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+      gap: 3rem;
+    }
   }
   .cv-closing h2 {
     margin: 0;

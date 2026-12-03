@@ -41,6 +41,12 @@
 //                                         change it while serving with
 //                                         POST <fixture>/__live?state=<state>,
 //                                         then the Worker's revalidate
+//   node scripts/starter-e2e.mjs --serve --template party
+//                                         /events/candidate-forum is a
+//                                         convention (the fixture answers
+//                                         its convention read); change its
+//                                         phase while serving with
+//                                         POST <fixture>/__convention?phase=<phase>
 //   node scripts/starter-e2e.mjs --lighthouse
 //                                         also score home and an entry page with
 //                                         Lighthouse (performance, accessibility,
@@ -1881,6 +1887,8 @@ function fixtureData(ex, kitchenSections) {
   }
 }
 
+/** The phases a convention's read answers in (the contract's EventPhase). */
+const CONVENTION_PHASES = ['announced', 'on_sale', 'sold_out', 'during', 'after']
 const UPLOADS = /https:\/\/api\.backgold\.com\/api\/(?:media-files|lp-assets|content-pages)\//g
 // Geometry files in the fixture's sections live on api.backgold.com too; the fixture serves them itself.
 const GEO_FILES = /https:\/\/api\.backgold\.com\/lp-runtime\//g
@@ -2185,6 +2193,17 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     // --serve: the stream's state (live, upcoming, off); the Worker holds its last answer a minute, or until its revalidate.
     if (url.pathname === '/__live' && req.method === 'POST' && ['live', 'upcoming', 'off'].includes(url.searchParams.get('state'))) {
       state.live = url.searchParams.get('state')
+      res.writeHead(204)
+      return res.end()
+    }
+    // The convention's phase (announced, on_sale, sold_out, during, after),
+    // for the checks and --serve: the candidate forum's convention read
+    // answers in it from the next request (the read is never stored), with
+    // the day sales open while it is announced.
+    if (url.pathname === '/__convention' && req.method === 'POST' && CONVENTION_PHASES.includes(url.searchParams.get('phase'))) {
+      const convention = data.events.conventions['candidate-forum'].convention
+      convention.phase = url.searchParams.get('phase')
+      convention.sales_open_at = convention.phase === 'announced' ? '2026-08-01T15:00:00.000Z' : null
       res.writeHead(204)
       return res.end()
     }
@@ -5233,6 +5252,128 @@ async function checkStoreCart(origin, chrome) {
   }
 }
 
+// ── A convention's page (every template on the kit) ──────────────────────────
+
+/**
+ * The candidate forum is a convention: the fixture answers its convention
+ * read (GET /events/candidate-forum/convention) with the contract's example,
+ * so the kit draws /events/candidate-forum as a convention's page, with its
+ * registration at /register and its whole program at /program; every other
+ * event keeps its RSVP page. Each convention address is never stored, so the
+ * phase moved by the fixture's /__convention shows on the next read. On the
+ * party template the page is also read in Chrome at 1440 and 375, light and
+ * dark: nothing wider than the screen, and the hero's button and price line
+ * at AA on the hero's ground.
+ */
+async function checkConvention(origin, fixture, chrome) {
+  log("\nA convention's page (/events/candidate-forum)")
+  const path = '/events/candidate-forum'
+  const main = (html) => /<main\b[\s\S]*<\/main>/.exec(html)?.[0] ?? ''
+  const reads = () => fixture.state.seen.filter((s) => s.path === `${path}/convention`).length
+  const before = reads()
+  let res = await get(origin, path)
+  let html = await res.text()
+  check(res.status === 200 && /no-store/.test(res.headers.get('cache-control') ?? ''), `${path} answers 200 and is never stored (got ${res.status}, Cache-Control: ${res.headers.get('cache-control')})`)
+  check(reads() > before, `it read GET ${path}/convention`)
+  check(
+    tags(html, 'h1').length === 1 && plain(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? '') === 'Harlow County candidate forum',
+    "the event's title is the page's one <h1>",
+  )
+  const text = plain(main(html))
+  check(text.includes('Dinner seat') && text.includes('Host committee'), 'it names both packages')
+  check(text.includes('$75 · Early price until Sep 30'), `it prints the price line: the lowest package on sale and the open window's last day (${/\$75[^$]{0,40}/.exec(text)?.[0]})`)
+  check(html.includes(`href="${path}/register?package=ett_7c2"`), "the package on sale has Choose, to the registration naming it")
+  const coded = /<th\b[^>]*data-package="ett_7c3"[^>]*>([\s\S]*?)<\/th>/.exec(html)?.[1] ?? ''
+  check(coded !== '' && plain(coded).includes('Sold by access code') && !plain(coded).includes('$') && !coded.includes('package=ett_7c3'), 'the package sold by code shows "Sold by access code", no price and no Choose')
+  check(text.includes('Reception with the candidates') && html.includes(`href="${path}/program"`), 'it draws the program as a teaser, with the whole program at /program')
+  check(text.includes('Rail Street Hardware'), 'it thanks the sponsors')
+  check(!html.includes('/embed/e/pine-valley/candidate-forum'), "and draws no frame of the event's own: the registration has its own address")
+
+  res = await get(origin, `${path}/register?package=ett_7c2`)
+  html = await res.text()
+  check(res.status === 200 && /no-store/.test(res.headers.get('cache-control') ?? ''), `${path}/register answers 200 and is never stored (got ${res.status})`)
+  check(/<meta name="robots" content="noindex"/.test(html), 'the registration is never indexed')
+  check(
+    /<iframe[^>]*data-bg-embed[^>]*src="https:\/\/secure\.backgold\.com\/embed\/e\/pine-valley\/candidate-forum\?/.test(html) && plain(main(html)).includes('Dinner seat'),
+    "it draws BackGold's registration frame, under the chosen package's name",
+  )
+  res = await get(origin, `${path}/program`)
+  html = await res.text()
+  check(res.status === 200 && /no-store/.test(res.headers.get('cache-control') ?? '') && plain(main(html)).includes('Dinner and the candidates’ speeches'), `${path}/program answers 200 with the whole program (got ${res.status})`)
+
+  res = await get(origin, '/events/gotv-dinner')
+  html = await res.text()
+  check(
+    res.status === 200 && !html.includes('data-phase=') && /<iframe[^>]*data-bg-embed[^>]*src="https:\/\/secure\.backgold\.com\/embed\/e\/pine-valley\/gotv-dinner/.test(html),
+    "an event with no convention keeps its RSVP page and frame",
+  )
+  for (const sub of ['/events/gotv-dinner/register', '/events/gotv-dinner/program', '/events/no-such-event/register']) {
+    res = await get(origin, sub)
+    await res.text()
+    check(res.status === 404, `${sub} is a 404: only a convention has the address (got ${res.status})`)
+  }
+
+  const phase = (name) => fetch(`${fixture.origin}/__convention?phase=${name}`, { method: 'POST' })
+  try {
+    await phase('after')
+    html = await (await get(origin, path)).text()
+    check(!plain(main(html)).includes('$') && plain(main(html)).includes('This convention has ended.') && !html.includes(`${path}/register`), 'once the convention is over the page says so, prints no price and offers no registration')
+    await phase('announced')
+    html = await (await get(origin, path)).text()
+    check(plain(main(html)).includes('Registration opens August 1, 2026') && !html.includes(`href="${path}/register`), 'while it is announced the page says when registration opens and offers no registration')
+  } finally {
+    await phase('on_sale')
+  }
+
+  if (!chrome) return
+  const browser = await headlessChrome(chrome)
+  try {
+    for (const width of [1440, 375]) {
+      await browser.width(width)
+      for (const scheme of ['light', 'dark']) {
+        await browser.open(`${origin}${path}`, scheme)
+        const look = await browser.evaluate(`(${conventionLook})()`)
+        check(look.wide <= look.screen, `at ${width} ${scheme}, nothing is wider than the screen (${look.wide} in ${look.screen})`)
+        check(look.button >= 4.5 && look.price >= 4.5, `at ${width} ${scheme}, the hero's Register (${look.button.toFixed(2)}:1) and its price line (${look.price.toFixed(2)}:1) read at AA`)
+      }
+    }
+  } finally {
+    await browser.close()
+  }
+}
+
+/** In the page: how wide it is against the screen, and the contrast of the hero's Register on its fill and of the price line on the hero's ground. */
+async function conventionLook() {
+  await document.fonts.ready
+  const channels = (value) => {
+    const m = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(value)
+    return m ? { rgb: [m[1], m[2], m[3]].map(Number), alpha: m[4] === undefined ? 1 : Number(m[4]) } : null
+  }
+  const luminance = (rgb) => {
+    const [r, g, b] = rgb.map((c) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  /** The first opaque ground behind `el`. */
+  const ground = (el) => {
+    for (let node = el; node; node = node.parentElement) {
+      const c = channels(getComputedStyle(node).backgroundColor)
+      if (c && c.alpha === 1) return c.rgb
+    }
+    return [255, 255, 255]
+  }
+  const ratio = (el) => {
+    if (!el) return 0
+    const [hi, lo] = [luminance(channels(getComputedStyle(el).color).rgb), luminance(ground(el))].sort((a, b) => b - a)
+    return (hi + 0.05) / (lo + 0.05)
+  }
+  return {
+    wide: document.documentElement.scrollWidth,
+    screen: document.documentElement.clientWidth,
+    button: ratio(document.querySelector('.cv-hero .button')),
+    price: ratio(document.querySelector('.cv-hero .cv-price-line')),
+  }
+}
+
 // ── Watch Live (every template on the kit) ───────────────────────────────────
 
 /**
@@ -6502,6 +6643,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     log(`\nServing ${configured.origin} (fixture api ${fixture.origin}). Ctrl-C to stop.`)
     log(`After rebuilding ${siteDir}: curl -X POST ${fixture.origin}/__bump && curl -X POST -H 'Authorization: Bearer ${WEBHOOK_SECRET}' ${configured.origin}/api/backgold/revalidate`)
     log(`The stream (${fixture.state.live}): curl -X POST '${fixture.origin}/__live?state=live' (or upcoming, off), then the same revalidate`)
+    log(`The convention at /events/candidate-forum: curl -X POST '${fixture.origin}/__convention?phase=after' (or announced, on_sale, sold_out, during); its page is never stored, so a reload shows it`)
     await new Promise(() => {})
   }
   try {
@@ -6521,6 +6663,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     if (PARTY || NONPROFIT) await checkVolunteer(configured.origin, fixture)
     if (ON_KIT) await checkWatchLive(configured.origin, fixture)
     if (ON_KIT) await checkStore(configured.origin, fixture)
+    if (ON_KIT) await checkConvention(configured.origin, fixture, PARTY ? chrome : null)
     if (PARTY || CANDIDATE) await checkStoreCart(configured.origin, chrome)
     if (LIGHTHOUSE) await checkLighthouse(configured.origin, chrome, fixture)
   } finally {
