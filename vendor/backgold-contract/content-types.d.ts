@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { q as BuiltInContentTypeKey, r as ContentTypeIcon, s as BuiltInTaxonomyKey, C as ContentFieldKind, t as ContentReferenceTarget } from './constants-BAIo_Q5U.js';
+import { y as BuiltInContentTypeKey, z as ContentTypeIcon, A as BuiltInTaxonomyKey, C as ContentFieldKind, D as ContentReferenceTarget } from './constants-2k3SAZsq.js';
 
 /**
  * Content objects (W31) — the shared primitives every content surface

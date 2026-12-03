@@ -149,7 +149,7 @@ var siteExample = {
     social: [{ platform: "facebook", url: "https://facebook.com/pinevalleyliberty" }],
     seo: { title: "Pine Valley for Liberty", description: "Lower taxes, open books, school choice." },
     chrome: {
-      header: { layout: "bar" },
+      header: { layout: "bar", show_name: false },
       footer: {
         layout: "columns",
         blurb: "A party for people who would rather be left alone.",
@@ -584,6 +584,157 @@ var eventExample = {
   },
   areas: areasExample
 };
+var dinnerEarly = {
+  kind: "early",
+  label: "Early",
+  price_cents: 7500,
+  starts_at: "2026-08-01T05:00:00.000Z",
+  ends_at: "2026-10-01T05:00:00.000Z"
+};
+var dinnerRegular = {
+  kind: "regular",
+  label: "Regular",
+  price_cents: 1e4,
+  starts_at: "2026-10-01T05:00:00.000Z",
+  ends_at: "2026-10-17T23:30:00.000Z"
+};
+var eventConventionExample = {
+  convention: {
+    id: "evt_4m1",
+    slug: "liberty-dinner",
+    as_of: "2026-09-20T15:00:00.000Z",
+    phase: "on_sale",
+    sales_open_at: null,
+    going: 88,
+    seats_left: 12,
+    offer: {
+      packages: [
+        {
+          id: "ett_7c2",
+          name: "Dinner seat",
+          description: "A seat at dinner and the speeches after.",
+          state: "on_sale",
+          members_only: false,
+          price_cents: 7500,
+          window: dinnerEarly,
+          next_window: dinnerRegular,
+          opens_at: null,
+          seats_left: 12,
+          entitlements: [{ kind: "gala_seat", label: "Gala seat", count: 1 }],
+          windows: [dinnerEarly, dinnerRegular]
+        },
+        {
+          id: "ett_7c3",
+          name: "Host committee",
+          description: "A seat at dinner, the reception before it and a place at a host table.",
+          state: "code",
+          members_only: false,
+          price_cents: null,
+          window: null,
+          next_window: null,
+          opens_at: null,
+          seats_left: null,
+          entitlements: [
+            { kind: "gala_seat", label: "Gala seat", count: 1 },
+            { kind: "reception", label: "Receptions", count: 1 },
+            { kind: "preferred_seating", label: "Preferred seating", count: 1 }
+          ],
+          windows: []
+        }
+      ],
+      addons: [
+        {
+          id: "ead_2p8",
+          name: "Reception before dinner",
+          description: "An hour with the candidates, from 5:30.",
+          price_cents: 5e3,
+          sold_with: "either",
+          requires: null,
+          group: { kind: "reception", label: "Receptions" },
+          entitlements: [{ kind: "reception", label: "Receptions", count: 1 }],
+          included_in: ["ett_7c3"],
+          seats_left: 31,
+          sold_out: false
+        }
+      ],
+      windows: [
+        { kind: "early", label: "Early", starts_at: dinnerEarly.starts_at, ends_at: dinnerEarly.ends_at, open: true },
+        { kind: "regular", label: "Regular", starts_at: dinnerRegular.starts_at, ends_at: dinnerRegular.ends_at, open: false }
+      ]
+    },
+    program: {
+      days: [
+        {
+          date: "2026-10-17",
+          label: "Sat, Oct 17",
+          sessions: [
+            {
+              id: "ses_5h1",
+              kind: "social",
+              title: "Reception with the candidates",
+              description: null,
+              starts_at: "2026-10-17T22:30:00.000Z",
+              ends_at: "2026-10-17T23:30:00.000Z",
+              room_id: "erm_1a4",
+              track_id: null,
+              speaker_ids: [],
+              gate: "Reception",
+              reservation: "none",
+              seats_left: null
+            },
+            {
+              id: "ses_5h2",
+              kind: "meal",
+              title: "Dinner and the candidates\u2019 speeches",
+              description: "Every candidate on the county ballot, five minutes each.",
+              starts_at: "2026-10-17T23:30:00.000Z",
+              ends_at: "2026-10-18T02:00:00.000Z",
+              room_id: "erm_1a5",
+              track_id: "etr_3d2",
+              speaker_ids: ["esp_9k3"],
+              gate: "Gala",
+              reservation: "required",
+              seats_left: 12
+            }
+          ]
+        }
+      ],
+      rooms: [
+        { id: "erm_1a4", name: "Porch" },
+        { id: "erm_1a5", name: "Main hall" }
+      ],
+      tracks: [{ id: "etr_3d2", name: "Program", color: "gold" }],
+      speakers: [
+        { id: "esp_9k3", name: "Dana Whitfield", title: "County chair", photo_url: "https://api.backgold.com/lp-assets/org_pv/whitfield.jpg" }
+      ]
+    },
+    sponsors: {
+      tiers: [
+        {
+          name: "Table sponsors",
+          sponsors: [
+            { id: "esn_4t7", name: "Rail Street Hardware", logo_url: null, website_url: "https://railstreethardware.example" }
+          ]
+        }
+      ],
+      sponsorships: [
+        {
+          id: "est_6q1",
+          name: "Table sponsor",
+          description: "Your name on a table of eight and in the printed program.",
+          price_cents: 1e5,
+          left: 3,
+          sold_out: false,
+          benefits: [
+            { kind: "logo_on_page", label: "Logo on the event page", count: 1 },
+            { kind: "seats", label: "Included seats", count: 8 }
+          ]
+        }
+      ],
+      sponsorships_open: true
+    }
+  }
+};
 var eventsLiveExample = {
   events: [
     { id: "evt_2k9", going: 41, seats_left: null },
@@ -740,6 +891,8 @@ var shiftsExample = {
       waitlisted: 0,
       state: "open",
       subject: { kind: "event", slug: "town-hall" },
+      access: "public",
+      lock: null,
       signup_url: "https://pinevalleyliberty.org/volunteer/town-hall-greeters",
       signup_embed: { iframe: "https://api.backgold.com/embed/shift/pine-valley/town-hall-greeters", script: "https://secure.backgold.com/embed.js" }
     },
@@ -757,6 +910,8 @@ var shiftsExample = {
       waitlisted: 0,
       state: "full",
       subject: { kind: "standalone", slug: null },
+      access: "members",
+      lock: { reason: "members", tag_label: null, org_name: "Pine Valley Liberty" },
       signup_url: "https://pinevalleyliberty.org/volunteer/saturday-sign-crew",
       signup_embed: { iframe: "https://api.backgold.com/embed/shift/pine-valley/saturday-sign-crew", script: "https://secure.backgold.com/embed.js" }
     }
@@ -906,6 +1061,7 @@ var CONTENT_API_EXAMPLES = {
   AreasResponse: areasResponseExample,
   EventsResponse: eventsExample,
   EventResponse: eventExample,
+  EventConventionResponse: eventConventionExample,
   EventsLiveResponse: eventsLiveExample,
   ShiftsResponse: shiftsExample,
   ShiftsLiveResponse: shiftsLiveExample,
@@ -923,4 +1079,4 @@ var CONTENT_API_EXAMPLES = {
   CollectionResponse: collectionExample
 };
 
-export { CONTENT_API_EXAMPLES, areasExample, areasResponseExample, authorExample, authorsExample, collectionExample, collectionsExample, courseExample, coursesExample, entriesExample, entryExample, eventExample, eventsExample, eventsLiveExample, legalExample, lessonExample, lessonProgressExample, liveExample, menuExample, pageExample, pagesExample, productExample, productsExample, productsLiveExample, redirectsExample, sectionsExample, shiftsExample, shiftsLiveExample, siteExample, sitemapExample, termsExample, typesExample, visitorExample, visitorExchangeExample };
+export { CONTENT_API_EXAMPLES, areasExample, areasResponseExample, authorExample, authorsExample, collectionExample, collectionsExample, courseExample, coursesExample, entriesExample, entryExample, eventConventionExample, eventExample, eventsExample, eventsLiveExample, legalExample, lessonExample, lessonProgressExample, liveExample, menuExample, pageExample, pagesExample, productExample, productsExample, productsLiveExample, redirectsExample, sectionsExample, shiftsExample, shiftsLiveExample, siteExample, sitemapExample, termsExample, typesExample, visitorExample, visitorExchangeExample };

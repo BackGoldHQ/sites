@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { S as SiteNavItemType } from './constants-BAIo_Q5U.js';
+import { S as SiteNavItemType } from './constants-2k3SAZsq.js';
 
 /**
  * A site template's manifest: the `template.json` at the root of each
@@ -26,7 +26,7 @@ import { S as SiteNavItemType } from './constants-BAIo_Q5U.js';
  *
  * A template whose manifest `audience` is HIDDEN_SITE_TEMPLATE_AUDIENCE
  * (`unlabeled`, one organization's one-of-one template) is registered like the
- * others but never offered: SITE_TEMPLATE_CARDS leaves it out, so /sites/new
+ * others but never offered: siteTemplateCards leaves it out, so /sites/new
  * draws no card for it, its start route goes back to the gallery and the
  * Change template list does not name it. Staff point that organization's site
  * at it through the template switch. There is no per-organization allowlist:
@@ -162,20 +162,20 @@ declare const siteTemplateManifestSchema: z.ZodObject<{
                     source: z.ZodEnum<{
                         issues: "issues";
                         petition: "petition";
-                        dates: "dates";
+                        credentials: "credentials";
                         platform: "platform";
+                        dates: "dates";
+                        quotes: "quotes";
                         work: "work";
+                        share: "share";
                         ladder: "ladder";
                         ballot: "ballot";
                         words: "words";
-                        credentials: "credentials";
                         stats: "stats";
-                        quotes: "quotes";
                         votes: "votes";
                         faq: "faq";
                         comparison: "comparison";
                         stories: "stories";
-                        share: "share";
                         financials: "financials";
                         services: "services";
                         cases: "cases";
@@ -242,20 +242,20 @@ declare const siteTemplateManifestSchema: z.ZodObject<{
                     source: z.ZodEnum<{
                         issues: "issues";
                         petition: "petition";
-                        dates: "dates";
+                        credentials: "credentials";
                         platform: "platform";
+                        dates: "dates";
+                        quotes: "quotes";
                         work: "work";
+                        share: "share";
                         ladder: "ladder";
                         ballot: "ballot";
                         words: "words";
-                        credentials: "credentials";
                         stats: "stats";
-                        quotes: "quotes";
                         votes: "votes";
                         faq: "faq";
                         comparison: "comparison";
                         stories: "stories";
-                        share: "share";
                         financials: "financials";
                         services: "services";
                         cases: "cases";
@@ -352,20 +352,20 @@ declare const deployTemplateManifestSchema: z.ZodObject<{
                     source: z.ZodEnum<{
                         issues: "issues";
                         petition: "petition";
-                        dates: "dates";
+                        credentials: "credentials";
                         platform: "platform";
+                        dates: "dates";
+                        quotes: "quotes";
                         work: "work";
+                        share: "share";
                         ladder: "ladder";
                         ballot: "ballot";
                         words: "words";
-                        credentials: "credentials";
                         stats: "stats";
-                        quotes: "quotes";
                         votes: "votes";
                         faq: "faq";
                         comparison: "comparison";
                         stories: "stories";
-                        share: "share";
                         financials: "financials";
                         services: "services";
                         cases: "cases";
@@ -432,20 +432,20 @@ declare const deployTemplateManifestSchema: z.ZodObject<{
                     source: z.ZodEnum<{
                         issues: "issues";
                         petition: "petition";
-                        dates: "dates";
+                        credentials: "credentials";
                         platform: "platform";
+                        dates: "dates";
+                        quotes: "quotes";
                         work: "work";
+                        share: "share";
                         ladder: "ladder";
                         ballot: "ballot";
                         words: "words";
-                        credentials: "credentials";
                         stats: "stats";
-                        quotes: "quotes";
                         votes: "votes";
                         faq: "faq";
                         comparison: "comparison";
                         stories: "stories";
-                        share: "share";
                         financials: "financials";
                         services: "services";
                         cases: "cases";
