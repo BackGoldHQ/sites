@@ -1270,6 +1270,7 @@ site (`site`, `pages`, `types`, `events`, `authors`, `redirects`, `sitemap`,
 | `entry(type, slug, { preview? })` | `GET /entries/{type}/{slug}` | `null` |
 | `events({ type?, cursor?, limit? })` | `GET /events`, the upcoming public events, one page | throws |
 | `event(slug)` | `GET /events/{slug}`, one public event for its page at `/events/<slug>` (unlisted and ended ones included) | `null` |
+| `eventConvention(slug)` | `GET /events/{slug}/convention`, one event's packages, program, sponsors and phase as they stand now (never stored) | `null` |
 | `shifts({ cursor?, limit? })` | `GET /shifts`, the open volunteer shifts, one page | throws |
 | `terms(taxonomy)` | `GET /terms/{taxonomy}` | `null` |
 | `authors()` | `GET /authors` | throws |
@@ -1282,6 +1283,22 @@ site (`site`, `pages`, `types`, `events`, `authors`, `redirects`, `sitemap`,
 
 `preview: true` reads drafts as `?preview=1` does (section 4), and needs a
 secret key.
+
+**A convention's page.** `eventConvention(slug)` is for the sections of an
+event's page that sell and schedule it: its `phase`, `going` and
+`seats_left`, the packages and add-ons on offer with their sale windows, the
+published program (days, rooms, tracks, speakers, sessions) and the sponsors
+by tier with the sponsorships for sale. An event with none of these answers
+the same shape with empty lists, so draw the sections that have rows. It is a
+live read: every price, count and the phase are as of `as_of`, the API caches
+it 30 seconds and never by version, and the client never stores it, so every
+call is one request. It is `null` for an unknown slug and on an API that does
+not serve the route yet.
+
+```ts
+const found = await bg.eventConvention('liberty-dinner')
+const convention = found?.convention // phase, offer.packages, program.days, sponsors.tiers
+```
 
 ### Caching and versions
 
