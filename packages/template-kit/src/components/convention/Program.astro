@@ -1,0 +1,17 @@
+---
+// A convention's program by day (GET /events/<slug>/convention `program`).
+import type { ConventionProgram } from '#contract/content-api'
+
+interface Props {
+  program: ConventionProgram
+  /** The event's IANA zone, for a session's times; null reads them in UTC. */
+  timezone: string | null
+  /** True on the event's own page: each day's first five sessions and a link to the whole program. */
+  teaser?: boolean
+  /** Where "The whole program" leads; null draws no link. */
+  moreHref?: string | null
+}
+
+const { program } = Astro.props
+---
+{program.days.length > 0 && <div class="convention-program"></div>}

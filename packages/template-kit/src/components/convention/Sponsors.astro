@@ -1,0 +1,13 @@
+---
+// A convention's sponsors by tier, and the sponsorships it sells.
+import type { ConventionSponsors } from '#contract/content-api'
+
+interface Props {
+  sponsors: ConventionSponsors
+  /** Where "Become a sponsor" leads (BackGold's page for the event); null draws no call. */
+  becomeHref: string | null
+}
+
+const { sponsors } = Astro.props
+---
+{(sponsors.tiers.length > 0 || sponsors.sponsorships.length > 0) && <div class="convention-sponsors"></div>}

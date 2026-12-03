@@ -1,0 +1,15 @@
+---
+// The speakers on a convention's published program.
+import type { ConventionProgram } from '#contract/content-api'
+
+interface Props {
+  program: ConventionProgram
+  /** The most speakers to draw (a strip); every speaker without one. */
+  limit?: number
+  /** Where "Every speaker" leads when `limit` cut the list; null draws no link. */
+  moreHref?: string | null
+}
+
+const { program } = Astro.props
+---
+{program.speakers.length > 0 && <div class="convention-speakers"></div>}
