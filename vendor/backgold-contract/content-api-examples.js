@@ -159,7 +159,8 @@ var siteExample = {
         copyright: null,
         closing: null
       }
-    }
+    },
+    event: null
   },
   areas: [
     { key: "top_banner", name: "Top banner" },

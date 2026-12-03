@@ -82,6 +82,15 @@ interface SiteResponse {
         };
         /** The site's header and footer as its operator set them up (its header and footer sections). */
         chrome: SiteChromeResponse;
+        /**
+         * The one event the site is about (a convention site, 0805): its slug,
+         * which GET /events/:slug and its convention read take. Null on every
+         * other site, and while the bound event has no public page (a draft,
+         * cancelled or members-only event).
+         */
+        event: {
+            slug: string;
+        } | null;
     };
     /** The site's areas in Areas-screen order (0458). */
     areas: SiteArea[];
