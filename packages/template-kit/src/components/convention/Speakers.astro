@@ -12,6 +12,7 @@
 import type { ConventionProgram } from '#contract/content-api'
 import { safeHref, safeSrc } from '@backgold/astro/server'
 import SectionHead from '../sections/SectionHead.astro'
+import type { PageHead } from '../../lib/convention'
 import { initials } from '../sections/TeamGrid/people'
 import { sessionsBySpeaker, type SpeakerSession } from './program/program'
 
@@ -23,9 +24,11 @@ interface Props {
   moreHref?: string | null
   /** The event's IANA zone, for a session's start time (null reads it in UTC); left out, a session shows its day without a time. */
   timezone?: string | null
+  /** The page's own head (a convention's subpage): the heading is its <h1>, under the convention's title. */
+  pageHead?: PageHead | null
 }
 
-const { program, limit, moreHref = null, timezone } = Astro.props
+const { program, limit, moreHref = null, timezone, pageHead = null } = Astro.props
 const strip = limit !== undefined
 const people = strip ? program.speakers.slice(0, Math.max(0, limit)) : program.speakers
 const cut = people.length < program.speakers.length
@@ -34,7 +37,7 @@ const sessions = strip ? new Map<string, SpeakerSession[]>() : sessionsBySpeaker
 ---
 {people.length > 0 && (
   <div class:list={['convention-speakers', strip ? 'speakers-strip' : 'speakers-grid']}>
-    <SectionHead kicker="Speakers" heading="Who is speaking" more={more ? [{ label: 'Every speaker', href: more, rel: undefined }] : []} />
+    <SectionHead kicker={pageHead?.title ?? 'Speakers'} level={pageHead ? 1 : 2} kickerHref={pageHead?.href ?? null} heading="Who is speaking" more={more ? [{ label: 'Every speaker', href: more, rel: undefined }] : []} />
     <ul class="speakers" role="list">
       {people.map((person) => {
         const photo = safeSrc(person.photo_url)

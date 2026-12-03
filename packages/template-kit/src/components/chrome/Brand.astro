@@ -10,20 +10,27 @@
 // picture still reads as the organization; the wordmark gives way first when
 // the bar is short of room, its lines cut with an ellipsis. The logo's alt
 // text is then empty: the link reads as the name once.
+//
+// `wordmark` (a convention site's header, board V7) sets the words in place
+// of the name's: the convention's title large and the organization's name in
+// small capitals under it, beside the logo when the site has one.
 import { safeSrc } from '@backgold/astro/server'
 
 interface Props {
   name: string
   logoUrl: string | null
   showName?: boolean
+  /** The words in place of the name's: a title and the line under it. */
+  wordmark?: { title: string; line: string } | null
   class?: string
 }
 
-const { name, logoUrl, showName = false, class: className } = Astro.props
+const { name, logoUrl, showName = false, wordmark = null, class: className } = Astro.props
 const logo = safeSrc(logoUrl)
-const [first = name, ...rest] = name.trim().split(/\s+/)
-const second = rest.join(' ')
-const named = !!logo && showName
+const [split = name, ...rest] = name.trim().split(/\s+/)
+const first = wordmark?.title ?? split
+const second = wordmark ? wordmark.line : rest.join(' ')
+const named = !!logo && (showName || wordmark !== null)
 ---
 <a class:list={['brand', named && 'brand-named', className]} href="/">
   {logo ? (
@@ -39,6 +46,7 @@ const named = !!logo && showName
   {(!logo || named) && (
     <span class="brand-words">
       <span class="brand-name">{first}</span>
+      {wordmark && second && <span class="visually-hidden">, </span>}
       {second && <span class="brand-rest">{second}</span>}
     </span>
   )}

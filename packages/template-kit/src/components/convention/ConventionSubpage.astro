@@ -1,6 +1,9 @@
 ---
-// One of a convention's pages beside its own: the <h1>, the convention's
-// name and days, then what the page is for, each in its band.
+// One of a convention's pages beside its own: what the page is for, each in
+// its band, the first band's heading the page's one <h1> ("The program, day
+// by day", "Choose a package", "Who is speaking", "With thanks to") under
+// the convention's title, which links back to it; on a host site a
+// breadcrumb above it.
 //
 // - `program`: every day's sessions (Program, in full); on a host site
 //   (/events/<slug>/program) every speaker under them too, and a breadcrumb
@@ -18,7 +21,7 @@ import Packages from './Packages.astro'
 import AddOns from './AddOns.astro'
 import RegisterBar from './RegisterBar.astro'
 import { EVENTS_PATH, type EventDetail } from '../../lib/events'
-import { conventionPaths, dateRange, priceLine, registering, type ConventionPaths } from '../../lib/convention'
+import { conventionPaths, priceLine, registering, type ConventionPaths } from '../../lib/convention'
 
 interface Props {
   event: EventDetail
@@ -31,40 +34,43 @@ interface Props {
 const { event, convention, view } = Astro.props
 const paths = Astro.props.paths ?? conventionPaths(event.slug)
 const after = convention.phase === 'after'
-const range = dateRange(event.starts_at, event.ends_at, event.timezone)
-const TITLES = { program: 'Program', packages: 'Packages', speakers: 'Speakers', sponsors: 'Sponsors' }
 const sessions = convention.program.days.some((d) => d.sessions.length > 0)
+/** The page's head, carried by its first band. */
+const head = { title: event.title, href: paths.page }
 const bar = paths.site && registering(convention)
 ---
 <div class="cv-subpage">
-  <div class="cv-page">
-    {!paths.site && (
-      <nav class="crumbs" aria-label="Breadcrumb">
-        <a href={EVENTS_PATH}>Events</a><span aria-hidden="true"> › </span><a href={paths.page}>{event.title}</a>
-      </nav>
-    )}
-    <h1>{TITLES[view]}</h1>
-    <p class="lede">{[event.title, range?.label].filter(Boolean).join(' · ')}</p>
-  </div>
+  {!paths.site && (
+    <nav class="crumbs cv-page" aria-label="Breadcrumb">
+      <a href={EVENTS_PATH}>Events</a><span aria-hidden="true"> › </span><a href={paths.page}>{event.title}</a>
+    </nav>
+  )}
   {view === 'program' && sessions && (
     <section class="bg-section bg-band-tint bg-bleed-full">
-      <div class="bg-section-inner"><Program program={convention.program} timezone={event.timezone} /></div>
+      <div class="bg-section-inner"><Program program={convention.program} timezone={event.timezone} pageHead={head} /></div>
     </section>
+  )}
+  {view === 'program' && !sessions && (
+    <div class="cv-page cv-page-alone">
+      <p class="kicker"><a href={head.href}>{head.title}</a></p>
+      <h1>The program, day by day</h1>
+      <p class="lede">The program is not published yet.</p>
+    </div>
   )}
   {((view === 'program' && !paths.site) || view === 'speakers') && convention.program.speakers.length > 0 && (
     <section class="bg-section bg-band-plain bg-bleed-full">
-      <div class="bg-section-inner"><Speakers program={convention.program} timezone={event.timezone} /></div>
+      <div class="bg-section-inner"><Speakers program={convention.program} timezone={event.timezone} pageHead={view === 'speakers' ? head : null} /></div>
     </section>
   )}
   {view === 'packages' && !after && (
     <>
-      <Packages packages={convention.offer.packages} paths={paths} timezone={event.timezone} phase={convention.phase} />
+      <Packages packages={convention.offer.packages} paths={paths} timezone={event.timezone} phase={convention.phase} pageHead={head} />
       <AddOns addons={convention.offer.addons} packages={convention.offer.packages} />
     </>
   )}
   {view === 'sponsors' && (
     <section class="bg-section bg-band-tint bg-bleed-full">
-      <div class="bg-section-inner"><Sponsors sponsors={after ? { ...convention.sponsors, sponsorships: [] } : convention.sponsors} becomeHref={null} /></div>
+      <div class="bg-section-inner"><Sponsors sponsors={after ? { ...convention.sponsors, sponsorships: [] } : convention.sponsors} becomeHref={null} pageHead={head} /></div>
     </section>
   )}
   {bar && <RegisterBar priceLine={priceLine(convention, event.timezone)} registerHref={paths.register} />}
@@ -72,28 +78,28 @@ const bar = paths.site && registering(convention)
 
 <style>
   /* The packages and the add-ons are both plain bands: each keeps its top padding, ruled off from the other. */
-  .cv-subpage > :global(.bg-band-plain + .bg-band-plain) {
+  .cv-subpage > :global(.bg-section.bg-bleed-full.bg-band-plain + .bg-section.bg-bleed-full.bg-band-plain) {
     padding-top: var(--space);
     border-top: 1px solid var(--line);
   }
   .cv-page {
+    display: block;
     max-width: calc(var(--content) + 2 * var(--gutter));
     margin: 0 auto;
-    padding: clamp(1.25rem, 1rem + 1.5vw, 2.25rem) var(--gutter) clamp(1.5rem, 1rem + 1.5vw, 2.5rem);
+    padding: clamp(1.25rem, 1rem + 1.5vw, 2.25rem) var(--gutter) 0;
   }
-  .cv-page .crumbs {
-    margin-bottom: 1.125rem;
+  .crumbs.cv-page {
     color: var(--muted);
     font-size: var(--text-sm);
   }
-  .cv-page .crumbs a {
+  .crumbs.cv-page a {
     color: var(--link);
     font-weight: 700;
   }
-  .cv-page h1 {
-    margin: 0 0 0.5rem;
+  .cv-page-alone {
+    padding-bottom: var(--space);
   }
-  .cv-page .lede {
-    margin: 0;
+  .cv-page-alone h1 {
+    margin: 0 0 0.5rem;
   }
 </style>

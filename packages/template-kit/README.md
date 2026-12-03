@@ -58,12 +58,18 @@ organization's own at the same address always wins, as at `/store` and
 - `/events/<slug>`, `/events/<slug>/register` and `/events/<slug>/program`
   for the bound event answer 301 to `/`, `/register` and `/program`.
 
+Each of the convention's pages opens with its own section's heading as its
+`<h1>` ("Choose a package", "The program, day by day", "Who is speaking",
+"With thanks to") under the convention's title, which links home.
+
 While the event's reads answer nothing, `/` is a holding page ("This
 convention's page is not open yet.", never indexed) and the other addresses
 are a 404. None of these addresses is ever stored.
 
-The chrome (`layouts/Site.astro`) follows: the header's links are the
-convention's pages that exist, then the site's header menu, and its button is
+The chrome (`layouts/Site.astro`) follows: the header's brand is the
+convention's (its title over the organization's name, beside the logo), its
+links, on a row of their own, are the convention's pages that exist, then the
+site's header menu, and its button is
 Register while the phase takes registrations (none otherwise); the
 organization's own header button, the footer's donate strip and closing call,
 and a takeover banner or an email sign-up in an area are not drawn (one event,

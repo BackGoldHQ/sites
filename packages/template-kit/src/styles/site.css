@@ -335,6 +335,22 @@ main:focus {
 .brand-named .brand-words {
   overflow: hidden;
 }
+/*
+  A convention site's wordmark (the convention's title over the
+  organization's name) keeps room to be read beside a long menu: it shortens
+  with an ellipsis, never to nothing.
+*/
+.site-header[data-convention] .brand {
+  min-width: auto;
+}
+.site-header[data-convention] .brand-words {
+  min-width: min(13rem, 34vw);
+}
+/* The organization's logo beside it stays a mark: a wide one is set smaller, whole. */
+.site-header[data-convention] .brand-named .brand-logo {
+  max-width: min(6rem, 18vw);
+  object-fit: contain;
+}
 /* The menu's labels stay one line each beside it, so the wordmark is what shortens; on a convention site, whose pages lead the menu, too. */
 .site-header:has(.brand-named) .header-bar-menu > ul > li > :is(a, span),
 .site-header:has(.brand-named) .header-bar-menu summary,
@@ -479,6 +495,30 @@ main:focus {
     grid-column: 3;
     grid-row: 2;
     justify-self: end;
+  }
+}
+/*
+  A convention site's header (board V7): the convention's wordmark, the
+  switch and Register on the first row, the menu (the convention's pages,
+  then the organization's) on a row of its own under them, so a title fits
+  beside a long menu. On a phone its Register is in the sheet, and in the
+  register bar, which shows once the page's own Register is off the screen.
+*/
+@media (min-width: 56rem) {
+  .site-header[data-convention]:not([data-layout='centered']) .site-header-inner {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-bottom: 0.25rem;
+  }
+  .site-header[data-convention]:not([data-layout='centered']) .header-bar-menu {
+    order: 1;
+    flex: 1 0 100%;
+    margin-left: -0.75rem;
+  }
+}
+@media (max-width: 47.99rem) {
+  .site-header[data-convention] .site-header-inner > .header-button {
+    display: none;
   }
 }
 .header-bar-menu > ul {
@@ -892,6 +932,11 @@ main:focus {
   text-transform: uppercase;
   margin-bottom: 0.625rem;
 }
+/* A kicker that names the page's parent (a convention's subpage) links back to it. */
+.kicker a {
+  color: inherit;
+  text-underline-offset: 0.25em;
+}
 /* A1's section head: the kicker and heading at the left, the section's "more" link at the right, on the heading's baseline. */
 .section-head {
   display: flex;
@@ -900,7 +945,7 @@ main:focus {
   gap: 0.75rem 1.5rem;
   margin-bottom: clamp(1.375rem, 1rem + 1vw, 2rem);
 }
-.section-head h2 {
+.section-head :is(h1, h2) {
   margin: 0;
 }
 .section-head-more {

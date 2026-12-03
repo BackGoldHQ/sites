@@ -16,7 +16,8 @@ import Check from '../sections/Membership/Check.astro'
 import CompareTable from './CompareTable.astro'
 import PackageOffer from './PackageOffer.astro'
 import { formatCount } from '../../lib/format'
-import type { ConventionPaths } from '../../lib/convention'
+import type { ConventionPaths, PageHead } from '../../lib/convention'
+import SectionHead from '../sections/SectionHead.astro'
 
 interface Props {
   packages: ConventionPackage[]
@@ -27,23 +28,20 @@ interface Props {
   compareHref?: string | null
   /** The cards at every width whatever their number (a convention site's home). */
   cards?: boolean
+  /** The page's own head (a convention's subpage): the heading is its <h1>, under the convention's title. */
+  pageHead?: PageHead | null
 }
 
-const { packages, paths, timezone, phase, compareHref = null, cards = false } = Astro.props
+const { packages, paths, timezone, phase, compareHref = null, cards = false, pageHead = null } = Astro.props
 /** Past four packages the columns are too narrow for their words, and on a home that leads elsewhere to compare: the cards lead at every width. */
 const many = packages.length > 4 || compareHref !== null || cards
 /** How many cards a row holds at its widest. */
 const across = Math.min(packages.length, (compareHref !== null || cards) && packages.length <= 4 ? 4 : 3)
 ---
 {packages.length > 0 && (
-  <section id="packages" class="bg-section bg-band-plain bg-bleed-full cv-packages" aria-labelledby="cv-packages-heading" data-cv-hides-bar>
+  <section id="packages" class="bg-section bg-band-plain bg-bleed-full cv-packages" aria-label="Packages" data-cv-hides-bar>
     <div class="bg-section-inner">
-      <div class="section-head">
-        <div>
-          <p class="kicker">Packages</p>
-          <h2 id="cv-packages-heading">Choose a package</h2>
-        </div>
-      </div>
+      <SectionHead kicker={pageHead?.title ?? 'Packages'} heading="Choose a package" more={[]} level={pageHead ? 1 : 2} kickerHref={pageHead?.href ?? null} />
       {!many && (
         <div class="cv-wide">
           <CompareTable packages={packages} paths={paths} timezone={timezone} phase={phase} captionId="cv-compare-wide" />
@@ -170,6 +168,18 @@ const across = Math.min(packages.length, (compareHref !== null || cards) && pack
   }
   .cv-compare-all {
     margin-top: 1.25rem;
+  }
+  /*
+    The table under "Compare all packages" takes the band's whole width, out
+    to the gutters (the band is the container: 100cqw is its width inside its
+    padding), so six slim columns fit at 1440 before it scrolls.
+  */
+  .cv-packages {
+    container-type: inline-size;
+  }
+  .cv-compare-all :global(.cv-scroll) {
+    width: 100cqw;
+    margin-inline: calc((100% - 100cqw) / 2);
   }
   .cv-compare-all summary {
     width: 100%;

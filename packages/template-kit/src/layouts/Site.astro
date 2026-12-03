@@ -82,7 +82,10 @@
 // takes registrations (none otherwise); the organization's own button and
 // its other calls are not drawn (the footer's donate strip and closing call,
 // a takeover banner or an email sign-up in an area); the footer's first
-// column is the convention's pages.
+// column is the convention's pages. Its header's brand is the convention's:
+// the event's title over the organization's name, beside the logo (the kit's
+// Brand, in place of a template's `headerBrand`); the footer's brand, legal
+// line and bottom row stay the organization's.
 //
 // The Sidebar (`sidebar`) is drawn beside the page by the routes, in
 // src/routes/catch-all.astro and preview.astro, under the page's opening
@@ -314,7 +317,11 @@ const fonts = siteFonts(site.theme, bg.firstParty, template.fonts)
     <Area name="top_banner" areas={areas} components={sections} />
     <header class="site-header" data-layout={chrome.header.layout} data-convention={conventionSite ? '' : undefined}>
       <div class="site-header-inner">
-        <HeaderBrand name={name} logoUrl={site.brand.logo_url} showName={chrome.header.showName} />
+        {bound ? (
+          <Brand name={name} logoUrl={site.brand.logo_url} wordmark={{ title: bound.event.title, line: name }} />
+        ) : (
+          <HeaderBrand name={name} logoUrl={site.brand.logo_url} showName={chrome.header.showName} />
+        )}
         {headerNodes.length > 0 && (
           <>
             <nav class="header-bar-menu" aria-label="Header menu">

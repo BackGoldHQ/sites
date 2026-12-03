@@ -54,6 +54,12 @@ export const SITE_PATHS: ConventionPaths = {
   sponsors: '/sponsors',
 }
 
+/** A convention's subpage's own head: its first section's heading is the page's <h1>, under the convention's title linking back to it. */
+export interface PageHead {
+  title: string
+  href: string
+}
+
 /** A package's Choose: the register address naming it. */
 export const choosePath = (paths: ConventionPaths, packageId: string): string => `${paths.register}?${PACKAGE_PARAM}=${encodeURIComponent(packageId)}`
 

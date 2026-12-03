@@ -5528,7 +5528,7 @@ async function checkConventionSite(origin, fixture, chrome) {
   check(after === unbound, 'unbound again, / is the home page it was, byte for byte')
 }
 
-/** In the page: how wide it is against the screen, and the contrast of the header's Register on its fill. */
+/** In the page: how wide it is against the screen, and the contrast of the header's Register on its fill (the menu sheet's on a phone). */
 async function conventionSiteLook() {
   await document.fonts.ready
   const channels = (value) => {
@@ -5539,7 +5539,9 @@ async function conventionSiteLook() {
     const [r, g, b] = rgb.map((c) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4))
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
   }
-  const button = document.querySelector('.site-header .header-button')
+  // On a phone a convention site's Register is the menu sheet's (the bar's button gives way to the wordmark).
+  const bar = document.querySelector('.site-header .header-button')
+  const button = bar && bar.offsetParent !== null ? bar : document.querySelector('.site-header .header-sheet-button')
   const style = button ? getComputedStyle(button) : null
   const [hi, lo] = style ? [luminance(channels(style.color)), luminance(channels(style.backgroundColor))].sort((a, b) => b - a) : [0, 0]
   return { wide: document.documentElement.scrollWidth, screen: document.documentElement.clientWidth, button: style ? (hi + 0.05) / (lo + 0.05) : 0 }

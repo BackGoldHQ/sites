@@ -309,7 +309,8 @@ template kit then draws that convention at its own addresses: `/` its home,
 each shows, and `/register`; the event's own `/events/<slug>` addresses
 redirect there. A page the organization published at one of those addresses
 always wins: its Travel, Questions or Contact pages are its own, linked from
-the header menu. The header leads with the convention's pages and Register,
+the header menu. The header's brand is the convention's title over the
+organization's name, the header leads with the convention's pages and Register,
 the footer's first column lists them, and the organization's other calls (a
 donate strip, a closing call, a takeover banner, an email sign-up band) are
 not drawn: one event, one call. While the event is not public yet, `/` is a
