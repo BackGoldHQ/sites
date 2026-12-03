@@ -6,29 +6,132 @@
 // every other event keeps its RSVP page. What an event gets is decided by
 // what it holds, never by a setting.
 //
+// A convention site (`site.event`, a site bound to one event, BRIEF §5B.5)
+// draws the same sections at its own addresses: `/` its home, `/packages`,
+// `/program`, `/speakers`, `/sponsors` and `/register` (ConventionPaths
+// tells the components which addresses they link to).
+//
 // The words the page derives from the read live here, so the hero, the
 // packages, the closing band and the phone's register bar say the same
 // thing: the price line, the date range, a package's next price. Every date
 // is the event's own day in its own time zone (UTC without one).
 
-import type { BackgoldContent } from '@backgold/content'
+import type { Areas, BackgoldContent } from '@backgold/content'
 import type { ConventionAddon, ConventionOffer, ConventionPackage, ConventionPackageWindow, EventConvention } from '#contract/content-api'
-import { EVENTS_PATH } from './events'
+import { EVENTS_PATH, eventPage, type EventDetail } from './events'
 import { formatCount, listOf } from './format'
 import { money } from './store'
 
 /** The query parameter /register reads the chosen package from (`?package=<id>`). */
 export const PACKAGE_PARAM = 'package'
 
-/** The convention's addresses under its event's page. */
-export const conventionPaths = (slug: string) => {
+/** Where a convention's sections link: its page, its registration, and where its packages, program, speakers and sponsors are drawn in full. */
+export interface ConventionPaths {
+  /** True on a convention site, whose home and pages are the convention's own. */
+  site: boolean
+  page: string
+  register: string
+  program: string
+  packages: string
+  speakers: string
+  sponsors: string
+}
+
+/** A convention on a host site: its page at /events/<slug>, with its registration and its whole program under it. */
+export const conventionPaths = (slug: string): ConventionPaths => {
   const page = `${EVENTS_PATH}/${encodeURIComponent(slug)}`
-  return { page, register: `${page}/register`, program: `${page}/program` }
+  return { site: false, page, register: `${page}/register`, program: `${page}/program`, packages: `${page}#packages`, speakers: `${page}/program`, sponsors: page }
+}
+
+/** A convention site: the convention's own addresses at the site's root. */
+export const SITE_PATHS: ConventionPaths = {
+  site: true,
+  page: '/',
+  register: '/register',
+  program: '/program',
+  packages: '/packages',
+  speakers: '/speakers',
+  sponsors: '/sponsors',
 }
 
 /** A package's Choose: the register address naming it. */
-export const choosePath = (slug: string, packageId: string): string =>
-  `${conventionPaths(slug).register}?${PACKAGE_PARAM}=${encodeURIComponent(packageId)}`
+export const choosePath = (paths: ConventionPaths, packageId: string): string => `${paths.register}?${PACKAGE_PARAM}=${encodeURIComponent(packageId)}`
+
+/** A convention site's own addresses, each the page it draws. */
+export type SiteView = 'home' | 'packages' | 'program' | 'speakers' | 'sponsors' | 'register'
+
+/** The convention site's page an address names (`/`, `/packages`, …), or null for any other. */
+export function siteViewOf(pathname: string): SiteView | null {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+  if (path === '/') return 'home'
+  const view = path.slice(1)
+  return view === 'packages' || view === 'program' || view === 'speakers' || view === 'sponsors' || view === 'register' ? view : null
+}
+
+/**
+ * Which of a convention site's pages exist: each only when the event holds
+ * what it shows, as the phase lets it (no packages once it is over). The
+ * packages' page needs more than the home's one card to say: a second
+ * package or an add-on (board V9's county convention, one package, has only
+ * Home and Register).
+ */
+export function sitePages(c: EventConvention): Record<SiteView, boolean> {
+  const after = c.phase === 'after'
+  return {
+    home: true,
+    register: true,
+    packages: !after && (c.offer.packages.length > 1 || (c.offer.packages.length > 0 && c.offer.addons.length > 0)),
+    program: c.program.days.some((d) => d.sessions.length > 0),
+    speakers: c.program.speakers.length > 0,
+    sponsors: c.sponsors.tiers.length > 0 || (!after && c.sponsors.sponsorships.length > 0),
+  }
+}
+
+/** The header's and the footer's links on a convention site: Packages, Program, Speakers and Sponsors, each only when its page exists. */
+export function siteLinks(c: EventConvention): { label: string; href: string }[] {
+  const pages = sitePages(c)
+  return [
+    { view: 'packages' as const, label: 'Packages' },
+    { view: 'program' as const, label: 'Program' },
+    { view: 'speakers' as const, label: 'Speakers' },
+    { view: 'sponsors' as const, label: 'Sponsors' },
+  ].flatMap(({ view, label }) => (pages[view] ? [{ label, href: SITE_PATHS[view] }] : []))
+}
+
+/** The slug of the one event a site is bound to (`site.event`), or null; an api older than the field sends none. */
+export const boundSlugOf = (site: { event?: { slug: string } | null }): string | null => site.event?.slug ?? null
+
+/** A convention site's event: what its pages draw. */
+export interface BoundConvention {
+  event: EventDetail
+  areas: Areas
+  convention: EventConvention
+}
+
+const boundReads = new WeakMap<Request, Promise<BoundConvention | null>>()
+
+/**
+ * The bound event and its convention read, once per request however many
+ * parts of the page ask (the routes and the Site layout's chrome); null
+ * while the event has no public page or either read fails, which draws the
+ * convention site's holding state.
+ */
+export function boundConvention(client: BackgoldContent, request: Request, slug: string): Promise<BoundConvention | null> {
+  let read = boundReads.get(request)
+  if (!read) {
+    read = (async () => {
+      try {
+        const found = await eventPage(client, `${EVENTS_PATH}/${encodeURIComponent(slug)}`)
+        const convention = found ? await conventionOf(client, found.event.slug) : null
+        return found && convention ? { ...found, convention } : null
+      } catch {
+        return null
+      }
+    })()
+    boundReads.set(request, read)
+  }
+  return read
+}
 
 /** The sub-address `/events/<slug>/register` or `/events/<slug>/program` names, or null for any other path. */
 export function conventionRouteOf(pathname: string): { slug: string; kind: 'register' | 'program' } | null {

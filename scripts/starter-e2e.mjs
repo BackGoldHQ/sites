@@ -46,9 +46,14 @@
 //                                         convention (the fixture answers
 //                                         its convention read); change its
 //                                         phase while serving with
-//                                         POST <fixture>/__convention?phase=<phase>;
-//                                         with CONVENTION_JSON=<file>, it
-//                                         answers that saved convention read
+//                                         POST <fixture>/__convention?phase=<phase>
+//                                         (or ?shape=thin|full); with
+//                                         CONVENTION_JSON=<file>, it answers
+//                                         that saved convention read. Make
+//                                         the site a convention site with
+//                                         POST <fixture>/__site-event?slug=candidate-forum
+//                                         (?slug= unbinds it), then the
+//                                         content version's bump and revalidate
 //   node scripts/starter-e2e.mjs --lighthouse
 //                                         also score home and an entry page with
 //                                         Lighthouse (performance, accessibility,
@@ -2151,6 +2156,8 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
   // `progress`: what the lesson pages saved, as the api took it; `done`, the lessons it marked finished.
   // `live`: the organization's YouTube stream as GET /live answers it (liveStream), `live`, `upcoming` or `off`.
   const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START }
+  // The candidate forum's convention as the contract's example draws it, for /__convention?shape=full.
+  state.conventionExample = structuredClone(data.events?.conventions?.['candidate-forum']?.convention ?? null)
   const MOUNT = '/api/content/v1'
   // The Content API answers every origin itself (a browser on the site reads
   // GET /events/live with the publishable key), as the api's contentApiCors does.
@@ -2198,14 +2205,39 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
       res.writeHead(204)
       return res.end()
     }
-    // The convention's phase (announced, on_sale, sold_out, during, after),
-    // for the checks and --serve: the candidate forum's convention read
-    // answers in it from the next request (the read is never stored), with
-    // the day sales open while it is announced.
-    if (url.pathname === '/__convention' && req.method === 'POST' && CONVENTION_PHASES.includes(url.searchParams.get('phase'))) {
-      const convention = data.events.conventions['candidate-forum'].convention
-      convention.phase = url.searchParams.get('phase')
-      convention.sales_open_at = convention.phase === 'announced' ? '2026-08-01T15:00:00.000Z' : null
+    // The candidate forum's convention read, for the checks and --serve, from
+    // the next request (the read is never stored): `phase` (announced,
+    // on_sale, sold_out, during, after; the day sales open while it is
+    // announced), `shape` (`thin`: one package, no program and no sponsors,
+    // board V9's county convention; `full`: the contract's example again).
+    if (url.pathname === '/__convention' && req.method === 'POST') {
+      const phase = url.searchParams.get('phase')
+      const shape = url.searchParams.get('shape')
+      if ((phase && !CONVENTION_PHASES.includes(phase)) || (shape && !['thin', 'full'].includes(shape))) return send(400, { error: 'Unknown phase or shape', code: 'BAD_CONTROL' })
+      const held = data.events.conventions['candidate-forum']
+      if (shape) {
+        const full = { ...structuredClone(state.conventionExample), phase: held.convention.phase, sales_open_at: held.convention.sales_open_at }
+        held.convention =
+          shape === 'full'
+            ? full
+            : { ...full, offer: { ...full.offer, packages: full.offer.packages.slice(0, 1), addons: [] }, program: { days: [], rooms: [], tracks: [], speakers: [] }, sponsors: { tiers: [], sponsorships: [], sponsorships_open: false } }
+      }
+      if (phase) {
+        held.convention.phase = phase
+        held.convention.sales_open_at = phase === 'announced' ? '2026-08-01T15:00:00.000Z' : null
+      }
+      res.writeHead(204)
+      return res.end()
+    }
+    // A convention site, for the checks and --serve: `slug` binds the site to
+    // that event (`site.event` on GET /site; empty, unbound again) and, while
+    // it is bound, the site has no home page of its own (as a site made as a
+    // convention site has none), so `/` is the convention's. The answers are
+    // versioned: bump the content version after (POST /__bump, then the
+    // Worker's revalidate).
+    if (url.pathname === '/__site-event' && req.method === 'POST' && url.searchParams.has('slug')) {
+      const slug = url.searchParams.get('slug')
+      data.site.event = slug ? { slug } : null
       res.writeHead(204)
       return res.end()
     }
@@ -2360,7 +2392,9 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         body = data.menus[parts[1]]
         break
       case 'pages':
-        body = parts[1] === undefined ? { pages: data.pages } : data.page(parts[1], state.headline)
+        // A convention site (/__site-event) has no home page of its own.
+        if (data.site.event && parts[1] === 'home') break
+        body = parts[1] === undefined ? { pages: data.site.event ? data.pages.filter((p) => !p.is_home) : data.pages } : data.page(parts[1], state.headline)
         break
       case 'sections':
         body = data.sections[parts[1]]
@@ -5376,6 +5410,141 @@ async function conventionLook() {
   }
 }
 
+// ── A convention site (every template on the kit) ────────────────────────────
+
+/**
+ * The same site bound to the candidate forum (`site.event`, the fixture's
+ * /__site-event, with no home page of its own as a convention site has
+ * none): `/` is the convention's home, `/packages`, `/program`, `/speakers`,
+ * `/sponsors` and `/register` its pages, the event's own addresses redirect
+ * there, and the header leads with the convention's pages and Register. Bound
+ * to an event with no public page, `/` is the holding page; bound to a
+ * county convention with one package and nothing else (board V9), only Home
+ * and Register exist. Unbound again, the site is what it was, byte for byte.
+ * On the party template the home is also read in Chrome at 1440 and 375,
+ * light and dark: nothing wider than the screen, and the header's Register
+ * at AA.
+ */
+async function checkConventionSite(origin, fixture, chrome) {
+  log('\nA convention site (site.event: the candidate forum)')
+  const control = (path) => fetch(`${fixture.origin}${path}`, { method: 'POST' })
+  const republish = async () => {
+    const version = fixture.bump(fixture.state.headline)
+    const hook = await signedWebhook(origin, version, WEBHOOK_SECRET)
+    if (hook.status !== 204) throw new Error(`the webhook for content version ${version} answered ${hook.status}`)
+  }
+  const header = (html) => /<header class="site-header"[\s\S]*?<\/header>/.exec(html)?.[0] ?? ''
+  const headerLinks = (html) => [...header(html).matchAll(/<nav class="header-bar-menu"[\s\S]*?<\/nav>/g)].flatMap((m) => [...m[0].matchAll(/<a\b[^>]*href="([^"]+)"/g)].map((a) => a[1]))
+  const registerButton = (html) => /<a class="button button-small header-button" href="\/register"/.test(header(html))
+  const PAGES = ['/packages', '/program', '/speakers', '/sponsors']
+
+  let res = await get(origin, '/')
+  const unbound = await res.text()
+  res = await get(origin, '/packages')
+  await res.text()
+  check(res.status === 404, `unbound, /packages is a 404 (got ${res.status})`)
+
+  try {
+    await control('/__site-event?slug=candidate-forum')
+    await republish()
+    res = await get(origin, '/')
+    let html = await res.text()
+    check(res.status === 200 && /no-store/.test(res.headers.get('cache-control') ?? ''), `/ is the convention's home, never stored (got ${res.status}, ${res.headers.get('cache-control')})`)
+    check(
+      tags(html, 'h1').length === 1 && plain(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? '') === 'Harlow County candidate forum' && /<title>Harlow County candidate forum<\/title>/.test(html),
+      "its one <h1> and its <title> are the event's title",
+    )
+    check(registerButton(html), "the header's button is Register, to /register")
+    const links = headerLinks(html)
+    check(PAGES.every((p) => links.includes(p)) && links.indexOf('/packages') < links.findIndex((h) => !PAGES.includes(h)), `the header leads with the convention's pages, then the site's menu (${links.join(' ')})`)
+    const body = /<main\b[\s\S]*<\/main>/.exec(html)?.[0] ?? ''
+    check(/href="\/packages"[^>]*>Compare all packages/.test(body) && body.includes('href="/program"') && body.includes('href="/sponsors"'), "the home's sections lead to the site's own pages (Compare all packages, the whole program, the sponsors)")
+    check(!/class="donate-strip|class="closing-call/.test(html), "the organization's other calls are not drawn")
+    for (const path of [...PAGES, '/register']) {
+      res = await get(origin, path)
+      html = await res.text()
+      check(res.status === 200 && /no-store/.test(res.headers.get('cache-control') ?? '') && tags(html, 'h1').length === 1, `${path} answers 200 with one <h1>, never stored (got ${res.status})`)
+    }
+    check(/<meta name="robots" content="noindex"/.test(html) && /<iframe[^>]*data-bg-embed[^>]*src="https:\/\/secure\.backgold\.com\/embed\/e\/pine-valley\/candidate-forum\?/.test(html), "/register is never indexed and draws BackGold's registration frame")
+    for (const [from, to] of [['/events/candidate-forum', '/'], ['/events/candidate-forum/register?package=ett_7c2', '/register?package=ett_7c2'], ['/events/candidate-forum/program', '/program']]) {
+      res = await get(origin, from)
+      await res.text()
+      check(res.status === 301 && res.headers.get('location') === to, `${from} answers 301 to ${to} (got ${res.status} ${res.headers.get('location')})`)
+    }
+    res = await get(origin, '/events/gotv-dinner')
+    html = await res.text()
+    check(res.status === 200 && html.includes('/embed/e/pine-valley/gotv-dinner'), 'another event keeps its own page')
+
+    if (chrome) {
+      const browser = await headlessChrome(chrome)
+      try {
+        for (const width of [1440, 375]) {
+          await browser.width(width)
+          for (const scheme of ['light', 'dark']) {
+            await browser.open(`${origin}/`, scheme)
+            const look = await browser.evaluate(`(${conventionSiteLook})()`)
+            check(look.wide <= look.screen, `the home at ${width} ${scheme}: nothing is wider than the screen (${look.wide} in ${look.screen})`)
+            check(look.button >= 4.5, `the home at ${width} ${scheme}: the header's Register reads at AA (${look.button.toFixed(2)}:1)`)
+          }
+        }
+      } finally {
+        await browser.close()
+      }
+    }
+
+    await control('/__convention?shape=thin')
+    html = await (await get(origin, '/')).text()
+    const thin = headerLinks(html)
+    check(registerButton(html) && !PAGES.some((p) => thin.includes(p)), `a county convention with one package and nothing else: the header has Register and none of the convention's pages (${thin.join(' ')})`)
+    res = await get(origin, '/register')
+    await res.text()
+    const absent = []
+    for (const path of PAGES) {
+      const r = await get(origin, path)
+      await r.text()
+      absent.push(`${path} ${r.status}`)
+    }
+    check(res.status === 200 && absent.every((a) => a.endsWith(' 404')), `and only Home and Register exist (${absent.join(', ')})`)
+    await control('/__convention?shape=full')
+
+    await control('/__site-event?slug=no-such-event')
+    await republish()
+    res = await get(origin, '/')
+    html = await res.text()
+    check(
+      res.status === 200 && plain(html).includes('This convention’s page is not open yet.') && /<meta name="robots" content="noindex"/.test(html) && !/header-button/.test(header(html)),
+      'bound to an event with no public page, / is the holding page: never indexed, no call',
+    )
+    res = await get(origin, '/packages')
+    await res.text()
+    check(res.status === 404, `and the convention's other addresses are a 404 (got ${res.status})`)
+  } finally {
+    await control('/__convention?shape=full')
+    await control('/__site-event?slug=')
+    await republish()
+  }
+  res = await get(origin, '/')
+  const after = await res.text()
+  check(after === unbound, 'unbound again, / is the home page it was, byte for byte')
+}
+
+/** In the page: how wide it is against the screen, and the contrast of the header's Register on its fill. */
+async function conventionSiteLook() {
+  await document.fonts.ready
+  const channels = (value) => {
+    const m = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(value)
+    return m ? m.slice(1, 4).map(Number) : [255, 255, 255]
+  }
+  const luminance = (rgb) => {
+    const [r, g, b] = rgb.map((c) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const button = document.querySelector('.site-header .header-button')
+  const style = button ? getComputedStyle(button) : null
+  const [hi, lo] = style ? [luminance(channels(style.color)), luminance(channels(style.backgroundColor))].sort((a, b) => b - a) : [0, 0]
+  return { wide: document.documentElement.scrollWidth, screen: document.documentElement.clientWidth, button: style ? (hi + 0.05) / (lo + 0.05) : 0 }
+}
+
 // ── Watch Live (every template on the kit) ───────────────────────────────────
 
 /**
@@ -6653,7 +6822,8 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     log(`\nServing ${configured.origin} (fixture api ${fixture.origin}). Ctrl-C to stop.`)
     log(`After rebuilding ${siteDir}: curl -X POST ${fixture.origin}/__bump && curl -X POST -H 'Authorization: Bearer ${WEBHOOK_SECRET}' ${configured.origin}/api/backgold/revalidate`)
     log(`The stream (${fixture.state.live}): curl -X POST '${fixture.origin}/__live?state=live' (or upcoming, off), then the same revalidate`)
-    log(`The convention at /events/candidate-forum: curl -X POST '${fixture.origin}/__convention?phase=after' (or announced, on_sale, sold_out, during); its page is never stored, so a reload shows it`)
+    log(`The convention at /events/candidate-forum: curl -X POST '${fixture.origin}/__convention?phase=after' (or announced, on_sale, sold_out, during; or ?shape=thin|full); its page is never stored, so a reload shows it`)
+    log(`A convention site: curl -X POST '${fixture.origin}/__site-event?slug=candidate-forum' (?slug= unbinds), then the bump and revalidate above`)
     await new Promise(() => {})
   }
   try {
@@ -6674,6 +6844,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     if (ON_KIT) await checkWatchLive(configured.origin, fixture)
     if (ON_KIT) await checkStore(configured.origin, fixture)
     if (ON_KIT) await checkConvention(configured.origin, fixture, PARTY ? chrome : null)
+    if (ON_KIT) await checkConventionSite(configured.origin, fixture, PARTY ? chrome : null)
     if (PARTY || CANDIDATE) await checkStoreCart(configured.origin, chrome)
     if (LIGHTHOUSE) await checkLighthouse(configured.origin, chrome, fixture)
   } finally {

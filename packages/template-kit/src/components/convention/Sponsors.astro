@@ -13,6 +13,11 @@
 // or the words that they have closed. The call is a quiet outline button:
 // the page's one gold call is Register. With no tier and sponsorships on sale
 // the block stands alone; with neither it draws nothing.
+//
+// With `moreHref` (a convention site's home, board V1), a strip: the tiers
+// alone, the sponsorships left to the sponsors' own page, which the head's
+// link opens ("Become a sponsor" while sponsorships are on sale, else
+// "Every sponsor").
 import type { ConventionSponsors } from '#contract/content-api'
 import { relFor, safeHref, safeSrc } from '@backgold/astro/server'
 import SectionHead from '../sections/SectionHead.astro'
@@ -23,21 +28,25 @@ interface Props {
   sponsors: ConventionSponsors
   /** Where "Become a sponsor" leads (BackGold's page for the event); null draws no call. */
   becomeHref: string | null
+  /** The sponsors' own page: draws the strip, with a link there. */
+  moreHref?: string | null
 }
 
-const { sponsors, becomeHref } = Astro.props
+const { sponsors, becomeHref, moreHref = null } = Astro.props
 const tiers = sponsors.tiers.filter((tier) => tier.sponsors.length > 0)
-const selling = sponsors.sponsorships
+const strip = moreHref !== null
+const selling = strip ? [] : sponsors.sponsorships
+const more = strip ? [{ label: sponsors.sponsorships_open && sponsors.sponsorships.length > 0 ? 'Become a sponsor' : 'Every sponsor', href: moreHref!, rel: undefined }] : []
 const become = sponsors.sponsorships_open ? safeHref(becomeHref, { anchors: true }) : null
 const alone = tiers.length === 0
 ---
-{(tiers.length > 0 || selling.length > 0) && (
+{(tiers.length > 0 || sponsors.sponsorships.length > 0) && (
   <div class="convention-sponsors">
     {alone ? (
-      <SectionHead kicker="Sponsors" heading="Become a sponsor" more={[]} />
+      <SectionHead kicker="Sponsors" heading="Become a sponsor" more={more} />
     ) : (
       <>
-        <SectionHead kicker="Sponsors" heading="With thanks to" more={[]} />
+        <SectionHead kicker="Sponsors" heading="With thanks to" more={more} />
         <div class="sponsor-tiers">
           {tiers.map((tier, i) => (
             <section class:list={['sponsor-tier', { 'sponsor-tier-first': i === 0 }]} aria-label={tier.name}>

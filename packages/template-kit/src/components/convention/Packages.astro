@@ -7,22 +7,33 @@
 // packages", a disclosure holding the table, with slim heads past four. A
 // sold-out package is the word on its column and its card; neither is ever
 // removed.
+//
+// On a convention site's home (`cards`, board V1) the cards at every width,
+// four across at most; with `compareHref`, "Compare all packages" leads to
+// the packages' own page instead of opening the table here.
 import type { ConventionPackage, EventPhase } from '#contract/content-api'
 import Check from '../sections/Membership/Check.astro'
 import CompareTable from './CompareTable.astro'
 import PackageOffer from './PackageOffer.astro'
 import { formatCount } from '../../lib/format'
+import type { ConventionPaths } from '../../lib/convention'
 
 interface Props {
   packages: ConventionPackage[]
-  slug: string
+  paths: ConventionPaths
   timezone: string | null
   phase: EventPhase
+  /** Where "Compare all packages" leads (the packages' own page); left out, it opens the table here. */
+  compareHref?: string | null
+  /** The cards at every width whatever their number (a convention site's home). */
+  cards?: boolean
 }
 
-const { packages, slug, timezone, phase } = Astro.props
-/** Past four packages the columns are too narrow for their words: the cards lead at every width. */
-const many = packages.length > 4
+const { packages, paths, timezone, phase, compareHref = null, cards = false } = Astro.props
+/** Past four packages the columns are too narrow for their words, and on a home that leads elsewhere to compare: the cards lead at every width. */
+const many = packages.length > 4 || compareHref !== null || cards
+/** How many cards a row holds at its widest. */
+const across = Math.min(packages.length, (compareHref !== null || cards) && packages.length <= 4 ? 4 : 3)
 ---
 {packages.length > 0 && (
   <section id="packages" class="bg-section bg-band-plain bg-bleed-full cv-packages" aria-labelledby="cv-packages-heading" data-cv-hides-bar>
@@ -35,17 +46,17 @@ const many = packages.length > 4
       </div>
       {!many && (
         <div class="cv-wide">
-          <CompareTable packages={packages} slug={slug} timezone={timezone} phase={phase} captionId="cv-compare-wide" />
+          <CompareTable packages={packages} paths={paths} timezone={timezone} phase={phase} captionId="cv-compare-wide" />
         </div>
       )}
-      <div class:list={['cv-narrow', many && 'cv-many']}>
+      <div class:list={['cv-narrow', many && 'cv-many']} style={`--cv-across: ${across}`}>
         <ul class="cv-cards" role="list">
           {packages.map((pkg) => (
             <li class="cv-card" data-package={pkg.id}>
               <h3>{pkg.name}</h3>
               {pkg.members_only && <p class="cv-card-members">Members only</p>}
               {pkg.description && <p class="cv-card-desc">{pkg.description}</p>}
-              <PackageOffer pkg={pkg} slug={slug} timezone={timezone} phase={phase} />
+              <PackageOffer pkg={pkg} paths={paths} timezone={timezone} phase={phase} />
               {pkg.entitlements.length > 0 && (
                 <ul class="cv-holds" role="list" aria-label={`What a ${pkg.name} seat holds`}>
                   {pkg.entitlements.map((e) => (
@@ -56,10 +67,13 @@ const many = packages.length > 4
             </li>
           ))}
         </ul>
-        {packages.length > 1 && (
+        {compareHref && packages.length > 1 && (
+          <p class="cv-compare-all"><a class="button button-quiet" href={compareHref}>Compare all packages</a></p>
+        )}
+        {!compareHref && packages.length > 1 && (
           <details class="cv-compare-all">
             <summary class="button button-quiet">Compare all packages</summary>
-            <CompareTable packages={packages} slug={slug} timezone={timezone} phase={phase} captionId="cv-compare-narrow" slim={many} />
+            <CompareTable packages={packages} paths={paths} timezone={timezone} phase={phase} captionId="cv-compare-narrow" slim={many} />
           </details>
         )}
       </div>
@@ -86,8 +100,12 @@ const many = packages.length > 4
   }
   @media (min-width: 64rem) {
     .cv-many .cv-cards {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(var(--cv-across), minmax(0, 1fr));
     }
+  }
+  /* One package: one card at a card's width, never the band's. */
+  .cv-many .cv-cards:has(> :only-child) {
+    max-width: 36rem;
   }
   .cv-many .cv-card {
     display: flex;

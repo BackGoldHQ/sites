@@ -75,6 +75,15 @@
 //                    grid is as wide as the columns it has, so a footer with
 //                    no menu and no contact is the brand and its line alone.
 //
+// A convention site (`site.event`, lib/convention.ts; BRIEF §5B.5, board V7)
+// is about one event, with one call: its header's links are the convention's
+// pages that exist (Packages, Program, Speakers, Sponsors) followed by the
+// header menu, and its button is Register to /register while the phase
+// takes registrations (none otherwise); the organization's own button and
+// its other calls are not drawn (the footer's donate strip and closing call,
+// a takeover banner or an email sign-up in an area); the footer's first
+// column is the convention's pages.
+//
 // The Sidebar (`sidebar`) is drawn beside the page by the routes, in
 // src/routes/catch-all.astro and preview.astro, under the page's opening
 // Hero when it has one. The takeover banner is the
@@ -114,6 +123,7 @@ import { chromeOf, copyrightLine } from '../lib/chrome'
 import { siteFonts } from '../lib/fonts'
 import { footerColumnsOf } from '../lib/footer'
 import { tidyHeaderMenu } from '../lib/menu'
+import { SITE_PATHS, boundConvention, boundSlugOf, registering, siteLinks } from '../lib/convention'
 import { liveStream, withWatchLive } from '../lib/stream'
 import type { TemplateConfig } from '../template'
 import type { Checkout } from '../lib/store'
@@ -142,11 +152,29 @@ const bg = Astro.locals.backgold
 if (bg.setup !== null) throw new Error('The site key is not configured; the setup page renders instead of this layout.')
 
 const { site, legal, client } = bg
-const { template, page, areas = null, signInTitle = null, cart = null, ...head } = Astro.props
+const { template, page, signInTitle = null, cart = null, ...head } = Astro.props
 const { sections } = template
 const [primary, footer, utility, stream] = await Promise.all([client.menu('primary'), client.menu('footer'), client.menu('utility'), liveStream(bg)])
 const pathname = Astro.url.pathname
 const headerItems = primary?.items ?? []
+/** A convention site (above): its event's read, shared with the route's (null while the event is not public), and its pages as links. */
+const conventionSite = boundSlugOf(site) !== null
+const bound = conventionSite ? await boundConvention(client, Astro.request, boundSlugOf(site)!) : null
+const conventionLinks: MenuNode[] = bound
+  ? siteLinks(bound.convention).map((link) => ({ label: link.label, kind: 'page' as const, href: link.href, rel: undefined, current: pathname.replace(/\/+$/, '') === link.href, children: [] }))
+  : []
+/** A convention site's header button: Register while the phase takes registrations. */
+const registerHref = bound && registering(bound.convention) ? SITE_PATHS.register : null
+/** The organization's other calls an area carries, never drawn on a convention site: one event, one call. */
+const OTHER_CALLS = ['TakeoverBanner', 'SignupCapture']
+const areas: Areas | null = conventionSite && Astro.props.areas
+  ? Object.fromEntries(
+      Object.entries(Astro.props.areas).map(([key, items]) => [
+        key,
+        items.map((item) => ({ ...item, sections: item.sections.filter((section) => !OTHER_CALLS.includes(section.type)) })).filter((item) => item.sections.length > 0),
+      ]),
+    )
+  : (Astro.props.areas ?? null)
 /**
  * The template's own menu links (`menuLinks`, routes it draws itself) merged
  * into the header and footer menus. In the header a link sits at the top
@@ -195,7 +223,7 @@ const headerButton = headerButtonOf(headerItems, pathname, page)
  * button again, never two same links side by side, a group of one link a
  * plain item; then Watch Live last while the stream is live (lib/stream.ts).
  */
-const headerNodes = withWatchLive(tidyHeaderMenu(withTemplateLinks(menuOf(headerItems, pathname, page), 'header'), headerButton), stream, pathname)
+const headerNodes = [...conventionLinks, ...withWatchLive(tidyHeaderMenu(withTemplateLinks(menuOf(headerItems, pathname, page), 'header'), headerButton), stream, pathname)]
 const footerNodes = withTemplateLinks(menuOf(footer?.items ?? [], pathname, page), 'footer')
 const bottomRow = menuOf(utility?.items ?? [], pathname, page).flatMap((node) => [node, ...node.children]).filter((node) => node.href)
 const otherAreas = areas ? Object.keys(areas).filter((key) => !PLACED_AREAS.includes(key)) : []
@@ -218,8 +246,10 @@ const giving = chrome.footer.layout === 'giving'
 const compact = chrome.footer.layout === 'compact'
 /** The footer menu's columns, and the Contact column beside them: the grid is as wide as they are. */
 const footerColumns = footerColumnsOf(footerNodes)
+/** A convention site's pages, the footer's first column. */
+const conventionColumns = conventionLinks.length > 0 ? [{ label: 'The convention', links: conventionLinks }] : []
 const hasContact = !!(chrome.footer.address || chrome.footer.phone)
-const columnCount = footerColumns.length + (hasContact ? 1 : 0)
+const columnCount = conventionColumns.length + footerColumns.length + (hasContact ? 1 : 0)
 const copyright = copyrightLine(chrome.footer.copyright, name)
 /** The first Donate link in a menu, groups included, that has a safe address. */
 const donateIn = (nodes: MenuNode[]): MenuNode | null => {
@@ -229,7 +259,7 @@ const donateIn = (nodes: MenuNode[]): MenuNode | null => {
   }
   return null
 }
-const donateLink = giving ? (donateIn(footerNodes) ?? donateIn(bottomRow) ?? (headerButton?.kind === 'donate' ? headerButton : null)) : null
+const donateLink = giving && !conventionSite ? (donateIn(footerNodes) ?? donateIn(bottomRow) ?? (headerButton?.kind === 'donate' ? headerButton : null)) : null
 /** The footer's closing call and the header's brand: the template's own when it draws them, else the kit's. */
 const Closing = template.closingCall ?? ClosingCall
 const HeaderBrand = template.headerBrand ?? Brand
@@ -282,7 +312,7 @@ const fonts = siteFonts(site.theme, bg.firstParty, template.fonts)
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <Area name="top_banner" areas={areas} components={sections} />
-    <header class="site-header" data-layout={chrome.header.layout}>
+    <header class="site-header" data-layout={chrome.header.layout} data-convention={conventionSite ? '' : undefined}>
       <div class="site-header-inner">
         <HeaderBrand name={name} logoUrl={site.brand.logo_url} showName={chrome.header.showName} />
         {headerNodes.length > 0 && (
@@ -296,7 +326,11 @@ const fonts = siteFonts(site.theme, bg.firstParty, template.fonts)
                 <nav aria-label="Header menu">
                   <MenuList nodes={headerNodes} mode="sheet" />
                 </nav>
-                <MenuButton items={headerItems} page={page} class="button header-sheet-button" />
+                {conventionSite ? (
+                  registerHref && <a class="button header-sheet-button" href={registerHref} aria-current={pathname === registerHref ? 'page' : undefined}>Register</a>
+                ) : (
+                  <MenuButton items={headerItems} page={page} class="button header-sheet-button" />
+                )}
                 {account && <VisitorAccount visitor={visitor} mode="sheet" />}
                 {template.menuSheet?.socials && social.length > 0 && (
                   <ul class="social header-sheet-social" aria-label="Social media">
@@ -317,7 +351,15 @@ const fonts = siteFonts(site.theme, bg.firstParty, template.fonts)
           </a>
         )}
         {appearance === 'auto' && <ModeToggle />}
-        <MenuButton items={headerItems} page={page} class="button button-small header-button" />
+        {conventionSite ? (
+          registerHref && (
+            <a class="button button-small header-button" href={registerHref} aria-current={pathname === registerHref ? 'page' : undefined} data-cv-hides-bar>
+              Register
+            </a>
+          )
+        ) : (
+          <MenuButton items={headerItems} page={page} class="button button-small header-button" />
+        )}
       </div>
     </header>
     {visitor && <SignedInNotice visitor={visitor} domain={new URL(bg.siteUrl).host} />}
@@ -331,7 +373,7 @@ const fonts = siteFonts(site.theme, bg.firstParty, template.fonts)
       <Area name="above_footer" areas={areas} components={aboveFooter} />
     </div>
     <footer class="site-footer" data-layout={chrome.footer.layout}>
-      {chrome.footer.closing && <Closing call={chrome.footer.closing} />}
+      {chrome.footer.closing && !conventionSite && <Closing call={chrome.footer.closing} />}
       <div class="site-footer-inner">
         {giving && <DonateStrip link={donateLink} />}
         {compact ? (
@@ -354,6 +396,7 @@ const fonts = siteFonts(site.theme, bg.firstParty, template.fonts)
                 </ul>
               )}
             </div>
+            <FooterColumns columns={conventionColumns} label="The convention" />
             <FooterContact address={chrome.footer.address} phone={chrome.footer.phone} />
             <FooterColumns columns={footerColumns} />
           </div>

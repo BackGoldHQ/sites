@@ -302,6 +302,19 @@ draws its own with `conventionPage` in its config. None of the three
 addresses is ever stored, since each prints live prices, counts or the
 convention's phase. The public starter draws the RSVP page for every event.
 
+**A convention site.** A site can be bound to one event (`site.event` on
+`GET /site`, the event's slug; null on every other site). A site on the
+template kit then draws that convention at its own addresses: `/` its home,
+`/packages`, `/program`, `/speakers` and `/sponsors` when the event holds what
+each shows, and `/register`; the event's own `/events/<slug>` addresses
+redirect there. A page the organization published at one of those addresses
+always wins: its Travel, Questions or Contact pages are its own, linked from
+the header menu. The header leads with the convention's pages and Register,
+the footer's first column lists them, and the organization's other calls (a
+donate strip, a closing call, a takeover banner, an email sign-up band) are
+not drawn: one event, one call. While the event is not public yet, `/` is a
+calm holding page. None of these pages is stored.
+
 ### Sections, layouts, bands, areas and menus
 
 - **Sections.** A page is an ordered list of sections, each with a `type`.

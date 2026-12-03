@@ -96,6 +96,18 @@
 // convention address prints prices, counts or the phase, so none is stored
 // (`no-store`, as the calendar). They pass the event's areas, as its page does;
 // the registration is never indexed.
+//
+// A convention site (`site.event`, lib/convention.ts; BRIEF §5B.5) is about
+// its one event. When nothing the organization published answers the
+// address first, `/` is the convention's home (the convention page with this
+// site's addresses), `/packages`, `/program`, `/speakers` and `/sponsors` its
+// pages, each only when the event holds what it shows (a 404 otherwise),
+// and `/register` its registration (components/convention). The bound
+// event's `/events/<slug>`, `/events/<slug>/register` and
+// `/events/<slug>/program` answer 301 to `/`, `/register` and `/program`.
+// While the event's reads answer nothing (not public yet), `/` is a calm
+// holding page (never indexed) and the convention's other addresses are a
+// 404. None of them is stored. They pass the event's areas.
 import type { Areas } from '@backgold/content'
 import { Area } from '@backgold/astro/components'
 import { READS_QUERY_HEADER, areaEntriesOf, atomFeed, drawnInstead, jsonLdFor, pagerOf, relFor, resolveRoute, safeHref, safeSrc, type MenuPage, type Resolved } from '@backgold/astro/server'
@@ -104,14 +116,15 @@ import EntryCard from '../components/EntryCard.astro'
 import EventPage from '../components/EventPage.astro'
 import ConventionPage from '../components/convention/ConventionPage.astro'
 import RegisterPage from '../components/convention/RegisterPage.astro'
-import ProgramPage from '../components/convention/ProgramPage.astro'
-import { PACKAGE_PARAM, conventionOf, conventionRouteOf, isConvention } from '../lib/convention'
+import ConventionSubpage from '../components/convention/ConventionSubpage.astro'
+import ConventionHolding from '../components/convention/ConventionHolding.astro'
+import { PACKAGE_PARAM, SITE_PATHS, boundConvention, boundSlugOf, conventionOf, conventionRouteOf, isConvention, siteViewOf, sitePages, type SiteView } from '../lib/convention'
 import NotFound from '../components/NotFound.astro'
 import PageSections from '../components/PageSections.astro'
 import { entryLayoutFor, lessonLayoutFor, listLayoutFor, volunteerLayoutFor } from '../components/entries'
 import type { ListLayoutProps } from '../components/entries/props'
 import { basePath, filterOf, listName, searchNews, searchQuery } from '../lib/entries'
-import { EVENTS_CALENDAR_PATH, EVENTS_PATH, MONTH_PARAM, calendarSlugOf, drawsCalendar, eventCalendar, eventPage, eventsCalendar, typedEventsPage } from '../lib/events'
+import { EVENTS_CALENDAR_PATH, EVENTS_PATH, MONTH_PARAM, eventSlugOf, calendarSlugOf, drawsCalendar, eventCalendar, eventPage, eventsCalendar, typedEventsPage } from '../lib/events'
 import { entryCard, leadsWithHero } from '../lib/section'
 import { DONATE_READS_QUERY, FORM_READS_QUERY, carriesDonateQuery, carriesPickQuery, drawsDonateFrame, drawsFormFrame } from '../lib/donate-frame'
 import { VOLUNTEER_PATH, openShifts, volunteerAreas } from '../lib/shifts'
@@ -158,6 +171,13 @@ if (calendarSlug !== null) {
   return new Response(file, {
     headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': `attachment; filename="${found!.event.slug}.ics"` },
   })
+}
+// A convention site's own event is drawn at the site's own addresses (above).
+const boundSlug = boundSlugOf(site)
+if (boundSlug !== null) {
+  const sub = conventionRouteOf(pathname)
+  const to = sub?.slug === boundSlug ? SITE_PATHS[sub.kind] : eventSlugOf(pathname) === boundSlug ? SITE_PATHS.page : null
+  if (to) return Astro.redirect(`${to}${Astro.url.search}`, 301)
 }
 // The URL, not just the path: a list's `?cursor=` asks for a later page.
 let resolved: Resolved = await resolveRoute(client, Astro.url, visitorReads)
@@ -227,6 +247,11 @@ const conventionView: 'page' | 'register' | 'program' | null = convention ? (eve
 /** The event this address draws: its own page, a convention's page, or a convention's registration or program. */
 const event = eventRead ?? (conventionView ? routeEvent : null)
 if (conventionView) Astro.response.headers.set('Cache-Control', 'no-store')
+// A convention site's page (above), when nothing else answered the address.
+const siteView = boundSlug !== null && resolved.kind === 'not_found' && !store && !event ? siteViewOf(pathname) : null
+const bound = siteView ? await boundConvention(client, Astro.request, boundSlug!) : null
+const siteDraws: SiteView | 'holding' | null = siteView === null ? null : bound === null ? (siteView === 'home' ? 'holding' : null) : sitePages(bound.convention)[siteView] ? siteView : null
+if (siteDraws) Astro.response.headers.set('Cache-Control', 'no-store')
 // `/volunteer` with no page of the site's own at that address is the kit's
 // open-shifts list (lib/shifts.ts); a published Volunteer page there, the
 // candidate starter's among them, is the page.
@@ -241,7 +266,7 @@ if (resolved.kind === 'feed') {
     headers: { 'Content-Type': 'application/atom+xml; charset=utf-8' },
   })
 }
-if (resolved.kind === 'not_found' && !event && !volunteerList && !store) Astro.response.status = 404
+if (resolved.kind === 'not_found' && !event && !volunteerList && !store && !siteDraws) Astro.response.status = 404
 
 let head: { title?: string; description?: string; image?: string; canonicalPath: string; noindex?: boolean; jsonLd?: object[] }
 switch (resolved.kind) {
@@ -312,6 +337,18 @@ switch (resolved.kind) {
         ? { title: `Volunteer · ${siteName}`, description: `Open volunteer shifts with ${siteName}.`, canonicalPath: VOLUNTEER_PATH }
         : { title: `Page not found · ${siteName}`, canonicalPath: pathname, noindex: true }
 }
+if (siteDraws === 'holding') {
+  head = { title: siteName, canonicalPath: '/', noindex: true }
+} else if (siteDraws && bound) {
+  const { title } = bound.event
+  const PAGE_TITLES = { packages: 'Packages', program: 'Program', speakers: 'Speakers', sponsors: 'Sponsors', register: 'Register' }
+  head = {
+    title: siteDraws === 'home' ? title : `${PAGE_TITLES[siteDraws]} · ${title}`,
+    image: safeSrc(bound.event.image_url) ?? undefined,
+    canonicalPath: SITE_PATHS[siteDraws === 'home' ? 'page' : siteDraws],
+    ...(siteDraws === 'register' ? { noindex: true } : {}),
+  }
+}
 if (store?.kind === 'store') {
   const intro = store.intro
   const title = store.department ? store.department.label : (intro?.page.meta.title ?? intro?.page.title ?? 'Store')
@@ -355,7 +392,9 @@ const areas: Areas | null = store ? storeAreas :
       ? resolved.areas
       : volunteerList
         ? await volunteerAreas(client)
-        : event?.areas ?? null
+        : bound && siteDraws
+          ? bound.areas
+          : event?.areas ?? null
 {
   const pageSections = resolved.kind === 'page' ? resolved.page.sections : []
   // A department's page reads its filters (`?attr=`), a name the edge
@@ -447,7 +486,11 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
   {!store && resolved.kind === 'not_found' && !volunteerList && (
     event && convention && conventionView === 'page' ? <ConventionLayout event={event.event} convention={convention} />
     : event && convention && conventionView === 'register' ? <RegisterPage event={event.event} convention={convention} chosen={Astro.url.searchParams.get(PACKAGE_PARAM)} />
-    : event && convention && conventionView === 'program' ? <ProgramPage event={event.event} convention={convention} />
+    : event && convention && conventionView === 'program' ? <ConventionSubpage event={event.event} convention={convention} view="program" />
+    : siteDraws === 'holding' ? <ConventionHolding name={siteName} />
+    : bound && siteDraws === 'home' ? <ConventionLayout event={bound.event} convention={bound.convention} paths={SITE_PATHS} />
+    : bound && siteDraws === 'register' ? <RegisterPage event={bound.event} convention={bound.convention} chosen={Astro.url.searchParams.get(PACKAGE_PARAM)} paths={SITE_PATHS} />
+    : bound && (siteDraws === 'packages' || siteDraws === 'program' || siteDraws === 'speakers' || siteDraws === 'sponsors') ? <ConventionSubpage event={bound.event} convention={bound.convention} view={siteDraws} paths={SITE_PATHS} />
     : event ? <EventLayout event={event.event} />
     : <NotFoundLayout />
   )}

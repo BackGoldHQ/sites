@@ -36,3 +36,37 @@ A template draws its own page with `conventionPage` in its config
 (`src/template.ts`), given `{ event, convention }` as the kit's is. None of
 the three addresses is ever stored (`Cache-Control: no-store`): each prints
 live prices, counts or the phase.
+
+## A convention site
+
+A site can be bound to one event in BackGold: `GET /site` then answers
+`site.event: { slug }` (null on every other site, and while the event has no
+public page; an api older than the field sends none, read as null). On such a
+site the kit draws the convention at the site's own addresses, each only when
+nothing the organization published answers the address first (a page of the
+organization's own at the same address always wins, as at `/store` and
+`/volunteer`):
+
+- `/`: the convention's home, the convention page with the site's addresses
+  (the packages as cards with "Compare all packages", the program's first
+  sessions, the speakers and the sponsors as strips, each leading to its page).
+- `/packages` (the packages in full and the add-ons, when there is more
+  than the home's one card: a second package or an add-on), `/program`,
+  `/speakers` and `/sponsors`, each only when the event holds what it shows,
+  as its phase lets it; a 404 otherwise.
+- `/register`: the registration, as on a host site.
+- `/events/<slug>`, `/events/<slug>/register` and `/events/<slug>/program`
+  for the bound event answer 301 to `/`, `/register` and `/program`.
+
+While the event's reads answer nothing, `/` is a holding page ("This
+convention's page is not open yet.", never indexed) and the other addresses
+are a 404. None of these addresses is ever stored.
+
+The chrome (`layouts/Site.astro`) follows: the header's links are the
+convention's pages that exist, then the site's header menu, and its button is
+Register while the phase takes registrations (none otherwise); the
+organization's own header button, the footer's donate strip and closing call,
+and a takeover banner or an email sign-up in an area are not drawn (one event,
+one call); the footer's first column is the convention's pages. On a phone the
+register bar shows on each of the convention's pages while registration is
+open. A template's `conventionPage` draws the home too, given `paths`.

@@ -9,21 +9,21 @@
 // "Sold by access code" and a text link to the register address, where the
 // code is asked for.
 import type { ConventionPackage, EventPhase } from '#contract/content-api'
-import { choosePath, conventionPaths, nextPriceLine, stateWords } from '../../lib/convention'
+import { choosePath, nextPriceLine, stateWords, type ConventionPaths } from '../../lib/convention'
 import { money } from '../../lib/store'
 import { formatCount } from '../../lib/format'
 
 interface Props {
   pkg: ConventionPackage
-  /** The event's slug, for the register address. */
-  slug: string
+  /** Where the convention's registration is. */
+  paths: ConventionPaths
   timezone: string | null
   phase: EventPhase
   /** The price, the state's word and Choose alone (the slim table's heads). */
   slim?: boolean
 }
 
-const { pkg, slug, timezone, phase, slim = false } = Astro.props
+const { pkg, paths, timezone, phase, slim = false } = Astro.props
 const code = pkg.state === 'code'
 const price = !code && pkg.price_cents !== null ? money(pkg.price_cents) : null
 const next = !slim && (pkg.state === 'on_sale' || pkg.state === 'not_open') ? nextPriceLine(pkg.window, pkg.next_window, timezone) : null
@@ -37,9 +37,9 @@ const choose = pkg.state === 'on_sale' && phase !== 'announced'
   {left && <span class="cv-left">{left}</span>}
   {word && <span class="cv-word">{word}</span>}
   {choose && (
-    <a class="button button-quiet button-small cv-choose" href={choosePath(slug, pkg.id)} aria-label={`Choose ${pkg.name}`}>Choose</a>
+    <a class="button button-quiet button-small cv-choose" href={choosePath(paths, pkg.id)} aria-label={`Choose ${pkg.name}`}>Choose</a>
   )}
-  {code && phase !== 'announced' && <a class="text-link cv-code" href={conventionPaths(slug).register}>Register with your code</a>}
+  {code && phase !== 'announced' && <a class="text-link cv-code" href={paths.register}>Register with your code</a>}
 </div>
 
 <style>

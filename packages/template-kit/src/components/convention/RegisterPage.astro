@@ -1,6 +1,7 @@
 ---
-// A convention's registration at /events/<slug>/register (BRIEF §5B.3
-// "Registering", board V3): a breadcrumb back to the convention, the <h1>,
+// A convention's registration at /events/<slug>/register, or a convention
+// site's /register (BRIEF §5B.3 "Registering", board V3): on a host site a
+// breadcrumb back to the convention, then the <h1>,
 // the days and the venue, the package chosen on the convention's page when
 // `?package=` names one it lists (its name, its price, what a seat holds),
 // then BackGold's registration frame (ModuleFrame) at the page's full
@@ -13,7 +14,7 @@ import type { EventConvention } from '#contract/content-api'
 import { relFor, safeHref } from '@backgold/astro/server'
 import ModuleFrame from '../sections/modules/ModuleFrame.astro'
 import { EVENTS_PATH, type EventDetail } from '../../lib/events'
-import { conventionPaths, dateRange } from '../../lib/convention'
+import { conventionPaths, dateRange, type ConventionPaths } from '../../lib/convention'
 import { money } from '../../lib/store'
 import { formatCount } from '../../lib/format'
 
@@ -22,9 +23,12 @@ interface Props {
   convention: EventConvention
   /** The `?package=` id the address carries, or null. */
   chosen: string | null
+  /** The convention's addresses: on a host site the breadcrumb leads back to the event's page; a convention site's header already does. */
+  paths?: ConventionPaths
 }
 
 const { event, convention, chosen } = Astro.props
+const paths = Astro.props.paths ?? conventionPaths(event.slug)
 const range = dateRange(event.starts_at, event.ends_at, event.timezone)
 const place = event.venue ?? event.location
 const pkg = chosen && convention.phase !== 'after' ? (convention.offer.packages.find((p) => p.id === chosen) ?? null) : null
@@ -33,9 +37,11 @@ const price = pkg && pkg.state !== 'code' && pkg.price_cents !== null ? money(pk
 const elsewhere = safeHref(event.url)
 ---
 <div class="cv-page">
-  <nav class="crumbs" aria-label="Breadcrumb">
-    <a href={EVENTS_PATH}>Events</a><span aria-hidden="true"> › </span><a href={conventionPaths(event.slug).page}>{event.title}</a>
-  </nav>
+  {!paths.site && (
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <a href={EVENTS_PATH}>Events</a><span aria-hidden="true"> › </span><a href={paths.page}>{event.title}</a>
+    </nav>
+  )}
   <header class="cv-page-head">
     <h1>Register</h1>
     <p class="lede">{[event.title, range?.label, place].filter(Boolean).join(' · ')}</p>

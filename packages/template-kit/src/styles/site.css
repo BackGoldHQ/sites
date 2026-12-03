@@ -335,9 +335,11 @@ main:focus {
 .brand-named .brand-words {
   overflow: hidden;
 }
-/* The menu's labels stay one line each beside it, so the wordmark is what shortens. */
+/* The menu's labels stay one line each beside it, so the wordmark is what shortens; on a convention site, whose pages lead the menu, too. */
 .site-header:has(.brand-named) .header-bar-menu > ul > li > :is(a, span),
-.site-header:has(.brand-named) .header-bar-menu summary {
+.site-header:has(.brand-named) .header-bar-menu summary,
+.site-header[data-convention] .header-bar-menu > ul > li > :is(a, span),
+.site-header[data-convention] .header-bar-menu summary {
   white-space: nowrap;
 }
 .brand-words {

@@ -29,6 +29,13 @@
 // `after`, the hero says the convention has ended and the page keeps its
 // program and its sponsors as thanks, with no prices (the sponsorships for
 // sale left out too), packages, add-ons or calls.
+//
+// With `paths` a convention site's (SITE_PATHS), the page is that site's home
+// (board V1, BRIEF §5B.5): the organization's name over the title in place of
+// the breadcrumb, the packages as cards with "Compare all packages" leading
+// to /packages, the program's teaser to /program, the speakers' strip to
+// /speakers, the sponsors' strip to /sponsors; the add-ons and the venue are
+// left to the pages that hold them.
 import type { EventConvention } from '#contract/content-api'
 import { safeSrc } from '@backgold/astro/server'
 import Prose from '../Prose.astro'
@@ -40,18 +47,24 @@ import Speakers from './Speakers.astro'
 import Sponsors from './Sponsors.astro'
 import RegisterBar from './RegisterBar.astro'
 import { EVENTS_PATH, eventCalendarPath, type EventDetail } from '../../lib/events'
-import { anyOnSale, conventionPaths, dateRange, priceLine, registering, weekdays } from '../../lib/convention'
+import { anyOnSale, conventionPaths, dateRange, priceLine, registering, sitePages, weekdays, type ConventionPaths } from '../../lib/convention'
 import { formatCount } from '../../lib/format'
 
 interface Props {
   event: EventDetail
   convention: EventConvention
+  /** Where the sections link: the event's page and its sub-addresses (the default), or a convention site's own pages. */
+  paths?: ConventionPaths
 }
 
 const { event, convention } = Astro.props
+const paths = Astro.props.paths ?? conventionPaths(event.slug)
+const home = paths.site
 const { phase } = convention
 const tz = event.timezone
-const paths = conventionPaths(event.slug)
+const bg = Astro.locals.backgold
+const orgName = bg.setup === null ? (bg.site.name ?? bg.site.domain) : null
+const pages = sitePages(convention)
 const after = phase === 'after'
 const range = dateRange(event.starts_at, event.ends_at, tz)
 const span = weekdays(event.starts_at, event.ends_at, tz)
@@ -62,12 +75,12 @@ const open = registering(convention)
 const onSale = anyOnSale(convention)
 const cover = safeSrc(event.image_url)
 const packages = after ? [] : convention.offer.packages
-const addons = after ? [] : convention.offer.addons
+const addons = after || home ? [] : convention.offer.addons
 const sessions = convention.program.days.some((d) => d.sessions.length > 0)
 const speakers = convention.program.speakers.length > 0
 const sponsors = convention.sponsors.tiers.length > 0 || (!after && convention.sponsors.sponsorships.length > 0)
 const pinned =
-  !event.is_virtual && event.lat !== null && event.lng !== null && Math.abs(event.lat) <= 90 && Math.abs(event.lng) <= 180
+  !home && !event.is_virtual && event.lat !== null && event.lng !== null && Math.abs(event.lat) <= 90 && Math.abs(event.lng) <= 180
     ? { lat: event.lat, lng: event.lng }
     : null
 const going = convention.going > 0 ? `${formatCount(convention.going)} registered` : null
@@ -87,7 +100,11 @@ const daysWord = range ? (range.days === 1 ? 'One day' : `${range.days} days`) :
   <section class="bg-section bg-band-contrast bg-bleed-full cv-hero" aria-labelledby="cv-title">
     <div class:list={['bg-section-inner', 'cv-hero-grid', cover ? 'cv-hero-cover' : 'cv-hero-solo']}>
       <div class="cv-hero-words">
-        <nav class="cv-crumbs" aria-label="Breadcrumb"><a href={EVENTS_PATH}>Events</a></nav>
+        {home ? (
+          orgName && <p class="cv-crumbs">{orgName}</p>
+        ) : (
+          <nav class="cv-crumbs" aria-label="Breadcrumb"><a href={EVENTS_PATH}>Events</a></nav>
+        )}
         <h1 id="cv-title">{event.title}</h1>
         {range && (
           <p class="cv-when">
@@ -154,7 +171,7 @@ const daysWord = range ? (range.days === 1 ? 'One day' : `${range.days} days`) :
     </div>
   </section>
 
-  <Packages packages={packages} slug={event.slug} timezone={tz} phase={phase} />
+  <Packages packages={packages} paths={paths} timezone={tz} phase={phase} compareHref={home && pages.packages ? paths.packages : null} cards={home} />
   <AddOns addons={addons} packages={convention.offer.packages} />
 
   {phase !== 'during' && sessions && (
@@ -164,7 +181,7 @@ const daysWord = range ? (range.days === 1 ? 'One day' : `${range.days} days`) :
   )}
   {speakers && (
     <section class="bg-section bg-band-plain bg-bleed-full cv-speakers">
-      <div class="bg-section-inner"><Speakers program={convention.program} limit={8} moreHref={paths.program} /></div>
+      <div class="bg-section-inner"><Speakers program={convention.program} limit={8} moreHref={paths.speakers} /></div>
     </section>
   )}
   {pinned && (
@@ -182,7 +199,7 @@ const daysWord = range ? (range.days === 1 ? 'One day' : `${range.days} days`) :
   )}
   {sponsors && (
     <section class="bg-section bg-band-tint bg-bleed-full cv-sponsors">
-      <div class="bg-section-inner"><Sponsors sponsors={after ? { ...convention.sponsors, sponsorships: [] } : convention.sponsors} becomeHref={null} /></div>
+      <div class="bg-section-inner"><Sponsors sponsors={after ? { ...convention.sponsors, sponsorships: [] } : convention.sponsors} becomeHref={null} moreHref={home ? paths.sponsors : null} /></div>
     </section>
   )}
 
@@ -277,6 +294,9 @@ const daysWord = range ? (range.days === 1 ? 'One day' : `${range.days} days`) :
     font-weight: 700;
     letter-spacing: 0.16em;
     text-transform: uppercase;
+  }
+  p.cv-crumbs {
+    color: var(--accent);
   }
   .cv-crumbs a {
     color: var(--accent);

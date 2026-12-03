@@ -1,0 +1,27 @@
+---
+// A convention site's home while its event has no public page yet (BRIEF
+// §5B.5): one calm line in the site's look, the organization's name over
+// it, and no call. The route never indexes it.
+interface Props {
+  /** The organization's name. */
+  name: string
+}
+
+const { name } = Astro.props
+---
+<section class="bg-section bg-band-plain bg-bleed-full cv-holding" aria-labelledby="cv-holding-title">
+  <div class="bg-section-inner">
+    <p class="kicker">{name}</p>
+    <h1 id="cv-holding-title">This convention’s page is not open yet.</h1>
+  </div>
+</section>
+
+<style>
+  .cv-holding {
+    padding-block: clamp(4rem, 2rem + 8vw, 9rem);
+  }
+  .cv-holding h1 {
+    max-width: 20ch;
+    margin: 0;
+  }
+</style>
