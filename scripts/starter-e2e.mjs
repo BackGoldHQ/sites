@@ -1792,7 +1792,10 @@ function fixtureData(ex, kitchenSections) {
     orgName: ex.SiteResponse.org_name,
     types,
     geo,
-    events: { upcoming, calendar, types: eventTypes, live },
+    // GET /events/:slug/convention: the contract's convention example as the
+    // candidate forum's (its packages, add-on, program and sponsors); every
+    // other event answers 404, so its page stays the RSVP page.
+    events: { upcoming, calendar, types: eventTypes, live, conventions: { 'candidate-forum': { convention: { ...structuredClone(ex.EventConventionResponse.convention), id: 'evt_w1', slug: 'candidate-forum' } } } },
     shifts: fixtureShifts(),
     menus: {
       primary: {
@@ -2283,6 +2286,15 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
       const events = ids.filter((id) => Object.hasOwn(data.events.live, id)).map((id) => ({ id, ...data.events.live[id] }))
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=30', ...CORS })
       return res.end(JSON.stringify({ events }))
+    }
+
+    // GET /events/:slug/convention: outside the content version, never stored.
+    if (parts[0] === 'events' && parts[2] === 'convention' && parts.length === 3) {
+      const convention = data.events.conventions?.[parts[1]]
+      if (!convention) return missing()
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS })
+      // The example's speaker portrait sits under /lp-assets/ on api.backgold.com: the fixture's stand-in too.
+      return res.end(JSON.stringify(convention).replace(UPLOADS, `${state.origin}/media/`).replace(/https:\/\/api\.backgold\.com\/lp-assets\//g, `${state.origin}/media/`))
     }
 
     // GET /products/live?ids=: price, availability and questions now, outside the content version; the cap's read fails.

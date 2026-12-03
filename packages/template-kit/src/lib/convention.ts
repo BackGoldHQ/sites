@@ -1,0 +1,223 @@
+// A convention's page (BRIEF §5B, board V10): an event whose convention
+// read (`GET /events/<slug>/convention`, the client's `eventConvention`, a
+// live read never stored at the edge) has a package or a published session
+// is drawn as a convention at /events/<slug>, with its registration at
+// /events/<slug>/register and its whole program at /events/<slug>/program;
+// every other event keeps its RSVP page. What an event gets is decided by
+// what it holds, never by a setting.
+//
+// The words the page derives from the read live here, so the hero, the
+// packages, the closing band and the phone's register bar say the same
+// thing: the price line, the date range, a package's next price. Every date
+// is the event's own day in its own time zone (UTC without one).
+
+import type { BackgoldContent } from '@backgold/content'
+import type { ConventionPackage, ConventionPackageWindow, EventConvention } from '#contract/content-api'
+import { EVENTS_PATH } from './events'
+import { money } from './store'
+
+/** The query parameter /register reads the chosen package from (`?package=<id>`). */
+export const PACKAGE_PARAM = 'package'
+
+/** The convention's addresses under its event's page. */
+export const conventionPaths = (slug: string) => {
+  const page = `${EVENTS_PATH}/${encodeURIComponent(slug)}`
+  return { page, register: `${page}/register`, program: `${page}/program` }
+}
+
+/** A package's Choose: the register address naming it. */
+export const choosePath = (slug: string, packageId: string): string =>
+  `${conventionPaths(slug).register}?${PACKAGE_PARAM}=${encodeURIComponent(packageId)}`
+
+/** The sub-address `/events/<slug>/register` or `/events/<slug>/program` names, or null for any other path. */
+export function conventionRouteOf(pathname: string): { slug: string; kind: 'register' | 'program' } | null {
+  const m = /^\/events\/([^/]+)\/(register|program)\/?$/.exec(pathname)
+  if (!m) return null
+  try {
+    return { slug: decodeURIComponent(m[1]!), kind: m[2] as 'register' | 'program' }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The event's convention, or null: for an event the api has no convention
+ * read for (404), an api without the read, and any failed read, so the
+ * event keeps its RSVP page rather than failing.
+ */
+export async function conventionOf(client: BackgoldContent, slug: string): Promise<EventConvention | null> {
+  try {
+    return (await client.eventConvention(slug))?.convention ?? null
+  } catch {
+    return null
+  }
+}
+
+/** Whether the event is drawn as a convention: it has a package or a published session. */
+export const isConvention = (c: EventConvention): boolean =>
+  c.offer.packages.length > 0 || c.program.days.some((d) => d.sessions.length > 0)
+
+/** Whether the page takes registrations now: the hero's Register, the closing band and the register bar. */
+export const registering = (c: EventConvention): boolean => c.phase === 'on_sale'
+
+/** Whether any package can be chosen now. */
+export const anyOnSale = (c: EventConvention): boolean => c.offer.packages.some((p) => p.state === 'on_sale')
+
+interface Day {
+  year: number
+  month: number
+  day: number
+}
+
+const formatters = new Map<string, Intl.DateTimeFormat>()
+
+/** A formatter in the zone, UTC for a zone Intl does not know. */
+function inZone(options: Intl.DateTimeFormatOptions, timeZone: string | null): Intl.DateTimeFormat {
+  const key = `${JSON.stringify(options)}\n${timeZone ?? ''}`
+  let format = formatters.get(key)
+  if (!format) {
+    try {
+      format = new Intl.DateTimeFormat('en-US', { ...options, timeZone: timeZone ?? 'UTC' })
+    } catch {
+      format = new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' })
+    }
+    formatters.set(key, format)
+  }
+  return format
+}
+
+/** The instant, or null when it does not parse. */
+function instant(value: string | null, lessMs = 0): Date | null {
+  if (!value) return null
+  const ms = Date.parse(value)
+  return Number.isNaN(ms) ? null : new Date(ms - lessMs)
+}
+
+function dayOf(date: Date, timeZone: string | null): Day {
+  const parts = inZone({ year: 'numeric', month: 'numeric', day: 'numeric' }, timeZone).formatToParts(date)
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value)
+  return { year: part('year'), month: part('month'), day: part('day') }
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** "Jan 15": the day in the zone. */
+const shortDay = (d: Day) => `${SHORT_MONTHS[d.month - 1]} ${d.day}`
+
+/**
+ * The last day a sale window (or anything else that ends at an instant) is
+ * open, "Jan 15": the day of the instant before it ends, so a window that
+ * ends at midnight closes on the day before.
+ */
+function lastDay(endsAt: string, timeZone: string | null): string | null {
+  const end = instant(endsAt, 1)
+  return end ? shortDay(dayOf(end, timeZone)) : null
+}
+
+/** "Nov 1": the day an instant falls on in the zone. */
+function shortDayOf(value: string | null, timeZone: string | null): string | null {
+  const at = instant(value)
+  return at ? shortDay(dayOf(at, timeZone)) : null
+}
+
+/**
+ * The convention's days in its zone: "April 14 to 16, 2028" ("March 30 to
+ * April 2, 2028" across a month, with both years across a year, "April 14,
+ * 2028" for one day), and how many calendar days it spans. Null when the
+ * start does not parse.
+ */
+export function dateRange(startsAt: string, endsAt: string | null, timeZone: string | null): { label: string; days: number } | null {
+  const start = instant(startsAt)
+  if (!start) return null
+  const a = dayOf(start, timeZone)
+  const end = instant(endsAt)
+  const b = end && end > start ? dayOf(end, timeZone) : a
+  const days = Math.round((Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / 86_400_000) + 1
+  const first = `${MONTHS[a.month - 1]} ${a.day}`
+  if (days <= 1) return { label: `${first}, ${a.year}`, days: 1 }
+  const label =
+    a.year !== b.year
+      ? `${first}, ${a.year} to ${MONTHS[b.month - 1]} ${b.day}, ${b.year}`
+      : a.month !== b.month
+        ? `${first} to ${MONTHS[b.month - 1]} ${b.day}, ${b.year}`
+        : `${first} to ${b.day}, ${b.year}`
+  return { label, days }
+}
+
+/** "Friday to Sunday": the first and last weekday in the zone; null for one day. */
+export function weekdays(startsAt: string, endsAt: string | null, timeZone: string | null): string | null {
+  const start = instant(startsAt)
+  const end = instant(endsAt)
+  if (!start || !end || end <= start) return null
+  const weekday = inZone({ weekday: 'long' }, timeZone)
+  const [a, b] = [weekday.format(start), weekday.format(end)]
+  const range = dateRange(startsAt, endsAt, timeZone)
+  return range && range.days > 1 ? `${a} to ${b}` : null
+}
+
+/**
+ * The line under the hero's calls, again in the closing band and the
+ * register bar: while registration is announced, "Registration opens
+ * November 1, 2027" (from `sales_open_at`); while a package is on sale, the
+ * lowest such price ("From $250" when the prices differ) and the open sale
+ * period's label and last day ("Regular price until Jan 15"); nothing once
+ * the convention is over, or with nothing on sale.
+ */
+export function priceLine(c: EventConvention, timeZone: string | null): string | null {
+  if (c.phase === 'after') return null
+  if (c.phase === 'announced') {
+    const opens = instant(c.sales_open_at)
+    if (!opens) return null
+    const d = dayOf(opens, timeZone)
+    return `Registration opens ${MONTHS[d.month - 1]} ${d.day}, ${d.year}`
+  }
+  const prices = c.offer.packages.filter((p) => p.state === 'on_sale' && p.price_cents !== null).map((p) => p.price_cents!)
+  if (prices.length === 0) return null
+  const lowest = Math.min(...prices)
+  const price = prices.every((cents) => cents === lowest) ? money(lowest) : `From ${money(lowest)}`
+  const open = c.offer.windows.find((w) => w.open)
+  const until = open ? lastDay(open.ends_at, timeZone) : null
+  return open && until ? `${price} · ${open.label} price until ${until}` : price
+}
+
+/** "then $300 after Jan 15": the window that follows a package's price; null when none does. */
+export function nextPriceLine(window: ConventionPackageWindow | null, next: ConventionPackageWindow | null, timeZone: string | null): string | null {
+  if (!next) return null
+  const after = window ? lastDay(window.ends_at, timeZone) : null
+  return after ? `then ${money(next.price_cents)} after ${after}` : `then ${money(next.price_cents)}`
+}
+
+/** A package's sale state in words, beside its price; null while it is on sale. */
+export function stateWords(p: ConventionPackage, timeZone: string | null): string | null {
+  switch (p.state) {
+    case 'sold_out':
+      return 'Sold out'
+    case 'closed':
+      return 'Registration closed'
+    case 'not_open': {
+      const day = shortDayOf(p.opens_at, timeZone)
+      return day ? `Opens ${day}` : 'Not on sale yet'
+    }
+    case 'code':
+      return 'Sold by access code'
+    default:
+      return null
+  }
+}
+
+/** One kind a seat can hold, as the packages' table rows it. */
+interface EntitlementRow {
+  kind: string
+  label: string
+}
+
+/** Every kind any package holds, in the order the packages first name them, labeled as the api labels them. */
+export function entitlementRows(packages: ConventionPackage[]): EntitlementRow[] {
+  const rows = new Map<string, string>()
+  for (const p of packages) for (const e of p.entitlements) if (!rows.has(e.kind)) rows.set(e.kind, e.label)
+  return [...rows].map(([kind, label]) => ({ kind, label }))
+}
+
+/** How many of a kind a seat of the package holds; 0 for none. */
+export const countOf = (p: ConventionPackage, kind: string): number => p.entitlements.find((e) => e.kind === kind)?.count ?? 0

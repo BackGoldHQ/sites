@@ -1,0 +1,95 @@
+---
+// A convention's registration at /events/<slug>/register (BRIEF §5B.3
+// "Registering", board V3): a breadcrumb back to the convention, the <h1>,
+// the days and the venue, the package chosen on the convention's page when
+// `?package=` names one it lists (its name, its price, what a seat holds),
+// then BackGold's registration frame (ModuleFrame) at the page's full
+// content width. Seats, add-ons, guests, the compliance fields, the
+// attestations and the charge are all the frame's; the page draws nothing
+// that competes with it. The frame does not read a chosen package, so the
+// choice is shown here and made again in the frame.
+import type { EventConvention } from '#contract/content-api'
+import ModuleFrame from '../sections/modules/ModuleFrame.astro'
+import { EVENTS_PATH, type EventDetail } from '../../lib/events'
+import { conventionPaths, dateRange } from '../../lib/convention'
+import { money } from '../../lib/store'
+
+interface Props {
+  event: EventDetail
+  convention: EventConvention
+  /** The `?package=` id the address carries, or null. */
+  chosen: string | null
+}
+
+const { event, convention, chosen } = Astro.props
+const range = dateRange(event.starts_at, event.ends_at, event.timezone)
+const place = event.venue ?? event.location
+const pkg = chosen && convention.phase !== 'after' ? (convention.offer.packages.find((p) => p.id === chosen) ?? null) : null
+const price = pkg && pkg.state !== 'code' && pkg.price_cents !== null ? money(pkg.price_cents) : null
+---
+<div class="cv-page">
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a href={EVENTS_PATH}>Events</a><span aria-hidden="true"> › </span><a href={conventionPaths(event.slug).page}>{event.title}</a>
+  </nav>
+  <header class="cv-page-head">
+    <h1>Register</h1>
+    <p class="lede">{[event.title, range?.label, place].filter(Boolean).join(' · ')}</p>
+  </header>
+  {pkg && (
+    <section class="cv-chosen" aria-label="Your package">
+      <p class="cv-chosen-name"><span class="cv-chosen-kicker">Your package</span> {pkg.name}{price && <> · <b>{price}</b></>}</p>
+      {pkg.entitlements.length > 0 && (
+        <p class="cv-chosen-holds">{pkg.entitlements.map((e) => (e.count > 1 ? `${e.label} × ${e.count}` : e.label)).join(' · ')}</p>
+      )}
+    </section>
+  )}
+  <ModuleFrame embed={event.embed} band="plain" type="Event" layout="detail" title={`Register: ${event.title}`} height="48rem" class="cv-frame" />
+</div>
+
+<style>
+  .cv-page {
+    max-width: calc(var(--content) + 2 * var(--gutter));
+    margin: 0 auto;
+    padding: clamp(1.25rem, 1rem + 1.5vw, 2.25rem) var(--gutter) var(--space);
+  }
+  .cv-page .crumbs {
+    margin-bottom: 1.125rem;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+  .cv-page .crumbs a {
+    color: var(--link);
+    font-weight: 700;
+  }
+  .cv-page-head h1 {
+    margin: 0 0 0.5rem;
+  }
+  .cv-page-head .lede {
+    margin: 0 0 1.5rem;
+  }
+  .cv-chosen {
+    margin: 0 0 1.5rem;
+    padding: 0.875rem 1.125rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+  .cv-chosen p {
+    margin: 0;
+  }
+  .cv-chosen-kicker {
+    margin-right: 0.5rem;
+    color: var(--accent);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .cv-chosen-name {
+    font-weight: 700;
+  }
+  .cv-chosen-holds {
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+</style>

@@ -1,0 +1,138 @@
+---
+// The convention's packages (BRIEF §5B.3, row 3; board V10), a plain band
+// anchored `#packages` (the hero's "See the packages"). On a wide screen,
+// the packages compared (CompareTable). On a phone, one card a package: its
+// name, its words, its offer and what a seat of it holds; then "Compare all
+// packages", a disclosure holding the same table. A sold-out package is the
+// word on its column and its card; neither is ever removed.
+import type { ConventionPackage, EventPhase } from '#contract/content-api'
+import Check from '../sections/Membership/Check.astro'
+import CompareTable from './CompareTable.astro'
+import PackageOffer from './PackageOffer.astro'
+
+interface Props {
+  packages: ConventionPackage[]
+  slug: string
+  timezone: string | null
+  phase: EventPhase
+}
+
+const { packages, slug, timezone, phase } = Astro.props
+---
+{packages.length > 0 && (
+  <section id="packages" class="bg-section bg-band-plain bg-bleed-full cv-packages" aria-labelledby="cv-packages-heading" data-cv-hides-bar>
+    <div class="bg-section-inner">
+      <div class="section-head">
+        <div>
+          <p class="kicker">Packages</p>
+          <h2 id="cv-packages-heading">Choose a package</h2>
+        </div>
+      </div>
+      <div class="cv-wide">
+        <CompareTable packages={packages} slug={slug} timezone={timezone} phase={phase} captionId="cv-compare-wide" />
+      </div>
+      <div class="cv-narrow">
+        <ul class="cv-cards" role="list">
+          {packages.map((pkg) => (
+            <li class="cv-card" data-package={pkg.id}>
+              <h3>{pkg.name}</h3>
+              {pkg.members_only && <p class="cv-card-members">Members only</p>}
+              {pkg.description && <p class="cv-card-desc">{pkg.description}</p>}
+              <PackageOffer pkg={pkg} slug={slug} timezone={timezone} phase={phase} />
+              {pkg.entitlements.length > 0 && (
+                <ul class="cv-holds" role="list" aria-label={`What a ${pkg.name} seat holds`}>
+                  {pkg.entitlements.map((e) => (
+                    <li><Check /><span>{e.count > 1 ? `${e.label} × ${e.count}` : e.label}</span></li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+        {packages.length > 1 && (
+          <details class="cv-compare-all">
+            <summary class="button button-quiet">Compare all packages</summary>
+            <CompareTable packages={packages} slug={slug} timezone={timezone} phase={phase} captionId="cv-compare-narrow" />
+          </details>
+        )}
+      </div>
+    </div>
+  </section>
+)}
+
+<style>
+  .cv-narrow {
+    display: none;
+  }
+  @media (max-width: 47.99rem) {
+    .cv-wide {
+      display: none;
+    }
+    .cv-narrow {
+      display: block;
+    }
+  }
+  .cv-cards {
+    display: grid;
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cv-card {
+    padding: 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+  .cv-card h3 {
+    margin: 0;
+  }
+  .cv-card-members {
+    margin: 0.375rem 0 0;
+    color: var(--accent);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .cv-card-desc {
+    margin: 0.5rem 0 0.875rem;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+  .cv-holds {
+    display: grid;
+    gap: 0.375rem;
+    margin: 1rem 0 0;
+    padding: 1rem 0 0;
+    border-top: 1px solid var(--line);
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  .cv-holds li {
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
+  }
+  .cv-holds :global(.ms-check) {
+    width: 1rem;
+    height: 1rem;
+    color: var(--ink);
+    transform: translateY(0.125rem);
+  }
+  .cv-compare-all {
+    margin-top: 1.25rem;
+  }
+  .cv-compare-all summary {
+    width: 100%;
+    cursor: pointer;
+    list-style: none;
+  }
+  .cv-compare-all summary::-webkit-details-marker {
+    display: none;
+  }
+  .cv-compare-all[open] summary {
+    margin-bottom: 1.25rem;
+  }
+</style>

@@ -1,0 +1,78 @@
+---
+// What a package costs and whether it can be chosen, as the packages' table
+// heads and the phone's package cards draw it (BRIEF §5B.3, row 3): the
+// price, the next window's price beneath it ("then $300 after Jan 15"), the
+// places left ("10 left"), and Choose, a quiet button to the register
+// address naming the package. A package not on sale keeps its price and
+// says why in a word: "Sold out", "Opens Nov 1" (no Choose until then),
+// "Registration closed". A package sold by access code shows no price, only
+// "Sold by access code" and a text link to the register address, where the
+// code is asked for.
+import type { ConventionPackage, EventPhase } from '#contract/content-api'
+import { choosePath, conventionPaths, nextPriceLine, stateWords } from '../../lib/convention'
+import { money } from '../../lib/store'
+
+interface Props {
+  pkg: ConventionPackage
+  /** The event's slug, for the register address. */
+  slug: string
+  timezone: string | null
+  phase: EventPhase
+}
+
+const { pkg, slug, timezone, phase } = Astro.props
+const code = pkg.state === 'code'
+const price = !code && pkg.price_cents !== null ? money(pkg.price_cents) : null
+const next = pkg.state === 'on_sale' || pkg.state === 'not_open' ? nextPriceLine(pkg.window, pkg.next_window, timezone) : null
+const left = pkg.state === 'on_sale' && pkg.seats_left !== null && pkg.seats_left > 0 ? `${pkg.seats_left} left` : null
+const word = stateWords(pkg, timezone)
+const choose = pkg.state === 'on_sale' && phase !== 'announced'
+---
+<div class="cv-offer" data-state={pkg.state}>
+  {price && <span class="cv-price">{price}</span>}
+  {next && <span class="cv-next">{next}</span>}
+  {left && <span class="cv-left">{left}</span>}
+  {word && <span class="cv-word">{word}</span>}
+  {choose && (
+    <a class="button button-quiet button-small cv-choose" href={choosePath(slug, pkg.id)} aria-label={`Choose ${pkg.name}`}>Choose</a>
+  )}
+  {code && phase !== 'announced' && <a class="text-link cv-code" href={conventionPaths(slug).register}>Register with your code</a>}
+</div>
+
+<style>
+  .cv-offer {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+  }
+  .cv-price {
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 1.5rem + 0.8vw, 2.25rem);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .cv-next,
+  .cv-left {
+    color: var(--muted);
+    font-size: var(--text-sm);
+    line-height: 1.4;
+  }
+  .cv-left {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .cv-word {
+    font-weight: 700;
+    font-size: var(--text-sm);
+  }
+  .cv-choose,
+  .cv-code {
+    margin-top: 0.625rem;
+  }
+  .cv-code {
+    font-size: var(--text-sm);
+  }
+</style>

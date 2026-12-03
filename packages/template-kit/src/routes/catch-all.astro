@@ -84,18 +84,34 @@
 // puts the Hero over both columns, so the Sidebar starts under it, beside
 // what follows (board C5). An event has no column beside it: its Sidebar
 // items draw under the event, full width (board C6's "More chances").
+//
+// An event whose convention read (`GET /events/<slug>/convention`,
+// lib/convention.ts) has a package or a published session is a convention:
+// `/events/<slug>` is its page (the template's `conventionPage`, else
+// components/convention/ConventionPage.astro) in place of the event's page,
+// and, when nothing else answers the address, `/events/<slug>/register` is
+// its registration (BackGold's frame at page width) and
+// `/events/<slug>/program` its whole program. Those two are a 404 for any
+// other event. A failed convention read draws the event's own page. Every
+// convention address prints prices, counts or the phase, so none is stored
+// (`no-store`, as the calendar). They pass the event's areas, as its page does;
+// the registration is never indexed.
 import type { Areas } from '@backgold/content'
 import { Area } from '@backgold/astro/components'
 import { READS_QUERY_HEADER, areaEntriesOf, atomFeed, drawnInstead, jsonLdFor, pagerOf, relFor, resolveRoute, safeHref, safeSrc, type MenuPage, type Resolved } from '@backgold/astro/server'
 import Site from '../layouts/Site.astro'
 import EntryCard from '../components/EntryCard.astro'
 import EventPage from '../components/EventPage.astro'
+import ConventionPage from '../components/convention/ConventionPage.astro'
+import RegisterPage from '../components/convention/RegisterPage.astro'
+import ProgramPage from '../components/convention/ProgramPage.astro'
+import { PACKAGE_PARAM, conventionOf, conventionRouteOf, isConvention } from '../lib/convention'
 import NotFound from '../components/NotFound.astro'
 import PageSections from '../components/PageSections.astro'
 import { entryLayoutFor, lessonLayoutFor, listLayoutFor, volunteerLayoutFor } from '../components/entries'
 import type { ListLayoutProps } from '../components/entries/props'
 import { basePath, filterOf, listName, searchNews, searchQuery } from '../lib/entries'
-import { EVENTS_CALENDAR_PATH, MONTH_PARAM, calendarSlugOf, drawsCalendar, eventCalendar, eventPage, eventsCalendar, typedEventsPage } from '../lib/events'
+import { EVENTS_CALENDAR_PATH, EVENTS_PATH, MONTH_PARAM, calendarSlugOf, drawsCalendar, eventCalendar, eventPage, eventsCalendar, typedEventsPage } from '../lib/events'
 import { entryCard, leadsWithHero } from '../lib/section'
 import { DONATE_READS_QUERY, FORM_READS_QUERY, carriesDonateQuery, carriesPickQuery, drawsDonateFrame, drawsFormFrame } from '../lib/donate-frame'
 import { VOLUNTEER_PATH, openShifts, volunteerAreas } from '../lib/shifts'
@@ -114,6 +130,8 @@ const { sections } = template
 Astro.locals.template = template
 /** One event's page and the 404's content: the template's own when it draws them, else the kit's. */
 const EventLayout = template.eventPage ?? EventPage
+/** A convention's page: the template's own when it draws one, else the kit's. */
+const ConventionLayout = template.conventionPage ?? ConventionPage
 const NotFoundLayout = template.notFound ?? NotFound
 
 const bg = Astro.locals.backgold
@@ -197,7 +215,18 @@ if (typed) {
   resolved = { kind: 'page', page: typed.page }
   drawnInstead(resolved)
 }
-const event = resolved.kind === 'not_found' && !store ? await eventPage(client, pathname) : null
+const eventRead = resolved.kind === 'not_found' && !store ? await eventPage(client, pathname) : null
+// `/events/<slug>/register` and `/events/<slug>/program`, when nothing above answered the address.
+const conventionRoute = resolved.kind === 'not_found' && !store && !eventRead ? conventionRouteOf(pathname) : null
+const routeEvent = conventionRoute ? await eventPage(client, `${EVENTS_PATH}/${encodeURIComponent(conventionRoute.slug)}`) : null
+const held = eventRead ?? routeEvent
+const conventionRead = held ? await conventionOf(client, held.event.slug) : null
+const convention = conventionRead && isConvention(conventionRead) ? conventionRead : null
+/** Which of a convention's addresses this is; null for any other address, an RSVP event's page among them. */
+const conventionView: 'page' | 'register' | 'program' | null = convention ? (eventRead ? 'page' : conventionRoute!.kind) : null
+/** The event this address draws: its own page, a convention's page, or a convention's registration or program. */
+const event = eventRead ?? (conventionView ? routeEvent : null)
+if (conventionView) Astro.response.headers.set('Cache-Control', 'no-store')
 // `/volunteer` with no page of the site's own at that address is the kit's
 // open-shifts list (lib/shifts.ts); a published Volunteer page there, the
 // candidate starter's among them, is the page.
@@ -274,7 +303,11 @@ switch (resolved.kind) {
     break
   default:
     head = event
-      ? { title: `${event.event.title} · ${siteName}`, image: safeSrc(event.event.image_url) ?? undefined, canonicalPath: pathname }
+      ? conventionView === 'register'
+        ? { title: `Register · ${event.event.title} · ${siteName}`, canonicalPath: pathname, noindex: true }
+        : conventionView === 'program'
+          ? { title: `Program · ${event.event.title} · ${siteName}`, image: safeSrc(event.event.image_url) ?? undefined, canonicalPath: pathname }
+          : { title: `${event.event.title} · ${siteName}`, image: safeSrc(event.event.image_url) ?? undefined, canonicalPath: pathname }
       : volunteerList
         ? { title: `Volunteer · ${siteName}`, description: `Open volunteer shifts with ${siteName}.`, canonicalPath: VOLUNTEER_PATH }
         : { title: `Page not found · ${siteName}`, canonicalPath: pathname, noindex: true }
@@ -411,7 +444,13 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
     </div>
   )}
 
-  {!store && resolved.kind === 'not_found' && !volunteerList && (event ? <EventLayout event={event.event} /> : <NotFoundLayout />)}
+  {!store && resolved.kind === 'not_found' && !volunteerList && (
+    event && convention && conventionView === 'page' ? <ConventionLayout event={event.event} convention={convention} />
+    : event && convention && conventionView === 'register' ? <RegisterPage event={event.event} convention={convention} chosen={Astro.url.searchParams.get(PACKAGE_PARAM)} />
+    : event && convention && conventionView === 'program' ? <ProgramPage event={event.event} convention={convention} />
+    : event ? <EventLayout event={event.event} />
+    : <NotFoundLayout />
+  )}
   {VolunteerListLayout && (
     <div class:list={['layout', sidebar && 'layout-split']}>
       <div class="layout-main"><VolunteerListLayout shifts={shifts ?? []} siteName={siteName} /></div>
