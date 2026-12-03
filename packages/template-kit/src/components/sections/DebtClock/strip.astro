@@ -1,0 +1,25 @@
+---
+// DebtClock, the strip layout: the heading, the debt counting and the
+// section's link on one line (they wrap on a narrow screen), the Treasury's
+// own figure and date small beneath. The kicker, the body and the pace line
+// are the clock layout's and are not drawn here.
+import type { Section } from '@backgold/content'
+import Band from '../Band.astro'
+import Clock from './Clock.astro'
+import { links } from '../../../lib/section'
+import { text } from '../../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const heading = text(section.copy.heading) ?? 'The national debt'
+const [link] = links(section)
+---
+<Band section={section} class="debt-clock debt-clock-strip">
+  <h2>{heading}</h2>
+  <Clock compact />
+  {link && <a class="text-link debt-clock-link" href={link.href} rel={link.rel}>{link.label}</a>}
+</Band>

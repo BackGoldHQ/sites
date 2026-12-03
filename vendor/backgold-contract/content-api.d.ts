@@ -113,11 +113,18 @@ interface SiteChromeClosing {
  * they hold come from `/menus/primary`, `/menus/footer` and `/menus/utility`,
  * the social links and the legal line from `/site`; this is the rest: each
  * part's layout (one of SITE_CHROME_LAYOUTS, the stored choice when it is
- * one, else the first) and the footer's own words.
+ * one, else the first), whether the header sets the name beside the logo,
+ * and the footer's own words.
  */
 interface SiteChromeResponse {
     header: {
         layout: SiteHeaderLayout;
+        /**
+         * True when the operator asked for the site's name in type beside the
+         * organization's logo; false (the default) draws the logo alone. A site
+         * with no logo draws its name whatever this says.
+         */
+        show_name: boolean;
     };
     footer: {
         layout: SiteFooterLayout;
@@ -358,6 +365,7 @@ declare const SECTION_LAYOUTS: {
     readonly Stories: readonly ["spotlight", "cards", "timeline"];
     readonly ShareKit: readonly ["cards", "strip", "compact"];
     readonly Financials: readonly ["bars", "donut", "table"];
+    readonly DebtClock: readonly ["clock", "strip"];
     readonly Services: readonly ["packages", "list", "compare", "programs"];
     readonly CaseStudies: readonly ["featured", "grid", "beforeafter"];
     readonly Resources: readonly ["library", "featured", "band"];
@@ -393,12 +401,12 @@ type SectionLayoutType = keyof typeof SECTION_LAYOUTS;
 /**
  * The section types a template draws and BackGold's hosted renderer does not
  * (CONTRACT §2: the political sections, added 2026-10-13, the services
- * sections, added 2026-10-14, and ShareKit and Financials, sections batch 3,
- * added 2026-10-14). The hosted page
+ * sections, added 2026-10-14, ShareKit and Financials, sections batch 3,
+ * added 2026-10-14, and DebtClock, added 2026-12-03). The hosted page
  * draws each as one plain section (packages/site TemplateSection.tsx), and the
  * builder offers them only on a site drawn by a template or built elsewhere.
  */
-declare const TEMPLATE_SECTION_TYPES: readonly ["QuickDonate", "VoterTools", "SampleBallot", "Scorecard", "Membership", "Faq", "Comparison", "Stories", "ShareKit", "Financials", "Services", "CaseStudies", "Resources", "Pathways", "Portfolio", "MediaKit", "Booking", "Classroom", "Course", "Lesson"];
+declare const TEMPLATE_SECTION_TYPES: readonly ["QuickDonate", "VoterTools", "SampleBallot", "Scorecard", "Membership", "Faq", "Comparison", "Stories", "ShareKit", "Financials", "Services", "CaseStudies", "Resources", "Pathways", "Portfolio", "MediaKit", "Booking", "Classroom", "Course", "Lesson", "DebtClock"];
 type TemplateSectionType = (typeof TEMPLATE_SECTION_TYPES)[number];
 type SectionLayout<T extends SectionLayoutType> = (typeof SECTION_LAYOUTS)[T][number];
 /**
@@ -1109,6 +1117,14 @@ interface ShiftsListRow {
     waitlisted: number;
     state: ShiftPublicState;
     subject: ShiftSubject;
+    /**
+     * Who may open the shift's page and sign up: `public` is anyone; the other
+     * levels read the site's signed-in visitor, as an entry's do. A gated shift
+     * is still listed, so a page can show it and say who it is for.
+     */
+    access: ContentAccessLevel;
+    /** Why this visitor cannot sign up yet, or null when they can (or the shift is public). */
+    lock: EntryLock | null;
     signup_url: string;
     signup_embed: SectionEmbed;
 }
@@ -1899,6 +1915,16 @@ declare const CONTENT_API_BLOCKS: {
             }];
         };
     };
+    readonly DebtClock: {
+        readonly role: "presentational";
+        readonly copy: readonly ["kicker", "heading", "body", "linkLabel"];
+        readonly links: readonly [{
+            readonly label: "linkLabel";
+            readonly href: "linkHref";
+        }];
+        readonly variant: "layout";
+        readonly options: readonly ["anchorId"];
+    };
     readonly Financials: {
         readonly role: "presentational";
         readonly copy: readonly ["kicker", "heading", "body", "year", "sourceNote", "reportLabel"];
@@ -1907,7 +1933,8 @@ declare const CONTENT_API_BLOCKS: {
             readonly href: "reportHref";
         }];
         readonly variant: "layout";
-        readonly options: readonly ["anchorId"];
+        readonly options: readonly ["source", "reportLayout", "showPastReports", "pastReports", "anchorId"];
+        readonly hosted: readonly ["approvalPlaceholder"];
         readonly data: {
             readonly source: "financials";
             readonly lists: readonly [{
@@ -1920,6 +1947,41 @@ declare const CONTENT_API_BLOCKS: {
                     };
                     readonly amount: "amount";
                     readonly note: "note";
+                };
+            }, {
+                readonly prop: "reports";
+                readonly group: "report";
+                readonly fields: {
+                    readonly title: "title";
+                    readonly period_from: "period_from";
+                    readonly period_through: "period_through";
+                    readonly version: {
+                        readonly prop: "version";
+                        readonly as: "number";
+                    };
+                    readonly amended: {
+                        readonly prop: "amended";
+                        readonly as: "flag";
+                    };
+                    readonly approved_at: "approved_at";
+                    readonly sections: {
+                        readonly prop: "sections";
+                        readonly rows: {
+                            readonly section: "section";
+                            readonly lines: {
+                                readonly prop: "lines";
+                                readonly rows: {
+                                    readonly key: "key";
+                                    readonly label: "label";
+                                    readonly amount_cents: {
+                                        readonly prop: "amount_cents";
+                                        readonly as: "number";
+                                    };
+                                    readonly body: "body";
+                                };
+                            };
+                        };
+                    };
                 };
             }];
         };

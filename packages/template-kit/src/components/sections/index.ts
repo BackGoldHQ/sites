@@ -40,6 +40,8 @@ import ContentPostBanner from './ContentPost/banner.astro'
 import ContentPostTheater from './ContentPost/theater.astro'
 import ContentPostProse from './ContentPost/prose.astro'
 import Countdown from './Countdown/index.astro'
+import DebtClock from './DebtClock/index.astro'
+import DebtClockStrip from './DebtClock/strip.astro'
 import Course from './Course/index.astro'
 import CourseOutline from './Course/outline.astro'
 import Cta from './Cta/index.astro'
@@ -370,4 +372,6 @@ export const sections = {
   'Course:outline': CourseOutline,
   Lesson,
   'Lesson:reading': LessonReading,
+  DebtClock,
+  'DebtClock:strip': DebtClockStrip,
 }

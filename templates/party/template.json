@@ -46,6 +46,7 @@
     "Stories": ["spotlight", "cards", "timeline"],
     "ShareKit": ["cards", "strip", "compact"],
     "Financials": ["bars", "donut", "table"],
+    "DebtClock": ["clock", "strip"],
     "Services": ["packages", "list", "compare"],
     "CaseStudies": ["featured", "grid", "beforeafter"],
     "Resources": ["library", "featured", "band"],
