@@ -104,7 +104,9 @@
 // pages, each only when the event holds what it shows (a 404 otherwise),
 // and `/register` its registration (components/convention). The bound
 // event's `/events/<slug>`, `/events/<slug>/register` and
-// `/events/<slug>/program` answer 301 to `/`, `/register` and `/program`.
+// `/events/<slug>/program` answer 302 (a site can be unbound, and a browser
+// keeps a 301) to `/`, `/register` and `/program`, and its calendar file
+// names `/` as the event's page.
 // While the event's reads answer nothing (not public yet), `/` is a calm
 // holding page (never indexed) and the convention's other addresses are a
 // 404. None of them is stored. They pass the event's areas.
@@ -166,7 +168,9 @@ if (pathname === EVENTS_CALENDAR_PATH) {
 const calendarSlug = calendarSlugOf(pathname)
 if (calendarSlug !== null) {
   const found = await eventPage(client, `/events/${encodeURIComponent(calendarSlug)}`)
-  const file = found ? eventCalendar(found.event, new URL(`/events/${encodeURIComponent(found.event.slug)}`, siteUrl).toString(), new URL(siteUrl).host) : null
+  // A convention site's own event is at its home (above).
+  const page = found && found.event.slug === boundSlugOf(site) ? SITE_PATHS.page : `/events/${encodeURIComponent(found?.event.slug ?? '')}`
+  const file = found ? eventCalendar(found.event, new URL(page, siteUrl).toString(), new URL(siteUrl).host) : null
   if (!file) return new Response('Not found', { status: 404 })
   return new Response(file, {
     headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': `attachment; filename="${found!.event.slug}.ics"` },
@@ -177,7 +181,7 @@ const boundSlug = boundSlugOf(site)
 if (boundSlug !== null) {
   const sub = conventionRouteOf(pathname)
   const to = sub?.slug === boundSlug ? SITE_PATHS[sub.kind] : eventSlugOf(pathname) === boundSlug ? SITE_PATHS.page : null
-  if (to) return Astro.redirect(`${to}${Astro.url.search}`, 301)
+  if (to) return Astro.redirect(`${to}${Astro.url.search}`, 302)
 }
 // The URL, not just the path: a list's `?cursor=` asks for a later page.
 let resolved: Resolved = await resolveRoute(client, Astro.url, visitorReads)
@@ -487,7 +491,7 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
     event && convention && conventionView === 'page' ? <ConventionLayout event={event.event} convention={convention} />
     : event && convention && conventionView === 'register' ? <RegisterPage event={event.event} convention={convention} chosen={Astro.url.searchParams.get(PACKAGE_PARAM)} />
     : event && convention && conventionView === 'program' ? <ConventionSubpage event={event.event} convention={convention} view="program" />
-    : siteDraws === 'holding' ? <ConventionHolding name={siteName} />
+    : siteDraws === 'holding' ? <ConventionHolding name={bg.orgName || siteName} />
     : bound && siteDraws === 'home' ? <ConventionLayout event={bound.event} convention={bound.convention} paths={SITE_PATHS} />
     : bound && siteDraws === 'register' ? <RegisterPage event={bound.event} convention={bound.convention} chosen={Astro.url.searchParams.get(PACKAGE_PARAM)} paths={SITE_PATHS} />
     : bound && (siteDraws === 'packages' || siteDraws === 'program' || siteDraws === 'speakers' || siteDraws === 'sponsors') ? <ConventionSubpage event={bound.event} convention={bound.convention} view={siteDraws} paths={SITE_PATHS} />

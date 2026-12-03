@@ -63,7 +63,8 @@ const home = paths.site
 const { phase } = convention
 const tz = event.timezone
 const bg = Astro.locals.backgold
-const orgName = bg.setup === null ? (bg.site.name ?? bg.site.domain) : null
+/** The organization's name (`/site`'s `org_name`): a convention site's own name is the event's. */
+const orgName = bg.setup === null ? (bg.orgName || bg.site.name || bg.site.domain) : null
 const pages = sitePages(convention)
 const after = phase === 'after'
 const range = dateRange(event.starts_at, event.ends_at, tz)
@@ -206,8 +207,8 @@ const daysWord = range ? (range.days === 1 ? 'One day' : `${range.days} days`) :
   {open && (
     <section class="bg-section bg-band-contrast bg-bleed-full cv-closing" aria-labelledby="cv-closing-heading" data-cv-hides-bar>
       <div class="bg-section-inner">
-        {range && <p class="kicker">{range.label}</p>}
-        <h2 id="cv-closing-heading">Register for {event.title}</h2>
+        <p class="kicker">{event.title}</p>
+        <h2 id="cv-closing-heading">Register</h2>
         {line && <p class="cv-price-line">{line}</p>}
         <div class="cv-calls">
           <a class="button" href={paths.register}>Register</a>

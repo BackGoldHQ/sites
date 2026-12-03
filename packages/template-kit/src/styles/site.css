@@ -1865,6 +1865,12 @@ details summary {
     margin-left: 0;
   }
 }
+/* A convention site's bottom row on a phone: the copyright and "Powered by BackGold" share the left edge. */
+@media (max-width: 47.99rem) {
+  .site-footer[data-convention] .footer-copyright {
+    margin-left: 0;
+  }
+}
 
 /* ── Phone width ── */
 

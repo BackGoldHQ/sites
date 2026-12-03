@@ -43,8 +43,9 @@ const elsewhere = safeHref(event.url)
     </nav>
   )}
   <header class="cv-page-head">
+    <p class="kicker"><a href={paths.page}>{event.title}</a></p>
     <h1>Register</h1>
-    <p class="lede">{[event.title, range?.label, place].filter(Boolean).join(' · ')}</p>
+    <p class="lede">{[range?.label, place].filter(Boolean).join(' · ')}</p>
   </header>
   {pkg && (
     <section class="cv-chosen" aria-label="Your package">

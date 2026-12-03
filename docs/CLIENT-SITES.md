@@ -307,7 +307,7 @@ convention's phase. The public starter draws the RSVP page for every event.
 template kit then draws that convention at its own addresses: `/` its home,
 `/packages`, `/program`, `/speakers` and `/sponsors` when the event holds what
 each shows, and `/register`; the event's own `/events/<slug>` addresses
-redirect there. A page the organization published at one of those addresses
+redirect there (302: a site can be unbound). A page the organization published at one of those addresses
 always wins: its Travel, Questions or Contact pages are its own, linked from
 the header menu. The header's brand is the convention's title over the
 organization's name, the header leads with the convention's pages and Register,

@@ -253,7 +253,11 @@ const footerColumns = footerColumnsOf(footerNodes)
 const conventionColumns = conventionLinks.length > 0 ? [{ label: 'The convention', links: conventionLinks }] : []
 const hasContact = !!(chrome.footer.address || chrome.footer.phone)
 const columnCount = conventionColumns.length + footerColumns.length + (hasContact ? 1 : 0)
-const copyright = copyrightLine(chrome.footer.copyright, name)
+/** The organization's name (`/site`'s `org_name`): a convention site's own name is its event's, so its copyright and wordmark name the organization. */
+const orgName = bg.orgName || name
+const copyright = copyrightLine(chrome.footer.copyright, conventionSite ? orgName : name)
+/** The footer's brand: the organization's, on a convention site too. */
+const footerName = conventionSite ? orgName : name
 /** The first Donate link in a menu, groups included, that has a safe address. */
 const donateIn = (nodes: MenuNode[]): MenuNode | null => {
   for (const node of nodes) {
@@ -318,7 +322,7 @@ const fonts = siteFonts(site.theme, bg.firstParty, template.fonts)
     <header class="site-header" data-layout={chrome.header.layout} data-convention={conventionSite ? '' : undefined}>
       <div class="site-header-inner">
         {bound ? (
-          <Brand name={name} logoUrl={site.brand.logo_url} wordmark={{ title: bound.event.title, line: name }} />
+          <Brand name={name} logoUrl={site.brand.logo_url} wordmark={{ title: bound.event.title, line: orgName }} />
         ) : (
           <HeaderBrand name={name} logoUrl={site.brand.logo_url} showName={chrome.header.showName} />
         )}
@@ -379,13 +383,13 @@ const fonts = siteFonts(site.theme, bg.firstParty, template.fonts)
     <div id="above-the-footer">
       <Area name="above_footer" areas={areas} components={aboveFooter} />
     </div>
-    <footer class="site-footer" data-layout={chrome.footer.layout}>
+    <footer class="site-footer" data-layout={chrome.footer.layout} data-convention={conventionSite ? '' : undefined}>
       {chrome.footer.closing && !conventionSite && <Closing call={chrome.footer.closing} />}
       <div class="site-footer-inner">
         {giving && <DonateStrip link={donateLink} />}
         {compact ? (
           <div class="footer-compact">
-            <Brand name={name} logoUrl={site.brand.logo_url} />
+            <Brand name={footerName} logoUrl={site.brand.logo_url} />
             {social.length > 0 && (
               <ul class="social" aria-label="Social media">
                 {social.map((s) => <li><a href={s.href} rel={s.rel} aria-label={s.label}>{s.short}</a></li>)}
@@ -395,7 +399,7 @@ const fonts = siteFonts(site.theme, bg.firstParty, template.fonts)
         ) : (
           <div class="footer-grid" style={`--footer-columns: ${columnCount}`}>
             <div class="footer-brand">
-              <Brand name={name} logoUrl={site.brand.logo_url} />
+              <Brand name={footerName} logoUrl={site.brand.logo_url} />
               {description && <p class="footer-description">{description}</p>}
               {social.length > 0 && (
                 <ul class="social" aria-label="Social media">

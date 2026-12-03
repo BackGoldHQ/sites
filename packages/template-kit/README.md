@@ -56,7 +56,9 @@ organization's own at the same address always wins, as at `/store` and
   as its phase lets it; a 404 otherwise.
 - `/register`: the registration, as on a host site.
 - `/events/<slug>`, `/events/<slug>/register` and `/events/<slug>/program`
-  for the bound event answer 301 to `/`, `/register` and `/program`.
+  for the bound event answer 302 (a site can be unbound, and a browser keeps
+  a 301) to `/`, `/register` and `/program`; the event's calendar file names
+  `/` as its page. The site's 404 leads back to the convention's home.
 
 Each of the convention's pages opens with its own section's heading as its
 `<h1>` ("Choose a package", "The program, day by day", "Who is speaking",

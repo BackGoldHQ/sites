@@ -2231,13 +2231,16 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     }
     // A convention site, for the checks and --serve: `slug` binds the site to
     // that event (`site.event` on GET /site; empty, unbound again) and, while
-    // it is bound, the site has no home page of its own (as a site made as a
-    // convention site has none), so `/` is the convention's. The answers are
+    // it is bound, the site is named for the convention and has no home page
+    // of its own (as a site made as a convention site is), so `/` is the
+    // convention's. The answers are
     // versioned: bump the content version after (POST /__bump, then the
     // Worker's revalidate).
     if (url.pathname === '/__site-event' && req.method === 'POST' && url.searchParams.has('slug')) {
       const slug = url.searchParams.get('slug')
       data.site.event = slug ? { slug } : null
+      state.siteName ??= data.site.name
+      data.site.name = slug ? 'Harlow County candidate forum' : state.siteName
       res.writeHead(204)
       return res.end()
     }
@@ -5460,6 +5463,17 @@ async function checkConventionSite(origin, fixture, chrome) {
     const body = /<main\b[\s\S]*<\/main>/.exec(html)?.[0] ?? ''
     check(/href="\/packages"[^>]*>Compare all packages/.test(body) && body.includes('href="/program"') && body.includes('href="/sponsors"'), "the home's sections lead to the site's own pages (Compare all packages, the whole program, the sponsors)")
     check(!/class="donate-strip|class="closing-call/.test(html), "the organization's other calls are not drawn")
+    check(
+      /class="brand-rest"[^>]*>Pine Valley for Liberty</.test(header(html)) && /class="footer-copyright"[^>]*>© \d{4} Pine Valley for Liberty</.test(html),
+      "the site is named for the convention, but its wordmark's line and its copyright name the organization",
+    )
+    check(/<p class="kicker"[^>]*>Harlow County candidate forum<\/p>\s*<h2 id="cv-closing-heading"[^>]*>Register<\/h2>/.test(html), 'the closing band is Register, under the convention\'s title')
+    res = await get(origin, '/events/candidate-forum.ics')
+    const ics = await res.text()
+    check(res.status === 200 && ics.includes(`URL:${origin}/\r\n`), `the event's calendar file names the site's home as its page`)
+    res = await get(origin, '/no-such-page')
+    html = await res.text()
+    check(res.status === 404 && html.includes('Back to the convention') && !html.includes('Read the news'), "the 404's one way back is the convention's home")
     for (const path of [...PAGES, '/register']) {
       res = await get(origin, path)
       html = await res.text()
@@ -5469,7 +5483,7 @@ async function checkConventionSite(origin, fixture, chrome) {
     for (const [from, to] of [['/events/candidate-forum', '/'], ['/events/candidate-forum/register?package=ett_7c2', '/register?package=ett_7c2'], ['/events/candidate-forum/program', '/program']]) {
       res = await get(origin, from)
       await res.text()
-      check(res.status === 301 && res.headers.get('location') === to, `${from} answers 301 to ${to} (got ${res.status} ${res.headers.get('location')})`)
+      check(res.status === 302 && res.headers.get('location') === to, `${from} answers 302 to ${to}, never a 301 a browser keeps after the site is unbound (got ${res.status} ${res.headers.get('location')})`)
     }
     res = await get(origin, '/events/gotv-dinner')
     html = await res.text()
