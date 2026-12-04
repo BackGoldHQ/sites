@@ -70,7 +70,7 @@ const bar = paths.site && registering(convention)
   )}
   {view === 'sponsors' && (
     <section class="bg-section bg-band-tint bg-bleed-full">
-      <div class="bg-section-inner"><Sponsors sponsors={after ? { ...convention.sponsors, sponsorships: [] } : convention.sponsors} becomeHref={null} pageHead={head} /></div>
+      <div class="bg-section-inner"><Sponsors sponsors={after ? { ...convention.sponsors, sponsorships: [] } : convention.sponsors} pageHead={head} /></div>
     </section>
   )}
   {bar && <RegisterBar priceLine={priceLine(convention, event.timezone)} registerHref={paths.register} />}

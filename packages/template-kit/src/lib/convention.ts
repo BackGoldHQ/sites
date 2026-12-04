@@ -17,8 +17,8 @@
 // is the event's own day in its own time zone (UTC without one).
 
 import type { Areas, BackgoldContent } from '@backgold/content'
-import { menuOf } from '@backgold/astro/server'
-import type { ConventionAddon, ConventionOffer, ConventionPackage, ConventionPackageWindow, EventConvention } from '#contract/content-api'
+import { menuOf, safeHref } from '@backgold/astro/server'
+import type { ConventionAddon, ConventionOffer, ConventionPackage, ConventionPackageWindow, ConventionSponsors, EventConvention } from '#contract/content-api'
 import { EVENTS_PATH, eventPage, type EventDetail } from './events'
 import { formatCount, listOf } from './format'
 import { money } from './store'
@@ -423,4 +423,17 @@ export function includedWords(addon: Pick<ConventionAddon, 'group' | 'included_i
     ...(whole.length > 0 ? [`Included in ${listOf(whole.map((p) => p.name))}`] : []),
     ...[...choosing].map(([count, names]) => `${listOf(names)} ${names.length === 1 ? 'includes' : 'include'} ${count === 1 ? 'one' : formatCount(count)} of your choice`),
   ]
+}
+
+/** A speaker's bio as paragraphs: its blank lines split them; empty for none. */
+export const bioParagraphs = (bio: string | null | undefined): string[] =>
+  (bio ?? '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
+
+/**
+ * Where "Become a sponsor" leads: the read's `purchase_url` (the event's
+ * sponsor page on BackGold) while sponsorships are open and one is listed,
+ * when it is a safe address; null draws no call.
+ */
+export function sponsorPurchaseHref(sponsors: Pick<ConventionSponsors, 'sponsorships_open' | 'sponsorships' | 'purchase_url'>): string | null {
+  return sponsors.sponsorships_open && sponsors.sponsorships.length > 0 ? safeHref(sponsors.purchase_url ?? null) : null
 }

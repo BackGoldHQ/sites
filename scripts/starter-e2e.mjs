@@ -58,7 +58,9 @@
 //                                         array of { slug, title,
 //                                         description }), the organization
 //                                         has those pages, each linked at the
-//                                         end of the header menu. Make
+//                                         end of the header menu, and with
+//                                         CONVENTION_ORG_URL=<url>, GET /site
+//                                         answers that `org_url`. Make
 //                                         the site a convention site with
 //                                         POST <fixture>/__site-event?slug=candidate-forum
 //                                         (?slug= unbinds it), then the
@@ -1812,6 +1814,8 @@ function fixtureData(ex, kitchenSections) {
     legal,
     site,
     orgName: ex.SiteResponse.org_name,
+    // The organization's own address (GET /site `org_url`): null, as on its home site; the convention-site checks set one.
+    orgUrl: ex.SiteResponse.org_url ?? null,
     types,
     geo,
     // GET /events/:slug/convention: the contract's convention example as the
@@ -2398,7 +2402,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     let body
     switch (parts[0]) {
       case 'site':
-        body = { site: data.site, legal: data.legal, version: state.version, org_name: data.orgName }
+        body = { site: data.site, legal: data.legal, version: state.version, org_name: data.orgName, org_url: data.orgUrl ?? null }
         break
       case 'menus':
         body = data.menus[parts[1]]
@@ -5494,7 +5498,11 @@ async function checkConventionSite(origin, fixture, chrome, examples) {
       inRow > 0 && inRow === underMore && more.includes('href="/hotel-and-travel"') && PAGES.every((p) => !more.includes(`href="${p}"`)),
       `the header's bar keeps the convention's pages in its row and offers the menu's ${underMore} other links under More, a <details>, each also in the row, hidden until it fits`,
     )
-    check(/<p class="footer-host"[^>]*>Harlow County candidate forum is hosted by Pine Valley for Liberty\.<\/p>/.test(html), 'the footer names the organization as the convention\'s host')
+    check(/<p class="footer-host"[^>]*>Harlow County candidate forum is hosted by Pine Valley for Liberty\.<\/p>/.test(html), 'the footer names the organization as the convention\'s host, as text while `/site` has no `org_url`')
+    const sponsorCall = (page) => /<p class="sponsor-call"[^>]*>\s*<a class="button button-quiet" href="([^"]+)"[^>]*>Become a sponsor<\/a>/.exec(page)?.[1] ?? null
+    const purchaseUrl = fixture.data.events.conventions['candidate-forum'].convention.sponsors.purchase_url
+    check(sponsorCall(html) === purchaseUrl && /href="\/sponsors"[^>]*>Every sponsor</.test(html), `the home's sponsors strip links Every sponsor to /sponsors and its quiet Become a sponsor to the read's purchase_url (${sponsorCall(html)})`)
+    check(!/class="speaker-bio"/.test(html), "the home's speakers strip draws no bio")
     check(/<p class="cv-crumbs"[^>]*>Pine Valley for Liberty<\/p>/.test(html), "the hero's eyebrow is the organization's name")
     const written = /<section class="bg-section bg-band-plain bg-bleed-full cv-written"[\s\S]*?<\/section>/.exec(html)?.[0] ?? ''
     check(
@@ -5525,8 +5533,35 @@ async function checkConventionSite(origin, fixture, chrome, examples) {
       res = await get(origin, path)
       html = await res.text()
       check(res.status === 200 && /no-store/.test(res.headers.get('cache-control') ?? '') && tags(html, 'h1').length === 1, `${path} answers 200 with one <h1>, never stored (got ${res.status})`)
+      if (path === '/sponsors') {
+        check((html.match(/>Become a sponsor<\/a>/g) ?? []).length === 1 && sponsorCall(html) === purchaseUrl && /class="sponsorship-price"/.test(html), '/sponsors lists each sponsorship with its price and draws one Become a sponsor, to purchase_url')
+      }
+      if (path === '/speakers') {
+        const bio = fixture.data.events.conventions['candidate-forum'].convention.program.speakers.find((sp) => sp.bio)?.bio ?? ''
+        check(bio !== '' && /class="convention-speakers speakers-profiles"/.test(html) && html.includes(`<div class="speaker-bio"`) && html.includes(bio), '/speakers draws each bio, the speakers as profiles')
+      }
     }
     check(/<meta name="robots" content="noindex"/.test(html) && /<iframe[^>]*data-bg-embed[^>]*src="https:\/\/secure\.backgold\.com\/embed\/e\/pine-valley\/candidate-forum\?/.test(html), "/register is never indexed and draws BackGold's registration frame")
+    // Null: no purchase page (no call, and no "closed" while sponsorships are open), no bio (the grid), and an org_url (the host's name links there).
+    const held = fixture.data.events.conventions['candidate-forum'].convention
+    const heldSponsors = held.sponsors
+    const heldSpeakers = held.program.speakers
+    held.sponsors = { ...heldSponsors, purchase_url: null }
+    held.program = { ...held.program, speakers: heldSpeakers.map((sp) => ({ ...sp, bio: null })) }
+    fixture.data.orgUrl = 'https://pinevalleyliberty.org'
+    await republish()
+    html = await (await get(origin, '/sponsors')).text()
+    check(sponsorCall(html) === null && !html.includes('Sponsorships have closed'), 'with no purchase_url, /sponsors lists the sponsorships with no call')
+    html = await (await get(origin, '/')).text()
+    check(sponsorCall(html) === null, "and the home's sponsors strip draws none")
+    check(/<p class="footer-host"[^>]*>Harlow County candidate forum is hosted by <a href="https:\/\/pinevalleyliberty\.org"[^>]*>Pine Valley for Liberty<\/a>\.<\/p>/.test(html), "with an org_url, the footer's host line links the organization's name there")
+    check(/class="brand-rest"[^>]*>Pine Valley for Liberty</.test(header(html)) && !/<a[^>]*>Pine Valley for Liberty<\/a>/.test(header(html)), "and the header's line under the wordmark stays text")
+    html = await (await get(origin, '/speakers')).text()
+    check(/class="convention-speakers speakers-grid"/.test(html) && !/class="speaker-bio"/.test(html), 'with no bio, /speakers is the grid')
+    held.sponsors = heldSponsors
+    held.program = { ...held.program, speakers: heldSpeakers }
+    fixture.data.orgUrl = null
+    await republish()
     for (const [from, to] of [['/events/candidate-forum', '/'], ['/events/candidate-forum/register?package=ett_7c2', '/register?package=ett_7c2'], ['/events/candidate-forum/program', '/program']]) {
       res = await get(origin, from)
       await res.text()
@@ -6925,8 +6960,19 @@ async function main() {
   // another shape.
   if (SERVE && process.env.CONVENTION_JSON) {
     const saved = JSON.parse(readFileSync(process.env.CONVENTION_JSON, 'utf8'))
-    fixture.data.events.conventions['candidate-forum'] = { convention: { ...(saved.convention ?? saved), id: 'evt_w1', slug: 'candidate-forum' } }
+    const read = saved.convention ?? saved
+    // A read saved from an api older than the speakers' `bio` and the sponsors' `purchase_url` answers them null, as such an api's would read.
+    const convention = {
+      ...read,
+      id: 'evt_w1',
+      slug: 'candidate-forum',
+      program: { ...read.program, speakers: read.program.speakers.map((sp) => ({ ...sp, bio: sp.bio ?? null })) },
+      sponsors: { ...read.sponsors, purchase_url: read.sponsors.purchase_url ?? null },
+    }
+    fixture.data.events.conventions['candidate-forum'] = { convention }
   }
+  // --serve with CONVENTION_ORG_URL: the organization's own address (GET /site `org_url`), the convention site's footer's link to its host.
+  if (SERVE && process.env.CONVENTION_ORG_URL) fixture.data.orgUrl = process.env.CONVENTION_ORG_URL
   if (SERVE && process.env.CONVENTION_EVENT_JSON) {
     const saved = JSON.parse(readFileSync(process.env.CONVENTION_EVENT_JSON, 'utf8'))
     fixture.data.events.fields = { 'candidate-forum': saved.event ?? saved }

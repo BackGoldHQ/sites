@@ -2,45 +2,46 @@
 // A convention's sponsors by tier, and the sponsorships it sells, board V5
 // (in full) and board V10 (on the event's page). Each tier in the api's order
 // is its name, then its sponsors: a sponsor's logo (its name as the alt
-// text), or its name set in type when it has no logo or one that is not a safe
-// address, linking out to its website when that is a safe address. The first
+// text), or its name set in type when it has no logo, one that is not a safe
+// address or one that does not load, linking out to its website when that is a safe address. The first
 // tier's names and logos are set larger.
 //
 // Under them, when the event sells sponsorships, "Become a sponsor": each
 // sponsorship's name, description, price, what is left ("Sold out" once none
-// is), and what it includes ("A table", "Weekend badges × 4": a count only past one), then one call to
-// `becomeHref` (BackGold's page for the event) while sponsorships are open,
-// or the words that they have closed. The call is a quiet outline button:
-// the page's one gold call is Register. With no tier and sponsorships on sale
-// the block stands alone; with neither it draws nothing.
+// is), and what it includes ("A table", "Weekend badges × 4": a count only past one), then one call,
+// "Become a sponsor", to the read's `purchase_url` (the event's sponsor page
+// on BackGold, where a sponsorship is bought; the read sends it only while
+// sponsorships are open), or the words that they have closed. No call is
+// drawn while sponsorships are open with no such page. The call is a quiet
+// outline button: the page's one gold call is Register. With no tier and
+// sponsorships on sale the block stands alone; with neither it draws nothing.
 //
 // With `moreHref` (a convention site's home, board V1), a strip: the tiers
-// alone, the sponsorships left to the sponsors' own page, which the head's
-// link opens ("Become a sponsor" while sponsorships are on sale, else
-// "Every sponsor").
+// alone, "Every sponsor" in the head to the sponsors' own page, and under
+// the tiers the same "Become a sponsor" call while there is a sponsorship on
+// sale and a page to buy it on.
 import type { ConventionSponsors } from '#contract/content-api'
 import { relFor, safeHref, safeSrc } from '@backgold/astro/server'
 import SectionHead from '../sections/SectionHead.astro'
-import type { PageHead } from '../../lib/convention'
+import { sponsorPurchaseHref, type PageHead } from '../../lib/convention'
 import { formatCount } from '../../lib/format'
 import { money } from '../../lib/store'
 
 interface Props {
   sponsors: ConventionSponsors
-  /** Where "Become a sponsor" leads (BackGold's page for the event); null draws no call. */
-  becomeHref: string | null
   /** The sponsors' own page: draws the strip, with a link there. */
   moreHref?: string | null
   /** The page's own head (a convention's subpage): the heading is its <h1>, under the convention's title. */
   pageHead?: PageHead | null
 }
 
-const { sponsors, becomeHref, moreHref = null, pageHead = null } = Astro.props
+const { sponsors, moreHref = null, pageHead = null } = Astro.props
 const tiers = sponsors.tiers.filter((tier) => tier.sponsors.length > 0)
 const strip = moreHref !== null
 const selling = strip ? [] : sponsors.sponsorships
-const more = strip ? [{ label: sponsors.sponsorships_open && sponsors.sponsorships.length > 0 ? 'Become a sponsor' : 'Every sponsor', href: moreHref!, rel: undefined }] : []
-const become = sponsors.sponsorships_open ? safeHref(becomeHref, { anchors: true }) : null
+const more = strip ? [{ label: 'Every sponsor', href: moreHref!, rel: undefined }] : []
+/** Where a sponsorship is bought (lib/convention.ts sponsorPurchaseHref); null draws no call. */
+const become = sponsorPurchaseHref(sponsors)
 const alone = tiers.length === 0
 ---
 {(tiers.length > 0 || sponsors.sponsorships.length > 0) && (
@@ -59,7 +60,10 @@ const alone = tiers.length === 0
                   const logo = safeSrc(sponsor.logo_url)
                   const site = safeHref(sponsor.website_url)
                   const mark = logo ? (
-                    <img class="sponsor-logo" src={logo} alt={sponsor.name} loading="lazy" decoding="async" />
+                    <>
+                      <img class="sponsor-logo" src={logo} alt={sponsor.name} loading="lazy" decoding="async" onerror="this.nextElementSibling.hidden=false;this.remove()" />
+                      <span class="sponsor-name" hidden>{sponsor.name}</span>
+                    </>
                   ) : (
                     <span class="sponsor-name">{sponsor.name}</span>
                   )
@@ -80,6 +84,11 @@ const alone = tiers.length === 0
           ))}
         </div>
       </>
+    )}
+    {strip && become && (
+      <p class="sponsor-call">
+        <a class="button button-quiet" href={become} rel={relFor(become)}>Become a sponsor</a>
+      </p>
     )}
     {selling.length > 0 && (
       <div class:list={['sponsor-become', { 'sponsor-become-alone': alone }]}>
@@ -176,6 +185,9 @@ const alone = tiers.length === 0
     max-width: 10rem;
     height: 2.5rem;
     object-fit: contain;
+  }
+  .sponsor-name[hidden] {
+    display: none;
   }
   .sponsor-tier-first .sponsor-name {
     font-size: calc(var(--h3) * 1.1);

@@ -86,6 +86,12 @@ Register while the phase takes registrations (none otherwise); the
 organization's own header button, the footer's donate strip and closing call,
 and a takeover banner or an email sign-up in an area are not drawn (one event,
 one call); the footer's first column is the convention's pages, and its brand
-column names the organization as the convention's host. On a phone the
+column names the organization as the convention's host, linked to its own
+site when `/site` answers `org_url`.
+
+The sponsors' "Become a sponsor" is a quiet button to the convention read's
+`sponsors.purchase_url` (none without one), and `/speakers` draws each
+speaker's `bio`: with any bio, the speakers are profiles, one a row
+(portrait, name, role, bio, and their sessions). On a phone the
 register bar shows on each of the convention's pages while registration is
 open. A template's `conventionPage` draws the home too, given `paths`.

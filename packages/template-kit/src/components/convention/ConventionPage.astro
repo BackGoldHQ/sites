@@ -216,7 +216,7 @@ const writtenColumns = pagesWritten.length <= 4 ? Math.max(1, pagesWritten.lengt
   )}
   {sponsors && (
     <section class="bg-section bg-band-tint bg-bleed-full cv-sponsors">
-      <div class="bg-section-inner"><Sponsors sponsors={after ? { ...convention.sponsors, sponsorships: [] } : convention.sponsors} becomeHref={null} moreHref={home ? paths.sponsors : null} /></div>
+      <div class="bg-section-inner"><Sponsors sponsors={after ? { ...convention.sponsors, sponsorships: [] } : convention.sponsors} moreHref={home ? paths.sponsors : null} /></div>
     </section>
   )}
 

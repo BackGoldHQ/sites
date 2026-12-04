@@ -90,8 +90,9 @@
 // organization's name, beside the logo (the kit's Brand, in place of a
 // template's `headerBrand`), the title on up to two lines; a logo that does
 // not load leaves the words. The footer's brand, legal line and bottom row
-// stay the organization's, and the footer names it as the convention's host
-// (`/site` carries no address of the organization's own to link it to).
+// stay the organization's, and the footer names it as the convention's host,
+// linking its name to the organization's own site when `/site` has one
+// (`org_url`).
 //
 // The Sidebar (`sidebar`) is drawn beside the page by the routes, in
 // src/routes/catch-all.astro and preview.astro, under the page's opening
@@ -262,6 +263,8 @@ const columnCount = conventionColumns.length + footerColumns.length + (hasContac
 /** The organization's name (`/site`'s `org_name`): a convention site's own name is its event's, so its copyright and wordmark name the organization. */
 const orgName = bg.orgName || name
 const copyright = copyrightLine(chrome.footer.copyright, conventionSite ? orgName : name)
+/** Where a convention site's footer links its host: the organization's own address (`/site`'s `org_url`), when it is a safe one. */
+const hostHref = conventionSite ? safeHref(bg.orgUrl) : null
 /** The footer's brand: the organization's, on a convention site too. */
 const footerName = conventionSite ? orgName : name
 /** The first Donate link in a menu, groups included, that has a safe address. */
@@ -407,7 +410,7 @@ const fonts = siteFonts(site.theme, bg.firstParty, template.fonts)
             <div class="footer-brand">
               <Brand name={footerName} logoUrl={site.brand.logo_url} fallback={conventionSite} />
               {description && <p class="footer-description">{description}</p>}
-              {bound && <p class="footer-host">{bound.event.title} is hosted by {orgName}.</p>}
+              {bound && <p class="footer-host">{bound.event.title} is hosted by {hostHref ? <a href={hostHref} rel={relFor(hostHref)}>{orgName}</a> : orgName}.</p>}
               {social.length > 0 && (
                 <ul class="social" aria-label="Social media">
                   {social.map((s) => <li><a href={s.href} rel={s.rel} aria-label={s.label}>{s.short}</a></li>)}

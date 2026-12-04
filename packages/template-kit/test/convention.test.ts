@@ -1,7 +1,8 @@
 // lib/convention.ts: which packages hold an add-on, in words; how far off a
-// convention is; which package a `?package=` value chooses.
+// convention is; which package a `?package=` value chooses; a speaker's bio
+// as paragraphs; where "Become a sponsor" leads.
 import { describe, expect, it } from 'vitest'
-import { chosenPackage, daysAway, includedWords } from '../src/lib/convention'
+import { bioParagraphs, chosenPackage, daysAway, includedWords, sponsorPurchaseHref } from '../src/lib/convention'
 
 type Kind = 'meal_breakout' | 'gala_seat' | 'reception'
 const pkg = (id: string, name: string, holds: Partial<Record<Kind, number>>) => ({
@@ -83,5 +84,29 @@ describe('chosenPackage', () => {
     expect(chosenPackage({ phase: 'on_sale', offer }, '<script>')).toBeNull()
     expect(chosenPackage({ phase: 'on_sale', offer }, null)).toBeNull()
     expect(chosenPackage({ phase: 'after', offer }, 'ett_a')).toBeNull()
+  })
+})
+
+describe('bioParagraphs', () => {
+  it('splits a bio on its blank lines', () => {
+    expect(bioParagraphs('Chairs the county party.\n\n  Ran for the state senate twice.  \n')).toEqual(['Chairs the county party.', 'Ran for the state senate twice.'])
+  })
+  it('is empty for no bio', () => {
+    expect(bioParagraphs(null)).toEqual([])
+    expect(bioParagraphs('  \n\n ')).toEqual([])
+  })
+})
+
+describe('sponsorPurchaseHref', () => {
+  const sponsorships = [{ id: 'est_1' }] as never
+  const url = 'https://app.backgold.com/e/pine-valley/liberty-dinner/sponsor'
+  it('is the purchase page while sponsorships are open and one is listed', () => {
+    expect(sponsorPurchaseHref({ sponsorships_open: true, sponsorships, purchase_url: url })).toBe(url)
+  })
+  it('is null with no page, once closed, with nothing listed, or for an address that is not safe', () => {
+    expect(sponsorPurchaseHref({ sponsorships_open: true, sponsorships, purchase_url: null })).toBeNull()
+    expect(sponsorPurchaseHref({ sponsorships_open: false, sponsorships, purchase_url: url })).toBeNull()
+    expect(sponsorPurchaseHref({ sponsorships_open: true, sponsorships: [], purchase_url: url })).toBeNull()
+    expect(sponsorPurchaseHref({ sponsorships_open: true, sponsorships, purchase_url: 'javascript:alert(1)' })).toBeNull()
   })
 })

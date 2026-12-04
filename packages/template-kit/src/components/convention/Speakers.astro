@@ -10,10 +10,17 @@
 // and role, and "Every speaker" to `moreHref` when the list was cut. The
 // grid is four across on a wide screen, five when that fills every row and
 // four would leave a short one. With no speaker it draws nothing.
+//
+// In full, when any speaker has a bio (the read's `bio`, plain text, its
+// blank lines between paragraphs), the speakers are profiles instead of a
+// grid: one a row, the portrait at the left, the name, role and bio at a
+// reading measure beside it, and their sessions in a column of their own at
+// the right (under the bio on a phone, the portrait small beside the name).
+// The strip never draws a bio.
 import type { ConventionProgram } from '#contract/content-api'
 import { safeHref, safeSrc } from '@backgold/astro/server'
 import SectionHead from '../sections/SectionHead.astro'
-import type { PageHead } from '../../lib/convention'
+import { bioParagraphs, type PageHead } from '../../lib/convention'
 import { initials } from '../sections/TeamGrid/people'
 import { sessionsBySpeaker, type SpeakerSession } from './program/program'
 
@@ -37,14 +44,17 @@ const more = cut ? safeHref(moreHref, { anchors: true }) : null
 const sessions = strip ? new Map<string, SpeakerSession[]>() : sessionsBySpeaker(program, timezone)
 /** The grid's columns at its widest: four, or five where that fills every row and four would not (ten speakers are two rows of five). */
 const columns = people.length % 4 !== 0 && people.length % 5 === 0 ? 5 : 4
+/** Profiles in place of the grid: the page in full, with at least one bio. */
+const profiles = !strip && people.some((person) => bioParagraphs(person.bio).length > 0)
 ---
 {people.length > 0 && (
-  <div class:list={['convention-speakers', strip ? 'speakers-strip' : 'speakers-grid']} style={strip ? undefined : `--speaker-columns: ${columns}`}>
+  <div class:list={['convention-speakers', strip ? 'speakers-strip' : profiles ? 'speakers-profiles' : 'speakers-grid']} style={strip || profiles ? undefined : `--speaker-columns: ${columns}`}>
     <SectionHead kicker={pageHead?.title ?? 'Speakers'} level={pageHead ? 1 : 2} kickerHref={pageHead?.href ?? null} heading="Who is speaking" more={more ? [{ label: 'Every speaker', href: more, rel: undefined }] : []} />
     <ul class="speakers" role="list">
       {people.map((person) => {
         const photo = safeSrc(person.photo_url)
         const theirs = sessions.get(person.id) ?? []
+        const bio = profiles ? bioParagraphs(person.bio) : []
         return (
           <li class="speaker">
             <span class="speaker-photo speaker-initials" aria-hidden="true">
@@ -53,6 +63,7 @@ const columns = people.length % 4 !== 0 && people.length % 5 === 0 ? 5 : 4
             </span>
             <h3 class="speaker-name">{person.name}</h3>
             {person.title && <p class="speaker-role">{person.title}</p>}
+            {bio.length > 0 && <div class="speaker-bio">{bio.map((paragraph) => <p>{paragraph}</p>)}</div>}
             {theirs.length > 0 && (
               <ul class="speaker-sessions" role="list" aria-label={`${person.name}’s sessions`}>
                 {theirs.map((s) => (
@@ -184,6 +195,92 @@ const columns = people.length % 4 !== 0 && people.length % 5 === 0 ? 5 : 4
   @media (min-width: 64rem) {
     .speakers-grid .speakers {
       grid-template-columns: repeat(var(--speaker-columns, 4), minmax(0, 1fr));
+    }
+  }
+
+  /*
+    Profiles (a bio among them): one speaker a row, ruled off. On a phone the
+    portrait is small beside the name and role, the bio and sessions under
+    them; on a wide screen the portrait, then the words at a reading measure,
+    then the sessions in their own column.
+  */
+  .speakers-profiles .speakers {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .speakers-profiles .speaker {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-content: start;
+    column-gap: 1rem;
+    padding: 1.5rem 0;
+    border-top: 1px solid var(--line);
+  }
+  .speakers-profiles .speaker:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  .speakers-profiles .speaker-photo {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: start;
+    border-radius: 50%;
+    font-size: 1.375rem;
+  }
+  .speakers-profiles .speaker .speaker-name {
+    grid-column: 2;
+    margin-top: 0.75rem;
+    font-size: var(--h3);
+  }
+  .speakers-profiles .speaker .speaker-role {
+    grid-column: 2;
+    align-self: start;
+  }
+  .speakers-profiles .speaker-bio,
+  .speakers-profiles .speaker .speaker-sessions {
+    grid-column: 1 / -1;
+  }
+  .speakers-profiles .speaker .speaker-bio {
+    margin-top: 0.875rem;
+  }
+  .speaker-bio {
+    max-width: var(--measure);
+    margin-top: 1rem;
+  }
+  .speaker-bio p {
+    margin: 0 0 0.75rem;
+  }
+  .speaker-bio p:last-child {
+    margin-bottom: 0;
+  }
+  @media (min-width: 48rem) {
+    .speakers-profiles .speaker {
+      grid-template-columns: 9rem minmax(0, 1fr) minmax(13rem, 17rem);
+      /* The bio's row takes what the portrait's height leaves, so the name and role sit together at the top. */
+      grid-template-rows: auto auto 1fr;
+      column-gap: 2.5rem;
+      padding: 2rem 0;
+    }
+    .speakers-profiles .speaker-photo {
+      grid-row: 1 / span 3;
+      border-radius: var(--radius-card);
+      font-size: clamp(1.75rem, 1.2rem + 1.5vw, 2.5rem);
+    }
+    .speakers-profiles .speaker .speaker-name {
+      margin-top: 0;
+    }
+    .speakers-profiles .speaker-bio {
+      grid-column: 2;
+      align-self: start;
+    }
+    .speakers-profiles .speaker .speaker-sessions {
+      grid-column: 3;
+      grid-row: 1 / span 3;
+      margin-top: 0;
+      padding: 0 0 0 1.5rem;
+      border-top: 0;
+      border-left: 1px solid var(--line);
+      align-self: start;
     }
   }
 </style>
