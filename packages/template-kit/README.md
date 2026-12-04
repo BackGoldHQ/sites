@@ -90,6 +90,16 @@ one call); the footer's first column is the convention's pages, and its brand
 column names the organization as the convention's host, linked to its own
 site when `/site` answers `org_url`.
 
+Before registration opens (phase `announced`) nothing says registration has
+closed: the hero and the closing band say when it opens, or that it is not
+open yet; a package says the day it opens when the read gives one, with no
+Choose and no places left; `/register` draws no frame, only that line, the
+packages and the sign-up; and the convention site's call is the
+organization's own email sign-up (a SignupCapture in one of the site's
+areas, drawn as the kit's band under Home's hero and on `/register`, the
+header's "Get updates" leading to it). With no sign-up in the areas none is
+drawn and the header has no call.
+
 The sponsors' "Become a sponsor" is a quiet button to the convention read's
 `sponsors.purchase_url` (none without one), and `/speakers` draws each
 speaker's `bio`: with any bio, the speakers are profiles, one a row

@@ -5,8 +5,11 @@
 // no group last, under "More". Each says what it is, how it is sold (with a
 // package, on its own, or either way), which listed packages already hold
 // it or let a seat choose it (includedWords), what is left or "Sold out", and its price. They are chosen in
-// BackGold's registration, not here.
-import type { ConventionAddon, ConventionPackage } from '#contract/content-api'
+// BackGold's registration, not here. When every add-on is sold the same way,
+// that is said once under the heading rather than on every row. While the
+// convention is announced nothing is on sale, so no count of what is left
+// is drawn.
+import type { ConventionAddon, ConventionPackage, EventPhase } from '#contract/content-api'
 import { formatCount } from '../../lib/format'
 import { includedWords } from '../../lib/convention'
 import { money } from '../../lib/store'
@@ -14,9 +17,10 @@ import { money } from '../../lib/store'
 interface Props {
   addons: ConventionAddon[]
   packages: ConventionPackage[]
+  phase: EventPhase
 }
 
-const { addons, packages } = Astro.props
+const { addons, packages, phase } = Astro.props
 
 /** How an add-on is sold, in words (the contract's EventAddonSoldWith). */
 const SOLD_WITH: Record<ConventionAddon['sold_with'], string> = {
@@ -38,6 +42,13 @@ for (const addon of addons) {
 }
 const listed = [...groups.values(), ...(ungrouped.length > 0 ? [{ label: 'More', addons: ungrouped }] : [])]
 const offer = { packages, addons }
+/** How every add-on is sold, when they are all sold the same way: said once, under the heading. */
+const SOLD_ALIKE: Record<ConventionAddon['sold_with'], string> = {
+  package: 'Each is sold only with a package.',
+  alone: 'Each is sold only on its own.',
+  either: 'Each is sold with a package or on its own.',
+}
+const soldAlike = addons.length > 1 && addons.every((a) => a.sold_with === addons[0]!.sold_with) ? SOLD_ALIKE[addons[0]!.sold_with] : null
 ---
 {addons.length > 0 && (
   <section class="bg-section bg-band-plain bg-bleed-full cv-addons" aria-labelledby="cv-addons-heading">
@@ -46,6 +57,7 @@ const offer = { packages, addons }
         <div>
           <p class="kicker">Add-ons</p>
           <h2 id="cv-addons-heading">Add to your registration</h2>
+          {soldAlike && <p class="cv-addons-sold">{soldAlike}</p>}
         </div>
       </div>
       {listed.map((group) => (
@@ -54,7 +66,7 @@ const offer = { packages, addons }
           <ul role="list">
             {group.addons.map((addon) => {
               const included = includedWords(addon, offer)
-              const left = !addon.sold_out && addon.seats_left !== null && addon.seats_left > 0 ? `${formatCount(addon.seats_left)} left` : null
+              const left = phase !== 'announced' && !addon.sold_out && addon.seats_left !== null && addon.seats_left > 0 ? `${formatCount(addon.seats_left)} left` : null
               return (
                 <li class="cv-addon" data-addon={addon.id}>
                   <div class="cv-addon-words">
@@ -62,7 +74,7 @@ const offer = { packages, addons }
                     {addon.description && <p class="cv-addon-desc">{addon.description}</p>}
                     <p class="cv-addon-meta">
                       {included.map((words) => <span>{words}</span>)}
-                      <span>{SOLD_WITH[addon.sold_with]}</span>
+                      {!soldAlike && <span>{SOLD_WITH[addon.sold_with]}</span>}
                       {left && <span class="cv-addon-left">{left}</span>}
                       {addon.sold_out && <span class="cv-addon-out">Sold out</span>}
                     </p>
@@ -79,6 +91,10 @@ const offer = { packages, addons }
 )}
 
 <style>
+  .cv-addons-sold {
+    margin: 0.5rem 0 0;
+    color: var(--muted);
+  }
   .cv-addon-group {
     display: grid;
     gap: 0.5rem 2rem;

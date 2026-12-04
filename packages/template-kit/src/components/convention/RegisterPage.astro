@@ -12,11 +12,20 @@
 // an id the convention's read lists; any other `?package=` value is dropped)
 // is shown here and sent to the frame as its `package`, which an api that
 // reads it starts the registration on.
+//
+// While the convention is announced there is nothing to register for yet:
+// no frame and no chosen package, only the one line (when registration
+// opens, or that it is not open yet), the packages as a preview (Packages,
+// none to choose) and, on a convention site with one, the organization's
+// email sign-up (ConventionSignup) as the page's call.
 import type { EventConvention } from '#contract/content-api'
 import { relFor, safeHref } from '@backgold/astro/server'
 import ModuleFrame from '../sections/modules/ModuleFrame.astro'
 import { EVENTS_PATH, type EventDetail } from '../../lib/events'
-import { chosenPackage, conventionPaths, dateRange, type ConventionPaths } from '../../lib/convention'
+import { chosenPackage, conventionPaths, dateRange, priceLine, type ConventionPaths } from '../../lib/convention'
+import Packages from './Packages.astro'
+import ConventionSignup from './ConventionSignup.astro'
+import type { Section } from '@backgold/content'
 import { money } from '../../lib/store'
 import { formatCount } from '../../lib/format'
 
@@ -27,13 +36,18 @@ interface Props {
   chosen: string | null
   /** The convention's addresses: on a host site the breadcrumb leads back to the event's page; a convention site's header already does. */
   paths?: ConventionPaths
+  /** A convention site's email sign-up before sales (lib/convention.ts signupOf); null draws none. */
+  signup?: Section | null
 }
 
-const { event, convention, chosen } = Astro.props
+const { event, convention, chosen, signup = null } = Astro.props
+const before = convention.phase === 'announced'
+/** Before sales, the one line in place of the registration. */
+const line = before ? priceLine(convention, event.timezone) : null
 const paths = Astro.props.paths ?? conventionPaths(event.slug)
 const range = dateRange(event.starts_at, event.ends_at, event.timezone)
 const place = event.venue ?? event.location
-const pkg = chosenPackage(convention, chosen)
+const pkg = before ? null : chosenPackage(convention, chosen)
 const price = pkg && pkg.state !== 'code' && pkg.price_cents !== null ? money(pkg.price_cents) : null
 /** The event's page on BackGold, for a visitor whose frame does not load. */
 const elsewhere = safeHref(event.url)
@@ -57,11 +71,24 @@ const elsewhere = safeHref(event.url)
       )}
     </section>
   )}
-  <ModuleFrame embed={event.embed} band="plain" type="Event" layout="detail" title={`Register: ${event.title}`} height="48rem" class="cv-frame" packageId={pkg?.id ?? null} />
-  {elsewhere && <p class="cv-elsewhere">If the registration does not show here, <a class="text-link" href={elsewhere} rel={relFor(elsewhere)}>register on the event’s page on BackGold</a>.</p>}
+  {line && <p class="cv-before">{line}</p>}
+  {!before && <ModuleFrame embed={event.embed} band="plain" type="Event" layout="detail" title={`Register: ${event.title}`} height="48rem" class="cv-frame" packageId={pkg?.id ?? null} />}
+  {!before && elsewhere && <p class="cv-elsewhere">If the registration does not show here, <a class="text-link" href={elsewhere} rel={relFor(elsewhere)}>register on the event’s page on BackGold</a>.</p>}
 </div>
+{before && (
+  <>
+    <Packages packages={convention.offer.packages} paths={paths} timezone={event.timezone} phase={convention.phase} salesOpenAt={convention.sales_open_at} lineAbove cards />
+    {signup && line && <ConventionSignup section={signup} line={line} />}
+  </>
+)}
 
 <style>
+  .cv-before {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--h3);
+    font-weight: 700;
+  }
   .cv-page {
     max-width: calc(var(--content) + 2 * var(--gutter));
     margin: 0 auto;

@@ -1,0 +1,32 @@
+---
+// A convention site's call before sales (BRIEF §5B.4, phase `announced`):
+// the organization's own email sign-up (lib/convention.ts signupOf, the
+// SignupCapture an area of the site carries), drawn as the kit's sign-up
+// band (SignupCapture, its frame posting to BackGold as it does Above the
+// footer) at `#convention-updates`, on Home under the hero and on
+// /register. Its words are the kit's, not the band's: the convention's one
+// line ("Registration is not open yet", or the day it opens) as the heading
+// and that leaving an email gets updates about the convention; the frame's
+// fields and consent are BackGold's.
+import type { Section } from '@backgold/content'
+import SignupCapture from '../sections/SignupCapture/index.astro'
+import { SIGNUP_ANCHOR } from '../../lib/convention'
+
+interface Props {
+  section: Section
+  /** The convention's one line before sales, the heading. */
+  line: string
+}
+
+const { section, line } = Astro.props
+const words: Section = { ...section, band: 'tint', bleed: 'full', copy: { heading: line, lede: 'Leave your email to get updates about the convention.' } }
+---
+<div id={SIGNUP_ANCHOR} class="cv-signup">
+  <SignupCapture section={words} variant="band" />
+</div>
+
+<style>
+  .cv-signup {
+    scroll-margin-top: 1rem;
+  }
+</style>

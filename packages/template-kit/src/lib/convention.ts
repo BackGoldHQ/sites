@@ -16,9 +16,9 @@
 // thing: the price line, the date range, a package's next price. Every date
 // is the event's own day in its own time zone (UTC without one).
 
-import type { Areas, BackgoldContent } from '@backgold/content'
+import type { Areas, BackgoldContent, Section } from '@backgold/content'
 import { menuOf, safeHref } from '@backgold/astro/server'
-import type { ConventionAddon, ConventionOffer, ConventionPackage, ConventionPackageWindow, ConventionSponsors, EventConvention } from '#contract/content-api'
+import type { ConventionAddon, ConventionOffer, ConventionPackage, ConventionPackageWindow, ConventionSponsors, EventConvention, EventPhase } from '#contract/content-api'
 import { EVENTS_PATH, eventPage, type EventDetail } from './events'
 import { formatCount, listOf } from './format'
 import { money } from './store'
@@ -306,7 +306,8 @@ export function weekdays(startsAt: string, endsAt: string | null, timeZone: stri
 /**
  * The line under the hero's calls, again in the closing band and the
  * register bar: while registration is announced, "Registration opens
- * November 1, 2027" (from `sales_open_at`); while a package is on sale, the
+ * November 1, 2027" (from `sales_open_at`), else "Registration is not open
+ * yet" (BEFORE_SALES); while a package is on sale, the
  * lowest such price ("From $250" when the prices differ) and the open sale
  * period's label and last day ("Regular price until Jan 15"); nothing once
  * the convention is over, or with nothing on sale.
@@ -315,7 +316,7 @@ export function priceLine(c: EventConvention, timeZone: string | null): string |
   if (c.phase === 'after') return null
   if (c.phase === 'announced') {
     const opens = instant(c.sales_open_at)
-    if (!opens) return null
+    if (!opens) return BEFORE_SALES
     const d = dayOf(opens, timeZone)
     return `Registration opens ${MONTHS[d.month - 1]} ${d.day}, ${d.year}`
   }
@@ -360,8 +361,36 @@ export function chosenPackage(c: Pick<EventConvention, 'phase' | 'offer'>, value
   return c.offer.packages.find((p) => p.id === value) ?? null
 }
 
-/** A package's sale state in words, beside its price; null while it is on sale. */
-export function stateWords(p: ConventionPackage, timeZone: string | null): string | null {
+/** What every place says while the convention is announced and its read gives no day registration opens. */
+export const BEFORE_SALES = 'Registration is not open yet'
+
+/** Whether the convention is announced: nothing on sale yet, and nothing may say or imply registration has closed. */
+export const beforeSales = (c: Pick<EventConvention, 'phase'>): boolean => c.phase === 'announced'
+
+/**
+ * The day a package opens before sales, from the read: its own `opens_at`,
+ * else the start of its first sale window still ahead of `now`, else the
+ * convention's `sales_open_at`; null when the read gives none.
+ */
+function opensOn(p: ConventionPackage, salesOpenAt: string | null, now: Date): string | null {
+  if (instant(p.opens_at)) return p.opens_at
+  const window = p.windows.find((w) => (instant(w.starts_at) ?? now) > now)
+  return window?.starts_at ?? (instant(salesOpenAt) ? salesOpenAt : null)
+}
+
+/**
+ * A package's sale state in words, beside its price; null while it is on
+ * sale. While the convention is announced (`before`), a package that is
+ * closed or not open yet says only the day it opens ("Opens Mar 1") when the
+ * read gives one, and nothing otherwise: the block says once that
+ * registration is not open yet (packagesLine). Never "Registration closed"
+ * before sales.
+ */
+export function stateWords(p: ConventionPackage, timeZone: string | null, before: { salesOpenAt: string | null; now: Date } | null = null): string | null {
+  if (before && (p.state === 'closed' || p.state === 'not_open')) {
+    const day = shortDayOf(opensOn(p, before.salesOpenAt, before.now), timeZone)
+    return day ? `Opens ${day}` : null
+  }
   switch (p.state) {
     case 'sold_out':
       return 'Sold out'
@@ -437,3 +466,34 @@ export const bioParagraphs = (bio: string | null | undefined): string[] =>
 export function sponsorPurchaseHref(sponsors: Pick<ConventionSponsors, 'sponsorships_open' | 'sponsorships' | 'purchase_url'>): string | null {
   return sponsors.sponsorships_open && sponsors.sponsorships.length > 0 ? safeHref(sponsors.purchase_url ?? null) : null
 }
+
+/**
+ * The packages' block's one line while the convention is announced, said
+ * once under its heading: "Registration is not open yet" when some package
+ * has no day it opens to say on its own; null otherwise, and in every other
+ * phase.
+ */
+export function packagesLine(phase: EventPhase, salesOpenAt: string | null, packages: ConventionPackage[], now: Date): string | null {
+  if (phase !== 'announced') return null
+  const undated = packages.some((p) => (p.state === 'closed' || p.state === 'not_open') && opensOn(p, salesOpenAt, now) === null)
+  return undated ? BEFORE_SALES : null
+}
+
+/**
+ * The organization's own email sign-up among the convention site's areas
+ * (a SignupCapture section an area item carries, the band a template site
+ * draws Above the footer), when BackGold sent it with a frame to post to;
+ * null when the site has none.
+ */
+export function signupOf(areas: Areas | null | undefined): Section | null {
+  for (const items of Object.values(areas ?? {})) {
+    for (const item of items) {
+      const section = item.sections.find((s) => s.type === 'SignupCapture' && s.embed?.iframe)
+      if (section) return section
+    }
+  }
+  return null
+}
+
+/** Where the convention site's sign-up is drawn before sales: its anchor on Home and /register. */
+export const SIGNUP_ANCHOR = 'convention-updates'

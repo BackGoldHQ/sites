@@ -6,7 +6,11 @@
 // the start and end in the event's zone, the title, the kind where it says how
 // the session runs (never when its track's chip says the same), the room and the speakers, the track as a chip (its name
 // in words on a tint of the theme), who may come in, in the api's words, and
-// the places left when the session counts them ("Full" at none).
+// the places left when the session counts them ("Full" at none). Who may
+// come in is said once, under the heading, for the gate most sessions share
+// ("Who may attend: Everyone", with "unless a session says otherwise" when
+// some differ), and on a row only where it differs; a row with no track, no
+// other gate and no count has no column for them.
 //
 // `teaser` (the event's own page, board V10): each day's first five sessions,
 // how many more the day holds, and "The whole program" to `moreHref`. In full,
@@ -44,6 +48,11 @@ const { rooms, tracks, speakers } = programIndex(program)
 const clock = programClock(timezone)
 const more = teaser ? safeHref(moreHref, { anchors: true }) : null
 const filter = !teaser && program.tracks.length >= 2
+/** The gate most sessions share, said once under the heading; a row shows its gate only when it differs. */
+const gateCounts = new Map<string, number>()
+for (const day of program.days) for (const session of day.sessions) gateCounts.set(session.gate, (gateCounts.get(session.gate) ?? 0) + 1)
+const commonGate = [...gateCounts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+const gatesDiffer = gateCounts.size > 1
 /** A day's sessions as they are drawn: in full, a group a start time, with the time as its row; in a teaser, one group with no row. */
 function groupsOf(sessions: ConventionSession[]): { start: string | null; at: string; sessions: ConventionSession[] }[] {
   if (teaser) return sessions.length > 0 ? [{ start: null, at: '', sessions }] : []
@@ -67,6 +76,7 @@ const moreAt = (anchor: string) => (more ? (more.includes('#') ? more : `${more}
       heading={teaser ? 'Each day’s first sessions' : 'The program, day by day'}
       more={more ? [{ label: 'The whole program', href: more, rel: undefined }] : []}
     />
+    {commonGate && <p class="program-gate-note">Who may attend: {commonGate}{gatesDiffer ? ', unless a session says otherwise.' : '.'}</p>}
     {days.length >= 2 && (
       <nav class="program-strip-wrap" aria-label="Program days">
         <ul class="program-strip" role="list">
@@ -135,11 +145,13 @@ const moreAt = (anchor: string) => (more ? (more.includes('#') ? more : `${more}
                       </details>
                     )}
                   </div>
-                  <div class="program-who">
-                    {track && <span class="track-chip" data-color={track.color}>{track.name}</span>}
-                    <span class="program-gate">{session.gate}</span>
-                    {places && <span class:list={['program-places', { 'program-full': places === 'Full' }]}>{places}</span>}
-                  </div>
+                  {(track || session.gate !== commonGate || places) && (
+                    <div class="program-who">
+                      {track && <span class="track-chip" data-color={track.color}>{track.name}</span>}
+                      {session.gate !== commonGate && <span class="program-gate">{session.gate}</span>}
+                      {places && <span class:list={['program-places', { 'program-full': places === 'Full' }]}>{places}</span>}
+                    </div>
+                  )}
                 </li>
               )
             })}
@@ -591,6 +603,10 @@ const moreAt = (anchor: string) => (more ? (more.includes('#') ? more : `${more}
   .program-gate {
     color: var(--ink);
     font-weight: 600;
+  }
+  .program-gate-note {
+    margin: -0.5rem 0 1.25rem;
+    color: var(--muted);
   }
   .program-places {
     color: var(--muted);

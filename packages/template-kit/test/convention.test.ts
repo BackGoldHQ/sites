@@ -1,8 +1,9 @@
 // lib/convention.ts: which packages hold an add-on, in words; how far off a
 // convention is; which package a `?package=` value chooses; a speaker's bio
-// as paragraphs; where "Become a sponsor" leads.
+// as paragraphs; where "Become a sponsor" leads; what is said before sales;
+// the organization's sign-up among a site's areas.
 import { describe, expect, it } from 'vitest'
-import { bioParagraphs, chosenPackage, daysAway, includedWords, sponsorPurchaseHref } from '../src/lib/convention'
+import { BEFORE_SALES, bioParagraphs, chosenPackage, daysAway, includedWords, packagesLine, priceLine, signupOf, sponsorPurchaseHref, stateWords } from '../src/lib/convention'
 
 type Kind = 'meal_breakout' | 'gala_seat' | 'reception'
 const pkg = (id: string, name: string, holds: Partial<Record<Kind, number>>) => ({
@@ -108,5 +109,43 @@ describe('sponsorPurchaseHref', () => {
     expect(sponsorPurchaseHref({ sponsorships_open: false, sponsorships, purchase_url: url })).toBeNull()
     expect(sponsorPurchaseHref({ sponsorships_open: true, sponsorships: [], purchase_url: url })).toBeNull()
     expect(sponsorPurchaseHref({ sponsorships_open: true, sponsorships, purchase_url: 'javascript:alert(1)' })).toBeNull()
+  })
+})
+
+describe('before sales', () => {
+  const now = new Date('2026-12-04T12:00:00.000Z')
+  const pkg = (state: string, extra: Record<string, unknown> = {}) =>
+    ({ id: 'p', name: 'Base', state, price_cents: 10000, opens_at: null, windows: [], entitlements: [], ...extra }) as never
+  it('never says a package is closed while the convention is announced', () => {
+    expect(stateWords(pkg('closed'), 'America/Denver')).toBe('Registration closed')
+    expect(stateWords(pkg('closed'), 'America/Denver', { salesOpenAt: null, now })).toBeNull()
+    expect(stateWords(pkg('not_open'), 'America/Denver', { salesOpenAt: null, now })).toBeNull()
+  })
+  it('says the day a package opens: its own, else its first window ahead, else the convention\'s', () => {
+    expect(stateWords(pkg('not_open', { opens_at: '2027-03-01T15:00:00.000Z' }), 'America/Denver', { salesOpenAt: null, now })).toBe('Opens Mar 1')
+    expect(stateWords(pkg('closed', { windows: [{ starts_at: '2027-04-10T15:00:00.000Z' }] }), 'America/Denver', { salesOpenAt: null, now })).toBe('Opens Apr 10')
+    expect(stateWords(pkg('closed'), 'America/Denver', { salesOpenAt: '2027-05-02T15:00:00.000Z', now })).toBe('Opens May 2')
+  })
+  it('says once for the block that registration is not open yet, only while some package has no day', () => {
+    expect(packagesLine('announced', null, [pkg('closed'), pkg('closed')], now)).toBe(BEFORE_SALES)
+    expect(packagesLine('announced', '2027-05-02T15:00:00.000Z', [pkg('closed')], now)).toBeNull()
+    expect(packagesLine('on_sale', null, [pkg('closed')], now)).toBeNull()
+  })
+  it('the one line: the day registration opens, else that it is not open yet', () => {
+    const c = (sales_open_at: string | null) => ({ phase: 'announced', sales_open_at, offer: { packages: [], addons: [], windows: [] } }) as never
+    expect(priceLine(c(null), 'America/Denver')).toBe(BEFORE_SALES)
+    expect(priceLine(c('2027-03-01T15:00:00.000Z'), 'America/Denver')).toBe('Registration opens March 1, 2027')
+  })
+})
+
+describe('signupOf', () => {
+  const section = (type: string, iframe: string | null) => ({ id: type, type, embed: iframe === null ? null : { iframe, script: '' } })
+  const areas = (sections: unknown[]) => ({ above_footer: [{ key: 'k', label: 'k', from: null, until: null, sections }] }) as never
+  it('is the first email sign-up an area carries with a frame to post to', () => {
+    expect(signupOf(areas([section('Cta', 'https://x'), section('SignupCapture', 'https://api.backgold.com/embed/s')]))?.type).toBe('SignupCapture')
+  })
+  it('is null with none, or one with no frame', () => {
+    expect(signupOf(areas([section('SignupCapture', null)]))).toBeNull()
+    expect(signupOf(null)).toBeNull()
   })
 })

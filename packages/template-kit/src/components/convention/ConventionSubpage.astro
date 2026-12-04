@@ -64,8 +64,8 @@ const bar = paths.site && registering(convention)
   )}
   {view === 'packages' && !after && (
     <>
-      <Packages packages={convention.offer.packages} paths={paths} timezone={event.timezone} phase={convention.phase} pageHead={head} />
-      <AddOns addons={convention.offer.addons} packages={convention.offer.packages} />
+      <Packages packages={convention.offer.packages} paths={paths} timezone={event.timezone} phase={convention.phase} salesOpenAt={convention.sales_open_at} pageHead={head} />
+      <AddOns addons={convention.offer.addons} packages={convention.offer.packages} phase={convention.phase} />
     </>
   )}
   {view === 'sponsors' && (
