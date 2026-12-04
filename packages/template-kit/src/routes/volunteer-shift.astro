@@ -8,14 +8,15 @@
 // public event names it ("Part of"), by the event's title from GET
 // /events/<slug>; an event the site cannot read leaves the line out. A slug
 // the feed does not list (an ended shift, an unknown one, or an api with no
-// feed) is the 404: the template's `notFound`, else the kit's NotFound.
+// feed) is the 404: the template's `notFound`, else the kit's NotFound
+// (components/not-found.ts).
 // Deeper addresses (`/volunteer/<slug>/…`) are not this route's.
 // The kit's integration serves it, for the template its `template` option
 // names (`virtual:backgold-template`).
 import { Area } from '@backgold/astro/components'
 import { areaEntriesOf } from '@backgold/astro/server'
 import Site from '../layouts/Site.astro'
-import NotFound from '../components/NotFound.astro'
+import { notFoundLayoutFor } from '../components/not-found'
 import { volunteerLayoutFor } from '../components/entries'
 import { eventPage } from '../lib/events'
 import { linkOf, type Link } from '../lib/section'
@@ -46,7 +47,7 @@ async function partOfOf(): Promise<Link | null> {
 }
 const partOf = await partOfOf()
 const DetailLayout = volunteerLayoutFor(template, 'detail')
-const NotFoundLayout = template.notFound ?? NotFound
+const NotFoundLayout = notFoundLayoutFor(template, Astro.locals.backgold)
 const more = shift !== null && areaEntriesOf(areas, 'sidebar').length > 0
 ---
 {shift ? (

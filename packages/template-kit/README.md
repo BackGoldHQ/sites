@@ -65,7 +65,8 @@ organization's own at the same address always wins, as at `/store` and
 - `/events/<slug>`, `/events/<slug>/register` and `/events/<slug>/program`
   for the bound event answer 302 (a site can be unbound, and a browser keeps
   a 301) to `/`, `/register` and `/program`; the event's calendar file names
-  `/` as its page. The site's 404 leads back to the convention's home.
+  `/` as its page. The site's 404 is the kit's, whose one way back is the
+  convention's home, on every template, a template's own `notFound` included.
 
 Each of the convention's pages opens with its own section's heading as its
 `<h1>` ("Choose a package", "The program, day by day", "Who is speaking",

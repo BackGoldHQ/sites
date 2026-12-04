@@ -121,7 +121,7 @@ import RegisterPage from '../components/convention/RegisterPage.astro'
 import ConventionSubpage from '../components/convention/ConventionSubpage.astro'
 import ConventionHolding from '../components/convention/ConventionHolding.astro'
 import { PACKAGE_PARAM, SITE_PATHS, boundConvention, boundSlugOf, conventionOf, conventionRouteOf, isConvention, siteViewOf, sitePages, type SiteView } from '../lib/convention'
-import NotFound from '../components/NotFound.astro'
+import { notFoundLayoutFor } from '../components/not-found'
 import PageSections from '../components/PageSections.astro'
 import { entryLayoutFor, lessonLayoutFor, listLayoutFor, volunteerLayoutFor } from '../components/entries'
 import type { ListLayoutProps } from '../components/entries/props'
@@ -147,7 +147,7 @@ Astro.locals.template = template
 const EventLayout = template.eventPage ?? EventPage
 /** A convention's page: the template's own when it draws one, else the kit's. */
 const ConventionLayout = template.conventionPage ?? ConventionPage
-const NotFoundLayout = template.notFound ?? NotFound
+const NotFoundLayout = notFoundLayoutFor(template, Astro.locals.backgold)
 
 const bg = Astro.locals.backgold
 if (bg.setup !== null) return new Response(null, { status: 503 })

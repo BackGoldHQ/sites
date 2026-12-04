@@ -2704,18 +2704,28 @@ async function startWorker(siteDir, { vars, logFile, persist = '.wrangler-e2e', 
   children.add(child)
   const origin = `http://127.0.0.1:${port}`
   log(`wrangler dev: ${origin} (inspector ${inspector}, log ${logFile})`)
-  const deadline = Date.now() + 90_000
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) throw new Error(`wrangler dev exited with ${child.exitCode}; see ${logFile}`)
+  const res = await whenAnswered(origin, '/robots.txt', { seconds: 90, child, logFile })
+  await res.arrayBuffer()
+  return { origin, child }
+}
+
+/**
+ * GET `path` once the Worker answers: a refused connection (wrangler dev not
+ * listening yet, or restarting its Worker as it settles, which it can do
+ * just after its first answer) is tried again every half second until
+ * `seconds` pass. Any answer, whatever its status, is returned.
+ */
+async function whenAnswered(origin, path, { seconds = 30, child = null, logFile = 'its log' } = {}) {
+  const deadline = Date.now() + seconds * 1000
+  for (;;) {
+    if (child && child.exitCode !== null) throw new Error(`wrangler dev exited with ${child.exitCode}; see ${logFile}`)
     try {
-      const res = await fetch(`${origin}/robots.txt`)
-      await res.arrayBuffer()
-      return { origin, child }
-    } catch {
+      return await get(origin, path)
+    } catch (err) {
+      if (Date.now() >= deadline) throw new Error(`wrangler dev did not answer on ${origin} within ${seconds} s; see ${logFile}`, { cause: err })
       await new Promise((r) => setTimeout(r, 500))
     }
   }
-  throw new Error(`wrangler dev did not answer on ${origin} within 90 s; see ${logFile}`)
 }
 
 function killTree(child) {
@@ -2791,7 +2801,8 @@ function signedWebhook(origin, version, secret) {
 
 async function checkConfigured(origin, fixture, disclaimer) {
   log('\nConfigured site')
-  let res = await get(origin, '/')
+  // The first request after startWorker: wrangler dev may restart the Worker once more just after it first answered.
+  let res = await whenAnswered(origin, '/')
   let html = await res.text()
   check(res.status === 200, `GET / is 200 (got ${res.status})`)
   check(
