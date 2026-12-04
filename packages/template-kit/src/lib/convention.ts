@@ -17,6 +17,7 @@
 // is the event's own day in its own time zone (UTC without one).
 
 import type { Areas, BackgoldContent } from '@backgold/content'
+import { menuOf } from '@backgold/astro/server'
 import type { ConventionAddon, ConventionOffer, ConventionPackage, ConventionPackageWindow, EventConvention } from '#contract/content-api'
 import { EVENTS_PATH, eventPage, type EventDetail } from './events'
 import { formatCount, listOf } from './format'
@@ -102,6 +103,42 @@ export function siteLinks(c: EventConvention): { label: string; href: string }[]
     { view: 'speakers' as const, label: 'Speakers' },
     { view: 'sponsors' as const, label: 'Sponsors' },
   ].flatMap(({ view, label }) => (pages[view] ? [{ label, href: SITE_PATHS[view] }] : []))
+}
+
+/** One page the organization wrote on a convention site, as the home's "Before you go" cards draw it. */
+export interface WrittenPage {
+  title: string
+  href: string
+  /** The page's own description (its SEO description); null when it has none. */
+  description: string | null
+}
+
+/** The most pages the home's "Before you go" strip reads and draws. */
+const WRITTEN_PAGES_MAX = 6
+
+/**
+ * The pages the organization has written on a convention site, in the order
+ * its header menu (the saved `primary` menu, its Shows on rules applied as
+ * the header applies them on the convention's pages) links them, a group's
+ * links in place: each internal page link (kind `page`) once, never one of
+ * the convention's own addresses, each read for its title and description.
+ * A link whose page does not read (a list, a page since removed) is left out.
+ */
+export async function writtenPages(client: BackgoldContent): Promise<WrittenPage[]> {
+  const menu = await client.menu('primary').catch(() => null)
+  const own = new Set<string>(Object.values(SITE_PATHS).filter((v): v is string => typeof v === 'string'))
+  const seen = new Set<string>()
+  const links: { href: string; label: string }[] = []
+  for (const node of menuOf(menu?.items ?? [], SITE_PATHS.page, null).flatMap((n) => [n, ...n.children])) {
+    const path = node.kind === 'page' && node.rel === undefined && node.href ? /^\/[A-Za-z0-9][A-Za-z0-9_-]*$/.exec(node.href)?.[0] : undefined
+    if (!path || own.has(path) || seen.has(path)) continue
+    seen.add(path)
+    links.push({ href: path, label: node.label })
+  }
+  const reads = await Promise.all(links.slice(0, WRITTEN_PAGES_MAX).map((link) => client.page(link.href.slice(1)).catch(() => null)))
+  return reads.flatMap((read, i) =>
+    read && !read.page.is_home ? [{ title: read.page.title?.trim() || links[i]!.label, href: links[i]!.href, description: read.page.meta.description?.trim() || null }] : [],
+  )
 }
 
 /** The slug of the one event a site is bound to (`site.event`), or null; an api older than the field sends none. */
@@ -296,6 +333,31 @@ export function nextPriceLine(window: ConventionPackageWindow | null, next: Conv
   if (!next) return null
   const after = window ? lastDay(window.ends_at, timeZone) : null
   return after ? `then ${money(next.price_cents)} after ${after}` : `then ${money(next.price_cents)}`
+}
+
+/**
+ * How far off the convention is, in the event's zone, counted in calendar
+ * days from `now` (the request's moment): "412 days away", "Tomorrow",
+ * "Today". Null once it has started, while its phase is `during` or `after`,
+ * and when the start does not parse.
+ */
+export function daysAway(c: Pick<EventConvention, 'phase'>, startsAt: string, timeZone: string | null, now: Date): string | null {
+  if (c.phase === 'during' || c.phase === 'after') return null
+  const start = instant(startsAt)
+  if (!start || start <= now) return null
+  const [a, b] = [dayOf(now, timeZone), dayOf(start, timeZone)]
+  const days = Math.round((Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / 86_400_000)
+  return days <= 0 ? 'Today' : days === 1 ? 'Tomorrow' : `${formatCount(days)} days away`
+}
+
+/**
+ * The package a `?package=` value names, when it is one the convention read
+ * lists and the convention is not over; null for anything else, so only an
+ * id from the read is ever shown or forwarded to the registration frame.
+ */
+export function chosenPackage(c: Pick<EventConvention, 'phase' | 'offer'>, value: string | null): ConventionPackage | null {
+  if (!value || c.phase === 'after') return null
+  return c.offer.packages.find((p) => p.id === value) ?? null
 }
 
 /** A package's sale state in words, beside its price; null while it is on sale. */

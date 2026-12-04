@@ -78,14 +78,20 @@
 // A convention site (`site.event`, lib/convention.ts; BRIEF §5B.5, board V7)
 // is about one event, with one call: its header's links are the convention's
 // pages that exist (Packages, Program, Speakers, Sponsors) followed by the
-// header menu, and its button is Register to /register while the phase
-// takes registrations (none otherwise); the organization's own button and
-// its other calls are not drawn (the footer's donate strip and closing call,
-// a takeover banner or an email sign-up in an area); the footer's first
-// column is the convention's pages. Its header's brand is the convention's:
-// the event's title over the organization's name, beside the logo (the kit's
-// Brand, in place of a template's `headerBrand`); the footer's brand, legal
-// line and bottom row stay the organization's.
+// header menu, on one row: the convention's always, then as many of the
+// menu's as fit beside a whole wordmark, the rest under More (MenuList's
+// `more`; the script at the end of the body fits them, and closes the row's dropdowns on Escape and on
+// a click outside them; with scripts off every menu item is under More). Its
+// button is Register to /register while the phase takes registrations (none
+// otherwise); the organization's own button and its other calls are not
+// drawn (the footer's donate strip and closing call, a takeover banner or an
+// email sign-up in an area); the footer's first column is the convention's
+// pages. Its header's brand is the convention's: the event's title over the
+// organization's name, beside the logo (the kit's Brand, in place of a
+// template's `headerBrand`), the title on up to two lines; a logo that does
+// not load leaves the words. The footer's brand, legal line and bottom row
+// stay the organization's, and the footer names it as the convention's host
+// (`/site` carries no address of the organization's own to link it to).
 //
 // The Sidebar (`sidebar`) is drawn beside the page by the routes, in
 // src/routes/catch-all.astro and preview.astro, under the page's opening
@@ -322,14 +328,14 @@ const fonts = siteFonts(site.theme, bg.firstParty, template.fonts)
     <header class="site-header" data-layout={chrome.header.layout} data-convention={conventionSite ? '' : undefined}>
       <div class="site-header-inner">
         {bound ? (
-          <Brand name={name} logoUrl={site.brand.logo_url} wordmark={{ title: bound.event.title, line: orgName }} />
+          <Brand name={name} logoUrl={site.brand.logo_url} wordmark={{ title: bound.event.title, line: orgName }} fallback />
         ) : (
           <HeaderBrand name={name} logoUrl={site.brand.logo_url} showName={chrome.header.showName} />
         )}
         {headerNodes.length > 0 && (
           <>
             <nav class="header-bar-menu" aria-label="Header menu">
-              <MenuList nodes={headerNodes} mode="bar" />
+              <MenuList nodes={headerNodes} mode="bar" more={conventionSite ? conventionLinks.length : undefined} />
             </nav>
             <details class="header-sheet">
               <summary><span class="sheet-open">Menu</span><span class="sheet-close">Close</span></summary>
@@ -389,7 +395,7 @@ const fonts = siteFonts(site.theme, bg.firstParty, template.fonts)
         {giving && <DonateStrip link={donateLink} />}
         {compact ? (
           <div class="footer-compact">
-            <Brand name={footerName} logoUrl={site.brand.logo_url} />
+            <Brand name={footerName} logoUrl={site.brand.logo_url} fallback={conventionSite} />
             {social.length > 0 && (
               <ul class="social" aria-label="Social media">
                 {social.map((s) => <li><a href={s.href} rel={s.rel} aria-label={s.label}>{s.short}</a></li>)}
@@ -399,8 +405,9 @@ const fonts = siteFonts(site.theme, bg.firstParty, template.fonts)
         ) : (
           <div class="footer-grid" style={`--footer-columns: ${columnCount}`}>
             <div class="footer-brand">
-              <Brand name={footerName} logoUrl={site.brand.logo_url} />
+              <Brand name={footerName} logoUrl={site.brand.logo_url} fallback={conventionSite} />
               {description && <p class="footer-description">{description}</p>}
+              {bound && <p class="footer-host">{bound.event.title} is hosted by {orgName}.</p>}
               {social.length > 0 && (
                 <ul class="social" aria-label="Social media">
                   {social.map((s) => <li><a href={s.href} rel={s.rel} aria-label={s.label}>{s.short}</a></li>)}
@@ -436,6 +443,50 @@ const fonts = siteFonts(site.theme, bg.firstParty, template.fonts)
         </div>
       </div>
     </footer>
+    {conventionSite && headerNodes.length > conventionLinks.length && (
+      <script is:inline>
+        ;(function () {
+          var nav = document.querySelector('.site-header .header-bar-menu')
+          var more = nav && nav.querySelector('[data-menu-more]')
+          if (!more) return
+          var row = nav.closest('.site-header-inner')
+          var inRow = Array.prototype.slice.call(nav.querySelectorAll(':scope > ul > li[data-more-item]'))
+          var listed = Array.prototype.slice.call(more.querySelectorAll(':scope > details > ul > li[data-more-item]'))
+          var details = more.querySelector('details')
+          function show(k) {
+            inRow.forEach(function (li, i) { li.hidden = i >= k })
+            listed.forEach(function (li, i) { li.hidden = i < k })
+            more.hidden = k >= listed.length
+            details.classList.toggle('menu-group-current', listed.some(function (li) { return !li.hidden && li.querySelector('[aria-current="page"]') }))
+          }
+          var words = Array.prototype.slice.call(row.querySelectorAll('.brand-name, .brand-rest'))
+          // The row fits when nothing runs past it and the wordmark is whole (no line of it cut short).
+          function fits() {
+            if (row.scrollWidth > row.clientWidth + 1) return false
+            return words.every(function (el) { return el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1 })
+          }
+          function fit() {
+            if (getComputedStyle(nav).display === 'none') return show(0)
+            var k = inRow.length
+            show(k)
+            while (k > 0 && !fits()) show(--k)
+          }
+          fit()
+          window.addEventListener('resize', fit)
+          if (document.fonts) document.fonts.ready.then(fit)
+          document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape') return
+            var open = nav.querySelector('details[open]')
+            if (!open) return
+            open.open = false
+            open.querySelector('summary').focus()
+          })
+          document.addEventListener('click', function (e) {
+            nav.querySelectorAll('details[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false })
+          })
+        })()
+      </script>
+    )}
     <Analytics />
   </body>
 </html>

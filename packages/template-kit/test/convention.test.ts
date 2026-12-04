@@ -1,6 +1,7 @@
-// lib/convention.ts includedWords: which packages hold an add-on, in words.
+// lib/convention.ts: which packages hold an add-on, in words; how far off a
+// convention is; which package a `?package=` value chooses.
 import { describe, expect, it } from 'vitest'
-import { includedWords } from '../src/lib/convention'
+import { chosenPackage, daysAway, includedWords } from '../src/lib/convention'
 
 type Kind = 'meal_breakout' | 'gala_seat' | 'reception'
 const pkg = (id: string, name: string, holds: Partial<Record<Kind, number>>) => ({
@@ -53,5 +54,34 @@ describe('includedWords', () => {
   it('only choosing packages, a single one', () => {
     const one = { packages: [pkg('c', 'Weekend', { meal_breakout: 1 })], addons: [meal(['c']), meal(['c'])] } as never
     expect(includedWords(meal(['c']), one)).toEqual(['Weekend includes one of your choice'])
+  })
+})
+
+describe('daysAway', () => {
+  const start = '2028-02-17T15:00:00.000Z'
+  const zone = 'America/Denver'
+  it('counts calendar days in the event zone until it starts', () => {
+    expect(daysAway({ phase: 'on_sale' }, start, zone, new Date('2026-12-03T20:00:00.000Z'))).toBe('441 days away')
+    expect(daysAway({ phase: 'announced' }, start, zone, new Date('2028-02-16T08:00:00.000Z'))).toBe('Tomorrow')
+    expect(daysAway({ phase: 'sold_out' }, start, zone, new Date('2028-02-17T08:00:00.000Z'))).toBe('Today')
+  })
+  it('says nothing once it has started, during or after, or for a start it cannot read', () => {
+    expect(daysAway({ phase: 'on_sale' }, start, zone, new Date('2028-02-17T16:00:00.000Z'))).toBeNull()
+    expect(daysAway({ phase: 'during' }, start, zone, new Date('2026-12-03T20:00:00.000Z'))).toBeNull()
+    expect(daysAway({ phase: 'after' }, start, zone, new Date('2026-12-03T20:00:00.000Z'))).toBeNull()
+    expect(daysAway({ phase: 'on_sale' }, 'not a date', zone, new Date())).toBeNull()
+  })
+})
+
+describe('chosenPackage', () => {
+  const offer = { packages: [{ id: 'ett_a', name: 'Delegate' }, { id: 'ett_b', name: 'Premiere' }] } as never
+  it('is the package the read lists under that id', () => {
+    expect(chosenPackage({ phase: 'on_sale', offer }, 'ett_b')).toMatchObject({ id: 'ett_b', name: 'Premiere' })
+  })
+  it('drops any value that is not one of the event’s packages, and every choice once it is over', () => {
+    expect(chosenPackage({ phase: 'on_sale', offer }, 'ett_zz')).toBeNull()
+    expect(chosenPackage({ phase: 'on_sale', offer }, '<script>')).toBeNull()
+    expect(chosenPackage({ phase: 'on_sale', offer }, null)).toBeNull()
+    expect(chosenPackage({ phase: 'after', offer }, 'ett_a')).toBeNull()
   })
 })

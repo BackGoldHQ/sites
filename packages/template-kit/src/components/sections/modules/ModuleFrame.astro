@@ -31,6 +31,11 @@
 // petition sheet's text drawn whole or as a closed disclosure); any other key
 // or value is never sent.
 //
+// `packageId` (a convention's registration, components/convention) names the
+// package chosen on the convention's pages as `package=<id>`, an id the page
+// has already found in the convention's read; the frame starts on it where
+// the api reads the name, and an api that does not know it ignores it.
+//
 // A Donate frame also carries the page address's donate names (an ask
 // amount, a donate place, `utm_*`, lib/donate-frame.ts) that its address from
 // BackGold does not already name; a form frame carries the page's `pick`,
@@ -63,9 +68,11 @@ interface Props {
   class?: string
   /** The frame's own options, appended to its address (FRAME_PARAMS keys and values only). */
   params?: Record<string, string>
+  /** An Event frame's chosen package: an id from the convention's read, sent as `package`. */
+  packageId?: string | null
 }
 
-const { embed: sent, band: sectionBand, type, layout, card = false, title, height = '32rem', class: className, params = {} } = Astro.props
+const { embed: sent, band: sectionBand, type, layout, card = false, title, height = '32rem', class: className, params = {}, packageId = null } = Astro.props
 /** The frame options a template may send, each with the values the frame takes. */
 const FRAME_PARAMS: Record<string, readonly string[]> = { text: ['full', 'collapsed'] }
 const bg = Astro.locals.backgold
@@ -109,6 +116,7 @@ function framed(iframe: string | null): string | null {
   url.searchParams.set('font', font)
   if (skin) url.searchParams.set('skin', skin)
   for (const [key, value] of Object.entries(params)) if (Object.hasOwn(FRAME_PARAMS, key) && FRAME_PARAMS[key]!.includes(value)) url.searchParams.set(key, value)
+  if (packageId) url.searchParams.set('package', packageId)
   return url.toString()
 }
 

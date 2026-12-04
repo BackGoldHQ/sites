@@ -7,8 +7,9 @@
 // wrote one, and their sessions from the program, each its day, start time and
 // title (the start in `timezone`; the day alone when the page passes no
 // zone). `limit` draws that many as a strip of round portraits with the name
-// and role, and "Every speaker" to `moreHref` when the list was cut. With no
-// speaker it draws nothing.
+// and role, and "Every speaker" to `moreHref` when the list was cut. The
+// grid is four across on a wide screen, five when that fills every row and
+// four would leave a short one. With no speaker it draws nothing.
 import type { ConventionProgram } from '#contract/content-api'
 import { safeHref, safeSrc } from '@backgold/astro/server'
 import SectionHead from '../sections/SectionHead.astro'
@@ -34,9 +35,11 @@ const people = strip ? program.speakers.slice(0, Math.max(0, limit)) : program.s
 const cut = people.length < program.speakers.length
 const more = cut ? safeHref(moreHref, { anchors: true }) : null
 const sessions = strip ? new Map<string, SpeakerSession[]>() : sessionsBySpeaker(program, timezone)
+/** The grid's columns at its widest: four, or five where that fills every row and four would not (ten speakers are two rows of five). */
+const columns = people.length % 4 !== 0 && people.length % 5 === 0 ? 5 : 4
 ---
 {people.length > 0 && (
-  <div class:list={['convention-speakers', strip ? 'speakers-strip' : 'speakers-grid']}>
+  <div class:list={['convention-speakers', strip ? 'speakers-strip' : 'speakers-grid']} style={strip ? undefined : `--speaker-columns: ${columns}`}>
     <SectionHead kicker={pageHead?.title ?? 'Speakers'} level={pageHead ? 1 : 2} kickerHref={pageHead?.href ?? null} heading="Who is speaking" more={more ? [{ label: 'Every speaker', href: more, rel: undefined }] : []} />
     <ul class="speakers" role="list">
       {people.map((person) => {
@@ -176,6 +179,11 @@ const sessions = strip ? new Map<string, SpeakerSession[]>() : sessionsBySpeaker
     .speakers-strip .speakers {
       grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
       gap: 1.5rem;
+    }
+  }
+  @media (min-width: 64rem) {
+    .speakers-grid .speakers {
+      grid-template-columns: repeat(var(--speaker-columns, 4), minmax(0, 1fr));
     }
   }
 </style>

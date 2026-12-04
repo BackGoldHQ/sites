@@ -14,6 +14,10 @@
 // `wordmark` (a convention site's header, board V7) sets the words in place
 // of the name's: the convention's title large and the organization's name in
 // small capitals under it, beside the logo when the site has one.
+//
+// `fallback` (a convention site's header and footer): a logo that does not
+// load removes itself, leaving the words, never a broken picture; where the
+// logo stands alone, its words are drawn hidden after it and shown then.
 import { safeSrc } from '@backgold/astro/server'
 
 interface Props {
@@ -23,9 +27,11 @@ interface Props {
   /** The words in place of the name's: a title and the line under it. */
   wordmark?: { title: string; line: string } | null
   class?: string
+  /** A logo that does not load leaves the words in its place. */
+  fallback?: boolean
 }
 
-const { name, logoUrl, showName = false, wordmark = null, class: className } = Astro.props
+const { name, logoUrl, showName = false, wordmark = null, class: className, fallback = false } = Astro.props
 const logo = safeSrc(logoUrl)
 const [split = name, ...rest] = name.trim().split(/\s+/)
 const first = wordmark?.title ?? split
@@ -34,7 +40,7 @@ const named = !!logo && (showName || wordmark !== null)
 ---
 <a class:list={['brand', named && 'brand-named', className]} href="/">
   {logo ? (
-    <img src={logo} alt={named ? '' : name} class="brand-logo" />
+    <img src={logo} alt={named ? '' : name} class="brand-logo" onerror={fallback ? (named ? 'this.remove()' : 'this.nextElementSibling.hidden=false;this.remove()') : undefined} />
   ) : (
     <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
       <circle class="brand-mark-ring" cx="24" cy="24" r="23" stroke-width="2" />
@@ -43,8 +49,8 @@ const named = !!logo && (showName || wordmark !== null)
       <path class="brand-mark-snow" d="M15 22l3 3.4M29 18l3.6 4" stroke-width="1.6" fill="none" />
     </svg>
   )}
-  {(!logo || named) && (
-    <span class="brand-words">
+  {(!logo || named || fallback) && (
+    <span class="brand-words" hidden={!!logo && !named}>
       <span class="brand-name">{first}</span>
       {wordmark && second && <span class="visually-hidden">, </span>}
       {second && <span class="brand-rest">{second}</span>}

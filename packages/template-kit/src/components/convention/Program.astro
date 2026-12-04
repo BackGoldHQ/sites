@@ -4,7 +4,7 @@
 // sessions it holds and links to that day below. Each day is its label and
 // the zone its times are in, said once, then its sessions in the api's order:
 // the start and end in the event's zone, the title, the kind where it says how
-// the session runs, the room and the speakers, the track as a chip (its name
+// the session runs (never when its track's chip says the same), the room and the speakers, the track as a chip (its name
 // in words on a tint of the theme), who may come in, in the api's words, and
 // the places left when the session counts them ("Full" at none).
 //
@@ -114,7 +114,9 @@ const moreAt = (anchor: string) => (more ? (more.includes('#') ? more : `${more}
               const track = session.track_id ? tracks.get(session.track_id) : undefined
               const names = session.speaker_ids.map((id) => speakers.get(id)?.name).filter((n): n is string => !!n)
               const where = [room, names.join(', ')].filter(Boolean).join(' · ')
-              const kind = kindWords(session.kind)
+              const words = kindWords(session.kind)
+              /** The kind, unless the track's chip already says it ("Training" over a Training track's chip). */
+              const kind = words && track && words.trim().toLowerCase() === track.name.trim().toLowerCase() ? null : words
               const places = placesLeft(session.seats_left)
               return (
                 <li class="program-session" id={teaser ? undefined : `session-${session.id}`} data-track={track?.id ?? ''}>
