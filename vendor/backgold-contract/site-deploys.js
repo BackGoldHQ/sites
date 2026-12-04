@@ -70,6 +70,13 @@ function isDeployModulePath(name) {
 var SITE_DEPLOY_VAR_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 var SITE_PREVIEW_SITE_ID_CHARS = 12;
 var SITE_PREVIEW_SITE_PART = /^[0-9a-f]{12}$/;
+function siteHostKey(siteId) {
+  const key = siteId.slice(0, SITE_PREVIEW_SITE_ID_CHARS);
+  return SITE_PREVIEW_SITE_PART.test(key) ? key : null;
+}
+function isSiteHostKey(part) {
+  return SITE_PREVIEW_SITE_PART.test(part);
+}
 var DEPLOY_ID_PATTERN = /^[0-9a-f]{32}$/;
 var HOST_LABEL_MAX_CHARS = 63;
 function isHostLabel(label) {
@@ -77,8 +84,8 @@ function isHostLabel(label) {
 }
 function previewHostFor(siteId, target, suffix) {
   if (!suffix) return null;
-  const prefix = siteId.slice(0, SITE_PREVIEW_SITE_ID_CHARS);
-  if (!SITE_PREVIEW_SITE_PART.test(prefix)) return null;
+  const prefix = siteHostKey(siteId);
+  if (prefix === null) return null;
   let rest;
   if ("alias" in target) {
     if (!isDeployPreviewName(target.alias)) return null;
@@ -93,7 +100,7 @@ function previewHostFor(siteId, target, suffix) {
 function parsePreviewLabel(label) {
   if (!isHostLabel(label)) return null;
   const siteIdPrefix = label.slice(0, SITE_PREVIEW_SITE_ID_CHARS);
-  if (!SITE_PREVIEW_SITE_PART.test(siteIdPrefix) || label[SITE_PREVIEW_SITE_ID_CHARS] !== "-") return null;
+  if (!isSiteHostKey(siteIdPrefix) || label[SITE_PREVIEW_SITE_ID_CHARS] !== "-") return null;
   const rest = label.slice(SITE_PREVIEW_SITE_ID_CHARS + 1);
   if (rest.startsWith("d-") && DEPLOY_ID_PATTERN.test(rest.slice(2))) {
     return { siteIdPrefix, target: { deployId: rest.slice(2) } };
@@ -101,4 +108,4 @@ function parsePreviewLabel(label) {
   return isDeployPreviewName(rest) ? { siteIdPrefix, target: { alias: rest } } : null;
 }
 
-export { SITE_DEPLOY_BUNDLE_MANIFEST, SITE_DEPLOY_INJECTED_BINDING_NAMES, SITE_DEPLOY_LIMITS, SITE_DEPLOY_METADATA_PART, SITE_DEPLOY_PREVIEW_NAME_PATTERN, SITE_DEPLOY_RESERVED_SECRET_NAMES, SITE_DEPLOY_SECRET_NAME_PATTERN, SITE_DEPLOY_TOKEN_PREFIX, SITE_DEPLOY_TOKEN_SCOPES, SITE_DEPLOY_VAR_NAME_PATTERN, isDeployModulePath, isDeployPreviewName, isReservedDeploySecretName, parsePreviewLabel, previewHostFor };
+export { SITE_DEPLOY_BUNDLE_MANIFEST, SITE_DEPLOY_INJECTED_BINDING_NAMES, SITE_DEPLOY_LIMITS, SITE_DEPLOY_METADATA_PART, SITE_DEPLOY_PREVIEW_NAME_PATTERN, SITE_DEPLOY_RESERVED_SECRET_NAMES, SITE_DEPLOY_SECRET_NAME_PATTERN, SITE_DEPLOY_TOKEN_PREFIX, SITE_DEPLOY_TOKEN_SCOPES, SITE_DEPLOY_VAR_NAME_PATTERN, isDeployModulePath, isDeployPreviewName, isReservedDeploySecretName, isSiteHostKey, parsePreviewLabel, previewHostFor, siteHostKey };

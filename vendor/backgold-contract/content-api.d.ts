@@ -51,7 +51,7 @@ interface SiteResponse {
     site: {
         id: string;
         name: string | null;
-        /** The site's host: its domain, or the organization's platform host for the org-host site. */
+        /** The site's host: its domain, the organization's platform host for the org-host site, or a convention site's platform address while its own domain is not verified. */
         domain: string;
         mode: SiteMode;
         favicon_url: string | null;
@@ -83,7 +83,7 @@ interface SiteResponse {
         /** The site's header and footer as its operator set them up (its header and footer sections). */
         chrome: SiteChromeResponse;
         /**
-         * The one event the site is about (a convention site, 0805): its slug,
+         * The one event the site is about (a convention site, 0817): its slug,
          * which GET /events/:slug and its convention read take. Null on every
          * other site, and while the bound event has no public page (a draft,
          * cancelled or members-only event).
@@ -98,6 +98,12 @@ interface SiteResponse {
     version: number;
     /** The organization's name, for the words a site draws around a members or tag rule ("Members of <org>"). */
     org_name: string;
+    /**
+     * The organization's own public address (its designated site's verified
+     * domain, else its platform host), for a link back to the organization;
+     * null on the organization's home site itself and when it has no address.
+     */
+    org_url: string | null;
 }
 /** One link on the footer's bottom row (privacy, terms, bylaws). */
 interface SiteChromeLink {
@@ -1314,6 +1320,8 @@ interface ConventionSpeaker {
     name: string;
     /** Their role as the organization wrote it; null when empty. */
     title: string | null;
+    /** Their biography as the organization wrote it, plain text; null when empty. */
+    bio: string | null;
     /** Their portrait's absolute address; null when they have none. */
     photo_url: string | null;
 }
@@ -1389,6 +1397,8 @@ interface ConventionSponsors {
     sponsorships: ConventionSponsorship[];
     /** False once the event's registration is closed: the sponsorships are then listed, not for sale. */
     sponsorships_open: boolean;
+    /** The event's sponsor page on BackGold, where a sponsorship is bought, while `sponsorships_open`; null otherwise. */
+    purchase_url: string | null;
 }
 /**
  * One event as a convention's page reads it. An event with no packages, no

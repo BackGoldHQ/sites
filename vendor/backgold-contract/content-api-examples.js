@@ -169,7 +169,9 @@ var siteExample = {
   ],
   legal: legalExample,
   version: 184,
-  org_name: "Pine Valley for Liberty"
+  org_name: "Pine Valley for Liberty",
+  // The example is the organization's home site, which never links to itself.
+  org_url: null
 };
 var menuExample = {
   menu: { key: "primary" },
@@ -706,7 +708,7 @@ var eventConventionExample = {
       ],
       tracks: [{ id: "etr_3d2", name: "Program", color: "gold" }],
       speakers: [
-        { id: "esp_9k3", name: "Dana Whitfield", title: "County chair", photo_url: "https://api.backgold.com/lp-assets/org_pv/whitfield.jpg" }
+        { id: "esp_9k3", name: "Dana Whitfield", title: "County chair", bio: "Chairs the county party and its rules committee.", photo_url: "https://api.backgold.com/lp-assets/org_pv/whitfield.jpg" }
       ]
     },
     sponsors: {
@@ -732,7 +734,8 @@ var eventConventionExample = {
           ]
         }
       ],
-      sponsorships_open: true
+      sponsorships_open: true,
+      purchase_url: "https://app.backgold.com/e/pine-valley/liberty-dinner/sponsor"
     }
   }
 };

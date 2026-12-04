@@ -99,6 +99,14 @@ declare function isDeployModulePath(name: string): boolean;
  * underscores, not starting with a digit.
  */
 declare const SITE_DEPLOY_VAR_NAME_PATTERN: RegExp;
+/**
+ * A site's key in a host label: its id's first 12 characters when they are
+ * 12 lower-case hex characters, else null. A preview host and a convention
+ * site's platform address both name a site by it.
+ */
+declare function siteHostKey(siteId: string): string | null;
+/** True when `part` is a site's key in a host label (siteHostKey). */
+declare function isSiteHostKey(part: string): boolean;
 /** What a preview label names: an alias of the site, or one of its deploys by id. */
 type SitePreviewTarget = {
     alias: string;
@@ -128,4 +136,4 @@ declare function previewHostFor(siteId: string, target: SitePreviewTarget, suffi
  */
 declare function parsePreviewLabel(label: string): SitePreviewLabel | null;
 
-export { SITE_DEPLOY_BUNDLE_MANIFEST, SITE_DEPLOY_INJECTED_BINDING_NAMES, SITE_DEPLOY_LIMITS, SITE_DEPLOY_METADATA_PART, SITE_DEPLOY_PREVIEW_NAME_PATTERN, SITE_DEPLOY_RESERVED_SECRET_NAMES, SITE_DEPLOY_SECRET_NAME_PATTERN, SITE_DEPLOY_TOKEN_PREFIX, SITE_DEPLOY_TOKEN_SCOPES, SITE_DEPLOY_VAR_NAME_PATTERN, type SiteDeployTokenScope, type SitePreviewLabel, type SitePreviewTarget, isDeployModulePath, isDeployPreviewName, isReservedDeploySecretName, parsePreviewLabel, previewHostFor };
+export { SITE_DEPLOY_BUNDLE_MANIFEST, SITE_DEPLOY_INJECTED_BINDING_NAMES, SITE_DEPLOY_LIMITS, SITE_DEPLOY_METADATA_PART, SITE_DEPLOY_PREVIEW_NAME_PATTERN, SITE_DEPLOY_RESERVED_SECRET_NAMES, SITE_DEPLOY_SECRET_NAME_PATTERN, SITE_DEPLOY_TOKEN_PREFIX, SITE_DEPLOY_TOKEN_SCOPES, SITE_DEPLOY_VAR_NAME_PATTERN, type SiteDeployTokenScope, type SitePreviewLabel, type SitePreviewTarget, isDeployModulePath, isDeployPreviewName, isReservedDeploySecretName, isSiteHostKey, parsePreviewLabel, previewHostFor, siteHostKey };
