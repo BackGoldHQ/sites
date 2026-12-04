@@ -1,0 +1,86 @@
+---
+// The register bar (BRIEF §5B.3, board V7): on a phone, while registration
+// is open, a bar pinned to the foot of the screen with the price line and
+// Register, the page's gold action. It shows only while none of the hero's
+// Register, the Packages section, the closing Register band or the site's
+// footer is on screen (each but the footer carries `data-cv-hides-bar`), so
+// the gold action is never doubled in a view and the bar never sits over the
+// footer. It starts hidden and its script shows it, so with scripts off it
+// never draws; once the script runs, the footer ends with the bar's height
+// of room, so nothing at the foot of the page is ever under it. It clears
+// the screen's safe area at the foot.
+interface Props {
+  priceLine: string | null
+  registerHref: string
+}
+
+const { priceLine, registerHref } = Astro.props
+---
+<div class="cv-bar" data-cv-bar hidden>
+  {priceLine && <p class="cv-bar-line">{priceLine}</p>}
+  <a class="button button-small" href={registerHref}>Register</a>
+</div>
+<script is:inline>
+  ;(function () {
+    var bar = document.querySelector('[data-cv-bar]')
+    if (!bar || !('IntersectionObserver' in window)) return
+    document.documentElement.setAttribute('data-cv-bar-shows', '')
+    var hiders = Array.prototype.slice.call(document.querySelectorAll('[data-cv-hides-bar], .site-footer'))
+    var seen = new Set()
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) seen.add(entry.target)
+        else seen.delete(entry.target)
+      })
+      bar.hidden = seen.size > 0
+    })
+    hiders.forEach(function (el) {
+      observer.observe(el)
+    })
+  })()
+</script>
+
+<style>
+  .cv-bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem var(--gutter) calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--band-plain-line);
+    background: var(--band-plain-surface);
+    color: var(--band-plain-ink);
+    box-shadow: 0 -10px 24px -18px color-mix(in srgb, var(--shadow-ink) 60%, transparent);
+    --button: var(--band-plain-button);
+    --button-ink: var(--band-plain-button-ink);
+    --ink: var(--band-plain-ink);
+  }
+  .cv-bar[hidden] {
+    display: none;
+  }
+  .cv-bar-line {
+    margin: 0;
+    min-width: 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .cv-bar .button {
+    flex: 0 0 auto;
+  }
+  @media (max-width: 47.99rem) {
+    :global(html[data-cv-bar-shows] .site-footer)::after {
+      content: '';
+      display: block;
+      height: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+  @media (min-width: 48rem) {
+    .cv-bar {
+      display: none;
+    }
+  }
+</style>

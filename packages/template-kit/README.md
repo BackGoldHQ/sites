@@ -11,3 +11,88 @@ templates use (`@backgold/template-kit/contract/site-templates`,
 it, and so does a project made from one with `npx backgold eject`
 ([`@backgold/cli`](https://www.npmjs.com/package/@backgold/cli)), which pins
 the exact version its template was published with. MIT.
+
+## A convention's page
+
+`/events/<slug>` is one event's page, read with the client's `event(slug)`:
+the kit's RSVP page (`components/EventPage.astro`), or the template's
+`eventPage`. When the event is a convention, its
+`eventConvention(slug)` read (`GET /events/<slug>/convention`) has a package
+or a published session, and the kit draws the convention's page instead
+(`components/convention/ConventionPage.astro`, `lib/convention.ts`): the hero
+with Register and the price line, the facts, the packages compared, the
+add-ons, the program's first sessions, the speakers, the venue and its map,
+the sponsors and a closing Register, each as it has rows, and what it says
+follows the convention's phase (announced, on sale, sold out, during,
+after). A failed convention read draws the RSVP page. Two more addresses
+answer for a convention, and are a 404 for any other event:
+
+- `/events/<slug>/register`: BackGold's registration frame at the page's full
+  width, under the package `?package=<id>` names when it is one the event
+  lists. The page is never indexed.
+- `/events/<slug>/program`: the whole program and every speaker.
+
+A template draws its own page with `conventionPage` in its config
+(`src/template.ts`), given `{ event, convention }` as the kit's is. None of
+the three addresses is ever stored (`Cache-Control: no-store`): each prints
+live prices, counts or the phase.
+
+## A convention site
+
+A site can be bound to one event in BackGold: `GET /site` then answers
+`site.event: { slug }` (null on every other site, and while the event has no
+public page; an api older than the field sends none, read as null). On such a
+site the kit draws the convention at the site's own addresses, each only when
+nothing the organization published answers the address first (a page of the
+organization's own at the same address always wins, as at `/store` and
+`/volunteer`):
+
+- `/`: the convention's home, the convention page with the site's addresses:
+  the organization's name over the title, the event's picture beside the
+  words when it has one (the words take the band's width when it has none),
+  how many days off the convention is until it starts, the packages as cards
+  with "Compare all packages", the program's first sessions, the speakers and
+  the sponsors as strips, each leading to its page, then "Before you go", a
+  card for each page the organization wrote and links from its header menu
+  (its title and description), and the newest three posts with "All news".
+- `/packages` (the packages in full and the add-ons, when there is more
+  than the home's one card: a second package or an add-on), `/program`,
+  `/speakers` and `/sponsors`, each only when the event holds what it shows,
+  as its phase lets it; a 404 otherwise.
+- `/register`: the registration, as on a host site; `?package=<id>` shows the
+  package chosen and sends its id to the registration frame as `package`,
+  only when it is a package of this event.
+- `/events/<slug>`, `/events/<slug>/register` and `/events/<slug>/program`
+  for the bound event answer 302 (a site can be unbound, and a browser keeps
+  a 301) to `/`, `/register` and `/program`; the event's calendar file names
+  `/` as its page. The site's 404 is the kit's, whose one way back is the
+  convention's home, on every template, a template's own `notFound` included.
+
+Each of the convention's pages opens with its own section's heading as its
+`<h1>` ("Choose a package", "The program, day by day", "Who is speaking",
+"With thanks to") under the convention's title, which links home.
+
+While the event's reads answer nothing, `/` is a holding page ("This
+convention's page is not open yet.", never indexed) and the other addresses
+are a 404. None of these addresses is ever stored.
+
+The chrome (`layouts/Site.astro`) follows: the header's brand is the
+convention's (its title, on up to two lines, over the organization's name,
+beside the logo; a logo that does not load leaves the words), and its links
+are one row: the convention's pages that exist, then as many of the site's
+header menu as fit, the rest under More (a `<details>`: with scripts off the
+whole menu is there; Escape and a click outside close it); under 64rem the
+menu is the sheet. Its button is
+Register while the phase takes registrations (none otherwise); the
+organization's own header button, the footer's donate strip and closing call,
+and a takeover banner or an email sign-up in an area are not drawn (one event,
+one call); the footer's first column is the convention's pages, and its brand
+column names the organization as the convention's host, linked to its own
+site when `/site` answers `org_url`.
+
+The sponsors' "Become a sponsor" is a quiet button to the convention read's
+`sponsors.purchase_url` (none without one), and `/speakers` draws each
+speaker's `bio`: with any bio, the speakers are profiles, one a row
+(portrait, name, role, bio, and their sessions). On a phone the
+register bar shows on each of the convention's pages while registration is
+open. A template's `conventionPage` draws the home too, given `paths`.

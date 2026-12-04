@@ -273,6 +273,8 @@ brand, social links, SEO defaults, the legal line and the content version),
 `menu(key)`, `pages()`, `page(slug)`, `section(key)`, `types()`,
 `entries(type)` and `allEntries(type)`, `entry(type, slug)`, `events()`,
 `event(slug)` (one event, for its page at `/events/<slug>`),
+`eventConvention(slug)` (an event's packages, add-ons, program, sponsors and
+phase, read live and never stored),
 `products()`, `product(slug)`, `productsLive({ ids })`, `collections()` and
 `collection(slug)`,
 `terms(taxonomy)`, `authors()` and `author(slug)`, `redirects()`,
@@ -284,6 +286,35 @@ purge. The webhook's seven content events (`site.published`,
 `redirects.updated`, `site.content.product.updated`,
 `site.content.collection.updated`) move a site to the new version at once; without them each
 copy of the Worker re-checks within a minute.
+
+**An event's page.** BackGold links every event to `/events/<slug>` on the
+organization's site. A site on the template kit draws it as the event's RSVP
+page (title, when and where, the map, BackGold's RSVP and tickets frame),
+unless the event is a convention: its `eventConvention(slug)` read has a
+package or a published session. Then the kit draws the convention's page
+instead (the hero with Register and the price line, the facts, the packages
+compared, the add-ons, the program's first sessions, the speakers, the venue,
+the sponsors), with BackGold's registration frame at the page's full width at
+`/events/<slug>/register` (`?package=<id>` names the package chosen on the
+page) and the whole program at `/events/<slug>/program`. Which page an event
+gets follows from what the event holds, never from a setting. A template
+draws its own with `conventionPage` in its config. None of the three
+addresses is ever stored, since each prints live prices, counts or the
+convention's phase. The public starter draws the RSVP page for every event.
+
+**A convention site.** A site can be bound to one event (`site.event` on
+`GET /site`, the event's slug; null on every other site). A site on the
+template kit then draws that convention at its own addresses: `/` its home,
+`/packages`, `/program`, `/speakers` and `/sponsors` when the event holds what
+each shows, and `/register`; the event's own `/events/<slug>` addresses
+redirect there (302: a site can be unbound). A page the organization published at one of those addresses
+always wins: its Travel, Questions or Contact pages are its own, linked from
+the header menu. The header's brand is the convention's title over the
+organization's name, the header leads with the convention's pages and Register,
+the footer's first column lists them, and the organization's other calls (a
+donate strip, a closing call, a takeover banner, an email sign-up band) are
+not drawn: one event, one call. While the event is not public yet, `/` is a
+calm holding page. None of these pages is stored.
 
 ### Sections, layouts, bands, areas and menus
 

@@ -1,0 +1,195 @@
+---
+// The convention's packages (BRIEF §5B.3, row 3; board V10), a plain band
+// anchored `#packages` (the hero's "See the packages"). Up to four packages,
+// on a wide screen, the packages compared (CompareTable). Five or more, and
+// on a phone, one card a package (three across at 1440, one on a phone): its
+// name, its words, its offer and what a seat of it holds; then "Compare all
+// packages", a disclosure holding the table, with slim heads past four. A
+// sold-out package is the word on its column and its card; neither is ever
+// removed.
+//
+// On a convention site's home (`cards`, board V1) the cards at every width,
+// four across at most; with `compareHref`, "Compare all packages" leads to
+// the packages' own page instead of opening the table here.
+import type { ConventionPackage, EventPhase } from '#contract/content-api'
+import Check from '../sections/Membership/Check.astro'
+import CompareTable from './CompareTable.astro'
+import PackageOffer from './PackageOffer.astro'
+import { formatCount } from '../../lib/format'
+import type { ConventionPaths, PageHead } from '../../lib/convention'
+import SectionHead from '../sections/SectionHead.astro'
+
+interface Props {
+  packages: ConventionPackage[]
+  paths: ConventionPaths
+  timezone: string | null
+  phase: EventPhase
+  /** Where "Compare all packages" leads (the packages' own page); left out, it opens the table here. */
+  compareHref?: string | null
+  /** The cards at every width whatever their number (a convention site's home). */
+  cards?: boolean
+  /** The page's own head (a convention's subpage): the heading is its <h1>, under the convention's title. */
+  pageHead?: PageHead | null
+}
+
+const { packages, paths, timezone, phase, compareHref = null, cards = false, pageHead = null } = Astro.props
+/** Past four packages the columns are too narrow for their words, and on a home that leads elsewhere to compare: the cards lead at every width. */
+const many = packages.length > 4 || compareHref !== null || cards
+/** How many cards a row holds at its widest. */
+const across = Math.min(packages.length, (compareHref !== null || cards) && packages.length <= 4 ? 4 : 3)
+---
+{packages.length > 0 && (
+  <section id="packages" class="bg-section bg-band-plain bg-bleed-full cv-packages" aria-label="Packages" data-cv-hides-bar>
+    <div class="bg-section-inner">
+      <SectionHead kicker={pageHead?.title ?? 'Packages'} heading="Choose a package" more={[]} level={pageHead ? 1 : 2} kickerHref={pageHead?.href ?? null} />
+      {!many && (
+        <div class="cv-wide">
+          <CompareTable packages={packages} paths={paths} timezone={timezone} phase={phase} captionId="cv-compare-wide" />
+        </div>
+      )}
+      <div class:list={['cv-narrow', many && 'cv-many']} style={`--cv-across: ${across}`}>
+        <ul class="cv-cards" role="list">
+          {packages.map((pkg) => (
+            <li class="cv-card" data-package={pkg.id}>
+              <h3>{pkg.name}</h3>
+              {pkg.members_only && <p class="cv-card-members">Members only</p>}
+              {pkg.description && <p class="cv-card-desc">{pkg.description}</p>}
+              <PackageOffer pkg={pkg} paths={paths} timezone={timezone} phase={phase} />
+              {pkg.entitlements.length > 0 && (
+                <ul class="cv-holds" role="list" aria-label={`What a ${pkg.name} seat holds`}>
+                  {pkg.entitlements.map((e) => (
+                    <li><Check /><span>{e.count > 1 ? `${e.label} × ${formatCount(e.count)}` : e.label}</span></li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+        {compareHref && packages.length > 1 && (
+          <p class="cv-compare-all"><a class="button button-quiet" href={compareHref}>Compare all packages</a></p>
+        )}
+        {!compareHref && packages.length > 1 && (
+          <details class="cv-compare-all">
+            <summary class="button button-quiet">Compare all packages</summary>
+            <CompareTable packages={packages} paths={paths} timezone={timezone} phase={phase} captionId="cv-compare-narrow" slim={many} />
+          </details>
+        )}
+      </div>
+    </div>
+  </section>
+)}
+
+<style>
+  .cv-narrow:not(.cv-many) {
+    display: none;
+  }
+  @media (max-width: 47.99rem) {
+    .cv-wide {
+      display: none;
+    }
+    .cv-narrow:not(.cv-many) {
+      display: block;
+    }
+  }
+  @media (min-width: 40rem) {
+    .cv-many .cv-cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 64rem) {
+    .cv-many .cv-cards {
+      grid-template-columns: repeat(var(--cv-across), minmax(0, 1fr));
+    }
+  }
+  /* One package: one card at a card's width, never the band's. */
+  .cv-many .cv-cards:has(> :only-child) {
+    max-width: 36rem;
+  }
+  .cv-many .cv-card {
+    display: flex;
+    flex-direction: column;
+  }
+  @media (min-width: 48rem) {
+    .cv-many .cv-compare-all summary {
+      width: auto;
+    }
+  }
+  .cv-cards {
+    display: grid;
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cv-card {
+    padding: 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+  .cv-card h3 {
+    margin: 0;
+    overflow-wrap: normal;
+    word-break: keep-all;
+    hyphens: manual;
+  }
+  .cv-card-members {
+    margin: 0.375rem 0 0;
+    color: var(--accent);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .cv-card-desc {
+    margin: 0.5rem 0 0.875rem;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+  .cv-holds {
+    display: grid;
+    gap: 0.375rem;
+    margin: 1rem 0 0;
+    padding: 1rem 0 0;
+    border-top: 1px solid var(--line);
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+  .cv-holds li {
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
+  }
+  .cv-holds :global(.ms-check) {
+    width: 1rem;
+    height: 1rem;
+    color: var(--ink);
+    transform: translateY(0.125rem);
+  }
+  .cv-compare-all {
+    margin-top: 1.25rem;
+  }
+  /*
+    The table under "Compare all packages" takes the band's whole width, out
+    to the gutters (the band is the container: 100cqw is its width inside its
+    padding), so six slim columns fit at 1440 before it scrolls.
+  */
+  .cv-packages {
+    container-type: inline-size;
+  }
+  .cv-compare-all :global(.cv-scroll) {
+    width: 100cqw;
+    margin-inline: calc((100% - 100cqw) / 2);
+  }
+  .cv-compare-all summary {
+    width: 100%;
+    cursor: pointer;
+    list-style: none;
+  }
+  .cv-compare-all summary::-webkit-details-marker {
+    display: none;
+  }
+  .cv-compare-all[open] summary {
+    margin-bottom: 1.25rem;
+  }
+</style>

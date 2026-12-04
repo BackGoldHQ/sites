@@ -1,0 +1,286 @@
+---
+// The speakers on a convention's published program, board V5 (the grid) and
+// board V10 (the strip). The grid: each speaker in the api's order with their
+// portrait over their initials on a tint of the theme, so the initials show
+// when they have none, one that is not a safe address, or one that does not
+// load (the portrait removes itself when it fails), their name, their role when the organization
+// wrote one, and their sessions from the program, each its day, start time and
+// title (the start in `timezone`; the day alone when the page passes no
+// zone). `limit` draws that many as a strip of round portraits with the name
+// and role, and "Every speaker" to `moreHref` when the list was cut. The
+// grid is four across on a wide screen, five when that fills every row and
+// four would leave a short one. With no speaker it draws nothing.
+//
+// In full, when any speaker has a bio (the read's `bio`, plain text, its
+// blank lines between paragraphs), the speakers are profiles instead of a
+// grid: one a row, the portrait at the left, the name, role and bio at a
+// reading measure beside it, and their sessions in a column of their own at
+// the right (under the bio on a phone, the portrait small beside the name).
+// The strip never draws a bio.
+import type { ConventionProgram } from '#contract/content-api'
+import { safeHref, safeSrc } from '@backgold/astro/server'
+import SectionHead from '../sections/SectionHead.astro'
+import { bioParagraphs, type PageHead } from '../../lib/convention'
+import { initials } from '../sections/TeamGrid/people'
+import { sessionsBySpeaker, type SpeakerSession } from './program/program'
+
+interface Props {
+  program: ConventionProgram
+  /** The most speakers to draw (a strip); every speaker without one. */
+  limit?: number
+  /** Where "Every speaker" leads when `limit` cut the list; null draws no link. */
+  moreHref?: string | null
+  /** The event's IANA zone, for a session's start time (null reads it in UTC); left out, a session shows its day without a time. */
+  timezone?: string | null
+  /** The page's own head (a convention's subpage): the heading is its <h1>, under the convention's title. */
+  pageHead?: PageHead | null
+}
+
+const { program, limit, moreHref = null, timezone, pageHead = null } = Astro.props
+const strip = limit !== undefined
+const people = strip ? program.speakers.slice(0, Math.max(0, limit)) : program.speakers
+const cut = people.length < program.speakers.length
+const more = cut ? safeHref(moreHref, { anchors: true }) : null
+const sessions = strip ? new Map<string, SpeakerSession[]>() : sessionsBySpeaker(program, timezone)
+/** The grid's columns at its widest: four, or five where that fills every row and four would not (ten speakers are two rows of five). */
+const columns = people.length % 4 !== 0 && people.length % 5 === 0 ? 5 : 4
+/** Profiles in place of the grid: the page in full, with at least one bio. */
+const profiles = !strip && people.some((person) => bioParagraphs(person.bio).length > 0)
+---
+{people.length > 0 && (
+  <div class:list={['convention-speakers', strip ? 'speakers-strip' : profiles ? 'speakers-profiles' : 'speakers-grid']} style={strip || profiles ? undefined : `--speaker-columns: ${columns}`}>
+    <SectionHead kicker={pageHead?.title ?? 'Speakers'} level={pageHead ? 1 : 2} kickerHref={pageHead?.href ?? null} heading="Who is speaking" more={more ? [{ label: 'Every speaker', href: more, rel: undefined }] : []} />
+    <ul class="speakers" role="list">
+      {people.map((person) => {
+        const photo = safeSrc(person.photo_url)
+        const theirs = sessions.get(person.id) ?? []
+        const bio = profiles ? bioParagraphs(person.bio) : []
+        return (
+          <li class="speaker">
+            <span class="speaker-photo speaker-initials" aria-hidden="true">
+              {initials(person.name)}
+              {photo && <img class="speaker-img" src={photo} alt="" loading="lazy" decoding="async" onerror="this.remove()" />}
+            </span>
+            <h3 class="speaker-name">{person.name}</h3>
+            {person.title && <p class="speaker-role">{person.title}</p>}
+            {bio.length > 0 && <div class="speaker-bio">{bio.map((paragraph) => <p>{paragraph}</p>)}</div>}
+            {theirs.length > 0 && (
+              <ul class="speaker-sessions" role="list" aria-label={`${person.name}’s sessions`}>
+                {theirs.map((s) => (
+                  <li>
+                    <span class="speaker-when">{[s.day, s.start].filter(Boolean).join(' ')}</span>
+                    <span class="speaker-session">{s.title}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  </div>
+)}
+
+<style>
+  .speakers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .speaker {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .speaker > * {
+    margin: 0;
+  }
+  .speaker-photo {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+  /* Their initials, drawn in the display face on a quiet tint of the ink, the board's monogram; the portrait covers it when it loads. */
+  .speaker-initials {
+    position: relative;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--ink) 9%, var(--surface));
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 1.2rem + 2vw, 2.75rem);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+  }
+  .speaker-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .speaker .speaker-name {
+    margin-top: 0.875rem;
+    font-size: var(--text-lg);
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .speaker .speaker-role {
+    margin-top: 0.25rem;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+  .speaker .speaker-sessions {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+    padding: 0.75rem 0 0;
+    border-top: 1px solid var(--line);
+    list-style: none;
+    font-size: var(--text-sm);
+    line-height: 1.35;
+  }
+  .speaker-sessions li {
+    display: flex;
+    flex-direction: column;
+  }
+  .speaker-when {
+    color: var(--muted);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .speaker-session {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  /* The strip: round portraits, the name and role under each, three across on a phone. */
+  .speakers-strip .speakers {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr));
+    gap: 1.25rem 1rem;
+  }
+  .speakers-strip .speaker-photo {
+    border-radius: 50%;
+  }
+  .speakers-strip .speaker-initials {
+    font-size: clamp(1.25rem, 1rem + 1.2vw, 1.75rem);
+  }
+  .speakers-strip .speaker .speaker-name {
+    margin-top: 0.625rem;
+    font-family: var(--font);
+    font-size: var(--text-sm);
+  }
+  .speakers-strip .speaker .speaker-role {
+    font-size: var(--text-xs);
+  }
+
+  @media (min-width: 48rem) {
+    .speakers-grid .speakers {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 2.25rem 1.5rem;
+    }
+    .speakers-strip .speakers {
+      grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+      gap: 1.5rem;
+    }
+  }
+  @media (min-width: 64rem) {
+    .speakers-grid .speakers {
+      grid-template-columns: repeat(var(--speaker-columns, 4), minmax(0, 1fr));
+    }
+  }
+
+  /*
+    Profiles (a bio among them): one speaker a row, ruled off. On a phone the
+    portrait is small beside the name and role, the bio and sessions under
+    them; on a wide screen the portrait, then the words at a reading measure,
+    then the sessions in their own column.
+  */
+  .speakers-profiles .speakers {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .speakers-profiles .speaker {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-content: start;
+    column-gap: 1rem;
+    padding: 1.5rem 0;
+    border-top: 1px solid var(--line);
+  }
+  .speakers-profiles .speaker:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  .speakers-profiles .speaker-photo {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: start;
+    border-radius: 50%;
+    font-size: 1.375rem;
+  }
+  .speakers-profiles .speaker .speaker-name {
+    grid-column: 2;
+    margin-top: 0.75rem;
+    font-size: var(--h3);
+  }
+  .speakers-profiles .speaker .speaker-role {
+    grid-column: 2;
+    align-self: start;
+  }
+  .speakers-profiles .speaker-bio,
+  .speakers-profiles .speaker .speaker-sessions {
+    grid-column: 1 / -1;
+  }
+  .speakers-profiles .speaker .speaker-bio {
+    margin-top: 0.875rem;
+  }
+  .speaker-bio {
+    max-width: var(--measure);
+    margin-top: 1rem;
+  }
+  .speaker-bio p {
+    margin: 0 0 0.75rem;
+  }
+  .speaker-bio p:last-child {
+    margin-bottom: 0;
+  }
+  @media (min-width: 48rem) {
+    .speakers-profiles .speaker {
+      grid-template-columns: 9rem minmax(0, 1fr) minmax(13rem, 17rem);
+      /* The bio's row takes what the portrait's height leaves, so the name and role sit together at the top. */
+      grid-template-rows: auto auto 1fr;
+      column-gap: 2.5rem;
+      padding: 2rem 0;
+    }
+    .speakers-profiles .speaker-photo {
+      grid-row: 1 / span 3;
+      border-radius: var(--radius-card);
+      font-size: clamp(1.75rem, 1.2rem + 1.5vw, 2.5rem);
+    }
+    .speakers-profiles .speaker .speaker-name {
+      margin-top: 0;
+    }
+    .speakers-profiles .speaker-bio {
+      grid-column: 2;
+      align-self: start;
+    }
+    .speakers-profiles .speaker .speaker-sessions {
+      grid-column: 3;
+      grid-row: 1 / span 3;
+      margin-top: 0;
+      padding: 0 0 0 1.5rem;
+      border-top: 0;
+      border-left: 1px solid var(--line);
+      align-self: start;
+    }
+  }
+</style>

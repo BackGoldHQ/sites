@@ -1,17 +1,18 @@
 ---
 // Astro's own 404 page, for anything the catch-all page does not answer.
 // The catch-all renders the same content for an unknown address: the
-// template's `notFound`, else the kit's NotFound.
+// template's `notFound`, else the kit's NotFound (always the kit's on a
+// convention site: components/not-found.ts).
 // The kit's integration serves it at /404, for the template its `template`
 // option names (`virtual:backgold-template`).
 import Site from '../layouts/Site.astro'
-import NotFound from '../components/NotFound.astro'
+import { notFoundLayoutFor } from '../components/not-found'
 import template from 'virtual:backgold-template'
 
 Astro.response.status = 404
 const bg = Astro.locals.backgold
 const siteName = bg.setup === null ? (bg.site.name ?? bg.site.domain) : ''
-const NotFoundLayout = template.notFound ?? NotFound
+const NotFoundLayout = notFoundLayoutFor(template, Astro.locals.backgold)
 ---
 <Site template={template} title={`Page not found · ${siteName}`} canonicalPath={Astro.url.pathname} noindex page={null}>
   <NotFoundLayout />

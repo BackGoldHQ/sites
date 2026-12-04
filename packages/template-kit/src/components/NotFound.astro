@@ -1,14 +1,27 @@
 ---
 // The 404 page's content, used by src/routes/not-found.astro and by the catch-all
 // page for an address the site does not have: one <h1>, what happened, and
-// the way back (home, and the news when the site has any). The legal line is
-// the footer's, as on every page.
+// the way back (home, and the news when the site has any). On a convention
+// site (`site.event`, lib/convention.ts) the one way back is the
+// convention's home. The legal line is the footer's, as on every page.
 import { blogBaseOf } from '@backgold/astro/server'
 import { basePath } from '../lib/entries'
+import { boundSlugOf } from '../lib/convention'
 
 const bg = Astro.locals.backgold
-const news = bg.setup === null ? blogBaseOf((await bg.client.types()).types) : null
+const convention = bg.setup === null && boundSlugOf(bg.site) !== null
+const news = bg.setup === null && !convention ? blogBaseOf((await bg.client.types()).types) : null
 ---
+{convention ? (
+<div class="page-header not-found">
+  <p class="kicker">Page not found</p>
+  <h1>That page is not here.</h1>
+  <p class="lede">It may have moved, or the link may have a typo in it.</p>
+  <p class="actions">
+    <a class="button button-quiet" href="/">Back to the convention</a>
+  </p>
+</div>
+) : (
 <div class="page-header not-found">
   <p class="kicker">Page not found</p>
   <h1>That page is not here.</h1>
@@ -18,3 +31,4 @@ const news = bg.setup === null ? blogBaseOf((await bg.client.types()).types) : n
     {news && <a class="button button-quiet" href={basePath(news)}>Read the news</a>}
   </p>
 </div>
+)}

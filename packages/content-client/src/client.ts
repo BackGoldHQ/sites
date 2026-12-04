@@ -19,8 +19,9 @@
 //     hands a renewed token (X-BackGold-Visitor-Renew) to onVisitorRenew.
 //   - `live()` (GET /live, the organization's YouTube stream) is outside the
 //     content version: never stored, its answer held in memory for 60 s.
-//     `productsLive()` (GET /products/live) is outside it too: never stored
-//     and never held, every call one request.
+//     `productsLive()` (GET /products/live) and `eventConvention(slug)`
+//     (GET /events/:slug/convention) are outside it too: never stored and
+//     never held, every call one request.
 //   - Reads carry only Authorization, Accept and If-None-Match (the api's
 //     CORS allows no other request header) and go only to apiOrigin. A
 //     first-party client (a site Worker in BackGold's namespace, reaching the
@@ -43,6 +44,7 @@ import type {
   CreateClient,
   EntriesResponse,
   Entry,
+  EventConventionResponse,
   EventResponse,
   EventsResponse,
   LessonProgressResponse,
@@ -630,6 +632,16 @@ export const createClient: CreateClient = (opts) => {
         'throw',
       ))!,
     event: async (slug) => (slug === EVENTS_LIVE_SEGMENT ? null : read<EventResponse>(`/events/${seg(slug)}`, {}, undefined, 'null')),
+    async eventConvention(slug) {
+      if (slug === EVENTS_LIVE_SEGMENT) return null
+      const res = await send(`/events/${seg(slug)}/convention`, '')
+      const answered = answeredVersion(res)
+      if (answered !== null) await learn(answered, false)
+      // An unknown slug, or an api that serves no convention read, has no convention to show.
+      if (res.status === 404) return null
+      if (!res.ok) throw await apiError(res)
+      return JSON.parse(await res.text()) as EventConventionResponse
+    },
     shifts: async (shiftsOpts = {}) =>
       (await read<ShiftsResponse>(
         '/shifts',

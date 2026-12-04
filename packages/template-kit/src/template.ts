@@ -95,7 +95,17 @@ export interface TemplateConfig {
    * (components/EventPage.astro).
    */
   eventPage?: AstroComponent
-  /** The component that draws the 404 page's content. Left out, the kit's (components/NotFound.astro). */
+  /**
+   * The component that draws a convention's page at /events/<slug> (an event
+   * whose convention read has a package or a published session,
+   * lib/convention.ts), and a convention site's home at `/`, given
+   * `{ event, convention, paths }` (an EventDetail, the read's
+   * EventConvention, and the ConventionPaths its sections link to: left out
+   * on /events/<slug>, SITE_PATHS on a convention site's home). Left out, the
+   * kit's (components/convention/ConventionPage.astro).
+   */
+  conventionPage?: AstroComponent
+  /** The component that draws the 404 page's content. Left out, the kit's (components/NotFound.astro), which a convention site always draws (components/not-found.ts). */
   notFound?: AstroComponent
   /**
    * The component that draws the /live page's content (the organization's

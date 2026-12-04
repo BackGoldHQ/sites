@@ -1,4 +1,4 @@
-import { SITE_KEY_PREFIXES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-CUMSUDL3.js';
+import { SITE_KEY_PREFIXES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-XLVWSYWH.js';
 
 // src/safe-href.ts
 function isSafeContentHref(href) {
@@ -656,22 +656,60 @@ var CONTENT_API_BLOCKS = {
       lists: [{ prop: "items", fields: { network: "network", text: "text", href: "href", imageUrl: "imageUrl" } }]
     }
   },
-  // The organization's own published figures, drawn as typed: each row's
-  // `share` (0–100) of the year's spending and its `amount` in the operator's
-  // words ("$412,000"). A site never sums, normalises or derives them. The
-  // report link is the filing the figures come from.
+  // The organization's own published figures. `source` (absent = 'typed')
+  // says where they come from. Typed: each row's `share` (0–100) of the
+  // year's spending and its `amount` in the operator's words ("$412,000"); a
+  // site never sums, normalises or derives them, and the report link is the
+  // filing the figures come from. 'treasurer_report': the rows grouped
+  // 'report' are the org's published treasurer's reports as the bake read
+  // them (api landing-pages-ssr.ts, latestPublishedReport): each one
+  // TreasurerReportPublic (officer-reports.ts), only its public lines, one per
+  // period, newest period first; draw the first as the statement and list the
+  // rest (`amended` true says "amended"; a version above 1 alone may be a
+  // report started again after a withdrawal). Each line's `key`
+  // is its catalog key without the dimension ('summary.net', 'funds.raised';
+  // null for a line the treasurer added). No report rows means none is
+  // published. The typed rows stay in the items either way; a site draws the
+  // ones its source names. With the report: `reportLayout` (absent =
+  // 'statement'; 'figures' is the summary alone), `showPastReports` (absent =
+  // on) and `pastReports` (absent = 'all'; FINANCIALS_PAST_REPORTS).
   Financials: {
     role: "presentational",
     copy: ["kicker", "heading", "body", "year", "sourceNote", "reportLabel"],
     links: [{ label: "reportLabel", href: "reportHref" }],
     variant: "layout",
-    options: ["anchorId"],
+    options: ["source", "reportLayout", "showPastReports", "pastReports", "anchorId"],
+    // The operator's preview of an unapproved report marks where the approval
+    // date will go; only a page BackGold serves the operator carries it.
+    hosted: ["approvalPlaceholder"],
     data: {
       source: "financials",
       lists: [
         {
           prop: "rows",
           fields: { category: "category", share: { prop: "share", as: "number" }, amount: "amount", note: "note" }
+        },
+        {
+          prop: "reports",
+          group: "report",
+          fields: {
+            title: "title",
+            period_from: "period_from",
+            period_through: "period_through",
+            version: { prop: "version", as: "number" },
+            amended: { prop: "amended", as: "flag" },
+            approved_at: "approved_at",
+            sections: {
+              prop: "sections",
+              rows: {
+                section: "section",
+                lines: {
+                  prop: "lines",
+                  rows: { key: "key", label: "label", amount_cents: { prop: "amount_cents", as: "number" }, body: "body" }
+                }
+              }
+            }
+          }
         }
       ]
     }

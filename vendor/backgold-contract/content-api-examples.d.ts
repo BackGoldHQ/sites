@@ -1,5 +1,5 @@
-import { Areas, AreasResponse, AuthorResponse, AuthorsResponse, CollectionResponse, CollectionsResponse, CourseResponse, CoursesResponse, EntriesResponse, EntryResponse, EventResponse, EventsResponse, EventsLiveResponse, LessonResponse, LessonProgressResponse, LiveResponse, MenuResponse, PageResponse, PagesResponse, ProductResponse, ProductsResponse, ProductsLiveResponse, RedirectsResponse, SectionsResponse, ShiftsResponse, ShiftsLiveResponse, SiteResponse, SitemapResponse, TermsResponse, TypesResponse, VisitorResponse, VisitorExchangeResponse } from './content-api.js';
-import './constants-BAIo_Q5U.js';
+import { Areas, AreasResponse, AuthorResponse, AuthorsResponse, CollectionResponse, CollectionsResponse, CourseResponse, CoursesResponse, EntriesResponse, EntryResponse, EventConventionResponse, EventResponse, EventsResponse, EventsLiveResponse, LessonResponse, LessonProgressResponse, LiveResponse, MenuResponse, PageResponse, PagesResponse, ProductResponse, ProductsResponse, ProductsLiveResponse, RedirectsResponse, SectionsResponse, ShiftsResponse, ShiftsLiveResponse, SiteResponse, SitemapResponse, TermsResponse, TypesResponse, VisitorResponse, VisitorExchangeResponse } from './content-api.js';
+import './constants-2k3SAZsq.js';
 
 /**
  * One example of every headless Content API response, in the contract's own
@@ -40,6 +40,7 @@ declare const redirectsExample: RedirectsResponse;
 declare const sitemapExample: SitemapResponse;
 declare const eventsExample: EventsResponse;
 declare const eventExample: EventResponse;
+declare const eventConventionExample: EventConventionResponse;
 declare const eventsLiveExample: EventsLiveResponse;
 /**
  * The party's store at `?department=apparel&attr=fit:Unisex`: the tee (a
@@ -69,4 +70,4 @@ declare const visitorExchangeExample: VisitorExchangeResponse;
 /** Each response's example, by its OpenAPI schema name (the api's openapi-content.test.ts holds each against its schema). */
 declare const CONTENT_API_EXAMPLES: Record<string, unknown>;
 
-export { CONTENT_API_EXAMPLES, areasExample, areasResponseExample, authorExample, authorsExample, collectionExample, collectionsExample, courseExample, coursesExample, entriesExample, entryExample, eventExample, eventsExample, eventsLiveExample, legalExample, lessonExample, lessonProgressExample, liveExample, menuExample, pageExample, pagesExample, productExample, productsExample, productsLiveExample, redirectsExample, sectionsExample, shiftsExample, shiftsLiveExample, siteExample, sitemapExample, termsExample, typesExample, visitorExample, visitorExchangeExample };
+export { CONTENT_API_EXAMPLES, areasExample, areasResponseExample, authorExample, authorsExample, collectionExample, collectionsExample, courseExample, coursesExample, entriesExample, entryExample, eventConventionExample, eventExample, eventsExample, eventsLiveExample, legalExample, lessonExample, lessonProgressExample, liveExample, menuExample, pageExample, pagesExample, productExample, productsExample, productsLiveExample, redirectsExample, sectionsExample, shiftsExample, shiftsLiveExample, siteExample, sitemapExample, termsExample, typesExample, visitorExample, visitorExchangeExample };

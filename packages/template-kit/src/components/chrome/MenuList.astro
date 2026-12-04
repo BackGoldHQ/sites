@@ -8,21 +8,33 @@
 // of its own lists it first among its links. Watch Live (lib/stream.ts, while
 // the organization's stream is live) carries a dot in the state red before
 // its label.
+//
+// `more` (a convention site's bar, layouts/Site.astro) keeps its first
+// `more` items always in the row and offers the rest under one More
+// dropdown (a <details>, so it opens with the keyboard and with scripts
+// off), each also drawn in the row, hidden: the layout's script shows in
+// the row as many as fit and hides those from More, and hides More when
+// every one fits. Each such item carries `data-more-item`, its place
+// among them, in the row and in More alike.
 import type { MenuNode } from '@backgold/astro/server'
 import type { LiveMenuNode } from '../../lib/stream'
 
 interface Props {
   nodes: LiveMenuNode[]
   mode: 'bar' | 'sheet'
+  /** In the bar: how many leading items always stay in the row; the rest are offered under More. Left out, every item is drawn as it is. */
+  more?: number
 }
 
-const { nodes, mode } = Astro.props
+const { nodes, mode, more } = Astro.props
+/** The items offered under More, each with its place among them. */
+const rest = more === undefined ? [] : nodes.slice(more)
 const childrenOf = (node: MenuNode): MenuNode[] => (node.href ? [{ ...node, children: [] }, ...node.children] : node.children)
 const holdsCurrent = (node: MenuNode) => node.children.some((child) => child.current)
 ---
 <ul>
-  {nodes.map((node) => (
-    <li class:list={[node.children.length > 0 && 'menu-group']}>
+  {nodes.map((node, i) => (
+    <li class:list={[node.children.length > 0 && 'menu-group']} data-more-item={more !== undefined && i >= more ? i - more : undefined} hidden={more !== undefined && i >= more}>
       {node.children.length === 0 ? (
         node.href ? (
           <a href={node.href} rel={node.rel} aria-current={node.current ? 'page' : undefined}>{node.live ? <span class="menu-live"><span class="live-dot" aria-hidden="true"></span>{node.label}</span> : node.label}</a>
@@ -42,4 +54,25 @@ const holdsCurrent = (node: MenuNode) => node.children.some((child) => child.cur
       )}
     </li>
   ))}
+  {rest.length > 0 && (
+    <li class="menu-group menu-more" data-menu-more>
+      <details name="site-header-menu" class:list={[rest.some((node) => node.current || holdsCurrent(node)) && 'menu-group-current']}>
+        <summary>More</summary>
+        <ul>
+          {rest.map((node, i) => (
+            <li data-more-item={i}>
+              {node.children.length === 0 ? (
+                node.href ? <a href={node.href} rel={node.rel} aria-current={node.current ? 'page' : undefined}>{node.label}</a> : <span>{node.label}</span>
+              ) : (
+                <>
+                  <span class="menu-group-label">{node.label}</span>
+                  <Astro.self nodes={childrenOf(node)} mode="sheet" />
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </li>
+  )}
 </ul>

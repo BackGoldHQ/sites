@@ -1,0 +1,144 @@
+---
+// The convention's add-ons (BRIEF §5B.3, row 5; board V10), a plain band:
+// grouped under the heading the api gives each (the first kind it grants),
+// the groups in the order the add-ons first name them and the add-ons with
+// no group last, under "More". Each says what it is, how it is sold (with a
+// package, on its own, or either way), which listed packages already hold
+// it or let a seat choose it (includedWords), what is left or "Sold out", and its price. They are chosen in
+// BackGold's registration, not here.
+import type { ConventionAddon, ConventionPackage } from '#contract/content-api'
+import { formatCount } from '../../lib/format'
+import { includedWords } from '../../lib/convention'
+import { money } from '../../lib/store'
+
+interface Props {
+  addons: ConventionAddon[]
+  packages: ConventionPackage[]
+}
+
+const { addons, packages } = Astro.props
+
+/** How an add-on is sold, in words (the contract's EventAddonSoldWith). */
+const SOLD_WITH: Record<ConventionAddon['sold_with'], string> = {
+  package: 'Only with a package',
+  alone: 'Only on its own',
+  either: 'With a package or on its own',
+}
+
+const groups = new Map<string, { label: string; addons: ConventionAddon[] }>()
+const ungrouped: ConventionAddon[] = []
+for (const addon of addons) {
+  if (!addon.group) {
+    ungrouped.push(addon)
+    continue
+  }
+  const group = groups.get(addon.group.kind) ?? { label: addon.group.label, addons: [] }
+  group.addons.push(addon)
+  groups.set(addon.group.kind, group)
+}
+const listed = [...groups.values(), ...(ungrouped.length > 0 ? [{ label: 'More', addons: ungrouped }] : [])]
+const offer = { packages, addons }
+---
+{addons.length > 0 && (
+  <section class="bg-section bg-band-plain bg-bleed-full cv-addons" aria-labelledby="cv-addons-heading">
+    <div class="bg-section-inner">
+      <div class="section-head">
+        <div>
+          <p class="kicker">Add-ons</p>
+          <h2 id="cv-addons-heading">Add to your registration</h2>
+        </div>
+      </div>
+      {listed.map((group) => (
+        <div class="cv-addon-group">
+          <h3>{group.label}</h3>
+          <ul role="list">
+            {group.addons.map((addon) => {
+              const included = includedWords(addon, offer)
+              const left = !addon.sold_out && addon.seats_left !== null && addon.seats_left > 0 ? `${formatCount(addon.seats_left)} left` : null
+              return (
+                <li class="cv-addon" data-addon={addon.id}>
+                  <div class="cv-addon-words">
+                    <p class="cv-addon-name">{addon.name}</p>
+                    {addon.description && <p class="cv-addon-desc">{addon.description}</p>}
+                    <p class="cv-addon-meta">
+                      {included.map((words) => <span>{words}</span>)}
+                      <span>{SOLD_WITH[addon.sold_with]}</span>
+                      {left && <span class="cv-addon-left">{left}</span>}
+                      {addon.sold_out && <span class="cv-addon-out">Sold out</span>}
+                    </p>
+                  </div>
+                  <p class="cv-addon-price">{money(addon.price_cents)}</p>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ))}
+    </div>
+  </section>
+)}
+
+<style>
+  .cv-addon-group {
+    display: grid;
+    gap: 0.5rem 2rem;
+    padding: 1.25rem 0;
+    border-top: 1px solid var(--line);
+  }
+  .cv-addon-group h3 {
+    margin: 0;
+  }
+  .cv-addon-group ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cv-addon {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem 1.5rem;
+    padding: 0.875rem 0;
+  }
+  .cv-addon + .cv-addon {
+    border-top: 1px solid var(--line);
+  }
+  .cv-addon p {
+    margin: 0;
+  }
+  .cv-addon-words {
+    min-width: 0;
+  }
+  .cv-addon-name {
+    font-weight: 700;
+  }
+  .cv-addon-desc {
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+  .cv-addon .cv-addon-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin-top: 0.375rem;
+    font-size: var(--text-sm);
+  }
+  .cv-addon-left,
+  .cv-addon-out {
+    font-weight: 700;
+  }
+  .cv-addon-price {
+    font-family: var(--font-display);
+    font-size: 1.375rem;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  @media (min-width: 48rem) {
+    .cv-addon-group {
+      grid-template-columns: 14rem minmax(0, 1fr);
+    }
+    .cv-addon-group h3 {
+      padding-top: 0.875rem;
+    }
+  }
+</style>

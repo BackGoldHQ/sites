@@ -6,12 +6,14 @@ import type { FooterColumn } from '../../lib/footer'
 
 interface Props {
   columns: FooterColumn[]
+  /** The navigation's name, for a second set of columns (a convention site's pages). */
+  label?: string
 }
 
-const { columns } = Astro.props
+const { columns, label = 'Footer menu' } = Astro.props
 ---
 {columns.length > 0 && (
-  <nav class="footer-columns" aria-label="Footer menu">
+  <nav class="footer-columns" aria-label={label}>
     {columns.map((column) => (
       <div class="footer-column">
         {column.label && <h2 class="footer-heading">{column.label}</h2>}

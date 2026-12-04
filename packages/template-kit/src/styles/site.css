@@ -335,9 +335,42 @@ main:focus {
 .brand-named .brand-words {
   overflow: hidden;
 }
-/* The menu's labels stay one line each beside it, so the wordmark is what shortens. */
+/*
+  A convention site's wordmark (the convention's title over the
+  organization's name) keeps room to be read beside its menu: a long title
+  wraps to a second line rather than being cut, and only a title longer than
+  two lines ends with an ellipsis.
+*/
+.site-header[data-convention] .brand {
+  min-width: auto;
+}
+.site-header[data-convention] .brand-words {
+  min-width: min(13rem, 34vw);
+  max-width: 22rem;
+}
+.site-header[data-convention] .brand-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.08;
+}
+/* A brand's words held back for a logo that does not load (Brand's `fallback`). */
+.brand-words[hidden] {
+  display: none;
+}
+/* The organization's logo beside it stays a mark: a wide one is set smaller, whole. */
+.site-header[data-convention] .brand-named .brand-logo {
+  max-width: min(6rem, 18vw);
+  object-fit: contain;
+}
+/* The menu's labels stay one line each beside it, so the wordmark is what shortens; on a convention site, whose pages lead the menu, too. */
 .site-header:has(.brand-named) .header-bar-menu > ul > li > :is(a, span),
-.site-header:has(.brand-named) .header-bar-menu summary {
+.site-header:has(.brand-named) .header-bar-menu summary,
+.site-header[data-convention] .header-bar-menu > ul > li > :is(a, span),
+.site-header[data-convention] .header-bar-menu summary {
   white-space: nowrap;
 }
 .brand-words {
@@ -477,6 +510,47 @@ main:focus {
     grid-column: 3;
     grid-row: 2;
     justify-self: end;
+  }
+}
+/*
+  A convention site's header (board V7): one row, the convention's wordmark,
+  its menu (the convention's pages, then as many of the organization's as
+  fit, the rest under More), the switch and Register, set a little closer
+  than the kit's bar so the menu has the room. Its bar starts at 64rem, where
+  the wordmark, the convention's four pages, More, the switch and Register
+  fit on the row; under that it is the sheet. On a phone its Register is in
+  the sheet, and in the register bar, which shows once the page's own
+  Register is off the screen, and the logo gives way to the words under
+  30rem, so the title can take its two lines.
+*/
+@media (min-width: 56rem) and (max-width: 63.99rem) {
+  .site-header[data-convention] .header-bar-menu {
+    display: none;
+  }
+  .site-header[data-convention] .header-sheet {
+    display: block;
+  }
+}
+@media (min-width: 64rem) {
+  .site-header[data-convention] .site-header-inner {
+    column-gap: 1.25rem;
+  }
+  .site-header[data-convention] .brand-words {
+    min-width: 11rem;
+  }
+  .site-header[data-convention] .header-bar-menu > ul > li > :is(a, span),
+  .site-header[data-convention] .header-bar-menu > ul > li > details > summary {
+    padding-inline: 0.625rem;
+  }
+}
+@media (max-width: 29.99rem) {
+  .site-header[data-convention] .brand-named .brand-logo {
+    display: none;
+  }
+}
+@media (max-width: 47.99rem) {
+  .site-header[data-convention] .site-header-inner > .header-button {
+    display: none;
   }
 }
 .header-bar-menu > ul {
@@ -890,6 +964,11 @@ main:focus {
   text-transform: uppercase;
   margin-bottom: 0.625rem;
 }
+/* A kicker that names the page's parent (a convention's subpage) links back to it. */
+.kicker a {
+  color: inherit;
+  text-underline-offset: 0.25em;
+}
 /* A1's section head: the kicker and heading at the left, the section's "more" link at the right, on the heading's baseline. */
 .section-head {
   display: flex;
@@ -898,7 +977,7 @@ main:focus {
   gap: 0.75rem 1.5rem;
   margin-bottom: clamp(1.375rem, 1rem + 1vw, 2rem);
 }
-.section-head h2 {
+.section-head :is(h1, h2) {
   margin: 0;
 }
 .section-head-more {
@@ -1673,6 +1752,12 @@ details summary {
   margin: 1rem 0 0;
   color: var(--muted);
 }
+/* A convention site's footer: the convention's host, the organization, under its brand. */
+.footer-host {
+  max-width: 26em;
+  margin: 1rem 0 0;
+  font-weight: 600;
+}
 .footer-columns {
   display: contents;
 }
@@ -1815,6 +1900,12 @@ details summary {
     margin-left: auto;
   }
   .footer-powered {
+    margin-left: 0;
+  }
+}
+/* A convention site's bottom row on a phone: the copyright and "Powered by BackGold" share the left edge. */
+@media (max-width: 47.99rem) {
+  .site-footer[data-convention] .footer-copyright {
     margin-left: 0;
   }
 }

@@ -25,6 +25,7 @@ import type {
   Entry,
   EntryDetail,
   EntryResponse,
+  EventConventionResponse,
   EventResponse,
   EventsResponse,
   LessonProgressRequest,
@@ -64,6 +65,21 @@ export type {
   ContentApiLegal,
   ContentTypeField,
   ContentTypeSummary,
+  ConventionAddon,
+  ConventionDay,
+  ConventionEntitlement,
+  ConventionOffer,
+  ConventionPackage,
+  ConventionPackageWindow,
+  ConventionProgram,
+  ConventionRoom,
+  ConventionSession,
+  ConventionSpeaker,
+  ConventionSponsor,
+  ConventionSponsors,
+  ConventionSponsorship,
+  ConventionTrack,
+  ConventionWindow,
   CourseDetail,
   CourseLesson,
   CourseProgress,
@@ -77,8 +93,12 @@ export type {
   EntryLock,
   EntryResponse,
   EntryTerm,
+  EventConvention,
+  EventConventionResponse,
   EventDetail,
   EventLiveCounts,
+  EventPackageSaleState,
+  EventPhase,
   EventResponse,
   EventsListRow,
   EventsLiveResponse,
@@ -418,6 +438,20 @@ export interface BackgoldContent {
    * request made.
    */
   event(slug: string): Promise<EventResponse | null>
+  /**
+   * `GET /events/:slug/convention`: one public event as a convention's page
+   * reads it: its phase, going and seats left, the packages and add-ons on
+   * offer with their sale windows, the published program (days, rooms,
+   * tracks, speakers, sessions) and the sponsors by tier with the
+   * sponsorships for sale. An event with none of these answers the same
+   * shape with empty lists. Every price, count and the phase are as of
+   * `as_of`. Outside the content version: never keyed on it and never
+   * written to the store or held (the api caches it 30 seconds), every call
+   * one request. Null when the organization has no public event with the
+   * slug, for the slug `live` (no request made), and on an api older than
+   * the route (a 404).
+   */
+  eventConvention(slug: string): Promise<EventConventionResponse | null>
   /**
    * `GET /shifts`: the organization's open volunteer shifts, soonest first,
    * one page at a time, each with its counts and signup state and its

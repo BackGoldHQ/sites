@@ -1,0 +1,181 @@
+---
+// The packages compared (BRIEF §5B.3, row 3; board V10): the packages as
+// columns in the api's order, each head its name, "Members only" when it
+// is, the organization's words for it and its offer (PackageOffer), or with
+// `slim` (under the package cards) its name, price and Choose alone; no
+// column narrower than the longest word of a name, so a name never breaks
+// inside a word; every
+// kind a seat of any package holds as a row, in the order the packages first
+// name them, labeled as the api labels them. A cell is a tick for one, the
+// count for more ("2"), empty for none, each said in words to a screen
+// reader. The table scrolls sideways inside its own region when it is wider
+// than the column, with a shadow at the edge that has more (never the
+// scrollbar alone), and the region takes keyboard focus so it can be
+// scrolled without a pointer.
+import type { ConventionPackage, EventPhase } from '#contract/content-api'
+import Check from '../sections/Membership/Check.astro'
+import PackageOffer from './PackageOffer.astro'
+import { formatCount } from '../../lib/format'
+import { countOf, entitlementRows, type ConventionPaths } from '../../lib/convention'
+
+interface Props {
+  packages: ConventionPackage[]
+  paths: ConventionPaths
+  timezone: string | null
+  phase: EventPhase
+  /** The caption's id, unique on the page. */
+  captionId: string
+  /** Slim heads, under the package cards: each package's name, price and Choose, no description. */
+  slim?: boolean
+}
+
+const { packages, paths, timezone, phase, captionId, slim = false } = Astro.props
+const rows = entitlementRows(packages)
+/** The longest word in any package's name, in characters: no column is narrower than it, so a name never breaks inside a word. */
+const longestWord = Math.max(1, ...packages.flatMap((p) => p.name.split(/\s+/).map((w) => w.length)))
+---
+<div class="cv-scroll" role="region" aria-labelledby={captionId} tabindex="0">
+  <table class:list={['cv-table', slim && 'cv-table-slim']} style={`--cv-columns: ${packages.length}; --cv-word: ${longestWord}`}>
+    <caption class="visually-hidden" id={captionId}>The packages compared</caption>
+    <thead>
+      <tr>
+        <td class="cv-holds-head"><span>What a seat holds</span></td>
+        {packages.map((pkg) => (
+          <th scope="col" class="cv-col" data-package={pkg.id}>
+            <span class="cv-col-name">{pkg.name}</span>
+            {pkg.members_only && <span class="cv-members">Members only</span>}
+            {!slim && pkg.description && <span class="cv-col-desc">{pkg.description}</span>}
+            <PackageOffer pkg={pkg} paths={paths} timezone={timezone} phase={phase} slim={slim} />
+          </th>
+        ))}
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((row) => (
+        <tr>
+          <th scope="row">{row.label}</th>
+          {packages.map((pkg) => {
+            const count = countOf(pkg, row.kind)
+            return (
+              <td>
+                {count === 1 && <><Check /><span class="visually-hidden">Included</span></>}
+                {count > 1 && <span class="cv-count">{formatCount(count)}</span>}
+                {count === 0 && <span class="visually-hidden">Not included</span>}
+              </td>
+            )
+          })}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+
+<style>
+  /*
+    The scroll region's edge shadows: two covers in the band's own ground
+    that scroll with the table, over two shadows fixed to the region's
+    edges, so a shadow shows only on a side with more to see.
+  */
+  .cv-scroll {
+    position: relative;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    background:
+      linear-gradient(to right, var(--bg-band-background) 40%, transparent) left / 2.5rem 100% no-repeat local,
+      linear-gradient(to left, var(--bg-band-background) 40%, transparent) right / 2.5rem 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--shadow-ink) 28%, transparent), transparent) left / 0.875rem 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--shadow-ink) 28%, transparent), transparent) right / 0.875rem 100% no-repeat scroll;
+    scrollbar-width: thin;
+  }
+  .cv-scroll:focus-visible {
+    outline-offset: 4px;
+  }
+  .cv-table {
+    width: 100%;
+    --cv-name-size: var(--h3);
+    --cv-col-min: 10rem;
+    /* A column is at least its longest name word wide (about 0.64em a letter in the display face) plus its padding. */
+    min-width: calc(12rem + var(--cv-columns) * max(var(--cv-col-min), calc(var(--cv-word) * var(--cv-name-size) * 0.64 + 2rem)));
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+  }
+  .cv-table th,
+  .cv-table td {
+    padding: 0.875rem 1rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: middle;
+  }
+  .cv-table tbody th {
+    text-align: left;
+    font-weight: 600;
+  }
+  .cv-table thead th,
+  .cv-table thead td {
+    padding-top: 0;
+    padding-bottom: 1.25rem;
+    border-bottom: 2px solid var(--ink);
+    text-align: left;
+    vertical-align: top;
+  }
+  .cv-table thead td {
+    vertical-align: bottom;
+  }
+  .cv-holds-head {
+    width: 12rem;
+  }
+  .cv-holds-head span {
+    display: block;
+    line-height: 1.4;
+    color: var(--accent);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .cv-col {
+    font-weight: 400;
+  }
+  .cv-table-slim {
+    --cv-name-size: 1.125rem;
+    --cv-col-min: 8rem;
+  }
+  .cv-col-name {
+    display: block;
+    overflow-wrap: normal;
+    word-break: keep-all;
+    hyphens: manual;
+    font-family: var(--font-display);
+    font-size: var(--cv-name-size);
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .cv-members {
+    display: inline-block;
+    margin-top: 0.375rem;
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .cv-col-desc {
+    display: block;
+    margin: 0.5rem 0 0.875rem;
+    color: var(--muted);
+    font-size: var(--text-sm);
+    line-height: 1.45;
+  }
+  .cv-table td :global(.ms-check) {
+    display: inline-block;
+    width: 1.25rem;
+    height: 1.25rem;
+    vertical-align: middle;
+    color: var(--ink);
+  }
+  .cv-count {
+    font-weight: 800;
+    font-size: 1.0625rem;
+  }
+</style>

@@ -198,6 +198,25 @@ const { event, areas } = found
 // event.description, and event.embed.iframe for the RSVP and tickets frame
 ```
 
+**`eventConvention(slug)`**: one public event as a convention's page reads
+it, or `null` (`GET /events/:slug/convention`): its `phase`, `going` and
+`seats_left`, the packages, add-ons and sale windows on `offer`, the
+published `program` (days with their sessions, rooms, tracks, speakers) and
+the `sponsors` by tier with the sponsorships for sale. An event with none of
+these answers the same shape with empty lists. Every price, count and the
+phase are as of `as_of`: the read is outside the content version, never
+stored and never held, so every call is one request (the api caches it 30
+seconds). `null` when the organization has no public event with the slug,
+for the slug `live` (no request made), and on an api older than the route
+(a 404).
+
+```ts
+const found = await bg.eventConvention('liberty-dinner')
+if (found) {
+  const { phase, offer, program, sponsors } = found.convention
+}
+```
+
 **`shifts({ cursor?, limit? })`**: the organization's open volunteer shifts,
 soonest first, one page at a time (1 to 50, default 20), with `next_cursor`.
 Each row has its title, `starts_at` and `ends_at` (show them in `timezone`),

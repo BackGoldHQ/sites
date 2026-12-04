@@ -10,6 +10,7 @@ import {
   collectionsExample,
   entriesExample,
   entryExample,
+  eventConventionExample,
   eventExample,
   eventsExample,
   menuExample,
@@ -71,6 +72,7 @@ const ROUTES: Record<string, Handler> = {
       ? { status: 400, body: { error: 'type must be one of rally, convention, fundraiser, blank', code: 'BAD_TYPE' } }
       : ok(eventsExample),
   [`/events/${eventExample.event.slug}`]: () => ok(eventExample),
+  [`/events/${eventConventionExample.convention.slug}/convention`]: () => ok(eventConventionExample),
   '/events/live': () => ({ status: 400, body: { error: 'ids must list 1 to 50 event ids, separated by commas', code: 'BAD_IDS' } }),
   '/shifts': () => ok(shiftsExample),
   '/products': (url) =>
@@ -1097,5 +1099,58 @@ describe('createClient: the store (products, productsLive, product, collections,
     const { api, client } = setup()
     api.routes['/products/live'] = () => ({ status: 503, body: { error: 'Try again', code: 'UNAVAILABLE' } })
     await assert.rejects(client.productsLive({ ids: ['prd_1'] }), { name: 'BackgoldApiError', status: 503, code: 'UNAVAILABLE' })
+  })
+})
+
+describe('createClient: eventConvention', () => {
+  const slug = eventConventionExample.convention.slug
+
+  it('reads GET /events/:slug/convention on every call, never from or into the store, consulting no version', async () => {
+    const { api, rec, client } = setup()
+    assert.deepEqual(await client.eventConvention(slug), eventConventionExample)
+    await client.eventConvention(slug)
+    const calls = api.callsTo(`/events/${slug}/convention`)
+    assert.equal(calls.length, 2)
+    assert.equal(calls[0]!.headers.get('Authorization'), `Bearer ${PK}`)
+    assert.equal(calls[0]!.headers.has('If-None-Match'), false)
+    assert.equal(calls[0]!.url.search, '')
+    assert.equal(api.callsTo('/site').length, 0)
+    assert.deepEqual(rec.ops, [])
+  })
+
+  it('encodes the slug as one path segment', async () => {
+    const { api, client } = setup()
+    assert.equal(await client.eventConvention('a b/c?d'), null)
+    assert.equal(api.calls.length, 1)
+    assert.equal(api.calls[0]!.url.pathname, '/api/content/v1/events/a%20b%2Fc%3Fd/convention')
+  })
+
+  it('answers null for an unknown slug, and for `live` with no request', async () => {
+    const { api, client } = setup()
+    assert.equal(await client.eventConvention('no-such-event'), null)
+    assert.equal(api.calls.length, 1)
+    assert.equal(await client.eventConvention('live'), null)
+    assert.equal(api.calls.length, 1)
+  })
+
+  it('answers null on an api with no convention read (a 404 with no content version)', async () => {
+    const fetch404 = (async () => Response.json({ error: 'Not found', code: 'NOT_FOUND' }, { status: 404 })) as typeof fetch
+    const old = createClient({ key: PK, fetch: fetch404 })
+    assert.equal(await old.eventConvention(slug), null)
+  })
+
+  it('sends X-BackGold-Site and no Authorization from a first-party client', async () => {
+    const { api, rec, client } = setup({ key: undefined, firstParty: { siteId: 'cd_site_0001' } })
+    assert.deepEqual(await client.eventConvention(slug), eventConventionExample)
+    const [call] = api.callsTo(`/events/${slug}/convention`)
+    assert.equal(call!.headers.get('X-BackGold-Site'), 'cd_site_0001')
+    assert.equal(call!.headers.has('Authorization'), false)
+    assert.deepEqual(rec.ops, [])
+  })
+
+  it('throws the api error a failed read answers', async () => {
+    const { api, client } = setup()
+    api.routes[`/events/${slug}/convention`] = () => ({ status: 500, body: { error: 'Something broke', code: 'INTERNAL' } })
+    await assert.rejects(client.eventConvention(slug), { name: 'BackgoldApiError', status: 500, code: 'INTERNAL' })
   })
 })

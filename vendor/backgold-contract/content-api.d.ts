@@ -1,5 +1,5 @@
-import { B as BackgoldSurfacePath, P as ProductAvailability, C as ContentFieldKind, a as ContentAccessLevel, b as BylineRoleLabel, L as LiveStreamStatus, S as SiteNavItemType, c as SiteNavShowsOn, d as SiteMenuKey, e as StoreAttributeKind, f as ProductShipTo, I as ItemQuestionScope, g as SiteSectionKind, h as SiteSectionRole, i as ShiftPublicState, j as ShiftPublicSubjectKind, k as SiteMode, l as SitemapUrlKind, m as SiteApiKeyKind } from './constants-BAIo_Q5U.js';
-export { n as ContentWebhookEvent, o as SITE_KEY_PREFIXES, p as SitePageModuleKind } from './constants-BAIo_Q5U.js';
+import { B as BackgoldSurfacePath, P as ProductAvailability, C as ContentFieldKind, E as EventAddonSoldWith, a as EventEntitlementKind, b as EventSessionKind, c as EventSessionReservationMode, d as EventPackageSaleState, e as EventSaleWindowKind, f as EventTrackColor, g as EventSponsorBenefitKind, h as ContentAccessLevel, i as BylineRoleLabel, j as EventPhase, L as LiveStreamStatus, S as SiteNavItemType, k as SiteNavShowsOn, l as SiteMenuKey, m as StoreAttributeKind, n as ProductShipTo, I as ItemQuestionScope, o as SiteSectionKind, p as SiteSectionRole, q as ShiftPublicState, r as ShiftPublicSubjectKind, s as SiteMode, t as SitemapUrlKind, u as SiteApiKeyKind } from './constants-2k3SAZsq.js';
+export { v as ContentWebhookEvent, w as SITE_KEY_PREFIXES, x as SitePageModuleKind } from './constants-2k3SAZsq.js';
 
 /**
  * Whether an authored href may be handed to a partner as a link: a same-page
@@ -51,7 +51,7 @@ interface SiteResponse {
     site: {
         id: string;
         name: string | null;
-        /** The site's host: its domain, or the organization's platform host for the org-host site. */
+        /** The site's host: its domain, the organization's platform host for the org-host site, or a convention site's platform address while its own domain is not verified. */
         domain: string;
         mode: SiteMode;
         favicon_url: string | null;
@@ -82,6 +82,15 @@ interface SiteResponse {
         };
         /** The site's header and footer as its operator set them up (its header and footer sections). */
         chrome: SiteChromeResponse;
+        /**
+         * The one event the site is about (a convention site, 0817): its slug,
+         * which GET /events/:slug and its convention read take. Null on every
+         * other site, and while the bound event has no public page (a draft,
+         * cancelled or members-only event).
+         */
+        event: {
+            slug: string;
+        } | null;
     };
     /** The site's areas in Areas-screen order (0458). */
     areas: SiteArea[];
@@ -89,6 +98,12 @@ interface SiteResponse {
     version: number;
     /** The organization's name, for the words a site draws around a members or tag rule ("Members of <org>"). */
     org_name: string;
+    /**
+     * The organization's own public address (its designated site's verified
+     * domain, else its platform host), for a link back to the organization;
+     * null on the organization's home site itself and when it has no address.
+     */
+    org_url: string | null;
 }
 /** One link on the footer's bottom row (privacy, terms, bylaws). */
 interface SiteChromeLink {
@@ -113,11 +128,18 @@ interface SiteChromeClosing {
  * they hold come from `/menus/primary`, `/menus/footer` and `/menus/utility`,
  * the social links and the legal line from `/site`; this is the rest: each
  * part's layout (one of SITE_CHROME_LAYOUTS, the stored choice when it is
- * one, else the first) and the footer's own words.
+ * one, else the first), whether the header sets the name beside the logo,
+ * and the footer's own words.
  */
 interface SiteChromeResponse {
     header: {
         layout: SiteHeaderLayout;
+        /**
+         * True when the operator asked for the site's name in type beside the
+         * organization's logo; false (the default) draws the logo alone. A site
+         * with no logo draws its name whatever this says.
+         */
+        show_name: boolean;
     };
     footer: {
         layout: SiteFooterLayout;
@@ -1109,6 +1131,14 @@ interface ShiftsListRow {
     waitlisted: number;
     state: ShiftPublicState;
     subject: ShiftSubject;
+    /**
+     * Who may open the shift's page and sign up: `public` is anyone; the other
+     * levels read the site's signed-in visitor, as an entry's do. A gated shift
+     * is still listed, so a page can show it and say who it is for.
+     */
+    access: ContentAccessLevel;
+    /** Why this visitor cannot sign up yet, or null when they can (or the shift is public). */
+    lock: EntryLock | null;
     signup_url: string;
     signup_embed: SectionEmbed;
 }
@@ -1183,6 +1213,217 @@ interface EventResponse {
     event: EventDetail;
     /** The areas for a route that holds an event module. */
     areas: Areas;
+}
+/** One kind a seat holds, in words, and how many of it. */
+interface ConventionEntitlement {
+    kind: EventEntitlementKind;
+    /** The kind as a person reads it ("Gala seat"). */
+    label: string;
+    count: number;
+}
+/** A sale window of one package: its kind in words, its price and its dates. */
+interface ConventionPackageWindow {
+    kind: EventSaleWindowKind;
+    /** "Early", "Regular" or "Late". */
+    label: string;
+    price_cents: number;
+    starts_at: string;
+    ends_at: string;
+}
+/**
+ * One package of the event's offer, in display order. A package sold by
+ * access code (`state: 'code'`) is named with what a seat of it holds and
+ * nothing else: its price, windows and places left are null or empty, and the
+ * code itself is never served.
+ */
+interface ConventionPackage {
+    id: string;
+    name: string;
+    /** The organization's words for the package, plain text; null when empty. */
+    description: string | null;
+    state: EventPackageSaleState;
+    /** True when only the organization's members may buy it. */
+    members_only: boolean;
+    /**
+     * The price to print: the open window's when one is open, the opening
+     * window's when sales have not opened, the last window's once every window
+     * has passed, the package's own price when it has no windows. Null behind a code.
+     */
+    price_cents: number | null;
+    /** The window `price_cents` belongs to: the open one, else the next to open. Null with one price, once every window has passed, or behind a code. */
+    window: ConventionPackageWindow | null;
+    /** The window that follows `window` ("then $300"); null when none does. */
+    next_window: ConventionPackageWindow | null;
+    /** When the package goes on sale: set while `state` is `not_open`, else null. */
+    opens_at: string | null;
+    /** Places left: the least of its own capacity left and what each pool it draws from still fits. Null when nothing caps it, or behind a code. */
+    seats_left: number | null;
+    /** What a seat of the package holds. */
+    entitlements: ConventionEntitlement[];
+    /** Every sale window of the package, earliest first; empty with one price or behind a code. */
+    windows: ConventionPackageWindow[];
+}
+/** One add-on of the event's offer, in display order. */
+interface ConventionAddon {
+    id: string;
+    name: string;
+    /** The organization's words for the add-on, plain text; null when empty. */
+    description: string | null;
+    price_cents: number;
+    /** Bought only with a package, only on its own, or either way. */
+    sold_with: EventAddonSoldWith;
+    /** The kind a buyer's seat must already hold to buy it; null when anyone may. */
+    requires: {
+        kind: EventEntitlementKind;
+        label: string;
+    } | null;
+    /** The heading a page lists it under: the first kind it grants. Null for an add-on that grants none (merchandise). */
+    group: {
+        kind: EventEntitlementKind;
+        label: string;
+    } | null;
+    /** What the add-on grants its buyer. */
+    entitlements: ConventionEntitlement[];
+    /** The ids of the listed packages whose seat already holds every kind the add-on grants; empty when it grants none. */
+    included_in: string[];
+    /** Units left, from its own capacity and its pools; null when nothing caps it. */
+    seats_left: number | null;
+    sold_out: boolean;
+}
+/** A sale period of the offer: the distinct windows of its openly sold packages, earliest first. Prices are each package's own. */
+interface ConventionWindow {
+    kind: EventSaleWindowKind;
+    label: string;
+    starts_at: string;
+    ends_at: string;
+    /** True while the period is open at `as_of`. */
+    open: boolean;
+}
+interface ConventionOffer {
+    packages: ConventionPackage[];
+    addons: ConventionAddon[];
+    windows: ConventionWindow[];
+}
+interface ConventionRoom {
+    id: string;
+    name: string;
+}
+interface ConventionTrack {
+    id: string;
+    name: string;
+    /** A color token name, never a hex. */
+    color: EventTrackColor;
+}
+/** A speaker on the published program. */
+interface ConventionSpeaker {
+    id: string;
+    name: string;
+    /** Their role as the organization wrote it; null when empty. */
+    title: string | null;
+    /** Their biography as the organization wrote it, plain text; null when empty. */
+    bio: string | null;
+    /** Their portrait's absolute address; null when they have none. */
+    photo_url: string | null;
+}
+/** One published session. */
+interface ConventionSession {
+    id: string;
+    kind: EventSessionKind;
+    title: string;
+    /** Plain text; null when empty. */
+    description: string | null;
+    starts_at: string;
+    ends_at: string;
+    /** A room of `program.rooms`; null when it has none. */
+    room_id: string | null;
+    /** A track of `program.tracks`; null when it has none. */
+    track_id: string | null;
+    /** Speakers of `program.speakers`, in the session's order. */
+    speaker_ids: string[];
+    /** Who may attend, in words to print: "Everyone", a package's name, "Gold+", an entitlement, "Invitation only". */
+    gate: string;
+    /** Whether a seat reserves a place: `none` (walk in), `optional`, `required`, `pick_n` (required, from a counted allowance). */
+    reservation: EventSessionReservationMode;
+    /** Places left, for a session that takes reservations and has a capacity; null otherwise. */
+    seats_left: number | null;
+}
+/** One day of the program, in the event's time zone. */
+interface ConventionDay {
+    /** "2028-02-18". */
+    date: string;
+    /** "Fri, Feb 18". */
+    label: string;
+    /** The day's sessions by start. */
+    sessions: ConventionSession[];
+}
+interface ConventionProgram {
+    days: ConventionDay[];
+    rooms: ConventionRoom[];
+    tracks: ConventionTrack[];
+    /** Only the speakers on a published session. */
+    speakers: ConventionSpeaker[];
+}
+/** A sponsor the page thanks: one whose sponsorship includes its name on the event's page. */
+interface ConventionSponsor {
+    id: string;
+    name: string;
+    /** Absolute; null when the sponsor has no logo (the page sets the name in type). */
+    logo_url: string | null;
+    website_url: string | null;
+}
+/** A sponsorship on sale. */
+interface ConventionSponsorship {
+    id: string;
+    name: string;
+    /** Plain text; null when empty. */
+    description: string | null;
+    price_cents: number;
+    /** Sponsorships left at this tier; null when nothing caps it. */
+    left: number | null;
+    sold_out: boolean;
+    benefits: Array<{
+        kind: EventSponsorBenefitKind;
+        label: string;
+        count: number;
+    }>;
+}
+interface ConventionSponsors {
+    /** The sponsors to thank, grouped by tier in tier order; a tier nobody holds is absent. */
+    tiers: Array<{
+        name: string;
+        sponsors: ConventionSponsor[];
+    }>;
+    /** The sponsorships the event sells, in display order; empty when it sells none. */
+    sponsorships: ConventionSponsorship[];
+    /** False once the event's registration is closed: the sponsorships are then listed, not for sale. */
+    sponsorships_open: boolean;
+    /** The event's sponsor page on BackGold, where a sponsorship is bought, while `sponsorships_open`; null otherwise. */
+    purchase_url: string | null;
+}
+/**
+ * One event as a convention's page reads it. An event with no packages, no
+ * published program and no sponsors answers the same shape with empty lists,
+ * so a page draws the convention sections it has rows for and none otherwise.
+ */
+interface EventConvention {
+    id: string;
+    slug: string;
+    /** The instant every price, count and the phase were read at (ISO UTC). */
+    as_of: string;
+    phase: EventPhase;
+    /** When sales open: the earliest opening among packages not yet on sale, while `phase` is `announced`; else null. */
+    sales_open_at: string | null;
+    /** Confirmed seats. */
+    going: number;
+    /** The event's capacity less confirmed seats and seats held at checkout; null when it has no capacity. */
+    seats_left: number | null;
+    offer: ConventionOffer;
+    program: ConventionProgram;
+    sponsors: ConventionSponsors;
+}
+/** GET /events/:slug/convention. Never versioned. */
+interface EventConventionResponse {
+    convention: EventConvention;
 }
 interface TermsResponse {
     taxonomy: {
@@ -1907,7 +2148,8 @@ declare const CONTENT_API_BLOCKS: {
             readonly href: "reportHref";
         }];
         readonly variant: "layout";
-        readonly options: readonly ["anchorId"];
+        readonly options: readonly ["source", "reportLayout", "showPastReports", "pastReports", "anchorId"];
+        readonly hosted: readonly ["approvalPlaceholder"];
         readonly data: {
             readonly source: "financials";
             readonly lists: readonly [{
@@ -1920,6 +2162,41 @@ declare const CONTENT_API_BLOCKS: {
                     };
                     readonly amount: "amount";
                     readonly note: "note";
+                };
+            }, {
+                readonly prop: "reports";
+                readonly group: "report";
+                readonly fields: {
+                    readonly title: "title";
+                    readonly period_from: "period_from";
+                    readonly period_through: "period_through";
+                    readonly version: {
+                        readonly prop: "version";
+                        readonly as: "number";
+                    };
+                    readonly amended: {
+                        readonly prop: "amended";
+                        readonly as: "flag";
+                    };
+                    readonly approved_at: "approved_at";
+                    readonly sections: {
+                        readonly prop: "sections";
+                        readonly rows: {
+                            readonly section: "section";
+                            readonly lines: {
+                                readonly prop: "lines";
+                                readonly rows: {
+                                    readonly key: "key";
+                                    readonly label: "label";
+                                    readonly amount_cents: {
+                                        readonly prop: "amount_cents";
+                                        readonly as: "number";
+                                    };
+                                    readonly body: "body";
+                                };
+                            };
+                        };
+                    };
                 };
             }];
         };
@@ -2694,4 +2971,4 @@ declare function projectedBlockProps(block: {
     props: Props;
 }, ctx: ProjectDocumentContext): Props | null;
 
-export { type AreaItem, type Areas, type AreasResponse, type Author, type AuthorResponse, type AuthorsResponse, BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, type CollectionDetail, type CollectionResponse, type CollectionSummary, type CollectionsResponse, ContentAccessLevel, type ContentApiBlockRole, type ContentApiBlockSpec, type ContentApiBlockType, type ContentApiDataSpec, type ContentApiEmbedUrls, type ContentApiError, type ContentApiLegal, type ContentApiLinkSpec, type ContentApiRowField, type ContentApiRowFields, type ContentApiRowList, ContentFieldKind, type ContentTypeField, type ContentTypeSummary, type CourseDetail, type CourseLesson, type CourseProgress, type CourseResponse, type CourseSummary, type CoursesResponse, EVENTS_WINDOW_MAX_DAYS, type EntriesResponse, type Entry, type EntryAuthor, type EntryCursor, type EntryDetail, type EntryLock, type EntryRenditions, type EntryResponse, type EntryTerm, type EventDetail, type EventLiveCounts, type EventResponse, type EventTypeSummary, type EventsListRow, type EventsLiveResponse, type EventsResponse, LIVE_STREAM_CACHE_CONTROL, type LessonProgressRequest, type LessonProgressResponse, type LessonResponse, type LiveResponse, type LiveStream, LiveStreamStatus, type MenuItem, type MenuResponse, type MenuShowsOn, type MenuShowsOnPage, type MenuTarget, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, type PageResponse, type PageSummary, type PagesResponse, type ProductAttribute, type ProductCollectionRef, type ProductDepartment, type ProductDepartmentTerm, type ProductDetail, type ProductFacet, type ProductFacetValue, type ProductItem, type ProductLive, type ProductPhoto, type ProductQuestion, type ProductResponse, type ProductSeo, type ProductSummary, type ProductTerm, type ProductsLiveResponse, type ProductsResponse, type ProjectDocumentContext, type RedirectsResponse, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, type Section, type SectionBand, type SectionBleed, type SectionData, type SectionEmbed, type SectionLayout, type SectionLayoutType, type SectionLink, type SectionLinkTarget, type SectionMedia, type SectionOption, type SectionPetition, type SectionsResponse, type ShiftLiveCounts, type ShiftSubject, type ShiftsListRow, type ShiftsLiveResponse, type ShiftsResponse, type SiteArea, type SiteChromeClosing, type SiteChromeLink, type SiteChromeResponse, type SiteFooterLayout, type SiteHeaderLayout, SiteMenuKey, type SiteResponse, type SiteTheme, type SiteThemeColors, type SiteThemeFont, type SiteThemeTokens, type SitemapResponse, SitemapUrlKind, TEMPLATE_SECTION_TYPES, type TemplateSectionType, type TermsResponse, type TypesResponse, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, type Visitor, type VisitorExchangeRequest, type VisitorExchangeResponse, type VisitorResponse, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, maskSiteKey, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };
+export { type AreaItem, type Areas, type AreasResponse, type Author, type AuthorResponse, type AuthorsResponse, BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, type CollectionDetail, type CollectionResponse, type CollectionSummary, type CollectionsResponse, ContentAccessLevel, type ContentApiBlockRole, type ContentApiBlockSpec, type ContentApiBlockType, type ContentApiDataSpec, type ContentApiEmbedUrls, type ContentApiError, type ContentApiLegal, type ContentApiLinkSpec, type ContentApiRowField, type ContentApiRowFields, type ContentApiRowList, ContentFieldKind, type ContentTypeField, type ContentTypeSummary, type ConventionAddon, type ConventionDay, type ConventionEntitlement, type ConventionOffer, type ConventionPackage, type ConventionPackageWindow, type ConventionProgram, type ConventionRoom, type ConventionSession, type ConventionSpeaker, type ConventionSponsor, type ConventionSponsors, type ConventionSponsorship, type ConventionTrack, type ConventionWindow, type CourseDetail, type CourseLesson, type CourseProgress, type CourseResponse, type CourseSummary, type CoursesResponse, EVENTS_WINDOW_MAX_DAYS, type EntriesResponse, type Entry, type EntryAuthor, type EntryCursor, type EntryDetail, type EntryLock, type EntryRenditions, type EntryResponse, type EntryTerm, type EventConvention, type EventConventionResponse, type EventDetail, type EventLiveCounts, EventPackageSaleState, EventPhase, type EventResponse, type EventTypeSummary, type EventsListRow, type EventsLiveResponse, type EventsResponse, LIVE_STREAM_CACHE_CONTROL, type LessonProgressRequest, type LessonProgressResponse, type LessonResponse, type LiveResponse, type LiveStream, LiveStreamStatus, type MenuItem, type MenuResponse, type MenuShowsOn, type MenuShowsOnPage, type MenuTarget, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, type PageResponse, type PageSummary, type PagesResponse, type ProductAttribute, type ProductCollectionRef, type ProductDepartment, type ProductDepartmentTerm, type ProductDetail, type ProductFacet, type ProductFacetValue, type ProductItem, type ProductLive, type ProductPhoto, type ProductQuestion, type ProductResponse, type ProductSeo, type ProductSummary, type ProductTerm, type ProductsLiveResponse, type ProductsResponse, type ProjectDocumentContext, type RedirectsResponse, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, type Section, type SectionBand, type SectionBleed, type SectionData, type SectionEmbed, type SectionLayout, type SectionLayoutType, type SectionLink, type SectionLinkTarget, type SectionMedia, type SectionOption, type SectionPetition, type SectionsResponse, type ShiftLiveCounts, type ShiftSubject, type ShiftsListRow, type ShiftsLiveResponse, type ShiftsResponse, type SiteArea, type SiteChromeClosing, type SiteChromeLink, type SiteChromeResponse, type SiteFooterLayout, type SiteHeaderLayout, SiteMenuKey, type SiteResponse, type SiteTheme, type SiteThemeColors, type SiteThemeFont, type SiteThemeTokens, type SitemapResponse, SitemapUrlKind, TEMPLATE_SECTION_TYPES, type TemplateSectionType, type TermsResponse, type TypesResponse, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, type Visitor, type VisitorExchangeRequest, type VisitorExchangeResponse, type VisitorResponse, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, maskSiteKey, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };

@@ -3,23 +3,30 @@
 // the news and the candidate roster: the kicker over the heading at the
 // left and the section's "more" links ("The whole platform", "All events")
 // at the right, underlined, on the heading's baseline. On a phone the links
-// wrap under the heading. Draws nothing when there is nothing to show.
+// wrap under the heading. Draws nothing when there is nothing to show. A page
+// whose first section's head is its own (a convention's subpage) draws it as
+// the <h1> (`level`), its kicker a link back (`kickerHref`).
 import type { Link } from '../../lib/section'
 
 interface Props {
   kicker: string | null
   heading: string | null
   more: Link[]
+  /** The heading's level: 2, or 1 when the head is the page's own. */
+  level?: 1 | 2
+  /** Where the kicker leads, when it names the page's parent. */
+  kickerHref?: string | null
 }
 
-const { kicker, heading, more } = Astro.props
+const { kicker, heading, more, level = 2, kickerHref = null } = Astro.props
+const Heading = level === 1 ? 'h1' : 'h2'
 ---
 {(kicker || heading || more.length > 0) && (
   <div class="section-head">
     {(kicker || heading) && (
       <div>
-        {kicker && <p class="kicker">{kicker}</p>}
-        {heading && <h2>{heading}</h2>}
+        {kicker && <p class="kicker">{kickerHref ? <a href={kickerHref}>{kicker}</a> : kicker}</p>}
+        {heading && <Heading>{heading}</Heading>}
       </div>
     )}
     {more.length > 0 && (

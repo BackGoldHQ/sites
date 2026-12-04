@@ -41,6 +41,30 @@
 //                                         change it while serving with
 //                                         POST <fixture>/__live?state=<state>,
 //                                         then the Worker's revalidate
+//   node scripts/starter-e2e.mjs --serve --template party
+//                                         /events/candidate-forum is a
+//                                         convention (the fixture answers
+//                                         its convention read); change its
+//                                         phase while serving with
+//                                         POST <fixture>/__convention?phase=<phase>
+//                                         (or ?shape=thin|full); with
+//                                         CONVENTION_JSON=<file>, it answers
+//                                         that saved convention read, and
+//                                         with CONVENTION_EVENT_JSON=<file>,
+//                                         the event's own read takes that
+//                                         file's fields (title, starts_at,
+//                                         venue, image_url, ...), and with
+//                                         CONVENTION_PAGES_JSON=<file> (an
+//                                         array of { slug, title,
+//                                         description }), the organization
+//                                         has those pages, each linked at the
+//                                         end of the header menu, and with
+//                                         CONVENTION_ORG_URL=<url>, GET /site
+//                                         answers that `org_url`. Make
+//                                         the site a convention site with
+//                                         POST <fixture>/__site-event?slug=candidate-forum
+//                                         (?slug= unbinds it), then the
+//                                         content version's bump and revalidate
 //   node scripts/starter-e2e.mjs --lighthouse
 //                                         also score home and an entry page with
 //                                         Lighthouse (performance, accessibility,
@@ -1790,9 +1814,14 @@ function fixtureData(ex, kitchenSections) {
     legal,
     site,
     orgName: ex.SiteResponse.org_name,
+    // The organization's own address (GET /site `org_url`): null, as on its home site; the convention-site checks set one.
+    orgUrl: ex.SiteResponse.org_url ?? null,
     types,
     geo,
-    events: { upcoming, calendar, types: eventTypes, live },
+    // GET /events/:slug/convention: the contract's convention example as the
+    // candidate forum's (its packages, add-on, program and sponsors); every
+    // other event answers 404, so its page stays the RSVP page.
+    events: { upcoming, calendar, types: eventTypes, live, conventions: { 'candidate-forum': { convention: { ...structuredClone(ex.EventConventionResponse.convention), id: 'evt_w1', slug: 'candidate-forum' } } } },
     shifts: fixtureShifts(),
     menus: {
       primary: {
@@ -1878,6 +1907,8 @@ function fixtureData(ex, kitchenSections) {
   }
 }
 
+/** The phases a convention's read answers in (the contract's EventPhase). */
+const CONVENTION_PHASES = ['announced', 'on_sale', 'sold_out', 'during', 'after']
 const UPLOADS = /https:\/\/api\.backgold\.com\/api\/(?:media-files|lp-assets|content-pages)\//g
 // Geometry files in the fixture's sections live on api.backgold.com too; the fixture serves them itself.
 const GEO_FILES = /https:\/\/api\.backgold\.com\/lp-runtime\//g
@@ -2138,6 +2169,8 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
   // `progress`: what the lesson pages saved, as the api took it; `done`, the lessons it marked finished.
   // `live`: the organization's YouTube stream as GET /live answers it (liveStream), `live`, `upcoming` or `off`.
   const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START }
+  // The candidate forum's convention as the contract's example draws it, for /__convention?shape=full.
+  state.conventionExample = structuredClone(data.events?.conventions?.['candidate-forum']?.convention ?? null)
   const MOUNT = '/api/content/v1'
   // The Content API answers every origin itself (a browser on the site reads
   // GET /events/live with the publishable key), as the api's contentApiCors does.
@@ -2182,6 +2215,45 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     // --serve: the stream's state (live, upcoming, off); the Worker holds its last answer a minute, or until its revalidate.
     if (url.pathname === '/__live' && req.method === 'POST' && ['live', 'upcoming', 'off'].includes(url.searchParams.get('state'))) {
       state.live = url.searchParams.get('state')
+      res.writeHead(204)
+      return res.end()
+    }
+    // The candidate forum's convention read, for the checks and --serve, from
+    // the next request (the read is never stored): `phase` (announced,
+    // on_sale, sold_out, during, after; the day sales open while it is
+    // announced), `shape` (`thin`: one package, no program and no sponsors,
+    // board V9's county convention; `full`: the contract's example again).
+    if (url.pathname === '/__convention' && req.method === 'POST') {
+      const phase = url.searchParams.get('phase')
+      const shape = url.searchParams.get('shape')
+      if ((phase && !CONVENTION_PHASES.includes(phase)) || (shape && !['thin', 'full'].includes(shape))) return send(400, { error: 'Unknown phase or shape', code: 'BAD_CONTROL' })
+      const held = data.events.conventions['candidate-forum']
+      if (shape) {
+        const full = { ...structuredClone(state.conventionExample), phase: held.convention.phase, sales_open_at: held.convention.sales_open_at }
+        held.convention =
+          shape === 'full'
+            ? full
+            : { ...full, offer: { ...full.offer, packages: full.offer.packages.slice(0, 1), addons: [] }, program: { days: [], rooms: [], tracks: [], speakers: [] }, sponsors: { tiers: [], sponsorships: [], sponsorships_open: false } }
+      }
+      if (phase) {
+        held.convention.phase = phase
+        held.convention.sales_open_at = phase === 'announced' ? '2026-08-01T15:00:00.000Z' : null
+      }
+      res.writeHead(204)
+      return res.end()
+    }
+    // A convention site, for the checks and --serve: `slug` binds the site to
+    // that event (`site.event` on GET /site; empty, unbound again) and, while
+    // it is bound, the site is named for the convention and has no home page
+    // of its own (as a site made as a convention site is), so `/` is the
+    // convention's. The answers are
+    // versioned: bump the content version after (POST /__bump, then the
+    // Worker's revalidate).
+    if (url.pathname === '/__site-event' && req.method === 'POST' && url.searchParams.has('slug')) {
+      const slug = url.searchParams.get('slug')
+      data.site.event = slug ? { slug } : null
+      state.siteName ??= data.site.name
+      data.site.name = slug ? 'Harlow County candidate forum' : state.siteName
       res.writeHead(204)
       return res.end()
     }
@@ -2285,6 +2357,15 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
       return res.end(JSON.stringify({ events }))
     }
 
+    // GET /events/:slug/convention: outside the content version, never stored.
+    if (parts[0] === 'events' && parts[2] === 'convention' && parts.length === 3) {
+      const convention = data.events.conventions?.[parts[1]]
+      if (!convention) return missing()
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS })
+      // The example's speaker portrait sits under /lp-assets/ on api.backgold.com: the fixture's stand-in too.
+      return res.end(JSON.stringify(convention).replace(UPLOADS, `${state.origin}/media/`).replace(/https:\/\/api\.backgold\.com\/lp-assets\//g, `${state.origin}/media/`))
+    }
+
     // GET /products/live?ids=: price, availability and questions now, outside the content version; the cap's read fails.
     if (parts[0] === 'products' && parts[1] === 'live' && parts.length === 2 && data.store) {
       const ids = (url.searchParams.get('ids') ?? '').split(',').filter(Boolean)
@@ -2321,13 +2402,15 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     let body
     switch (parts[0]) {
       case 'site':
-        body = { site: data.site, legal: data.legal, version: state.version, org_name: data.orgName }
+        body = { site: data.site, legal: data.legal, version: state.version, org_name: data.orgName, org_url: data.orgUrl ?? null }
         break
       case 'menus':
         body = data.menus[parts[1]]
         break
       case 'pages':
-        body = parts[1] === undefined ? { pages: data.pages } : data.page(parts[1], state.headline)
+        // A convention site (/__site-event) has no home page of its own.
+        if (data.site.event && parts[1] === 'home') break
+        body = parts[1] === undefined ? { pages: data.site.event ? data.pages.filter((p) => !p.is_home) : data.pages } : data.page(parts[1], state.headline)
         break
       case 'sections':
         body = data.sections[parts[1]]
@@ -2436,6 +2519,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
                   lng: -105.25,
                   directions_url: 'https://www.google.com/maps/dir/?api=1&destination=39.5%2C-105.25',
                   embed: { iframe: `https://secure.backgold.com/embed/e/pine-valley/${parts[1]}`, script: 'https://secure.backgold.com/embed.js' },
+                  ...(data.events.fields?.[parts[1]] ?? {}),
                 },
                 areas: { top_banner: [], sidebar: [], above_footer: [] },
               }
@@ -2620,18 +2704,28 @@ async function startWorker(siteDir, { vars, logFile, persist = '.wrangler-e2e', 
   children.add(child)
   const origin = `http://127.0.0.1:${port}`
   log(`wrangler dev: ${origin} (inspector ${inspector}, log ${logFile})`)
-  const deadline = Date.now() + 90_000
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) throw new Error(`wrangler dev exited with ${child.exitCode}; see ${logFile}`)
+  const res = await whenAnswered(origin, '/robots.txt', { seconds: 90, child, logFile })
+  await res.arrayBuffer()
+  return { origin, child }
+}
+
+/**
+ * GET `path` once the Worker answers: a refused connection (wrangler dev not
+ * listening yet, or restarting its Worker as it settles, which it can do
+ * just after its first answer) is tried again every half second until
+ * `seconds` pass. Any answer, whatever its status, is returned.
+ */
+async function whenAnswered(origin, path, { seconds = 30, child = null, logFile = 'its log' } = {}) {
+  const deadline = Date.now() + seconds * 1000
+  for (;;) {
+    if (child && child.exitCode !== null) throw new Error(`wrangler dev exited with ${child.exitCode}; see ${logFile}`)
     try {
-      const res = await fetch(`${origin}/robots.txt`)
-      await res.arrayBuffer()
-      return { origin, child }
-    } catch {
+      return await get(origin, path)
+    } catch (err) {
+      if (Date.now() >= deadline) throw new Error(`wrangler dev did not answer on ${origin} within ${seconds} s; see ${logFile}`, { cause: err })
       await new Promise((r) => setTimeout(r, 500))
     }
   }
-  throw new Error(`wrangler dev did not answer on ${origin} within 90 s; see ${logFile}`)
 }
 
 function killTree(child) {
@@ -2707,7 +2801,8 @@ function signedWebhook(origin, version, secret) {
 
 async function checkConfigured(origin, fixture, disclaimer) {
   log('\nConfigured site')
-  let res = await get(origin, '/')
+  // The first request after startWorker: wrangler dev may restart the Worker once more just after it first answered.
+  let res = await whenAnswered(origin, '/')
   let html = await res.text()
   check(res.status === 200, `GET / is 200 (got ${res.status})`)
   check(
@@ -5221,6 +5316,418 @@ async function checkStoreCart(origin, chrome) {
   }
 }
 
+// ── A convention's page (every template on the kit) ──────────────────────────
+
+/**
+ * The candidate forum is a convention: the fixture answers its convention
+ * read (GET /events/candidate-forum/convention) with the contract's example,
+ * so the kit draws /events/candidate-forum as a convention's page, with its
+ * registration at /register and its whole program at /program; every other
+ * event keeps its RSVP page. Each convention address is never stored, so the
+ * phase moved by the fixture's /__convention shows on the next read. On the
+ * party template the page is also read in Chrome at 1440 and 375, light and
+ * dark: nothing wider than the screen, and the hero's button and price line
+ * at AA on the hero's ground.
+ */
+async function checkConvention(origin, fixture, chrome) {
+  log("\nA convention's page (/events/candidate-forum)")
+  const path = '/events/candidate-forum'
+  const main = (html) => /<main\b[\s\S]*<\/main>/.exec(html)?.[0] ?? ''
+  const reads = () => fixture.state.seen.filter((s) => s.path === `${path}/convention`).length
+  const before = reads()
+  let res = await get(origin, path)
+  let html = await res.text()
+  check(res.status === 200 && /no-store/.test(res.headers.get('cache-control') ?? ''), `${path} answers 200 and is never stored (got ${res.status}, Cache-Control: ${res.headers.get('cache-control')})`)
+  check(reads() > before, `it read GET ${path}/convention`)
+  check(
+    tags(html, 'h1').length === 1 && plain(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? '') === 'Harlow County candidate forum',
+    "the event's title is the page's one <h1>",
+  )
+  const text = plain(main(html))
+  check(text.includes('Dinner seat') && text.includes('Host committee'), 'it names both packages')
+  check(text.includes('$75 · Early price until Sep 30'), `it prints the price line: the lowest package on sale and the open window's last day (${/\$75[^$]{0,40}/.exec(text)?.[0]})`)
+  check(html.includes(`href="${path}/register?package=ett_7c2"`), "the package on sale has Choose, to the registration naming it")
+  const coded = /<th\b[^>]*data-package="ett_7c3"[^>]*>([\s\S]*?)<\/th>/.exec(html)?.[1] ?? ''
+  check(coded !== '' && plain(coded).includes('Sold by access code') && !plain(coded).includes('$') && !coded.includes('package=ett_7c3'), 'the package sold by code shows "Sold by access code", no price and no Choose')
+  check(text.includes('Reception with the candidates') && html.includes(`href="${path}/program"`), 'it draws the program as a teaser, with the whole program at /program')
+  check(text.includes('Rail Street Hardware'), 'it thanks the sponsors')
+  check(!html.includes('/embed/e/pine-valley/candidate-forum'), "and draws no frame of the event's own: the registration has its own address")
+
+  res = await get(origin, `${path}/register?package=ett_7c2`)
+  html = await res.text()
+  check(res.status === 200 && /no-store/.test(res.headers.get('cache-control') ?? ''), `${path}/register answers 200 and is never stored (got ${res.status})`)
+  check(/<meta name="robots" content="noindex"/.test(html), 'the registration is never indexed')
+  check(
+    /<iframe[^>]*data-bg-embed[^>]*src="https:\/\/secure\.backgold\.com\/embed\/e\/pine-valley\/candidate-forum\?/.test(html) && plain(main(html)).includes('Dinner seat'),
+    "it draws BackGold's registration frame, under the chosen package's name",
+  )
+  res = await get(origin, `${path}/program`)
+  html = await res.text()
+  check(res.status === 200 && /no-store/.test(res.headers.get('cache-control') ?? '') && plain(main(html)).includes('Dinner and the candidates’ speeches'), `${path}/program answers 200 with the whole program (got ${res.status})`)
+
+  res = await get(origin, '/events/gotv-dinner')
+  html = await res.text()
+  check(
+    res.status === 200 && !html.includes('data-phase=') && /<iframe[^>]*data-bg-embed[^>]*src="https:\/\/secure\.backgold\.com\/embed\/e\/pine-valley\/gotv-dinner/.test(html),
+    "an event with no convention keeps its RSVP page and frame",
+  )
+  for (const sub of ['/events/gotv-dinner/register', '/events/gotv-dinner/program', '/events/no-such-event/register']) {
+    res = await get(origin, sub)
+    await res.text()
+    check(res.status === 404, `${sub} is a 404: only a convention has the address (got ${res.status})`)
+  }
+
+  const phase = (name) => fetch(`${fixture.origin}/__convention?phase=${name}`, { method: 'POST' })
+  try {
+    await phase('after')
+    html = await (await get(origin, path)).text()
+    check(!plain(main(html)).includes('$') && plain(main(html)).includes('This convention has ended.') && !html.includes(`${path}/register`), 'once the convention is over the page says so, prints no price and offers no registration')
+    await phase('announced')
+    html = await (await get(origin, path)).text()
+    check(plain(main(html)).includes('Registration opens August 1, 2026') && !html.includes(`href="${path}/register`), 'while it is announced the page says when registration opens and offers no registration')
+  } finally {
+    await phase('on_sale')
+  }
+
+  if (!chrome) return
+  const browser = await headlessChrome(chrome)
+  try {
+    for (const width of [1440, 375]) {
+      await browser.width(width)
+      for (const scheme of ['light', 'dark']) {
+        await browser.open(`${origin}${path}`, scheme)
+        const look = await browser.evaluate(`(${conventionLook})()`)
+        check(look.wide <= look.screen, `at ${width} ${scheme}, nothing is wider than the screen (${look.wide} in ${look.screen})`)
+        check(look.button >= 4.5 && look.price >= 4.5, `at ${width} ${scheme}, the hero's Register (${look.button.toFixed(2)}:1) and its price line (${look.price.toFixed(2)}:1) read at AA`)
+      }
+    }
+  } finally {
+    await browser.close()
+  }
+}
+
+/** In the page: how wide it is against the screen, and the contrast of the hero's Register on its fill and of the price line on the hero's ground. */
+async function conventionLook() {
+  await document.fonts.ready
+  const channels = (value) => {
+    const m = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(value)
+    return m ? { rgb: [m[1], m[2], m[3]].map(Number), alpha: m[4] === undefined ? 1 : Number(m[4]) } : null
+  }
+  const luminance = (rgb) => {
+    const [r, g, b] = rgb.map((c) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  /** The first opaque ground behind `el`. */
+  const ground = (el) => {
+    for (let node = el; node; node = node.parentElement) {
+      const c = channels(getComputedStyle(node).backgroundColor)
+      if (c && c.alpha === 1) return c.rgb
+    }
+    return [255, 255, 255]
+  }
+  const ratio = (el) => {
+    if (!el) return 0
+    const [hi, lo] = [luminance(channels(getComputedStyle(el).color).rgb), luminance(ground(el))].sort((a, b) => b - a)
+    return (hi + 0.05) / (lo + 0.05)
+  }
+  return {
+    wide: document.documentElement.scrollWidth,
+    screen: document.documentElement.clientWidth,
+    button: ratio(document.querySelector('.cv-hero .button')),
+    price: ratio(document.querySelector('.cv-hero .cv-price-line')),
+  }
+}
+
+// ── A convention site (every template on the kit) ────────────────────────────
+
+/**
+ * The same site bound to the candidate forum (`site.event`, the fixture's
+ * /__site-event, with no home page of its own as a convention site has
+ * none): `/` is the convention's home, `/packages`, `/program`, `/speakers`,
+ * `/sponsors` and `/register` its pages, the event's own addresses redirect
+ * there, and the header leads with the convention's pages and Register. Bound
+ * to an event with no public page, `/` is the holding page; bound to a
+ * county convention with one package and nothing else (board V9), only Home
+ * and Register exist. Unbound again, the site is what it was, byte for byte.
+ * On the party template the home is also read in Chrome at 1440 and 375,
+ * light and dark: nothing wider than the screen, and the header's Register
+ * at AA; at 1440 the header is one row, the menu's other links under More,
+ * which opens and closes with the keyboard and a click outside it, and a
+ * logo that does not load leaves the wordmark.
+ */
+async function checkConventionSite(origin, fixture, chrome, examples) {
+  log('\nA convention site (site.event: the candidate forum)')
+  const control = (path) => fetch(`${fixture.origin}${path}`, { method: 'POST' })
+  const republish = async () => {
+    const version = fixture.bump(fixture.state.headline)
+    const hook = await signedWebhook(origin, version, WEBHOOK_SECRET)
+    if (hook.status !== 204) throw new Error(`the webhook for content version ${version} answered ${hook.status}`)
+  }
+  const header = (html) => /<header class="site-header"[\s\S]*?<\/header>/.exec(html)?.[0] ?? ''
+  const headerLinks = (html) => [...header(html).matchAll(/<nav class="header-bar-menu"[\s\S]*?<\/nav>/g)].flatMap((m) => [...m[0].matchAll(/<a\b[^>]*href="([^"]+)"/g)].map((a) => a[1]))
+  const registerButton = (html) => /<a class="button button-small header-button" href="\/register"/.test(header(html))
+  const PAGES = ['/packages', '/program', '/speakers', '/sponsors']
+
+  let res = await get(origin, '/')
+  const unbound = await res.text()
+  res = await get(origin, '/packages')
+  await res.text()
+  check(res.status === 404, `unbound, /packages is a 404 (got ${res.status})`)
+
+  // Two pages the organization wrote, linked from its header menu: the home's "Before you go".
+  const unwrite = withWrittenPages(fixture, examples, [
+    { slug: 'hotel-and-travel', title: 'Hotel and travel', description: 'The room block and the airport.' },
+    { slug: 'questions', title: 'Questions', description: null },
+  ])
+  const packageId = fixture.data.events.conventions['candidate-forum'].convention.offer.packages[0].id
+  try {
+    await control('/__site-event?slug=candidate-forum')
+    await republish()
+    res = await get(origin, '/')
+    let html = await res.text()
+    check(res.status === 200 && /no-store/.test(res.headers.get('cache-control') ?? ''), `/ is the convention's home, never stored (got ${res.status}, ${res.headers.get('cache-control')})`)
+    check(
+      tags(html, 'h1').length === 1 && plain(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? '') === 'Harlow County candidate forum' && /<title>Harlow County candidate forum<\/title>/.test(html),
+      "its one <h1> and its <title> are the event's title",
+    )
+    check(registerButton(html), "the header's button is Register, to /register")
+    const links = headerLinks(html)
+    check(PAGES.every((p) => links.includes(p)) && links.indexOf('/packages') < links.findIndex((h) => !PAGES.includes(h)), `the header leads with the convention's pages, then the site's menu (${links.join(' ')})`)
+    const body = /<main\b[\s\S]*<\/main>/.exec(html)?.[0] ?? ''
+    check(/href="\/packages"[^>]*>Compare all packages/.test(body) && body.includes('href="/program"') && body.includes('href="/sponsors"'), "the home's sections lead to the site's own pages (Compare all packages, the whole program, the sponsors)")
+    check(!/class="donate-strip|class="closing-call/.test(html), "the organization's other calls are not drawn")
+    check(
+      /class="brand-rest"[^>]*>Pine Valley for Liberty</.test(header(html)) && /class="footer-copyright"[^>]*>© \d{4} Pine Valley for Liberty</.test(html),
+      "the site is named for the convention, but its wordmark's line and its copyright name the organization",
+    )
+    check(/<p class="kicker"[^>]*>Harlow County candidate forum<\/p>\s*<h2 id="cv-closing-heading"[^>]*>Register<\/h2>/.test(html), 'the closing band is Register, under the convention\'s title')
+    const bar = /<nav class="header-bar-menu"[\s\S]*?<\/nav>/.exec(header(html))?.[0] ?? ''
+    const inRow = [...bar.matchAll(/<li\b[^>]*data-more-item="(\d+)"[^>]*hidden/g)].length
+    const more = /<li class="menu-group menu-more" data-menu-more>\s*<details name="site-header-menu"[^>]*>\s*<summary>More<\/summary>([\s\S]*?)<\/details>/.exec(bar)?.[1] ?? ''
+    const underMore = [...more.matchAll(/<li data-more-item="\d+"/g)].length
+    check(
+      inRow > 0 && inRow === underMore && more.includes('href="/hotel-and-travel"') && PAGES.every((p) => !more.includes(`href="${p}"`)),
+      `the header's bar keeps the convention's pages in its row and offers the menu's ${underMore} other links under More, a <details>, each also in the row, hidden until it fits`,
+    )
+    check(/<p class="footer-host"[^>]*>Harlow County candidate forum is hosted by Pine Valley for Liberty\.<\/p>/.test(html), 'the footer names the organization as the convention\'s host, as text while `/site` has no `org_url`')
+    const sponsorCall = (page) => /<p class="sponsor-call"[^>]*>\s*<a class="button button-quiet" href="([^"]+)"[^>]*>Become a sponsor<\/a>/.exec(page)?.[1] ?? null
+    const purchaseUrl = fixture.data.events.conventions['candidate-forum'].convention.sponsors.purchase_url
+    check(sponsorCall(html) === purchaseUrl && /href="\/sponsors"[^>]*>Every sponsor</.test(html), `the home's sponsors strip links Every sponsor to /sponsors and its quiet Become a sponsor to the read's purchase_url (${sponsorCall(html)})`)
+    check(!/class="speaker-bio"/.test(html), "the home's speakers strip draws no bio")
+    check(/<p class="cv-crumbs"[^>]*>Pine Valley for Liberty<\/p>/.test(html), "the hero's eyebrow is the organization's name")
+    const written = /<section class="bg-section bg-band-plain bg-bleed-full cv-written"[\s\S]*?<\/section>/.exec(html)?.[0] ?? ''
+    check(
+      />Before you go<\/h2>/.test(written) && /<a href="\/hotel-and-travel"[^>]*>Hotel and travel<\/a><\/h3>\s*<p class="card-summary"[^>]*>The room block and the airport\.<\/p>/.test(written) && /<a href="\/questions"[^>]*>Questions<\/a><\/h3>\s*<\/li>/.test(written) && !written.includes('href="/endorsements"'),
+      'the home draws "Before you go", a card for each page the organization wrote (its description when it has one), never a link that is not a page',
+    )
+    check(/class="bg-section bg-band-tint bg-bleed-full cv-news"[\s\S]*?href="\/blog"[^>]*>All news<[\s\S]*?class="card"/.test(html), 'and the newest posts as cards, with All news')
+    check(!/cv-fact-away/.test(html), 'a convention whose start has passed says nothing of how far off it is')
+    const soon = new Date(Date.now() + 30 * 86_400_000 + 3_600_000).toISOString()
+    fixture.data.events.fields = { 'candidate-forum': { starts_at: soon, ends_at: null } }
+    await republish()
+    html = await (await get(origin, '/')).text()
+    check(/<p class="cv-fact-more cv-fact-away"[^>]*>(30|31) days away<\/p>/.test(html), 'before it starts, the facts say how far off it is ("30 days away")')
+    delete fixture.data.events.fields
+    await republish()
+    for (const [query, sent] of [[`?package=${encodeURIComponent(packageId)}`, `package=${encodeURIComponent(packageId)}`], ['?package=ett_not_this_event', null], ['', null]]) {
+      html = await (await get(origin, `/register${query}`)).text()
+      const frame = /<iframe[^>]*data-bg-embed[^>]*src="([^"]+)"/.exec(html)?.[1] ?? ''
+      check(sent ? frame.includes(`&amp;${sent}`) || frame.includes(`?${sent}`) : !/[?&](amp;)?package=/.test(frame), `/register${query || ' with no package'}: the registration frame ${sent ? `carries ${sent}` : 'carries no package'}`)
+    }
+    res = await get(origin, '/events/candidate-forum.ics')
+    const ics = await res.text()
+    check(res.status === 200 && ics.includes(`URL:${origin}/\r\n`), `the event's calendar file names the site's home as its page`)
+    res = await get(origin, '/no-such-page')
+    html = await res.text()
+    check(res.status === 404 && html.includes('Back to the convention') && !html.includes('Read the news'), "the 404's one way back is the convention's home")
+    for (const path of [...PAGES, '/register']) {
+      res = await get(origin, path)
+      html = await res.text()
+      check(res.status === 200 && /no-store/.test(res.headers.get('cache-control') ?? '') && tags(html, 'h1').length === 1, `${path} answers 200 with one <h1>, never stored (got ${res.status})`)
+      if (path === '/sponsors') {
+        check((html.match(/>Become a sponsor<\/a>/g) ?? []).length === 1 && sponsorCall(html) === purchaseUrl && /class="sponsorship-price"/.test(html), '/sponsors lists each sponsorship with its price and draws one Become a sponsor, to purchase_url')
+      }
+      if (path === '/speakers') {
+        const bio = fixture.data.events.conventions['candidate-forum'].convention.program.speakers.find((sp) => sp.bio)?.bio ?? ''
+        check(bio !== '' && /class="convention-speakers speakers-profiles"/.test(html) && html.includes(`<div class="speaker-bio"`) && html.includes(bio), '/speakers draws each bio, the speakers as profiles')
+      }
+    }
+    check(/<meta name="robots" content="noindex"/.test(html) && /<iframe[^>]*data-bg-embed[^>]*src="https:\/\/secure\.backgold\.com\/embed\/e\/pine-valley\/candidate-forum\?/.test(html), "/register is never indexed and draws BackGold's registration frame")
+    // Null: no purchase page (no call, and no "closed" while sponsorships are open), no bio (the grid), and an org_url (the host's name links there).
+    const held = fixture.data.events.conventions['candidate-forum'].convention
+    const heldSponsors = held.sponsors
+    const heldSpeakers = held.program.speakers
+    held.sponsors = { ...heldSponsors, purchase_url: null }
+    held.program = { ...held.program, speakers: heldSpeakers.map((sp) => ({ ...sp, bio: null })) }
+    fixture.data.orgUrl = 'https://pinevalleyliberty.org'
+    await republish()
+    html = await (await get(origin, '/sponsors')).text()
+    check(sponsorCall(html) === null && !html.includes('Sponsorships have closed'), 'with no purchase_url, /sponsors lists the sponsorships with no call')
+    html = await (await get(origin, '/')).text()
+    check(sponsorCall(html) === null, "and the home's sponsors strip draws none")
+    check(/<p class="footer-host"[^>]*>Harlow County candidate forum is hosted by <a href="https:\/\/pinevalleyliberty\.org"[^>]*>Pine Valley for Liberty<\/a>\.<\/p>/.test(html), "with an org_url, the footer's host line links the organization's name there")
+    check(/class="brand-rest"[^>]*>Pine Valley for Liberty</.test(header(html)) && !/<a[^>]*>Pine Valley for Liberty<\/a>/.test(header(html)), "and the header's line under the wordmark stays text")
+    html = await (await get(origin, '/speakers')).text()
+    check(/class="convention-speakers speakers-grid"/.test(html) && !/class="speaker-bio"/.test(html), 'with no bio, /speakers is the grid')
+    held.sponsors = heldSponsors
+    held.program = { ...held.program, speakers: heldSpeakers }
+    fixture.data.orgUrl = null
+    await republish()
+    for (const [from, to] of [['/events/candidate-forum', '/'], ['/events/candidate-forum/register?package=ett_7c2', '/register?package=ett_7c2'], ['/events/candidate-forum/program', '/program']]) {
+      res = await get(origin, from)
+      await res.text()
+      check(res.status === 302 && res.headers.get('location') === to, `${from} answers 302 to ${to}, never a 301 a browser keeps after the site is unbound (got ${res.status} ${res.headers.get('location')})`)
+    }
+    res = await get(origin, '/events/gotv-dinner')
+    html = await res.text()
+    check(res.status === 200 && html.includes('/embed/e/pine-valley/gotv-dinner'), 'another event keeps its own page')
+
+    if (chrome) {
+      const browser = await headlessChrome(chrome)
+      try {
+        for (const width of [1440, 375]) {
+          await browser.width(width)
+          for (const scheme of ['light', 'dark']) {
+            await browser.open(`${origin}/`, scheme)
+            const look = await browser.evaluate(`(${conventionSiteLook})()`)
+            check(look.wide <= look.screen, `the home at ${width} ${scheme}: nothing is wider than the screen (${look.wide} in ${look.screen})`)
+            check(look.button >= 4.5, `the home at ${width} ${scheme}: the header's Register reads at AA (${look.button.toFixed(2)}:1)`)
+          }
+        }
+        await browser.width(1440)
+        await browser.open(`${origin}/`, 'light')
+        const row = await browser.evaluate(`(${conventionHeaderLook})()`)
+        check(row.port === new URL(origin).port, `the header is read on this run's site (${row.port})`)
+        check(row.oneRow, `at 1440 the header is one row (its parts span ${row.span}px of a ${row.height}px bar)`)
+        check(row.every === row.total && row.total > 0, `every menu link is in the row or under More, never both (${row.every} of ${row.total}; ${row.inRow} in the row)`)
+        check(row.opens && row.escape && row.outside, `More opens, closes on Escape with focus back on it, and closes on a click outside it (${JSON.stringify({ opens: row.opens, escape: row.escape, outside: row.outside })})`)
+        const brandBefore = fixture.data.site.brand
+        fixture.data.site.brand = { ...brandBefore, logo_url: 'https://logo.example.invalid/missing.png' }
+        await republish()
+        await browser.open(`${origin}/`, 'light')
+        const brand = await browser.evaluate(`(() => ({ img: document.querySelectorAll('.site-header .brand img, .site-footer .brand img').length, words: [...document.querySelectorAll('.site-header .brand-name, .site-footer .brand-name')].filter((el) => el.offsetParent !== null).map((el) => el.textContent) }))()`)
+        check(brand.img === 0 && brand.words.length === 2, `a logo that does not load leaves the wordmark in the header and the footer, never a broken picture (${JSON.stringify(brand)})`)
+        fixture.data.site.brand = brandBefore
+        await republish()
+      } finally {
+        await browser.close()
+      }
+    }
+
+    await control('/__convention?shape=thin')
+    html = await (await get(origin, '/')).text()
+    const thin = headerLinks(html)
+    check(registerButton(html) && !PAGES.some((p) => thin.includes(p)), `a county convention with one package and nothing else: the header has Register and none of the convention's pages (${thin.join(' ')})`)
+    res = await get(origin, '/register')
+    await res.text()
+    const absent = []
+    for (const path of PAGES) {
+      const r = await get(origin, path)
+      await r.text()
+      absent.push(`${path} ${r.status}`)
+    }
+    check(res.status === 200 && absent.every((a) => a.endsWith(' 404')), `and only Home and Register exist (${absent.join(', ')})`)
+    await control('/__convention?shape=full')
+
+    await control('/__site-event?slug=no-such-event')
+    await republish()
+    res = await get(origin, '/')
+    html = await res.text()
+    check(
+      res.status === 200 && plain(html).includes('This convention’s page is not open yet.') && /<meta name="robots" content="noindex"/.test(html) && !/header-button/.test(header(html)),
+      'bound to an event with no public page, / is the holding page: never indexed, no call',
+    )
+    res = await get(origin, '/packages')
+    await res.text()
+    check(res.status === 404, `and the convention's other addresses are a 404 (got ${res.status})`)
+  } finally {
+    unwrite()
+    delete fixture.data.events.fields
+    await control('/__convention?shape=full')
+    await control('/__site-event?slug=')
+    await republish()
+  }
+  res = await get(origin, '/')
+  const after = await res.text()
+  check(after === unbound, 'unbound again, / is the home page it was, byte for byte')
+}
+
+/**
+ * Pages the organization wrote (`{ slug, title, description }`), each a page
+ * the fixture answers with no sections and a link at the end of its header
+ * menu that shows on every page; returns a function that takes them out again.
+ */
+function withWrittenPages(fixture, examples, pages) {
+  const items = fixture.data.menus.primary.items
+  const before = items.length
+  const own = fixture.data.page
+  items.push(
+    ...pages.map((p, i) => ({ id: `nav_written_${i}`, label: p.title, kind: 'page', target: { kind: 'page', slug: p.slug }, url: `/${p.slug}`, external: false, header_button: false, shows_on: { rule: 'every_page' }, children: [] })),
+  )
+  fixture.data.page = (slug, headline) => {
+    const p = pages.find((x) => x.slug === slug)
+    if (!p) return own(slug, headline)
+    const page = { ...examples.PageResponse.page, id: `lp_written_${slug}`, slug, title: p.title, url: `/${slug}`, is_home: false, meta: { title: null, description: p.description ?? null, image_url: null } }
+    return { page, sections: [], areas: { top_banner: [], sidebar: [], above_footer: [] }, legal: fixture.data.legal }
+  }
+  return () => {
+    items.splice(before)
+    fixture.data.page = own
+  }
+}
+
+/**
+ * In the page at 1440: whether the header's parts share one row, whether
+ * every menu link shows once (in the row or under More), and More's
+ * behavior: it opens, Escape closes it and puts focus on its summary, and a
+ * click outside closes it.
+ */
+async function conventionHeaderLook() {
+  await document.fonts.ready
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  const inner = document.querySelector('.site-header-inner')
+  const parts = [...inner.children].filter((el) => el.offsetParent !== null && el.getBoundingClientRect().height > 0)
+  const boxes = parts.map((el) => el.getBoundingClientRect())
+  const top = Math.min(...boxes.map((b) => b.top))
+  const bottom = Math.max(...boxes.map((b) => b.bottom))
+  // One row: every part's middle sits inside every other part's height.
+  const oneRow = boxes.every((a) => boxes.every((b) => a.top + a.height / 2 > b.top && a.top + a.height / 2 < b.bottom))
+  const nav = inner.querySelector('.header-bar-menu')
+  const inRow = [...nav.querySelectorAll(':scope > ul > li[data-more-item]')]
+  const listed = [...nav.querySelectorAll('[data-menu-more] li[data-more-item]')]
+  const shown = (li) => !li.hidden
+  const every = inRow.filter((li, i) => shown(li) !== shown(listed[i]) && (shown(li) || !nav.querySelector('[data-menu-more]').hidden)).length
+  const details = nav.querySelector('[data-menu-more] > details')
+  const summary = details.querySelector('summary')
+  summary.click()
+  const opens = details.open
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  const escape = !details.open && document.activeElement === summary
+  summary.click()
+  document.querySelector('main').click()
+  const outside = !details.open
+  return { port: location.port, oneRow, span: Math.round(bottom - top), height: Math.round(inner.getBoundingClientRect().height), total: inRow.length, every, inRow: inRow.filter(shown).length, opens, escape, outside }
+}
+
+/** In the page: how wide it is against the screen, and the contrast of the header's Register on its fill (the menu sheet's on a phone). */
+async function conventionSiteLook() {
+  await document.fonts.ready
+  const channels = (value) => {
+    const m = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(value)
+    return m ? m.slice(1, 4).map(Number) : [255, 255, 255]
+  }
+  const luminance = (rgb) => {
+    const [r, g, b] = rgb.map((c) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  // On a phone a convention site's Register is the menu sheet's (the bar's button gives way to the wordmark).
+  const bar = document.querySelector('.site-header .header-button')
+  const button = bar && bar.offsetParent !== null ? bar : document.querySelector('.site-header .header-sheet-button')
+  const style = button ? getComputedStyle(button) : null
+  const [hi, lo] = style ? [luminance(channels(style.color)), luminance(channels(style.backgroundColor))].sort((a, b) => b - a) : [0, 0]
+  return { wide: document.documentElement.scrollWidth, screen: document.documentElement.clientWidth, button: style ? (hi + 0.05) / (lo + 0.05) : 0 }
+}
+
 // ── Watch Live (every template on the kit) ───────────────────────────────────
 
 /**
@@ -6458,6 +6965,30 @@ async function main() {
   // --serve --news (and --serve --template candidate, with the intro the seed writes, C10): the organization at /news.
   const fixture = await startFixture(examples, kitchen.sections, SERVE_NEWS ? 'news' : 'blog')
   log(`Fixture Content API: ${fixture.origin}`)
+  // --serve with CONVENTION_JSON=<file>: the candidate forum answers that
+  // convention read (a GET /events/<slug>/convention answer saved from an
+  // api) in place of the contract's example, to look at a convention of
+  // another shape.
+  if (SERVE && process.env.CONVENTION_JSON) {
+    const saved = JSON.parse(readFileSync(process.env.CONVENTION_JSON, 'utf8'))
+    const read = saved.convention ?? saved
+    // A read saved from an api older than the speakers' `bio` and the sponsors' `purchase_url` answers them null, as such an api's would read.
+    const convention = {
+      ...read,
+      id: 'evt_w1',
+      slug: 'candidate-forum',
+      program: { ...read.program, speakers: read.program.speakers.map((sp) => ({ ...sp, bio: sp.bio ?? null })) },
+      sponsors: { ...read.sponsors, purchase_url: read.sponsors.purchase_url ?? null },
+    }
+    fixture.data.events.conventions['candidate-forum'] = { convention }
+  }
+  // --serve with CONVENTION_ORG_URL: the organization's own address (GET /site `org_url`), the convention site's footer's link to its host.
+  if (SERVE && process.env.CONVENTION_ORG_URL) fixture.data.orgUrl = process.env.CONVENTION_ORG_URL
+  if (SERVE && process.env.CONVENTION_EVENT_JSON) {
+    const saved = JSON.parse(readFileSync(process.env.CONVENTION_EVENT_JSON, 'utf8'))
+    fixture.data.events.fields = { 'candidate-forum': saved.event ?? saved }
+  }
+  if (SERVE && process.env.CONVENTION_PAGES_JSON) withWrittenPages(fixture, examples, JSON.parse(readFileSync(process.env.CONVENTION_PAGES_JSON, 'utf8')))
   // ── petition-drive (begin) ──
   // --serve: home is the drive's starter page, under its menus; a JSON brand
   // in PETITION_DRIVE_BRAND ({ primary_color, secondary_color, accent_color,
@@ -6490,6 +7021,8 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     log(`\nServing ${configured.origin} (fixture api ${fixture.origin}). Ctrl-C to stop.`)
     log(`After rebuilding ${siteDir}: curl -X POST ${fixture.origin}/__bump && curl -X POST -H 'Authorization: Bearer ${WEBHOOK_SECRET}' ${configured.origin}/api/backgold/revalidate`)
     log(`The stream (${fixture.state.live}): curl -X POST '${fixture.origin}/__live?state=live' (or upcoming, off), then the same revalidate`)
+    log(`The convention at /events/candidate-forum: curl -X POST '${fixture.origin}/__convention?phase=after' (or announced, on_sale, sold_out, during; or ?shape=thin|full); its page is never stored, so a reload shows it`)
+    log(`A convention site: curl -X POST '${fixture.origin}/__site-event?slug=candidate-forum' (?slug= unbinds), then the bump and revalidate above`)
     await new Promise(() => {})
   }
   try {
@@ -6509,6 +7042,8 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     if (PARTY || NONPROFIT) await checkVolunteer(configured.origin, fixture)
     if (ON_KIT) await checkWatchLive(configured.origin, fixture)
     if (ON_KIT) await checkStore(configured.origin, fixture)
+    if (ON_KIT) await checkConvention(configured.origin, fixture, PARTY ? chrome : null)
+    if (ON_KIT) await checkConventionSite(configured.origin, fixture, PARTY ? chrome : null, examples)
     if (PARTY || CANDIDATE) await checkStoreCart(configured.origin, chrome)
     if (LIGHTHOUSE) await checkLighthouse(configured.origin, chrome, fixture)
   } finally {
