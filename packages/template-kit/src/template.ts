@@ -101,8 +101,10 @@ export interface TemplateConfig {
    * lib/convention.ts), and a convention site's home at `/`, given
    * `{ event, convention, paths }` (an EventDetail, the read's
    * EventConvention, and the ConventionPaths its sections link to: left out
-   * on /events/<slug>, SITE_PATHS on a convention site's home). Left out, the
-   * kit's (components/convention/ConventionPage.astro).
+   * on /events/<slug>, SITE_PATHS on a convention site's home), and on a
+   * convention site's home before sales `signup`, the organization's email
+   * sign-up section to draw as the page's call (null when it has none). Left
+   * out, the kit's (components/convention/ConventionPage.astro).
    */
   conventionPage?: AstroComponent
   /** The component that draws the 404 page's content. Left out, the kit's (components/NotFound.astro), which a convention site always draws (components/not-found.ts). */

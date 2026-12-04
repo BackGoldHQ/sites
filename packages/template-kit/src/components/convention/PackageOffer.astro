@@ -5,7 +5,9 @@
 // places left ("10 left"), and Choose, a quiet button to the register
 // address naming the package. A package not on sale keeps its price and
 // says why in a word: "Sold out", "Opens Nov 1" (no Choose until then),
-// "Registration closed". A package sold by access code shows no price, only
+// "Registration closed". While the convention is announced nothing may say
+// registration has closed: a package closed or not open yet says only the
+// day it opens, when the read gives one (stateWords), and has no Choose. A package sold by access code shows no price, only
 // "Sold by access code" and a text link to the register address, where the
 // code is asked for.
 import type { ConventionPackage, EventPhase } from '#contract/content-api'
@@ -19,16 +21,18 @@ interface Props {
   paths: ConventionPaths
   timezone: string | null
   phase: EventPhase
+  /** The convention's `sales_open_at`, the day a package opens before sales when it gives none of its own. */
+  salesOpenAt?: string | null
   /** The price, the state's word and Choose alone (the slim table's heads). */
   slim?: boolean
 }
 
-const { pkg, paths, timezone, phase, slim = false } = Astro.props
+const { pkg, paths, timezone, phase, salesOpenAt = null, slim = false } = Astro.props
 const code = pkg.state === 'code'
 const price = !code && pkg.price_cents !== null ? money(pkg.price_cents) : null
 const next = !slim && (pkg.state === 'on_sale' || pkg.state === 'not_open') ? nextPriceLine(pkg.window, pkg.next_window, timezone) : null
 const left = !slim && pkg.state === 'on_sale' && pkg.seats_left !== null && pkg.seats_left > 0 ? `${formatCount(pkg.seats_left)} left` : null
-const word = stateWords(pkg, timezone)
+const word = stateWords(pkg, timezone, phase === 'announced' ? { salesOpenAt, now: new Date() } : null)
 const choose = pkg.state === 'on_sale' && phase !== 'announced'
 ---
 <div class="cv-offer" data-state={pkg.state} data-slim={slim ? '' : undefined}>

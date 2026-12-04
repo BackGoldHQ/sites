@@ -9,7 +9,7 @@
 //   words, then the calls and the price line: under the words beside the
 //   cover picture when the event has one, else under the words, the band's
 //   whole width theirs.
-// - The facts (plain): the days, how far off they are until the convention
+// - The facts (plain; no seats left before sales): the days, how far off they are until the convention
 //   starts ("412 days away", counted when the page is asked for; nothing
 //   during or after), Add to calendar, the venue with Get directions, how
 //   many have registered and the seats left.
@@ -22,8 +22,11 @@
 //   again.
 //
 // What the page says follows the convention's phase (BRIEF §5B.4, board V8):
-// `announced`, the hero says when registration opens and its one call is
-// "See the packages"; `on_sale`, Register is the page's gold action, in the
+// `announced`, the hero and the closing band say the one line in place of
+// Register (when registration opens, or that it is not open yet), the
+// hero's call is "See the packages", nothing says registration has closed,
+// and on a convention site the organization's email sign-up
+// (ConventionSignup, `signup`) is drawn under the hero as the page's call; `on_sale`, Register is the page's gold action, in the
 // hero, the closing band and the phone's register bar (RegisterBar), never
 // two of them on screen at once; `sold_out`, the hero says so and its call
 // is "See what is left" while a package is still on sale; `during`, the
@@ -52,6 +55,8 @@ import Program from './Program.astro'
 import Speakers from './Speakers.astro'
 import Sponsors from './Sponsors.astro'
 import RegisterBar from './RegisterBar.astro'
+import ConventionSignup from './ConventionSignup.astro'
+import type { Section } from '@backgold/content'
 import SectionHead from '../sections/SectionHead.astro'
 import EntryCard from '../EntryCard.astro'
 import { EVENTS_PATH, eventCalendarPath, type EventDetail } from '../../lib/events'
@@ -65,9 +70,11 @@ interface Props {
   convention: EventConvention
   /** Where the sections link: the event's page and its sub-addresses (the default), or a convention site's own pages. */
   paths?: ConventionPaths
+  /** A convention site's email sign-up before sales (lib/convention.ts signupOf); null draws none. */
+  signup?: Section | null
 }
 
-const { event, convention } = Astro.props
+const { event, convention, signup = null } = Astro.props
 const paths = Astro.props.paths ?? conventionPaths(event.slug)
 const home = paths.site
 const { phase } = convention
@@ -95,7 +102,7 @@ const pinned =
     ? { lat: event.lat, lng: event.lng }
     : null
 const going = convention.going > 0 ? `${formatCount(convention.going)} registered` : null
-const left = !after && convention.seats_left !== null && convention.seats_left > 0 ? `${formatCount(convention.seats_left)} seats left` : null
+const left = !after && phase !== 'announced' && convention.seats_left !== null && convention.seats_left > 0 ? `${formatCount(convention.seats_left)} seats left` : null
 /** The hero's calls, by phase (see the header). */
 const calls = {
   register: open,
@@ -151,6 +158,7 @@ const writtenColumns = pagesWritten.length <= 4 ? Math.max(1, pagesWritten.lengt
       )}
     </div>
   </section>
+  {phase === 'announced' && signup && line && <ConventionSignup section={signup} line={line} />}
 
   {phase === 'during' && sessions && (
     <section class="bg-section bg-band-tint bg-bleed-full cv-program">
@@ -188,8 +196,8 @@ const writtenColumns = pagesWritten.length <= 4 ? Math.max(1, pagesWritten.lengt
     </div>
   </section>
 
-  <Packages packages={packages} paths={paths} timezone={tz} phase={phase} compareHref={home && pages.packages ? paths.packages : null} cards={home} />
-  <AddOns addons={addons} packages={convention.offer.packages} />
+  <Packages packages={packages} paths={paths} timezone={tz} phase={phase} salesOpenAt={convention.sales_open_at} compareHref={home && pages.packages ? paths.packages : null} cards={home} />
+  <AddOns addons={addons} packages={convention.offer.packages} phase={phase} />
 
   {phase !== 'during' && sessions && (
     <section class="bg-section bg-band-tint bg-bleed-full cv-program">
@@ -253,6 +261,14 @@ const writtenColumns = pagesWritten.length <= 4 ? Math.max(1, pagesWritten.lengt
         <div class="cv-calls">
           <a class="button" href={paths.register}>Register</a>
         </div>
+      </div>
+    </section>
+  )}
+  {phase === 'announced' && line && (
+    <section class="bg-section bg-band-contrast bg-bleed-full cv-closing" aria-labelledby="cv-closing-heading">
+      <div class="bg-section-inner">
+        <p class="kicker">{event.title}</p>
+        <h2 id="cv-closing-heading">{line}</h2>
       </div>
     </section>
   )}

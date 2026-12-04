@@ -1914,6 +1914,12 @@ const UPLOADS = /https:\/\/api\.backgold\.com\/api\/(?:media-files|lp-assets|con
 const GEO_FILES = /https:\/\/api\.backgold\.com\/lp-runtime\//g
 // A shift's sign-up frame lives on the api; the fixture serves a stand-in (shiftStubFrame).
 const SHIFT_FRAMES = /https:\/\/api\.backgold\.com\/embed\/shift\//g
+/**
+ * The fixture's stand-in sign-up frame for a convention site
+ * (conventionSignupAreas): served, and posted to, at the fixture's
+ * /embed/convention-signup/. Every other sign-up frame keeps BackGold's address.
+ */
+const SIGNUP_FRAMES = /https:\/\/api\.backgold\.com\/embed\/convention-signup\//g
 
 // ── The store (every template on the kit): GET /products, /products/live, /products/:slug, /collections/:slug ──
 //
@@ -2203,7 +2209,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     const send = (status, body, extra = {}) => {
       res.writeHead(status, { ...headers, ...extra })
       // Uploaded files in the examples live on api.backgold.com; the fixture serves stand-ins.
-      res.end(body === undefined ? undefined : JSON.stringify(body).replace(UPLOADS, `${state.origin}/media/`).replace(GEO_FILES, `${state.origin}/lp-runtime/`).replace(SHIFT_FRAMES, `${state.origin}/embed/shift/`))
+      res.end(body === undefined ? undefined : JSON.stringify(body).replace(UPLOADS, `${state.origin}/media/`).replace(GEO_FILES, `${state.origin}/lp-runtime/`).replace(SHIFT_FRAMES, `${state.origin}/embed/shift/`).replace(SIGNUP_FRAMES, `${state.origin}/embed/convention-signup/`))
     }
     // --serve: after editing and rebuilding the copy, POST here and then to the
     // Worker's /api/backgold/revalidate so the edge cache moves to a new version.
@@ -2222,18 +2228,27 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     // the next request (the read is never stored): `phase` (announced,
     // on_sale, sold_out, during, after; the day sales open while it is
     // announced), `shape` (`thin`: one package, no program and no sponsors,
-    // board V9's county convention; `full`: the contract's example again).
+    // board V9's county convention; `full`: the contract's example again;
+    // `announced`: the example before sales with no day they open, every
+    // package closed). `signup=on` gives the event's areas an email sign-up
+    // Above the footer (its frame the fixture's stand-in, /embed/convention-signup/),
+    // `signup=off` takes it away; the event's read is versioned, so bump and
+    // revalidate after.
     if (url.pathname === '/__convention' && req.method === 'POST') {
       const phase = url.searchParams.get('phase')
       const shape = url.searchParams.get('shape')
-      if ((phase && !CONVENTION_PHASES.includes(phase)) || (shape && !['thin', 'full'].includes(shape))) return send(400, { error: 'Unknown phase or shape', code: 'BAD_CONTROL' })
+      const signup = url.searchParams.get('signup')
+      if ((phase && !CONVENTION_PHASES.includes(phase)) || (shape && !['thin', 'full', 'announced'].includes(shape)) || (signup && !['on', 'off'].includes(signup))) return send(400, { error: 'Unknown phase or shape', code: 'BAD_CONTROL' })
+      if (signup) data.events.areas = signup === 'on' ? { 'candidate-forum': conventionSignupAreas() } : {}
       const held = data.events.conventions['candidate-forum']
       if (shape) {
         const full = { ...structuredClone(state.conventionExample), phase: held.convention.phase, sales_open_at: held.convention.sales_open_at }
         held.convention =
           shape === 'full'
             ? full
-            : { ...full, offer: { ...full.offer, packages: full.offer.packages.slice(0, 1), addons: [] }, program: { days: [], rooms: [], tracks: [], speakers: [] }, sponsors: { tiers: [], sponsorships: [], sponsorships_open: false } }
+            : shape === 'announced'
+              ? { ...full, phase: 'announced', sales_open_at: null, offer: { ...full.offer, packages: full.offer.packages.map((p) => ({ ...p, state: 'closed', opens_at: null })) } }
+              : { ...full, offer: { ...full.offer, packages: full.offer.packages.slice(0, 1), addons: [] }, program: { days: [], rooms: [], tracks: [], speakers: [] }, sponsors: { tiers: [], sponsorships: [], sponsorships_open: false } }
       }
       if (phase) {
         held.convention.phase = phase
@@ -2275,6 +2290,16 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     }
     const auth = req.headers.authorization ?? ''
     const key = auth.startsWith('Bearer ') ? auth.slice(7) : ''
+    // The sign-up frame's stand-in: a form that posts back here; each post is kept in `state.signups`.
+    if (url.pathname.startsWith('/embed/convention-signup/')) {
+      if (req.method === 'POST') {
+        state.signups = [...(state.signups ?? []), { path: url.pathname, body: rawBody }]
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
+        return res.end('<!doctype html><p>Thanks.</p>')
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
+      return res.end(`<!doctype html><form method="post" action="${url.pathname}"><label>Email <input name="email" type="email" required></label><button>Sign up</button></form>`)
+    }
     if (url.pathname.startsWith('/embed/shift/')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
       return res.end(shiftStubFrame(url.search))
@@ -2521,7 +2546,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
                   embed: { iframe: `https://secure.backgold.com/embed/e/pine-valley/${parts[1]}`, script: 'https://secure.backgold.com/embed.js' },
                   ...(data.events.fields?.[parts[1]] ?? {}),
                 },
-                areas: { top_banner: [], sidebar: [], above_footer: [] },
+                areas: data.events.areas?.[parts[1]] ?? { top_banner: [], sidebar: [], above_footer: [] },
               }
             : undefined
           break
@@ -5573,6 +5598,49 @@ async function checkConventionSite(origin, fixture, chrome, examples) {
     held.program = { ...held.program, speakers: heldSpeakers }
     fixture.data.orgUrl = null
     await republish()
+
+    // Before sales: announced with no day registration opens, every package closed, and the organization's email sign-up in the event's areas.
+    await control('/__convention?shape=announced')
+    await control('/__convention?signup=on')
+    await republish()
+    for (const path of ['/', '/packages', '/register']) {
+      html = await (await get(origin, path)).text()
+      const words = plain(html)
+      check(
+        !/registration (is )?closed|registration has closed/i.test(words) && words.includes('Registration is not open yet') && !/>Choose<\/a>/.test(html) && !/cv-left/.test(html),
+        `before sales, ${path} says "Registration is not open yet", never that registration has closed, with no Choose and no places left`,
+      )
+    }
+    html = await (await get(origin, '/')).text()
+    const signupFrame = /<div id="convention-updates"[\s\S]*?<iframe[^>]*src="([^"]+)"/.exec(html)?.[1]?.replace(/&amp;/g, '&') ?? ''
+    check(signupFrame.startsWith(`${fixture.origin}/embed/convention-signup/`), `before sales, Home draws the organization's sign-up under the hero, its frame BackGold's (here the fixture's, ${signupFrame.split('?')[0]})`)
+    check(/<a class="button button-small header-button" href="#convention-updates"[^>]*>\s*Get updates\s*<\/a>/.test(header(html)), "and the header's one call is Get updates, to it")
+    check(/<h2 id="cv-closing-heading"[^>]*>Registration is not open yet<\/h2>/.test(html) && !/>Register<\/a>/.test(html), 'the closing band says the same line, and nothing on Home is a Register call')
+    const before = (fixture.state.signups ?? []).length
+    const posted = await fetch(signupFrame.split('?')[0], { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'email=reader%40example.org' })
+    await posted.text()
+    check(posted.status === 200 && (fixture.state.signups ?? []).length === before + 1, 'and the sign-up posts to the frame it names')
+    html = await (await get(origin, '/register')).text()
+    check(
+      !/data-bg-embed[^>]*src="https:\/\/secure\.backgold\.com\/embed\/e\//.test(html) && /<div id="convention-updates"[\s\S]*?\/embed\/convention-signup\//.test(html) && />The packages</.test(html),
+      '/register before sales draws no registration frame: the line, the packages as a preview and the sign-up',
+    )
+    html = await (await get(origin, '/packages')).text()
+    check(/href="\/#convention-updates"[^>]*>\s*Get updates/.test(header(html)), "on /packages the header's Get updates leads to Home's sign-up")
+    const announced = fixture.data.events.conventions['candidate-forum'].convention
+    announced.sales_open_at = new Date(Date.now() + 60 * 86_400_000).toISOString()
+    html = await (await get(origin, '/packages')).text()
+    check(/Registration opens [A-Z][a-z]+ \d{1,2}, \d{4}/.test(plain(html)) || /cv-word[^>]*>Opens [A-Z][a-z]{2} \d{1,2}</.test(html), 'with the day sales open, the packages say when they open')
+    check(!plain(html).includes('Registration is not open yet') && (html.match(/class="cv-word"[^>]*>Opens /g) ?? []).length >= announced.offer.packages.length, 'and each package says the day, with no line for the block')
+    await control('/__convention?signup=off')
+    await republish()
+    html = await (await get(origin, '/')).text()
+    check(!html.includes('id="convention-updates"') && !/header-button/.test(header(html)), 'with no sign-up on the site, none is drawn and the header has no call')
+    await control('/__convention?shape=full')
+    await control('/__convention?phase=on_sale')
+    await republish()
+    html = await (await get(origin, '/')).text()
+    check(registerButton(html) && !html.includes('id="convention-updates"') && />Choose<\/a>/.test(html), 'on sale again: Register is the call, no sign-up, and Choose is back')
     for (const [from, to] of [['/events/candidate-forum', '/'], ['/events/candidate-forum/register?package=ett_7c2', '/register?package=ett_7c2'], ['/events/candidate-forum/program', '/program']]) {
       res = await get(origin, from)
       await res.text()
@@ -5643,6 +5711,7 @@ async function checkConventionSite(origin, fixture, chrome, examples) {
   } finally {
     unwrite()
     delete fixture.data.events.fields
+    await control('/__convention?signup=off')
     await control('/__convention?shape=full')
     await control('/__site-event?slug=')
     await republish()
@@ -5650,6 +5719,23 @@ async function checkConventionSite(origin, fixture, chrome, examples) {
   res = await get(origin, '/')
   const after = await res.text()
   check(after === unbound, 'unbound again, / is the home page it was, byte for byte')
+}
+
+/** The event's areas with the organization's email sign-up Above the footer, its frame the fixture's stand-in (/embed/convention-signup/). */
+function conventionSignupAreas() {
+  const section = {
+    id: 'SignupCapture-letter',
+    type: 'SignupCapture',
+    band: 'tint',
+    bleed: 'full',
+    variant: 'band',
+    copy: { kicker: 'The party letter', heading: 'One email a week.' },
+    media: {},
+    links: [],
+    options: {},
+    embed: { iframe: 'https://api.backgold.com/embed/convention-signup/pine-valley/SignupCapture-letter', script: 'https://secure.backgold.com/embed.js' },
+  }
+  return { top_banner: [], sidebar: [], above_footer: [{ key: 'the-letter', label: 'The letter', from: null, until: null, sections: [section] }] }
 }
 
 /**
@@ -6986,7 +7072,9 @@ async function main() {
   if (SERVE && process.env.CONVENTION_ORG_URL) fixture.data.orgUrl = process.env.CONVENTION_ORG_URL
   if (SERVE && process.env.CONVENTION_EVENT_JSON) {
     const saved = JSON.parse(readFileSync(process.env.CONVENTION_EVENT_JSON, 'utf8'))
-    fixture.data.events.fields = { 'candidate-forum': saved.event ?? saved }
+    // The event keeps the fixture's slug and id, so the convention read and the site's binding still find it.
+    const { slug: _slug, id: _id, ...fields } = saved.event ?? saved
+    fixture.data.events.fields = { 'candidate-forum': fields }
   }
   if (SERVE && process.env.CONVENTION_PAGES_JSON) withWrittenPages(fixture, examples, JSON.parse(readFileSync(process.env.CONVENTION_PAGES_JSON, 'utf8')))
   // ── petition-drive (begin) ──

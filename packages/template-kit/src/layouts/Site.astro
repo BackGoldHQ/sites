@@ -82,11 +82,14 @@
 // menu's as fit beside a whole wordmark, the rest under More (MenuList's
 // `more`; the script at the end of the body fits them, and closes the row's dropdowns on Escape and on
 // a click outside them; with scripts off every menu item is under More). Its
-// button is Register to /register while the phase takes registrations (none
-// otherwise); the organization's own button and its other calls are not
-// drawn (the footer's donate strip and closing call, a takeover banner or an
-// email sign-up in an area); the footer's first column is the convention's
-// pages. Its header's brand is the convention's: the event's title over the
+// button is Register to /register while the phase takes registrations;
+// before sales it is "Get updates", to the organization's email sign-up,
+// which the convention's Home and /register draw as their call, when the
+// site has one; none otherwise. The organization's own button and its other
+// calls are not drawn (the footer's donate strip and closing call, a
+// takeover banner, or an email sign-up in an area, which only the
+// convention's own pages draw, before sales); the footer's first column is
+// the convention's pages. Its header's brand is the convention's: the event's title over the
 // organization's name, beside the logo (the kit's Brand, in place of a
 // template's `headerBrand`), the title on up to two lines; a logo that does
 // not load leaves the words. The footer's brand, legal line and bottom row
@@ -133,7 +136,7 @@ import { chromeOf, copyrightLine } from '../lib/chrome'
 import { siteFonts } from '../lib/fonts'
 import { footerColumnsOf } from '../lib/footer'
 import { tidyHeaderMenu } from '../lib/menu'
-import { SITE_PATHS, boundConvention, boundSlugOf, registering, siteLinks } from '../lib/convention'
+import { SIGNUP_ANCHOR, SITE_PATHS, beforeSales, boundConvention, boundSlugOf, registering, signupOf, siteLinks } from '../lib/convention'
 import { liveStream, withWatchLive } from '../lib/stream'
 import type { TemplateConfig } from '../template'
 import type { Checkout } from '../lib/store'
@@ -173,8 +176,19 @@ const bound = conventionSite ? await boundConvention(client, Astro.request, boun
 const conventionLinks: MenuNode[] = bound
   ? siteLinks(bound.convention).map((link) => ({ label: link.label, kind: 'page' as const, href: link.href, rel: undefined, current: pathname.replace(/\/+$/, '') === link.href, children: [] }))
   : []
-/** A convention site's header button: Register while the phase takes registrations. */
-const registerHref = bound && registering(bound.convention) ? SITE_PATHS.register : null
+/**
+ * A convention site's header button: Register to /register while the phase
+ * takes registrations; before sales, "Get updates" to the organization's
+ * email sign-up (on Home and /register, ConventionSignup) when the site has
+ * one; none otherwise.
+ */
+const siteCall: { label: string; href: string; current: boolean } | null = !bound
+  ? null
+  : registering(bound.convention)
+    ? { label: 'Register', href: SITE_PATHS.register, current: pathname === SITE_PATHS.register }
+    : beforeSales(bound.convention) && signupOf(bound.areas)
+      ? { label: 'Get updates', href: `${pathname === SITE_PATHS.page || pathname === SITE_PATHS.register ? '' : SITE_PATHS.page}#${SIGNUP_ANCHOR}`, current: false }
+      : null
 /** The organization's other calls an area carries, never drawn on a convention site: one event, one call. */
 const OTHER_CALLS = ['TakeoverBanner', 'SignupCapture']
 const areas: Areas | null = conventionSite && Astro.props.areas
@@ -347,7 +361,7 @@ const fonts = siteFonts(site.theme, bg.firstParty, template.fonts)
                   <MenuList nodes={headerNodes} mode="sheet" />
                 </nav>
                 {conventionSite ? (
-                  registerHref && <a class="button header-sheet-button" href={registerHref} aria-current={pathname === registerHref ? 'page' : undefined}>Register</a>
+                  siteCall && <a class="button header-sheet-button" href={siteCall.href} aria-current={siteCall.current ? 'page' : undefined}>{siteCall.label}</a>
                 ) : (
                   <MenuButton items={headerItems} page={page} class="button header-sheet-button" />
                 )}
@@ -372,9 +386,9 @@ const fonts = siteFonts(site.theme, bg.firstParty, template.fonts)
         )}
         {appearance === 'auto' && <ModeToggle />}
         {conventionSite ? (
-          registerHref && (
-            <a class="button button-small header-button" href={registerHref} aria-current={pathname === registerHref ? 'page' : undefined} data-cv-hides-bar>
-              Register
+          siteCall && (
+            <a class="button button-small header-button" href={siteCall.href} aria-current={siteCall.current ? 'page' : undefined} data-cv-hides-bar>
+              {siteCall.label}
             </a>
           )
         ) : (

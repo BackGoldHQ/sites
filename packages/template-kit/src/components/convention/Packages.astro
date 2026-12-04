@@ -8,6 +8,12 @@
 // sold-out package is the word on its column and its card; neither is ever
 // removed.
 //
+// While the convention is announced the heading is "The packages" (none can
+// be chosen yet), each package says the day it opens when the read gives
+// one, and the block says once, under the heading, that registration is not
+// open yet when some package has no day to say (lib/convention.ts
+// packagesLine): the packages are a preview.
+//
 // On a convention site's home (`cards`, board V1) the cards at every width,
 // four across at most; with `compareHref`, "Compare all packages" leads to
 // the packages' own page instead of opening the table here.
@@ -16,7 +22,7 @@ import Check from '../sections/Membership/Check.astro'
 import CompareTable from './CompareTable.astro'
 import PackageOffer from './PackageOffer.astro'
 import { formatCount } from '../../lib/format'
-import type { ConventionPaths, PageHead } from '../../lib/convention'
+import { packagesLine, type ConventionPaths, type PageHead } from '../../lib/convention'
 import SectionHead from '../sections/SectionHead.astro'
 
 interface Props {
@@ -24,6 +30,10 @@ interface Props {
   paths: ConventionPaths
   timezone: string | null
   phase: EventPhase
+  /** The convention's `sales_open_at` (PackageOffer). */
+  salesOpenAt?: string | null
+  /** True where the page already says the line before sales above the block (/register): the block does not say it again. */
+  lineAbove?: boolean
   /** Where "Compare all packages" leads (the packages' own page); left out, it opens the table here. */
   compareHref?: string | null
   /** The cards at every width whatever their number (a convention site's home). */
@@ -32,7 +42,9 @@ interface Props {
   pageHead?: PageHead | null
 }
 
-const { packages, paths, timezone, phase, compareHref = null, cards = false, pageHead = null } = Astro.props
+const { packages, paths, timezone, phase, salesOpenAt = null, lineAbove = false, compareHref = null, cards = false, pageHead = null } = Astro.props
+/** The block's one line before sales; null in every other phase. */
+const line = lineAbove ? null : packagesLine(phase, salesOpenAt, packages, new Date())
 /** Past four packages the columns are too narrow for their words, and on a home that leads elsewhere to compare: the cards lead at every width. */
 const many = packages.length > 4 || compareHref !== null || cards
 /** How many cards a row holds at its widest. */
@@ -41,10 +53,11 @@ const across = Math.min(packages.length, (compareHref !== null || cards) && pack
 {packages.length > 0 && (
   <section id="packages" class="bg-section bg-band-plain bg-bleed-full cv-packages" aria-label="Packages" data-cv-hides-bar>
     <div class="bg-section-inner">
-      <SectionHead kicker={pageHead?.title ?? 'Packages'} heading="Choose a package" more={[]} level={pageHead ? 1 : 2} kickerHref={pageHead?.href ?? null} />
+      <SectionHead kicker={pageHead?.title ?? 'Packages'} heading={phase === 'announced' ? 'The packages' : 'Choose a package'} more={[]} level={pageHead ? 1 : 2} kickerHref={pageHead?.href ?? null} />
+      {line && <p class="cv-packages-line">{line}</p>}
       {!many && (
         <div class="cv-wide">
-          <CompareTable packages={packages} paths={paths} timezone={timezone} phase={phase} captionId="cv-compare-wide" />
+          <CompareTable packages={packages} paths={paths} timezone={timezone} phase={phase} salesOpenAt={salesOpenAt} captionId="cv-compare-wide" />
         </div>
       )}
       <div class:list={['cv-narrow', many && 'cv-many']} style={`--cv-across: ${across}`}>
@@ -54,7 +67,7 @@ const across = Math.min(packages.length, (compareHref !== null || cards) && pack
               <h3>{pkg.name}</h3>
               {pkg.members_only && <p class="cv-card-members">Members only</p>}
               {pkg.description && <p class="cv-card-desc">{pkg.description}</p>}
-              <PackageOffer pkg={pkg} paths={paths} timezone={timezone} phase={phase} />
+              <PackageOffer pkg={pkg} paths={paths} timezone={timezone} phase={phase} salesOpenAt={salesOpenAt} />
               {pkg.entitlements.length > 0 && (
                 <ul class="cv-holds" role="list" aria-label={`What a ${pkg.name} seat holds`}>
                   {pkg.entitlements.map((e) => (
@@ -71,7 +84,7 @@ const across = Math.min(packages.length, (compareHref !== null || cards) && pack
         {!compareHref && packages.length > 1 && (
           <details class="cv-compare-all">
             <summary class="button button-quiet">Compare all packages</summary>
-            <CompareTable packages={packages} paths={paths} timezone={timezone} phase={phase} captionId="cv-compare-narrow" slim={many} />
+            <CompareTable packages={packages} paths={paths} timezone={timezone} phase={phase} salesOpenAt={salesOpenAt} captionId="cv-compare-narrow" slim={many} />
           </details>
         )}
       </div>
@@ -80,6 +93,12 @@ const across = Math.min(packages.length, (compareHref !== null || cards) && pack
 )}
 
 <style>
+  /* Before sales: the block's one line, under its heading. */
+  .cv-packages-line {
+    margin: -0.5rem 0 1.5rem;
+    font-weight: 700;
+    font-size: var(--text-lg);
+  }
   .cv-narrow:not(.cv-many) {
     display: none;
   }

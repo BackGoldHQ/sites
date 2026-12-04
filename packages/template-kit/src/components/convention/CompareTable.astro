@@ -23,13 +23,15 @@ interface Props {
   paths: ConventionPaths
   timezone: string | null
   phase: EventPhase
+  /** The convention's `sales_open_at` (PackageOffer). */
+  salesOpenAt?: string | null
   /** The caption's id, unique on the page. */
   captionId: string
   /** Slim heads, under the package cards: each package's name, price and Choose, no description. */
   slim?: boolean
 }
 
-const { packages, paths, timezone, phase, captionId, slim = false } = Astro.props
+const { packages, paths, timezone, phase, salesOpenAt = null, captionId, slim = false } = Astro.props
 const rows = entitlementRows(packages)
 /** The longest word in any package's name, in characters: no column is narrower than it, so a name never breaks inside a word. */
 const longestWord = Math.max(1, ...packages.flatMap((p) => p.name.split(/\s+/).map((w) => w.length)))
@@ -45,7 +47,7 @@ const longestWord = Math.max(1, ...packages.flatMap((p) => p.name.split(/\s+/).m
             <span class="cv-col-name">{pkg.name}</span>
             {pkg.members_only && <span class="cv-members">Members only</span>}
             {!slim && pkg.description && <span class="cv-col-desc">{pkg.description}</span>}
-            <PackageOffer pkg={pkg} paths={paths} timezone={timezone} phase={phase} slim={slim} />
+            <PackageOffer pkg={pkg} paths={paths} timezone={timezone} phase={phase} salesOpenAt={salesOpenAt} slim={slim} />
           </th>
         ))}
       </tr>
