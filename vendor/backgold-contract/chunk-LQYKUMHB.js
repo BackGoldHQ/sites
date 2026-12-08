@@ -1,4 +1,4 @@
-import { SITE_KEY_PREFIXES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-XLVWSYWH.js';
+import { SITE_KEY_PREFIXES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-64WOTPJ3.js';
 
 // src/safe-href.ts
 function isSafeContentHref(href) {
@@ -121,6 +121,16 @@ var SECTION_LAYOUTS = {
   Classroom: ["grid", "list"],
   Course: ["syllabus", "outline"],
   Lesson: ["player", "reading"],
+  // The convention sections (2026-12-08): drawn by templates only, each from
+  // the event the site is bound to. cards is the packages as cards, full adds
+  // the comparison table and the add-ons; teaser is each day's first
+  // sessions, full every session; strip is the first eight speakers, grid
+  // everyone with their bios; band is a closing call, frame the registration
+  // form itself.
+  ConventionPackages: ["cards", "full"],
+  ConventionProgram: ["teaser", "full"],
+  ConventionSpeakers: ["strip", "grid"],
+  ConventionRegister: ["band", "frame"],
   Donate: ["form", "story"],
   SignupCapture: ["card", "band", "inline"],
   FormBlock: ["card", "wide"],
@@ -134,6 +144,16 @@ var SECTION_LAYOUTS = {
   SocialFrame: ["ring", "lower_third", "corner", "countdown"],
   Advocacy: ["full", "compact"]
 };
+var CONVENTION_SECTION_TYPES = [
+  "ConventionHero",
+  "ConventionFacts",
+  "ConventionPackages",
+  "ConventionProgram",
+  "ConventionSpeakers",
+  "ConventionSponsors",
+  "ConventionRegister",
+  "ConventionPages"
+];
 var TEMPLATE_SECTION_TYPES = [
   "QuickDonate",
   "VoterTools",
@@ -154,7 +174,8 @@ var TEMPLATE_SECTION_TYPES = [
   "Booking",
   "Classroom",
   "Course",
-  "Lesson"
+  "Lesson",
+  ...CONVENTION_SECTION_TYPES
 ];
 var SITE_CHROME_LAYOUTS = {
   header: ["bar", "centered"],
@@ -1326,6 +1347,67 @@ var CONTENT_API_BLOCKS = {
     variant: "layout",
     options: ["courseSlug", "anchorId"]
   },
+  // The convention sections (2026-12-08): a convention site's pages (a
+  // template site bound to one event, `site.event`). Each carries only the
+  // organization's words and its place on the page; a template draws what it
+  // shows from the bound event, read live (GET /events/:slug and GET
+  // /events/:slug/convention), because prices, seats left and the phase
+  // change by the minute. They carry no rows of their own and nothing of the
+  // event is baked. Empty copy means the template's own words (the event's
+  // title and description, the template's headings).
+  // The convention's title, dates, place, words and picture, with its call.
+  ConventionHero: {
+    role: "presentational",
+    copy: ["kicker", "heading", "body"],
+    media: ["photoUrl"],
+    options: ["anchorId"]
+  },
+  // The dates and the place at a glance.
+  ConventionFacts: {
+    role: "presentational",
+    copy: [],
+    options: ["anchorId"]
+  },
+  // What a registration costs and holds.
+  ConventionPackages: {
+    role: "presentational",
+    copy: ["kicker", "heading", "body"],
+    variant: "layout",
+    options: ["anchorId"]
+  },
+  // The schedule.
+  ConventionProgram: {
+    role: "presentational",
+    copy: ["kicker", "heading", "body"],
+    variant: "layout",
+    options: ["anchorId"]
+  },
+  // The speakers on the published sessions.
+  ConventionSpeakers: {
+    role: "presentational",
+    copy: ["kicker", "heading", "body"],
+    variant: "layout",
+    options: ["anchorId"]
+  },
+  // The sponsors by tier.
+  ConventionSponsors: {
+    role: "presentational",
+    copy: ["kicker", "heading", "body"],
+    options: ["anchorId"]
+  },
+  // The call to register, or the registration form itself.
+  ConventionRegister: {
+    role: "presentational",
+    copy: ["kicker", "heading", "body"],
+    variant: "layout",
+    options: ["anchorId"]
+  },
+  // Cards linking to the site's own pages ("Before you go").
+  ConventionPages: {
+    role: "presentational",
+    copy: ["kicker", "heading", "body"],
+    options: ["anchorId"]
+  },
   // ── compliance ──
   // Each BackGold module's `layout` is how the frame around it is arranged
   // (CONTRACT §2): the module's fields, limits and consent never change with it.
@@ -1475,6 +1557,14 @@ var BLOCK_BAND_INTRINSICS = {
   Classroom: { role: "plain", bleed: "full" },
   Course: { role: "plain", bleed: "full" },
   Lesson: { role: "plain", bleed: "full" },
+  ConventionHero: { role: "contrast", bleed: "full" },
+  ConventionFacts: { role: "plain", bleed: "full" },
+  ConventionPackages: { role: "plain", bleed: "full" },
+  ConventionProgram: { role: "tint", bleed: "full" },
+  ConventionSpeakers: { role: "plain", bleed: "full" },
+  ConventionSponsors: { role: "tint", bleed: "full" },
+  ConventionRegister: { role: "contrast", bleed: "full" },
+  ConventionPages: { role: "plain", bleed: "full" },
   Issues: { role: "panel", bleed: "full" },
   Donate: { role: "panel", bleed: "full" },
   Leaderboard: { role: "panel", bleed: "full" },
@@ -1740,4 +1830,4 @@ function projectedBlockProps(block, ctx) {
   return props;
 }
 
-export { BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, EVENTS_WINDOW_MAX_DAYS, LIVE_STREAM_CACHE_CONTROL, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, TEMPLATE_SECTION_TYPES, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, maskSiteKey, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };
+export { BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, EVENTS_WINDOW_MAX_DAYS, LIVE_STREAM_CACHE_CONTROL, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, TEMPLATE_SECTION_TYPES, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, maskSiteKey, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };

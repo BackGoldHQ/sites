@@ -409,6 +409,10 @@ declare const SECTION_LAYOUTS: {
     readonly Classroom: readonly ["grid", "list"];
     readonly Course: readonly ["syllabus", "outline"];
     readonly Lesson: readonly ["player", "reading"];
+    readonly ConventionPackages: readonly ["cards", "full"];
+    readonly ConventionProgram: readonly ["teaser", "full"];
+    readonly ConventionSpeakers: readonly ["strip", "grid"];
+    readonly ConventionRegister: readonly ["band", "frame"];
     readonly Donate: readonly ["form", "story"];
     readonly SignupCapture: readonly ["card", "band", "inline"];
     readonly FormBlock: readonly ["card", "wide"];
@@ -422,14 +426,21 @@ declare const SECTION_LAYOUTS: {
 };
 type SectionLayoutType = keyof typeof SECTION_LAYOUTS;
 /**
+ * The convention sections (CONTRACT §2, added 2026-12-08): a convention
+ * site's pages, each drawn by a template from the event the site is bound
+ * to. The composer offers them only on such a site.
+ */
+declare const CONVENTION_SECTION_TYPES: readonly ["ConventionHero", "ConventionFacts", "ConventionPackages", "ConventionProgram", "ConventionSpeakers", "ConventionSponsors", "ConventionRegister", "ConventionPages"];
+/**
  * The section types a template draws and BackGold's hosted renderer does not
  * (CONTRACT §2: the political sections, added 2026-10-13, the services
- * sections, added 2026-10-14, and ShareKit and Financials, sections batch 3,
- * added 2026-10-14). The hosted page
+ * sections, added 2026-10-14, ShareKit and Financials, sections batch 3,
+ * added 2026-10-14, the academy's, added 2026-10-18, and the convention
+ * sections, added 2026-12-08). The hosted page
  * draws each as one plain section (packages/site TemplateSection.tsx), and the
  * builder offers them only on a site drawn by a template or built elsewhere.
  */
-declare const TEMPLATE_SECTION_TYPES: readonly ["QuickDonate", "VoterTools", "SampleBallot", "Scorecard", "Membership", "Faq", "Comparison", "Stories", "ShareKit", "Financials", "Services", "CaseStudies", "Resources", "Pathways", "Portfolio", "MediaKit", "Booking", "Classroom", "Course", "Lesson"];
+declare const TEMPLATE_SECTION_TYPES: readonly ["QuickDonate", "VoterTools", "SampleBallot", "Scorecard", "Membership", "Faq", "Comparison", "Stories", "ShareKit", "Financials", "Services", "CaseStudies", "Resources", "Pathways", "Portfolio", "MediaKit", "Booking", "Classroom", "Course", "Lesson", "ConventionHero", "ConventionFacts", "ConventionPackages", "ConventionProgram", "ConventionSpeakers", "ConventionSponsors", "ConventionRegister", "ConventionPages"];
 type TemplateSectionType = (typeof TEMPLATE_SECTION_TYPES)[number];
 type SectionLayout<T extends SectionLayoutType> = (typeof SECTION_LAYOUTS)[T][number];
 /**
@@ -2843,6 +2854,51 @@ declare const CONTENT_API_BLOCKS: {
         readonly variant: "layout";
         readonly options: readonly ["courseSlug", "anchorId"];
     };
+    readonly ConventionHero: {
+        readonly role: "presentational";
+        readonly copy: readonly ["kicker", "heading", "body"];
+        readonly media: readonly ["photoUrl"];
+        readonly options: readonly ["anchorId"];
+    };
+    readonly ConventionFacts: {
+        readonly role: "presentational";
+        readonly copy: readonly [];
+        readonly options: readonly ["anchorId"];
+    };
+    readonly ConventionPackages: {
+        readonly role: "presentational";
+        readonly copy: readonly ["kicker", "heading", "body"];
+        readonly variant: "layout";
+        readonly options: readonly ["anchorId"];
+    };
+    readonly ConventionProgram: {
+        readonly role: "presentational";
+        readonly copy: readonly ["kicker", "heading", "body"];
+        readonly variant: "layout";
+        readonly options: readonly ["anchorId"];
+    };
+    readonly ConventionSpeakers: {
+        readonly role: "presentational";
+        readonly copy: readonly ["kicker", "heading", "body"];
+        readonly variant: "layout";
+        readonly options: readonly ["anchorId"];
+    };
+    readonly ConventionSponsors: {
+        readonly role: "presentational";
+        readonly copy: readonly ["kicker", "heading", "body"];
+        readonly options: readonly ["anchorId"];
+    };
+    readonly ConventionRegister: {
+        readonly role: "presentational";
+        readonly copy: readonly ["kicker", "heading", "body"];
+        readonly variant: "layout";
+        readonly options: readonly ["anchorId"];
+    };
+    readonly ConventionPages: {
+        readonly role: "presentational";
+        readonly copy: readonly ["kicker", "heading", "body"];
+        readonly options: readonly ["anchorId"];
+    };
     readonly Donate: {
         readonly role: "compliance";
         readonly copy: readonly ["heading", "storyHeadline", "storyBody"];
@@ -2987,4 +3043,4 @@ declare function projectedBlockProps(block: {
     props: Props;
 }, ctx: ProjectDocumentContext): Props | null;
 
-export { type AreaItem, type Areas, type AreasResponse, type Author, type AuthorResponse, type AuthorsResponse, BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, type CollectionDetail, type CollectionResponse, type CollectionSummary, type CollectionsResponse, ContentAccessLevel, type ContentApiBlockRole, type ContentApiBlockSpec, type ContentApiBlockType, type ContentApiDataSpec, type ContentApiEmbedUrls, type ContentApiError, type ContentApiLegal, type ContentApiLinkSpec, type ContentApiRowField, type ContentApiRowFields, type ContentApiRowList, ContentFieldKind, type ContentTypeField, type ContentTypeSummary, type ConventionAddon, type ConventionDay, type ConventionEntitlement, type ConventionOffer, type ConventionPackage, type ConventionPackageWindow, type ConventionProgram, type ConventionRoom, type ConventionSession, type ConventionSpeaker, type ConventionSponsor, type ConventionSponsors, type ConventionSponsorship, type ConventionTrack, type ConventionWindow, type CourseDetail, type CourseLesson, type CourseProgress, type CourseResponse, type CourseSummary, type CoursesResponse, EVENTS_WINDOW_MAX_DAYS, type EntriesResponse, type Entry, type EntryAuthor, type EntryCursor, type EntryDetail, type EntryLock, type EntryRenditions, type EntryResponse, type EntryTerm, type EventConvention, type EventConventionResponse, type EventDetail, type EventLiveCounts, EventPackageSaleState, EventPhase, type EventResponse, type EventTypeSummary, type EventsListRow, type EventsLiveResponse, type EventsResponse, LIVE_STREAM_CACHE_CONTROL, type LessonProgressRequest, type LessonProgressResponse, type LessonResponse, type LiveResponse, type LiveStream, LiveStreamStatus, type MenuItem, type MenuResponse, type MenuShowsOn, type MenuShowsOnPage, type MenuTarget, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, type PageResponse, type PageSummary, type PagesResponse, type ProductAttribute, type ProductCollectionRef, type ProductDepartment, type ProductDepartmentTerm, type ProductDetail, type ProductFacet, type ProductFacetValue, type ProductItem, type ProductLive, type ProductPhoto, type ProductQuestion, type ProductResponse, type ProductSeo, type ProductSummary, type ProductTerm, type ProductsLiveResponse, type ProductsResponse, type ProjectDocumentContext, type RedirectsResponse, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, type Section, type SectionBand, type SectionBleed, type SectionData, type SectionEmbed, type SectionLayout, type SectionLayoutType, type SectionLink, type SectionLinkTarget, type SectionMedia, type SectionOption, type SectionPetition, type SectionsResponse, type ShiftLiveCounts, type ShiftSubject, type ShiftsListRow, type ShiftsLiveResponse, type ShiftsResponse, type SiteArea, type SiteChromeClosing, type SiteChromeLink, type SiteChromeResponse, type SiteFooterLayout, type SiteHeaderLayout, SiteMenuKey, type SitePreviewResponse, type SiteResponse, type SiteTheme, type SiteThemeColors, type SiteThemeFont, type SiteThemeTokens, type SitemapResponse, SitemapUrlKind, TEMPLATE_SECTION_TYPES, type TemplateSectionType, type TermsResponse, type TypesResponse, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, type Visitor, type VisitorExchangeRequest, type VisitorExchangeResponse, type VisitorResponse, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, maskSiteKey, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };
+export { type AreaItem, type Areas, type AreasResponse, type Author, type AuthorResponse, type AuthorsResponse, BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, type CollectionDetail, type CollectionResponse, type CollectionSummary, type CollectionsResponse, ContentAccessLevel, type ContentApiBlockRole, type ContentApiBlockSpec, type ContentApiBlockType, type ContentApiDataSpec, type ContentApiEmbedUrls, type ContentApiError, type ContentApiLegal, type ContentApiLinkSpec, type ContentApiRowField, type ContentApiRowFields, type ContentApiRowList, ContentFieldKind, type ContentTypeField, type ContentTypeSummary, type ConventionAddon, type ConventionDay, type ConventionEntitlement, type ConventionOffer, type ConventionPackage, type ConventionPackageWindow, type ConventionProgram, type ConventionRoom, type ConventionSession, type ConventionSpeaker, type ConventionSponsor, type ConventionSponsors, type ConventionSponsorship, type ConventionTrack, type ConventionWindow, type CourseDetail, type CourseLesson, type CourseProgress, type CourseResponse, type CourseSummary, type CoursesResponse, EVENTS_WINDOW_MAX_DAYS, type EntriesResponse, type Entry, type EntryAuthor, type EntryCursor, type EntryDetail, type EntryLock, type EntryRenditions, type EntryResponse, type EntryTerm, type EventConvention, type EventConventionResponse, type EventDetail, type EventLiveCounts, EventPackageSaleState, EventPhase, type EventResponse, type EventTypeSummary, type EventsListRow, type EventsLiveResponse, type EventsResponse, LIVE_STREAM_CACHE_CONTROL, type LessonProgressRequest, type LessonProgressResponse, type LessonResponse, type LiveResponse, type LiveStream, LiveStreamStatus, type MenuItem, type MenuResponse, type MenuShowsOn, type MenuShowsOnPage, type MenuTarget, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, type PageResponse, type PageSummary, type PagesResponse, type ProductAttribute, type ProductCollectionRef, type ProductDepartment, type ProductDepartmentTerm, type ProductDetail, type ProductFacet, type ProductFacetValue, type ProductItem, type ProductLive, type ProductPhoto, type ProductQuestion, type ProductResponse, type ProductSeo, type ProductSummary, type ProductTerm, type ProductsLiveResponse, type ProductsResponse, type ProjectDocumentContext, type RedirectsResponse, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, type Section, type SectionBand, type SectionBleed, type SectionData, type SectionEmbed, type SectionLayout, type SectionLayoutType, type SectionLink, type SectionLinkTarget, type SectionMedia, type SectionOption, type SectionPetition, type SectionsResponse, type ShiftLiveCounts, type ShiftSubject, type ShiftsListRow, type ShiftsLiveResponse, type ShiftsResponse, type SiteArea, type SiteChromeClosing, type SiteChromeLink, type SiteChromeResponse, type SiteFooterLayout, type SiteHeaderLayout, SiteMenuKey, type SitePreviewResponse, type SiteResponse, type SiteTheme, type SiteThemeColors, type SiteThemeFont, type SiteThemeTokens, type SitemapResponse, SitemapUrlKind, TEMPLATE_SECTION_TYPES, type TemplateSectionType, type TermsResponse, type TypesResponse, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, type Visitor, type VisitorExchangeRequest, type VisitorExchangeResponse, type VisitorResponse, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, maskSiteKey, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };
