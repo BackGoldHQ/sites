@@ -108,10 +108,10 @@ declare const siteTemplateManifestSchema: z.ZodObject<{
             centered: "centered";
         }>>;
         footer: z.ZodArray<z.ZodEnum<{
-            columns: "columns";
-            closing: "closing";
             compact: "compact";
             giving: "giving";
+            columns: "columns";
+            closing: "closing";
         }>>;
         takeoverBanner: z.ZodBoolean;
         legalLine: z.ZodBoolean;
@@ -144,9 +144,9 @@ declare const siteTemplateManifestSchema: z.ZodObject<{
                     label: z.ZodString;
                     target: z.ZodObject<{
                         kind: z.ZodEnum<{
-                            page: "page";
                             section: "section";
                             external: "external";
+                            page: "page";
                             surface: "surface";
                         }>;
                         slug: z.ZodOptional<z.ZodString>;
@@ -160,28 +160,28 @@ declare const siteTemplateManifestSchema: z.ZodObject<{
                 options: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
                 data: z.ZodOptional<z.ZodObject<{
                     source: z.ZodEnum<{
+                        petition: "petition";
                         issues: "issues";
-                        stats: "stats";
-                        quotes: "quotes";
+                        credentials: "credentials";
                         platform: "platform";
                         dates: "dates";
+                        quotes: "quotes";
+                        work: "work";
+                        share: "share";
+                        ladder: "ladder";
                         ballot: "ballot";
+                        words: "words";
+                        stats: "stats";
                         votes: "votes";
                         faq: "faq";
                         comparison: "comparison";
                         stories: "stories";
+                        financials: "financials";
                         services: "services";
                         cases: "cases";
                         resources: "resources";
                         pathways: "pathways";
-                        work: "work";
                         mediakit: "mediakit";
-                        credentials: "credentials";
-                        words: "words";
-                        ladder: "ladder";
-                        share: "share";
-                        financials: "financials";
-                        petition: "petition";
                     }>;
                     items: z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
                 }, z.core.$strip>>;
@@ -224,9 +224,9 @@ declare const siteTemplateManifestSchema: z.ZodObject<{
                     label: z.ZodString;
                     target: z.ZodObject<{
                         kind: z.ZodEnum<{
-                            page: "page";
                             section: "section";
                             external: "external";
+                            page: "page";
                             surface: "surface";
                         }>;
                         slug: z.ZodOptional<z.ZodString>;
@@ -240,28 +240,28 @@ declare const siteTemplateManifestSchema: z.ZodObject<{
                 options: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
                 data: z.ZodOptional<z.ZodObject<{
                     source: z.ZodEnum<{
+                        petition: "petition";
                         issues: "issues";
-                        stats: "stats";
-                        quotes: "quotes";
+                        credentials: "credentials";
                         platform: "platform";
                         dates: "dates";
+                        quotes: "quotes";
+                        work: "work";
+                        share: "share";
+                        ladder: "ladder";
                         ballot: "ballot";
+                        words: "words";
+                        stats: "stats";
                         votes: "votes";
                         faq: "faq";
                         comparison: "comparison";
                         stories: "stories";
+                        financials: "financials";
                         services: "services";
                         cases: "cases";
                         resources: "resources";
                         pathways: "pathways";
-                        work: "work";
                         mediakit: "mediakit";
-                        credentials: "credentials";
-                        words: "words";
-                        ladder: "ladder";
-                        share: "share";
-                        financials: "financials";
-                        petition: "petition";
                     }>;
                     items: z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
                 }, z.core.$strip>>;
@@ -269,12 +269,12 @@ declare const siteTemplateManifestSchema: z.ZodObject<{
             rules: z.ZodArray<z.ZodObject<{
                 area_key: z.ZodString;
                 shows_on: z.ZodEnum<{
-                    every_page: "every_page";
-                    pages: "pages";
-                    events: "events";
                     store: "store";
+                    events: "events";
                     entries: "entries";
+                    every_page: "every_page";
                     every_page_except: "every_page_except";
+                    pages: "pages";
                     pages_holding: "pages_holding";
                     entry_types: "entry_types";
                     type_lists: "type_lists";
@@ -283,13 +283,13 @@ declare const siteTemplateManifestSchema: z.ZodObject<{
                 content_types: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 modules: z.ZodOptional<z.ZodArray<z.ZodObject<{
                     kind: z.ZodEnum<{
-                        petition: "petition";
-                        store: "store";
-                        donation_form: "donation_form";
-                        form: "form";
-                        signup: "signup";
-                        poll: "poll";
                         event: "event";
+                        petition: "petition";
+                        form: "form";
+                        store: "store";
+                        poll: "poll";
+                        signup: "signup";
+                        donation_form: "donation_form";
                         advocacy: "advocacy";
                     }>;
                 }, z.core.$strip>>>;
@@ -305,7 +305,201 @@ type SiteTemplateManifest = z.infer<typeof siteTemplateManifestSchema>;
  */
 declare const deployTemplateManifestSchema: z.ZodObject<{
     key: z.ZodString;
+    starter: z.ZodObject<{
+        pages: z.ZodArray<z.ZodObject<{
+            slug: z.ZodString;
+            title: z.ZodString;
+            sections: z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                type: z.ZodString;
+                band: z.ZodEnum<{
+                    plain: "plain";
+                    tint: "tint";
+                    panel: "panel";
+                    wash: "wash";
+                    contrast: "contrast";
+                }>;
+                bleed: z.ZodEnum<{
+                    full: "full";
+                    contained: "contained";
+                }>;
+                variant: z.ZodNullable<z.ZodString>;
+                copy: z.ZodRecord<z.ZodString, z.ZodString>;
+                media: z.ZodRecord<z.ZodString, z.ZodObject<{
+                    url: z.ZodString;
+                    alt: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>;
+                links: z.ZodArray<z.ZodObject<{
+                    label: z.ZodString;
+                    target: z.ZodObject<{
+                        kind: z.ZodEnum<{
+                            section: "section";
+                            external: "external";
+                            page: "page";
+                            surface: "surface";
+                        }>;
+                        slug: z.ZodOptional<z.ZodString>;
+                        anchor: z.ZodOptional<z.ZodString>;
+                        url: z.ZodOptional<z.ZodString>;
+                        path: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>;
+                    url: z.ZodString;
+                    style: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>;
+                options: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
+                data: z.ZodOptional<z.ZodObject<{
+                    source: z.ZodEnum<{
+                        petition: "petition";
+                        issues: "issues";
+                        credentials: "credentials";
+                        platform: "platform";
+                        dates: "dates";
+                        quotes: "quotes";
+                        work: "work";
+                        share: "share";
+                        ladder: "ladder";
+                        ballot: "ballot";
+                        words: "words";
+                        stats: "stats";
+                        votes: "votes";
+                        faq: "faq";
+                        comparison: "comparison";
+                        stories: "stories";
+                        financials: "financials";
+                        services: "services";
+                        cases: "cases";
+                        resources: "resources";
+                        pathways: "pathways";
+                        mediakit: "mediakit";
+                    }>;
+                    items: z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>>;
+        menus: z.ZodObject<{
+            primary: z.ZodArray<z.ZodType<SiteTemplateMenuItem, unknown, z.core.$ZodTypeInternals<SiteTemplateMenuItem, unknown>>>;
+            footer: z.ZodArray<z.ZodType<SiteTemplateMenuItem, unknown, z.core.$ZodTypeInternals<SiteTemplateMenuItem, unknown>>>;
+        }, z.core.$strip>;
+        sections: z.ZodArray<z.ZodObject<{
+            key: z.ZodString;
+            label: z.ZodString;
+            kind: z.ZodEnum<{
+                custom: "custom";
+                announcement: "announcement";
+                pre_footer: "pre_footer";
+                sidebar: "sidebar";
+            }>;
+            document: z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                type: z.ZodString;
+                band: z.ZodEnum<{
+                    plain: "plain";
+                    tint: "tint";
+                    panel: "panel";
+                    wash: "wash";
+                    contrast: "contrast";
+                }>;
+                bleed: z.ZodEnum<{
+                    full: "full";
+                    contained: "contained";
+                }>;
+                variant: z.ZodNullable<z.ZodString>;
+                copy: z.ZodRecord<z.ZodString, z.ZodString>;
+                media: z.ZodRecord<z.ZodString, z.ZodObject<{
+                    url: z.ZodString;
+                    alt: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>;
+                links: z.ZodArray<z.ZodObject<{
+                    label: z.ZodString;
+                    target: z.ZodObject<{
+                        kind: z.ZodEnum<{
+                            section: "section";
+                            external: "external";
+                            page: "page";
+                            surface: "surface";
+                        }>;
+                        slug: z.ZodOptional<z.ZodString>;
+                        anchor: z.ZodOptional<z.ZodString>;
+                        url: z.ZodOptional<z.ZodString>;
+                        path: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>;
+                    url: z.ZodString;
+                    style: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>;
+                options: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
+                data: z.ZodOptional<z.ZodObject<{
+                    source: z.ZodEnum<{
+                        petition: "petition";
+                        issues: "issues";
+                        credentials: "credentials";
+                        platform: "platform";
+                        dates: "dates";
+                        quotes: "quotes";
+                        work: "work";
+                        share: "share";
+                        ladder: "ladder";
+                        ballot: "ballot";
+                        words: "words";
+                        stats: "stats";
+                        votes: "votes";
+                        faq: "faq";
+                        comparison: "comparison";
+                        stories: "stories";
+                        financials: "financials";
+                        services: "services";
+                        cases: "cases";
+                        resources: "resources";
+                        pathways: "pathways";
+                        mediakit: "mediakit";
+                    }>;
+                    items: z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
+            rules: z.ZodArray<z.ZodObject<{
+                area_key: z.ZodString;
+                shows_on: z.ZodEnum<{
+                    store: "store";
+                    events: "events";
+                    entries: "entries";
+                    every_page: "every_page";
+                    every_page_except: "every_page_except";
+                    pages: "pages";
+                    pages_holding: "pages_holding";
+                    entry_types: "entry_types";
+                    type_lists: "type_lists";
+                }>;
+                pages: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                content_types: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                modules: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    kind: z.ZodEnum<{
+                        event: "event";
+                        petition: "petition";
+                        form: "form";
+                        store: "store";
+                        poll: "poll";
+                        signup: "signup";
+                        donation_form: "donation_form";
+                        advocacy: "advocacy";
+                    }>;
+                }, z.core.$strip>>>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>;
     name: z.ZodString;
+    chrome: z.ZodObject<{
+        header: z.ZodArray<z.ZodEnum<{
+            bar: "bar";
+            centered: "centered";
+        }>>;
+        footer: z.ZodArray<z.ZodEnum<{
+            compact: "compact";
+            giving: "giving";
+            columns: "columns";
+            closing: "closing";
+        }>>;
+        takeoverBanner: z.ZodBoolean;
+        legalLine: z.ZodBoolean;
+    }, z.core.$strip>;
     version: z.ZodNumber;
     variants: z.ZodRecord<z.ZodString, z.ZodArray<z.ZodString>>;
     areas: z.ZodObject<{
@@ -325,200 +519,6 @@ declare const deployTemplateManifestSchema: z.ZodObject<{
         entry: z.ZodString;
         list: z.ZodString;
     }, z.core.$strip>>;
-    chrome: z.ZodObject<{
-        header: z.ZodArray<z.ZodEnum<{
-            bar: "bar";
-            centered: "centered";
-        }>>;
-        footer: z.ZodArray<z.ZodEnum<{
-            columns: "columns";
-            closing: "closing";
-            compact: "compact";
-            giving: "giving";
-        }>>;
-        takeoverBanner: z.ZodBoolean;
-        legalLine: z.ZodBoolean;
-    }, z.core.$strip>;
-    starter: z.ZodObject<{
-        pages: z.ZodArray<z.ZodObject<{
-            slug: z.ZodString;
-            title: z.ZodString;
-            sections: z.ZodArray<z.ZodObject<{
-                id: z.ZodString;
-                type: z.ZodString;
-                band: z.ZodEnum<{
-                    plain: "plain";
-                    tint: "tint";
-                    panel: "panel";
-                    wash: "wash";
-                    contrast: "contrast";
-                }>;
-                bleed: z.ZodEnum<{
-                    full: "full";
-                    contained: "contained";
-                }>;
-                variant: z.ZodNullable<z.ZodString>;
-                copy: z.ZodRecord<z.ZodString, z.ZodString>;
-                media: z.ZodRecord<z.ZodString, z.ZodObject<{
-                    url: z.ZodString;
-                    alt: z.ZodOptional<z.ZodString>;
-                }, z.core.$strip>>;
-                links: z.ZodArray<z.ZodObject<{
-                    label: z.ZodString;
-                    target: z.ZodObject<{
-                        kind: z.ZodEnum<{
-                            page: "page";
-                            section: "section";
-                            external: "external";
-                            surface: "surface";
-                        }>;
-                        slug: z.ZodOptional<z.ZodString>;
-                        anchor: z.ZodOptional<z.ZodString>;
-                        url: z.ZodOptional<z.ZodString>;
-                        path: z.ZodOptional<z.ZodString>;
-                    }, z.core.$strip>;
-                    url: z.ZodString;
-                    style: z.ZodOptional<z.ZodString>;
-                }, z.core.$strip>>;
-                options: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
-                data: z.ZodOptional<z.ZodObject<{
-                    source: z.ZodEnum<{
-                        issues: "issues";
-                        stats: "stats";
-                        quotes: "quotes";
-                        platform: "platform";
-                        dates: "dates";
-                        ballot: "ballot";
-                        votes: "votes";
-                        faq: "faq";
-                        comparison: "comparison";
-                        stories: "stories";
-                        services: "services";
-                        cases: "cases";
-                        resources: "resources";
-                        pathways: "pathways";
-                        work: "work";
-                        mediakit: "mediakit";
-                        credentials: "credentials";
-                        words: "words";
-                        ladder: "ladder";
-                        share: "share";
-                        financials: "financials";
-                        petition: "petition";
-                    }>;
-                    items: z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-                }, z.core.$strip>>;
-            }, z.core.$strip>>;
-        }, z.core.$strip>>;
-        menus: z.ZodObject<{
-            primary: z.ZodArray<z.ZodType<SiteTemplateMenuItem, unknown, z.core.$ZodTypeInternals<SiteTemplateMenuItem, unknown>>>;
-            footer: z.ZodArray<z.ZodType<SiteTemplateMenuItem, unknown, z.core.$ZodTypeInternals<SiteTemplateMenuItem, unknown>>>;
-        }, z.core.$strip>;
-        sections: z.ZodArray<z.ZodObject<{
-            key: z.ZodString;
-            label: z.ZodString;
-            kind: z.ZodEnum<{
-                custom: "custom";
-                announcement: "announcement";
-                pre_footer: "pre_footer";
-                sidebar: "sidebar";
-            }>;
-            document: z.ZodArray<z.ZodObject<{
-                id: z.ZodString;
-                type: z.ZodString;
-                band: z.ZodEnum<{
-                    plain: "plain";
-                    tint: "tint";
-                    panel: "panel";
-                    wash: "wash";
-                    contrast: "contrast";
-                }>;
-                bleed: z.ZodEnum<{
-                    full: "full";
-                    contained: "contained";
-                }>;
-                variant: z.ZodNullable<z.ZodString>;
-                copy: z.ZodRecord<z.ZodString, z.ZodString>;
-                media: z.ZodRecord<z.ZodString, z.ZodObject<{
-                    url: z.ZodString;
-                    alt: z.ZodOptional<z.ZodString>;
-                }, z.core.$strip>>;
-                links: z.ZodArray<z.ZodObject<{
-                    label: z.ZodString;
-                    target: z.ZodObject<{
-                        kind: z.ZodEnum<{
-                            page: "page";
-                            section: "section";
-                            external: "external";
-                            surface: "surface";
-                        }>;
-                        slug: z.ZodOptional<z.ZodString>;
-                        anchor: z.ZodOptional<z.ZodString>;
-                        url: z.ZodOptional<z.ZodString>;
-                        path: z.ZodOptional<z.ZodString>;
-                    }, z.core.$strip>;
-                    url: z.ZodString;
-                    style: z.ZodOptional<z.ZodString>;
-                }, z.core.$strip>>;
-                options: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
-                data: z.ZodOptional<z.ZodObject<{
-                    source: z.ZodEnum<{
-                        issues: "issues";
-                        stats: "stats";
-                        quotes: "quotes";
-                        platform: "platform";
-                        dates: "dates";
-                        ballot: "ballot";
-                        votes: "votes";
-                        faq: "faq";
-                        comparison: "comparison";
-                        stories: "stories";
-                        services: "services";
-                        cases: "cases";
-                        resources: "resources";
-                        pathways: "pathways";
-                        work: "work";
-                        mediakit: "mediakit";
-                        credentials: "credentials";
-                        words: "words";
-                        ladder: "ladder";
-                        share: "share";
-                        financials: "financials";
-                        petition: "petition";
-                    }>;
-                    items: z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-                }, z.core.$strip>>;
-            }, z.core.$strip>>;
-            rules: z.ZodArray<z.ZodObject<{
-                area_key: z.ZodString;
-                shows_on: z.ZodEnum<{
-                    every_page: "every_page";
-                    pages: "pages";
-                    events: "events";
-                    store: "store";
-                    entries: "entries";
-                    every_page_except: "every_page_except";
-                    pages_holding: "pages_holding";
-                    entry_types: "entry_types";
-                    type_lists: "type_lists";
-                }>;
-                pages: z.ZodOptional<z.ZodArray<z.ZodString>>;
-                content_types: z.ZodOptional<z.ZodArray<z.ZodString>>;
-                modules: z.ZodOptional<z.ZodArray<z.ZodObject<{
-                    kind: z.ZodEnum<{
-                        petition: "petition";
-                        store: "store";
-                        donation_form: "donation_form";
-                        form: "form";
-                        signup: "signup";
-                        poll: "poll";
-                        event: "event";
-                        advocacy: "advocacy";
-                    }>;
-                }, z.core.$strip>>>;
-            }, z.core.$strip>>;
-        }, z.core.$strip>>;
-    }, z.core.$strip>;
 }, z.core.$strip>;
 /**
  * The layouts a site's composer offers (GET /api/orgs/domains/:id/layouts):

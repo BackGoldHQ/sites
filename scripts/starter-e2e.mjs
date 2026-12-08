@@ -192,8 +192,6 @@ const PREVIEW_TOKEN = 'tok_e2e_draft'
 // the site as it stands, and every read carrying it as X-BackGold-Preview
 // answers the fixture's draft shapes (sitePreviewAnswer).
 const SITE_PREVIEW_TOKEN = 'tok_e2e_site.0a1b2c'
-/** The kit's convention section types (packages/template-kit/src/lib/convention.ts CONVENTION_SECTION_TYPES). */
-const CONVENTION_SECTION_TYPES = ['ConventionHero', 'ConventionFacts', 'ConventionPackages', 'ConventionProgram', 'ConventionSpeakers', 'ConventionSponsors', 'ConventionRegister', 'ConventionPages']
 
 /** The draft convention a site preview is bound to: not public, so the live site names no event. */
 const DRAFT_EVENT = 'draft-convention'
@@ -1127,6 +1125,10 @@ async function kitchenSink() {
     // Drawn by a template on the kit. The public starter has no component for
     // them and falls through to DefaultSection.
     templateSections: new Set(shared.TEMPLATE_SECTION_TYPES),
+    // Drawn from the event a convention site is bound to. The kitchen sink's
+    // site names none, so its document holds none of them;
+    // checkConventionSections draws all eight.
+    conventionSections: new Set(shared.CONVENTION_SECTION_TYPES),
     doc,
     sections,
   }
@@ -3769,7 +3771,7 @@ async function checkKitchenSink(origin, kitchen, disclaimer) {
   check(html.includes(disclaimer), 'it shows the disclaimer')
 
   const rendered = sectionsOf(html)
-  const types = Object.entries(kitchen.blocks).filter(([, spec]) => spec.role !== 'chrome')
+  const types = Object.entries(kitchen.blocks).filter(([type, spec]) => spec.role !== 'chrome' && !kitchen.conventionSections.has(type))
   const failures = []
   for (const [type, spec] of types) {
     const section = kitchen.sections.find((s) => s.type === type)
@@ -4789,12 +4791,8 @@ function checkSectionsMap(chromeBlocks, areaBlocks, templateSections) {
   const missing = Object.entries(blocks)
     .filter(([type, spec]) => spec.role !== 'chrome' && (ON_KIT || spec.role !== 'compliance') && !unframed.includes(type) && !delegated.has(type) && !keys.has(type))
     .map(([type]) => type)
-  // The kit's convention sections (a convention site's pages, lib/convention.ts
-  // CONVENTION_SECTION_TYPES) may be drawn before the vendored contract names
-  // them; once it does, they are checked like every other type.
-  const ahead = ON_KIT ? CONVENTION_SECTION_TYPES : []
   const extra = [...keys].filter(
-    (key) => (!(key in blocks) && !ahead.includes(key)) || (key in blocks && (blocks[key].role === 'chrome' || unframed.includes(key) || (!ON_KIT && blocks[key].role === 'compliance'))),
+    (key) => !(key in blocks) || (key in blocks && (blocks[key].role === 'chrome' || unframed.includes(key) || (!ON_KIT && blocks[key].role === 'compliance'))),
   )
   check(missing.length === 0, `the template has a section component for every presentational, data and compliance block${missing.length ? ` (missing: ${missing.join(', ')})` : ''}`)
   check(extra.length === 0, `and none for a chrome block, SocialFrame, or a type BackGold does not have${extra.length ? ` (${extra.join(', ')})` : ''}`)
@@ -5922,6 +5920,10 @@ async function checkConventionSections(origin, chrome, { control, republish, hea
       tags(html, 'h1').length === 1 && plain(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? '') === 'Harlow County candidate forum' && !/class="page-header"/.test(html),
       "its one <h1> is the hero's, the event's title, with no page title over it",
     )
+    check(
+      /<title>Harlow County candidate forum<\/title>/.test(html) && !/<title>Home\b/.test(html),
+      `with no SEO title of its own, its <title> is the event's, as the template's is (${plain(/<title>([\s\S]*?)<\/title>/.exec(html)?.[1] ?? '')})`,
+    )
     check(/>What happens each day<\/h2>/.test(html) && !/Each day’s first sessions/.test(html), "the program's heading is the section's own")
     check(at(html, 'ConventionSpeakers') === -1 && !html.includes('Who is speaking'), 'the speakers, left out of the page, are not drawn')
     check(/>Questions about the weekend<\/h2>/.test(html) && html.includes('Is parking free?'), 'the ordinary section between them draws as it does anywhere')
@@ -5949,6 +5951,7 @@ async function checkConventionSections(origin, chrome, { control, republish, hea
       "its heading is the page's one <h1>, under the convention's title linking home, every session under its hour",
     )
     check(/data-cv-bar/.test(html) && !/<meta name="robots" content="noindex"/.test(html), 'it carries the register bar and is indexed')
+    check(/<title>Program · Harlow County candidate forum<\/title>/.test(html), `its <title> is Program and the event's (${plain(/<title>([\s\S]*?)<\/title>/.exec(html)?.[1] ?? '')})`)
 
     res = await get(origin, `/register?package=${encodeURIComponent(packageId)}`)
     html = await res.text()

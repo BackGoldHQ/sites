@@ -127,7 +127,7 @@
 // (drawnNothing): while the event's reads answer nothing, the holding page at
 // `/` and a 404 elsewhere; at one of the convention's addresses whose page
 // the event does not hold (no speakers at `/speakers`), a 404. Its sections
-// keep the organization's order in every phase. Its title, description and areas stay the page's own; the
+// keep the organization's order in every phase. Its description and areas stay the page's own, and its title when it has an SEO title (else the address's own, the event's); the
 // organization's email sign-up before sales is drawn by the hero and the
 // registration frame, once (lib/convention.ts claimSignup), never in its area
 // (src/layouts/Site.astro).
@@ -306,16 +306,24 @@ if (resolved.kind === 'feed') {
 }
 if (resolved.kind === 'not_found' && !event && !volunteerList && !store && !siteDraws) Astro.response.status = 404
 
+/** What a convention site's own pages are called in their titles, before the event's name. */
+const SITE_PAGE_TITLES = { packages: 'Packages', program: 'Program', speakers: 'Speakers', sponsors: 'Sponsors', register: 'Register' }
 let head: { title?: string; description?: string; image?: string; canonicalPath: string; noindex?: boolean; jsonLd?: object[] }
 switch (resolved.kind) {
   case 'page': {
     const { page, sections } = resolved.page
     const firstImage = sections.flatMap((s) => Object.values(s.media ?? {})).map((m) => safeSrc(m.url)).find((u) => u !== null)
-    const title = page.meta.title ?? page.title ?? undefined
+    // A convention site's own address (`/`, `/packages`, …) the organization
+    // made a page of: with no SEO title of the page's own it keeps the title
+    // the template gives the address (the event's, never "Home"), and with no
+    // picture of its own, the event's cover.
+    const ownView = pageConvention ? siteViewOf(pathname) : null
+    const eventTitle = ownView ? (ownView === 'home' ? pageConvention!.event.title : `${SITE_PAGE_TITLES[ownView]} · ${pageConvention!.event.title}`) : null
+    const title = page.meta.title ?? eventTitle ?? page.title ?? undefined
     head = {
       title: typed && title ? `${typed.type.label} · ${title}` : title,
       description: page.meta.description ?? undefined,
-      image: safeSrc(page.meta.image_url) ?? firstImage ?? undefined,
+      image: safeSrc(page.meta.image_url) ?? firstImage ?? (ownView ? safeSrc(pageConvention!.event.image_url) : null) ?? undefined,
       canonicalPath: typed ? pathname : page.url,
       jsonLd: jsonLdFor({ site, siteUrl, kind: 'page', page }),
       ...(conventionSections?.frame ? { noindex: true } : {}),
@@ -380,9 +388,8 @@ if (siteDraws === 'holding') {
   head = { title: siteName, canonicalPath: '/', noindex: true }
 } else if (siteDraws && bound) {
   const { title } = bound.event
-  const PAGE_TITLES = { packages: 'Packages', program: 'Program', speakers: 'Speakers', sponsors: 'Sponsors', register: 'Register' }
   head = {
-    title: siteDraws === 'home' ? title : `${PAGE_TITLES[siteDraws]} · ${title}`,
+    title: siteDraws === 'home' ? title : `${SITE_PAGE_TITLES[siteDraws]} · ${title}`,
     image: safeSrc(bound.event.image_url) ?? undefined,
     canonicalPath: SITE_PATHS[siteDraws === 'home' ? 'page' : siteDraws],
     ...(siteDraws === 'register' ? { noindex: true } : {}),
