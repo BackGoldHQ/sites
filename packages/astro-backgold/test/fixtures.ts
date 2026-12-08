@@ -28,6 +28,13 @@ const ROUTES: Record<string, string> = {
   '/areas': 'AreasResponse',
 }
 
+/** A whole-site preview token, and the site as it stands in that preview: bound to a convention whose event is not public yet. */
+export const SITE_TOKEN = 'tok_site.0a1b2c'
+export function previewSite() {
+  const answer = CONTENT_API_EXAMPLES.SiteResponse as { site: Record<string, unknown> } & Record<string, unknown>
+  return { ...answer, site: { ...answer.site, name: 'State convention (draft)', event: { slug: 'state-convention' } } }
+}
+
 /** A site id as a first-party read names it. */
 export const SITE_ID = 'cd_8f2a'
 /** A second site on the same template's shared Worker. */
@@ -69,12 +76,15 @@ export function fakeApi(version = 184): FakeApi {
         const token = path.slice('/preview/'.length)
         if (token === 'tok_good') return Response.json(CONTENT_API_EXAMPLES.PageResponse, { headers: { ...common, 'Cache-Control': 'private, no-store' } })
         if (token === 'tok_entry') return Response.json(CONTENT_API_EXAMPLES.EntryResponse, { headers: common })
+        if (token === SITE_TOKEN) return Response.json({ kind: 'site', site: previewSite() }, { headers: { ...common, 'Cache-Control': 'private, no-store' } })
         if (token === 'tok_gone') return Response.json({ error: 'Not found', code: 'NOT_FOUND' }, { status: 404, headers: common })
         return Response.json({ error: 'This preview link is not valid or has expired', code: 'BAD_PREVIEW_TOKEN' }, { status: 400, headers: common })
       }
       if (path === '/live' && api.live) return Response.json(api.live, { headers: { 'Cache-Control': 'public, max-age=60' } })
       const etag = `"v${api.version}"`
       if (headers.get('If-None-Match') === etag) return new Response(null, { status: 304, headers: { ...common, ETag: etag } })
+      // A read with the site token (first-party): the site as it stands, its bound event named.
+      if (path === '/site' && headers.get('X-BackGold-Preview') === SITE_TOKEN) return Response.json(previewSite(), { headers: { ...common, 'Cache-Control': 'private, no-store' } })
       const name = ROUTES[path]
       if (!name) return Response.json({ error: 'Not found', code: 'NOT_FOUND' }, { status: 404, headers: common })
       const body = name === 'SiteResponse' ? { ...(CONTENT_API_EXAMPLES.SiteResponse as object), version: api.version } : CONTENT_API_EXAMPLES[name]

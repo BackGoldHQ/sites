@@ -1,7 +1,18 @@
 ---
-// The bar across every preview render: a draft, not the published page.
+// The bar across every preview render. A page or entry preview: a draft, not
+// the published page. A whole-site preview (`site`, a `site` token): the site
+// as it stands, and nothing here is public; on a convention site whose event
+// is not published (`eventDraft`), one more line says so.
+interface Props {
+  /** A whole-site preview. */
+  site?: boolean
+  /** The convention site's event is not published. */
+  eventDraft?: boolean
+}
+
+const { site = false, eventDraft = false } = Astro.props
 ---
-<div data-backgold-preview-bar role="status" class="bg-preview-bar">Draft · not published</div>
+<div data-backgold-preview-bar role="status" class:list={['bg-preview-bar', site && 'bg-preview-bar-site']}>{site ? (<>Preview of the site as it stands · nothing here is public{eventDraft && <span class="bg-preview-bar-line">The convention’s event is not published yet.</span>}</>) : 'Draft · not published'}</div>
 
 <style>
   .bg-preview-bar {
@@ -13,5 +24,13 @@
     text-align: center;
     background: var(--bg-preview-background, #1f2937);
     color: var(--bg-preview-color, #ffffff);
+  }
+  /* A whole-site preview's bar sits in the page's flow above the header, held at the top as the page scrolls, so it covers nothing. */
+  .bg-preview-bar-site {
+    position: sticky;
+  }
+  .bg-preview-bar-line {
+    display: block;
+    font-weight: 400;
   }
 </style>

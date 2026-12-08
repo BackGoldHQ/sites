@@ -31,7 +31,7 @@ import { liveSource } from '../../lib/live'
 import { AVAILABILITY_CHIPS, AVAILABILITY_WORDS } from '../../lib/store'
 
 const bg = Astro.locals.backgold
-const source = await liveSource(bg.setup === null && bg.firstParty, 'products')
+const source = await liveSource(bg, 'products')
 const words = JSON.stringify({ words: AVAILABILITY_WORDS, chips: AVAILABILITY_CHIPS })
 ---
 <script is:inline data-bg-store-api={source?.url ?? ''} data-bg-store-key={source?.key ?? undefined} data-bg-store-words={words}>

@@ -181,6 +181,12 @@ const SITE_KEY = 'bg_site_pk_e2etestpublishable0000'
 const SECRET_KEY = 'bg_site_sk_e2etestsecret00000000000'
 const WEBHOOK_SECRET = 'whsec_e2etestsigningsecret0000000000'
 const PREVIEW_TOKEN = 'tok_e2e_draft'
+// A whole-site preview's token (`kind: 'site'`): GET /preview/<it> answers
+// the site as it stands, and every read carrying it as X-BackGold-Preview
+// answers the fixture's draft shapes (sitePreviewAnswer).
+const SITE_PREVIEW_TOKEN = 'tok_e2e_site.0a1b2c'
+/** The draft convention a site preview is bound to: not public, so the live site names no event. */
+const DRAFT_EVENT = 'draft-convention'
 // Appended to PATH for the build; the built Worker must not contain it. Astro
 // inlines an environment variable into any server module that reads the
 // whole `import.meta.env` and mentions the variable's name (PATH is in
@@ -2112,6 +2118,69 @@ function placeholderImage(path) {
  * its reusable section; the donate frame is addressed by its form and carries
  * none. The petition names no petition yet, so it has no embed.
  */
+/**
+ * What a read carrying the site preview token answers (the site as it
+ * stands), or undefined to answer it as a live read: GET /site names the
+ * draft convention the site is bound to (DRAFT_EVENT, not public, so the
+ * live /site names none); the header menu links a draft page,
+ * /pages/draft-notes, which only a preview reads; the bound site has no home
+ * page of its own (null, a 404), so `/` is the convention's; and the draft
+ * event and its convention read, with a draft session, exist only here.
+ */
+function sitePreviewAnswer(data, state, parts, url) {
+  const draftPage = { id: 'lp_draft_notes', slug: 'draft-notes', title: 'Notes for delegates (draft)', url: '/draft-notes', is_home: false, published_at: null, updated_at: '2026-12-01T10:00:00.000Z', takes_donations: false }
+  if (parts[0] === 'site' && parts.length === 1) {
+    return { site: { ...data.site, name: 'Harlow County convention (draft)', event: { slug: DRAFT_EVENT } }, legal: data.legal, version: state.version, org_name: data.orgName, org_url: data.orgUrl ?? null }
+  }
+  if (parts[0] === 'menus' && parts[1] === 'primary') {
+    const menu = data.menus.primary
+    return { ...menu, items: [...menu.items, { id: 'nav_draft_notes', label: 'Notes for delegates', kind: 'page', target: { kind: 'page', page_id: draftPage.id, slug: draftPage.slug }, url: draftPage.url, external: false, header_button: false, shows_on: { rule: 'every_page' }, children: [] }] }
+  }
+  if (parts[0] === 'pages' && parts.length === 1) return { pages: [...data.pages.filter((p) => !p.is_home), draftPage] }
+  // On the kit the bound site is a convention site, with no home page of its own: `/` is the convention's.
+  if (parts[0] === 'pages' && parts[1] === 'home' && ON_KIT) return null
+  if (parts[0] === 'pages' && parts[1] === draftPage.slug) {
+    const base = data.page('home', '')
+    return {
+      page: { ...base.page, ...draftPage, meta: { title: null, description: 'Where to stay, what to bring and when credentials open.', image_url: null } },
+      sections: [{ id: 'Hero-draft', type: 'Hero', band: 'plain', bleed: 'full', variant: 'statement', copy: { kicker: 'Delegates', headline: 'Notes for delegates', subheadline: 'A draft, not published yet.' }, media: {}, links: [{ label: 'See the program', target: { kind: 'page', slug: 'program' }, url: '/program' }], options: {} }],
+      areas: { top_banner: [], sidebar: [], above_footer: [] },
+      legal: data.legal,
+    }
+  }
+  if (parts[0] === 'events' && parts[1] === DRAFT_EVENT && parts.length === 2) {
+    const row = data.events.upcoming[0]
+    const starts = new Date(Date.now() + 90 * 86_400_000)
+    return {
+      event: {
+        ...row,
+        id: 'evt_draft_convention',
+        slug: DRAFT_EVENT,
+        title: 'Harlow County convention (draft)',
+        url: `https://events.example.org/${DRAFT_EVENT}`,
+        starts_at: starts.toISOString(),
+        ends_at: new Date(starts.getTime() + 2 * 86_400_000).toISOString(),
+        description: '<p>Two days of the county party’s business, as it stands in the draft.</p>',
+        venue: 'Harlow Civic Hall',
+        address: '1 Civic Center Plaza, Harlow',
+        image_url: null,
+        lat: null,
+        lng: null,
+        directions_url: null,
+        embed: { iframe: `https://secure.backgold.com/embed/e/pine-valley/${DRAFT_EVENT}`, script: 'https://secure.backgold.com/embed.js' },
+      },
+      areas: { top_banner: [], sidebar: [], above_footer: [] },
+    }
+  }
+  if (parts[0] === 'events' && parts[1] === DRAFT_EVENT && parts[2] === 'convention' && parts.length === 3) {
+    const convention = structuredClone(data.events.conventions['candidate-forum'].convention)
+    const day = convention.program.days[0]
+    if (day) day.sessions = [{ ...day.sessions[0], id: 'ess_draft', title: 'Draft session: the rules committee', description: null }, ...day.sessions]
+    return { convention: { ...convention, id: 'evt_draft_convention', slug: DRAFT_EVENT, phase: 'on_sale' } }
+  }
+  return undefined
+}
+
 function previewDraft(page) {
   const tokened = (iframe) => `${iframe}${iframe.includes('?') ? '&' : '?'}bg_preview=${PREVIEW_TOKEN}`
   const areas = Object.fromEntries(
@@ -2318,11 +2387,16 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
       res.writeHead(204, CORS)
       return res.end()
     }
-    state.seen.push({ path, search: url.search, key })
+    state.seen.push({ path, search: url.search, key, preview: req.headers['x-backgold-preview'] ?? null })
     if (key !== SITE_KEY && key !== SECRET_KEY) return send(401, { error: 'Unauthorized', code: 'UNAUTHORIZED' })
 
     const parts = path.split('/').filter(Boolean).map(decodeURIComponent)
     const missing = () => send(404, { error: 'Not found', code: 'NOT_FOUND' })
+    // A read with the site preview token: the fixture's drafts (sitePreviewAnswer); any other read the live answers.
+    if (req.headers['x-backgold-preview'] === SITE_PREVIEW_TOKEN && key === SECRET_KEY) {
+      const draft = sitePreviewAnswer(data, state, parts, url)
+      if (draft !== undefined) return draft === null ? missing() : send(200, draft, { 'Cache-Control': 'private, no-store', ETag: '' })
+    }
 
     // The visitor (0547): the X-BackGold-Visitor header names them; an answer for one is private.
     const visitorHeader = req.headers['x-backgold-visitor']
@@ -2416,6 +2490,10 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
       return res.end(JSON.stringify({ shifts }))
     }
 
+    if (parts[0] === 'preview' && parts[1] === SITE_PREVIEW_TOKEN) {
+      if (key !== SECRET_KEY) return send(403, { error: 'Preview needs a secret site key', code: 'SECRET_KEY_REQUIRED' })
+      return send(200, { kind: 'site', site: sitePreviewAnswer(data, state, ['site'], url) }, { 'Cache-Control': 'private, no-store' })
+    }
     if (parts[0] === 'preview') {
       if (key !== SECRET_KEY) return send(403, { error: 'Preview needs a secret site key', code: 'SECRET_KEY_REQUIRED' })
       if (parts[1] !== PREVIEW_TOKEN) return send(400, { error: 'Bad preview token', code: 'BAD_PREVIEW_TOKEN' })
@@ -3442,8 +3520,11 @@ async function headlessChrome(chrome) {
     let nextId = 1
     const pending = new Map()
     const waiting = []
+    /** Every address the page asked for (Network.requestWillBeSent), in order, for `requested()`. */
+    const requested = []
     socket.onmessage = ({ data }) => {
       const message = JSON.parse(data)
+      if (message.method === 'Network.requestWillBeSent') requested.push(message.params.request.url)
       if (message.id !== undefined && pending.has(message.id)) {
         const { done, failed } = pending.get(message.id)
         pending.delete(message.id)
@@ -3495,6 +3576,10 @@ async function headlessChrome(chrome) {
         const { cssContentSize } = await send('Page.getLayoutMetrics', {}, sessionId)
         const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: cssContentSize.width, height: cssContentSize.height, scale: 1 } }, sessionId)
         writeFileSync(file, Buffer.from(data, 'base64'))
+      },
+      /** The addresses the page asked for since the last call (every frame, script, style, font, image and fetch). */
+      requested() {
+        return requested.splice(0)
       },
       async clearCookies() {
         await send('Network.clearBrowserCookies', {}, sessionId)
@@ -3813,7 +3898,7 @@ ${body}
 const FIRST_PARTY_PROBE = `  const { experimental_AstroContainer } = await server.ssrLoadModule('astro/container')
   const { default: LiveCounts } = await server.ssrLoadModule('@backgold/template-kit/components/sections/EventsList/LiveCounts.astro')
   const container = await experimental_AstroContainer.create()
-  const html = await container.renderToString(LiveCounts, { locals: { backgold: { firstParty: true } } })
+  const html = await container.renderToString(LiveCounts, { locals: { backgold: { firstParty: true, setup: null } } })
   console.log('PROBE ' + JSON.stringify(html))`
 
 /**
@@ -5762,6 +5847,100 @@ function withWrittenPages(fixture, examples, pages) {
   }
 }
 
+// ── A whole-site preview (every template) ────────────────────────────────────
+
+/**
+ * A `site` token on /preview (BackGold's "Copy preview link"): the link's
+ * path drawn by the site's own routes with every read carrying the token
+ * (the fixture's drafts: a draft page in the menu; on the kit, the site bound
+ * to a draft convention with a draft session), under the preview's bar,
+ * never stored, every internal link kept inside the preview, and an untrusted
+ * path drawn as the site's 404. A live request never sends the header (even
+ * when the request carries one) and never sees a draft. In Chrome, the page
+ * asks its own host for nothing but /preview and /_astro/ build assets.
+ */
+async function checkSitePreview(origin, fixture, chrome) {
+  log('\nA whole-site preview (a site token on /preview)')
+  const link = (path) => `/preview?bg_preview=${encodeURIComponent(SITE_PREVIEW_TOKEN)}&path=${encodeURIComponent(path)}`
+  const inside = (href) => href.startsWith('/preview?bg_preview=') || href.startsWith('/_astro/') || href.startsWith('#')
+  /** Every anchor's href and form's action that is a site address but not kept inside the preview. */
+  const escaped = (html) => {
+    const body = html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '')
+    const addresses = [...body.matchAll(/<a\b[^>]*\shref="([^"]*)"/gi), ...body.matchAll(/<form\b[^>]*\saction="([^"]*)"/gi)].map((m) => m[1].replace(/&amp;/g, '&'))
+    return addresses.filter((href) => (href.startsWith('/') && !href.startsWith('//') && !inside(href)) || href.startsWith(origin))
+  }
+  const readsSince = (mark) => fixture.state.seen.slice(mark)
+  const paths = ON_KIT ? ['/', '/packages', '/program', '/draft-notes', '/no-such-page'] : ['/draft-notes', '/no-such-page']
+  for (const path of paths) {
+    const mark = fixture.state.seen.length
+    const res = await get(origin, link(path))
+    const html = await res.text()
+    const reads = readsSince(mark)
+    const want = path === '/no-such-page' ? 404 : 200
+    check(res.status === want, `the preview of ${path} answers ${want} (got ${res.status})`)
+    check(res.headers.get('cache-control') === 'private, no-store' && (res.headers.get('x-robots-tag') ?? '').includes('noindex'), `and carries the preview headers (${res.headers.get('cache-control')})`)
+    check(html.includes('data-backgold-preview-bar') && html.includes('Preview of the site as it stands'), "and draws the preview's bar")
+    const out = escaped(html)
+    check(out.length === 0, `and every internal link stays inside the preview (${out.slice(0, 4).join(' ') || 'all inside'})`)
+    // The link's own read (GET /preview/<token>) names the token in its path; the live /site read is the Worker's, beside the preview.
+    const bare = reads.filter((read) => read.preview !== SITE_PREVIEW_TOKEN && read.path !== '/site' && !read.path.startsWith('/preview/'))
+    check(reads.some((read) => read.preview === SITE_PREVIEW_TOKEN) && bare.length === 0, `and every read it made carried the token (${bare.map((r) => r.path).join(' ') || `${reads.length} reads`})`)
+  }
+  let html = await (await get(origin, link('/draft-notes'))).text()
+  check(html.includes('Notes for delegates'), "an organization's draft page previews at its path")
+  if (ON_KIT) {
+    html = await (await get(origin, link('/'))).text()
+    check(/<h1\b[^>]*>Harlow County convention \(draft\)<\/h1>/.test(html) && html.includes('The convention’s event is not published yet.'), "a convention site's `/` previews the draft convention's home, and the bar says its event is not published")
+    html = await (await get(origin, link('/program'))).text()
+    check(html.includes('Draft session: the rules committee'), 'its program draws the draft sessions')
+    html = await (await get(origin, link('/register'))).text()
+    check(html.includes('Registration is not available in a preview') && !/data-bg-embed[^>]*\/embed\/e\//.test(html), 'its registration draws no frame: "Registration is not available in a preview"')
+    html = await (await get(origin, link('/register?package=ett_7c2'))).text()
+    check(!html.includes('Your package') && html.includes('Registration is not available in a preview'), 'and a chosen package forwards nothing in a preview')
+  }
+  // What a live page loads from its own host, absent in a preview: the live counts' same-origin api read, and a frame's skin.
+  html = await (await get(origin, link('/kitchen-sink'))).text()
+  check(!/data-bg-live-api=/.test(html) && !/<iframe[^>]*[?&](amp;)?skin=/.test(html), 'a preview asks for no live counts and no frame skin from its own host')
+  const draftReads = () => fixture.state.seen.filter((read) => read.path === '/pages/draft-notes').length
+  const first = draftReads()
+  await (await get(origin, link('/draft-notes'))).text()
+  await (await get(origin, link('/draft-notes'))).text()
+  check(draftReads() === first + 2, `nothing a preview reads is stored: each preview reads the draft again (${draftReads() - first} reads for 2)`)
+  for (const evil of ['/\\evil.com', '/%5Cevil.com', '//evil.com', 'https://evil.com']) {
+    const res = await get(origin, link(evil))
+    const page = await res.text()
+    check(res.status === 404 && !res.headers.get('location') && page.includes('data-backgold-preview-bar'), `a path that is not a site path (${evil}) draws the site's 404 inside the preview, never a redirect (got ${res.status})`)
+  }
+  let mark = fixture.state.seen.length
+  let res = await get(origin, '/draft-notes', { headers: { 'X-BackGold-Preview': SITE_PREVIEW_TOKEN } })
+  html = await res.text()
+  check(res.status === 404 && readsSince(mark).every((read) => read.preview === null), 'a live request never sees a draft and never sends the header, even when the request carries one')
+  mark = fixture.state.seen.length
+  res = await get(origin, '/')
+  html = await res.text()
+  check(!html.includes('Harlow County convention (draft)') && !html.includes('data-backgold-preview-bar') && readsSince(mark).every((read) => read.preview === null), 'the live site is as it was: no draft, no bar, no header')
+  res = await get(origin, '/_astro/no-such-asset.0a1b2c.js')
+  const missingAsset = await res.text()
+  check(res.status === 404 && !/<html/i.test(missingAsset), `a miss under /_astro/ is a plain 404, never a page of the site (got ${res.status})`)
+  if (chrome) {
+    const browser = await headlessChrome(chrome)
+    try {
+      for (const path of ON_KIT ? ['/', '/packages', '/program', '/draft-notes', '/kitchen-sink'] : ['/draft-notes', '/kitchen-sink']) {
+        browser.requested()
+        await browser.open(`${origin}${link(path)}`, 'light')
+        await new Promise((r) => setTimeout(r, 500))
+        const own = browser.requested().map((address) => new URL(address)).filter((url) => url.origin === origin)
+        // What the preview-only host forwards (the platform's contract, section 3), and the api's own /lp-runtime/ beside it.
+        const forwarded = (url) => url.pathname === '/preview' || url.pathname.startsWith('/lp-runtime/') || /^\/_astro\/(?!\.)[A-Za-z0-9_@-][A-Za-z0-9._@-]*\.(js|mjs|css|woff2?|ttf|otf|svg|png|webp|avif|jpe?g|gif|ico|json|map)$/.test(url.pathname)
+        const stray = own.filter((url) => !forwarded(url))
+        check(stray.length === 0, `in Chrome, the preview of ${path} asks its own host for nothing but /preview and /_astro/ build assets (${stray.map((u) => u.pathname).join(' ') || `${own.length} requests`})`)
+      }
+    } finally {
+      await browser.close()
+    }
+  }
+}
+
 /**
  * In the page at 1440: whether the header's parts share one row, whether
  * every menu link shows once (in the row or under More), and More's
@@ -7132,6 +7311,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     if (ON_KIT) await checkStore(configured.origin, fixture)
     if (ON_KIT) await checkConvention(configured.origin, fixture, PARTY ? chrome : null)
     if (ON_KIT) await checkConventionSite(configured.origin, fixture, PARTY ? chrome : null, examples)
+    await checkSitePreview(configured.origin, fixture, chrome)
     if (PARTY || CANDIDATE) await checkStoreCart(configured.origin, chrome)
     if (LIGHTHOUSE) await checkLighthouse(configured.origin, chrome, fixture)
   } finally {

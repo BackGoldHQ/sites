@@ -119,7 +119,7 @@
 // sections map and its faces.
 // `areas` is the response's `areas`; null draws no area.
 import type { Areas } from '@backgold/content'
-import { Analytics, Area, Disclaimer, MenuButton, Seo } from '@backgold/astro/components'
+import { Analytics, Area, Disclaimer, MenuButton, PreviewBar, Seo } from '@backgold/astro/components'
 import { headerButtonOf, menuOf, relFor, safeHref, type MenuNode, type MenuPage } from '@backgold/astro/server'
 import Brand from '../components/chrome/Brand.astro'
 import ClosingCall from '../components/chrome/ClosingCall.astro'
@@ -299,7 +299,7 @@ const appearance = appearanceOf(site.style)
 const opensDark = appearance === 'auto' && template.defaultAppearance === 'dark'
 /** The account links: a signed-in visitor's always, Sign in where the template offers it; first-party sites only. */
 const { visitor } = bg
-const account = bg.firstParty && (visitor !== null || template.visitorSignIn === true)
+const account = bg.firstParty && !bg.preview && (visitor !== null || template.visitorSignIn === true)
 /** The theme's faces, else the template's own (src/lib/fonts.ts). */
 const fonts = siteFonts(site.theme, bg.firstParty, template.fonts)
 ---
@@ -340,6 +340,7 @@ const fonts = siteFonts(site.theme, bg.firstParty, template.fonts)
     )}
   </head>
   <body>
+    {bg.preview && <PreviewBar site eventDraft={bg.preview.eventDraft} />}
     <a class="skip-link" href="#main">Skip to content</a>
     <Area name="top_banner" areas={areas} components={sections} />
     <header class="site-header" data-layout={chrome.header.layout} data-convention={conventionSite ? '' : undefined}>

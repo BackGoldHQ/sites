@@ -1,5 +1,6 @@
 // The request pipeline, in order: a dispatched request that names no site
-// answers 404, then (a) setup check, (b) the `bg_vid` visitor
+// answers 404, then (a) setup check, a whole-site preview (a `site` token on
+// /preview: the link's path drawn in preview mode, server/site-preview.ts), (b) the `bg_vid` visitor
 // cookie, (c) the signed-in visitor (`bg_visitor`), (d) the site's
 // redirects, (e) the edge cache, which a signed-in visitor's request never
 // reads or writes, keyed on the organization's live stream too
@@ -10,12 +11,13 @@
 import './locals.js'
 import type { MiddlewareHandler } from 'astro'
 import options from 'virtual:backgold/options'
-import { backgoldFor, type BackgoldContextLike } from './server/context.js'
+import { backgoldFor, type BackgoldContextLike, type BackgoldLocals } from './server/context.js'
 import { drawnHeaders, withDrawnRecord, type DrawnRecord } from './server/drawn.js'
 import { CACHE_STATUS_HEADER, cacheKey, fromCache, isPreviewPath, isStorable, isUncachedPath, openEdgeCache, readsRequestQuery, toStore, type EdgeCache } from './server/edge-cache.js'
 import { namesNoSite, waitUntilOf, workerEnv, type BackgoldEnv } from './server/env.js'
 import { liveStreamOf, liveVariant } from './server/live-stream.js'
-import { PREVIEW_HEADERS } from './server/preview.js'
+import { PREVIEW_HEADERS, previewClient, previewDepsOf, readPreviewOnce } from './server/preview.js'
+import { keepInPreview, previewLocals } from './server/site-preview.js'
 import { redirectFor } from './server/redirects.js'
 import { errorResponse, noSite } from './server/respond.js'
 import { SETUP_PATH } from './server/setup.js'
@@ -92,6 +94,8 @@ async function pipeline(context: MiddlewareContextLike, next: MiddlewareNext, de
   const method = context.request.method
   // A template's shared Worker with no site named: nothing to render, nothing to set up.
   if (namesNoSite(deps.env, context.request.headers)) return noSite()
+  // A build asset the asset layer did not have: a plain 404, never a page of the site.
+  if (pathname.startsWith('/_astro/')) return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } })
   const bg = await backgoldFor(deps.env, context)
 
   // (a) Setup: until the site key is set, the template's setup page answers every HTML path.
@@ -102,6 +106,19 @@ async function pipeline(context: MiddlewareContextLike, next: MiddlewareNext, de
   }
   if (pathname === SETUP_PATH) {
     return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
+  }
+
+  // A whole-site preview: read the link once (the page's loadPreview takes
+  // the same answer, a page or entry draft or the error to send); a `site`
+  // token draws its path here, with a client of its own, no visitor and
+  // nothing stored.
+  if (pathname === '/preview' && (method === 'GET' || method === 'HEAD')) {
+    const previewDeps = previewDepsOf(deps.env, context.request.headers)
+    const read = previewDeps ? await readPreviewOnce(context.request as Request, previewDeps) : null
+    if (read && read.ok && 'kind' in read) {
+      ;(context.locals as { backgold: BackgoldLocals }).backgold = previewLocals(bg, previewClient(previewDeps!, read.token), read.token, read.site)
+      return keepInPreview(await next(read.path), read.token, bg.siteUrl)
+    }
   }
 
   // (b) The visitor id: read now so the render can use it; a new one is sent after the cache step.

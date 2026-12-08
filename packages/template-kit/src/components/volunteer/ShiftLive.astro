@@ -17,7 +17,7 @@ import { liveSource } from '../../lib/live'
 import { MOST_DOTS, SHIFT_ACTION_LABELS, firstShiftScript } from '../../lib/shifts'
 
 const bg = Astro.locals.backgold
-const source = firstShiftScript(Astro.request) ? await liveSource(bg.setup === null && bg.firstParty, 'shifts') : null
+const source = firstShiftScript(Astro.request) ? await liveSource(bg, 'shifts') : null
 ---
 {source && (
   <script is:inline data-bg-shifts-api={source.url} data-bg-shifts-key={source.key ?? undefined} data-bg-shifts-labels={SHIFT_ACTION_LABELS} data-bg-shifts-most={String(MOST_DOTS)}>

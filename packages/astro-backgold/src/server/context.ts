@@ -3,6 +3,7 @@ import type { BackgoldContent, ContentApiLegal, KvLike, SiteResponse, Visitor, V
 import { analyticsOf, type BackgoldAnalytics } from './analytics.js'
 import { DEFAULT_API_ORIGIN, SITE_ID_PATTERN, firstPartyFetch, firstPartyOf, isDispatched, kvBinding, namesNoSite, serviceBinding, text, workerEnv, type BackgoldEnv } from './env.js'
 import { withTimeout } from './timeout.js'
+import type { SitePreview } from './site-preview.js'
 import { readVisitorId } from './visitor.js'
 
 /** What `locals.backgold` holds once the site is configured. */
@@ -56,6 +57,13 @@ export interface BackgoldReady {
   analytics?: BackgoldAnalytics
   /** True for a site Worker inside BackGold's namespace (`BACKGOLD_SITE_ID` set, or the dispatched form). */
   firstParty: boolean
+  /**
+   * Set while a whole-site preview is drawn (a `site` token on /preview,
+   * server/site-preview.ts): the token every read sends and every internal
+   * link carries, and whether a convention site's event is unpublished.
+   * Absent on every other request.
+   */
+  preview?: SitePreview
   setup: null
 }
 
