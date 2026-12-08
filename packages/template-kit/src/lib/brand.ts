@@ -19,8 +19,15 @@
 // 2026-10/mockups), drawn for a brand of indigo (primary), parchment
 // (secondary) and coral (accent):
 //   page      the secondary colour when it is light enough to read on
-//             (parchment), else a near-white; dark mode: the primary deep
-//             in shadow.
+//             (parchment), else a near-white; dark mode: the deep colour
+//             (below) in shadow.
+//   deep      the colour dark grounds are cut from: the primary when white
+//             text reads on it (indigo). A primary too light for that (a
+//             gold, a yellow) would shade to olive, so the darker of the
+//             primary and the secondary, darkened until white reads on it,
+//             stands in. Light mode's contrast band is this colour; dark
+//             mode's page, tint, panel, wash and brand grounds are shades
+//             of it.
 //   ink       the primary steeped in near-black when the primary is dark
 //             (A1's #191c33), else a neutral ink; dark mode: the secondary.
 //   accent    "accent text": kickers, numerals, date lines, the wordmark's
@@ -51,13 +58,14 @@
 //   tint      a step off the page, deeper in the page's own hue
 //   panel     the card colour
 //   wash      the primary colour washed over white
-//   contrast  the primary itself (dark mode: the secondary), flat
-//   brand     not a band an organization picks: the primary colour as a
+//   contrast  the deep colour (dark mode: the secondary), flat
+//   brand     not a band an organization picks: the deep colour as a
 //             ground in both modes (dark mode: lifted a step), for the
 //             footer, the announcement strip and a solid card (A1's footer,
 //             top bar and the sidebar's call to action)
 //   photo     not a band an organization picks: the dark scrim the template
-//             lays over a photo (Hero · Full photo), the same in both modes
+//             lays over a photo (Hero · Full photo), the deep colour in
+//             shadow, the same in both modes
 // Every band gets an ink, a muted ink, an accent, a link colour, two button
 // pairs, a card colour and two rule colours, chosen here so text meets WCAG
 // AA (4.5:1) on that ground whatever the brand is: a brand colour that would
@@ -253,14 +261,23 @@ function colorsOf(brand: BrandColors | null | undefined) {
   }
 }
 
+/**
+ * The colour a brand's dark grounds are cut from: the primary when white
+ * text reads on it, else the darker of the primary and the secondary,
+ * darkened until white does.
+ */
+function deepOf(primary: string, secondary: string): string {
+  if (contrast(LIGHT_INK, primary) >= AA) return primary
+  return darkGround(luminance(primary) <= luminance(secondary) ? primary : secondary)
+}
+
 /** The light palette for a brand; any colour missing or malformed falls back to FALLBACK. */
 function lightPalette(brand: BrandColors | null | undefined): Palette {
   const { primary, secondary, accent } = colorsOf(brand)
   const page = luminance(secondary) >= 0.75 ? secondary : PAGE
   const steeped = mix(primary, '#101010', 0.45)
   const darkText = luminance(primary) < 0.08 && contrast(steeped, page) >= 7 ? steeped : INK
-  const darker = luminance(primary) <= luminance(secondary) ? primary : secondary
-  const contrastGround = contrast(LIGHT_INK, primary) >= AA ? primary : darkGround(darker)
+  const contrastGround = deepOf(primary, secondary)
   const m: Mode = {
     primary,
     accent,
@@ -284,7 +301,7 @@ function lightPalette(brand: BrandColors | null | undefined): Palette {
       wash: band(mix(primary, LIGHT_INK, 0.11), m),
       contrast: band(contrastGround, m),
       brand: band(contrastGround, m),
-      photo: band(darkGround(mix(primary, BLACK, 0.4)), m),
+      photo: band(darkGround(mix(contrastGround, BLACK, 0.4)), m),
     },
   }
 }
@@ -361,10 +378,11 @@ function darkOf(brand: BrandColors | null | undefined, theme: SiteThemeLike | nu
   return t ? themePalette(t, brand, 'dark') : darkPalette(brand)
 }
 
-/** The dark palette (board A13's other theme): the primary deep in shadow, the secondary as ink, the contrast band light. */
+/** The dark palette (board A13's other theme): the deep colour in shadow, the secondary as ink, the contrast band light. */
 function darkPalette(brand: BrandColors | null | undefined): Palette {
   const { primary, secondary, accent } = colorsOf(brand)
-  const shadowed = mix(primary, BLACK, 0.43)
+  const deep = deepOf(primary, secondary)
+  const shadowed = mix(deep, BLACK, 0.43)
   const page = luminance(shadowed) < 0.03 ? shadowed : DARK_PAGE
   const lightText = luminance(secondary) >= 0.75 ? mix(secondary, BLACK, 0.98) : '#f1ede6'
   const steeped = mix(primary, '#101010', 0.45)
@@ -389,11 +407,11 @@ function darkPalette(brand: BrandColors | null | undefined): Palette {
     page,
     bands: {
       plain: band(page, m),
-      tint: band(mix(primary, BLACK, 0.55), m),
-      panel: band(mix(primary, BLACK, 0.66), m),
-      wash: band(mix(primary, BLACK, 0.72), m),
+      tint: band(mix(deep, BLACK, 0.55), m),
+      panel: band(mix(deep, BLACK, 0.66), m),
+      wash: band(mix(deep, BLACK, 0.72), m),
       contrast: band(contrastGround, m),
-      brand: band(darkGround(mix(primary, LIGHT_INK, 0.94)), m),
+      brand: band(darkGround(mix(deep, LIGHT_INK, 0.94)), m),
       // A photo does not change with the visitor's theme: its scrim and words are light mode's.
       photo: { ...lightModeColors.bands.photo, button: m.call, buttonInk: inkOn(m.call, INK, LIGHT_INK) },
     },
