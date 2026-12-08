@@ -1,0 +1,68 @@
+---
+// ConventionRegister · Frame: the convention's registration, as the
+// convention site's /register draws it (convention/RegisterFrame: the
+// heading, the days and the venue, the package `?package=` names, BackGold's
+// registration frame), from the site's bound event (lib/convention.ts
+// siteConvention), on the plain band unless the section asks for another.
+// Opening the page (lib/convention.ts markLead), its heading is the page's
+// <h1>. The section's kicker and heading take the place of the convention's
+// title and "Register", its body drawn under them. The route never indexes
+// a page that holds it.
+//
+// While the convention is announced, and in a whole-site preview, there is
+// nothing to register for: the one line in place of the frame, then the
+// packages as a preview (convention/Packages) and, before sales, the
+// organization's email sign-up (convention/ConventionSignup, read from the
+// event's areas, lib/convention.ts signupOf), once a page. Draws nothing on
+// a site bound to no event, or while the event's reads answer nothing.
+import type { Section } from '@backgold/content'
+import ConventionBand from '../../convention/ConventionBand.astro'
+import ConventionSignup from '../../convention/ConventionSignup.astro'
+import Packages from '../../convention/Packages.astro'
+import RegisterFrame from '../../convention/RegisterFrame.astro'
+import { PACKAGE_PARAM, SITE_PATHS, claimSignup, isLead, priceLine, signupOf, siteConvention, wordsOf } from '../../../lib/convention'
+import { anchorIdOf, bandOf, bleedOf } from '../../../lib/section'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const bound = await siteConvention(Astro.locals, Astro.request)
+const bg = Astro.locals.backgold
+const previewing = bg.setup === null && !!bg.preview
+const c = bound?.convention
+const announced = c?.phase === 'announced'
+const before = announced || previewing
+const salesLine = bound && c ? priceLine(c, bound.event.timezone) : null
+/** Before sales, or in a site preview, the one line in place of the registration. */
+const line = previewing ? 'Registration is not available in a preview' : before ? salesLine : null
+const signup = bound && announced && salesLine ? signupOf(bound.areas) : null
+const drawSignup = signup !== null && claimSignup(Astro.locals)
+---
+{bound && c && (
+  <>
+    <ConventionBand band={bandOf(section, 'plain')} bleed={bleedOf(section)} class="cv-register" id={anchorIdOf(section)} section={section}>
+      <RegisterFrame
+        event={bound.event}
+        convention={c}
+        chosen={Astro.url.searchParams.get(PACKAGE_PARAM)}
+        paths={SITE_PATHS}
+        before={before}
+        line={line}
+        words={wordsOf(section)}
+        level={isLead(Astro.locals, section) ? 1 : 2}
+      />
+    </ConventionBand>
+    {before && <Packages packages={c.offer.packages} paths={SITE_PATHS} timezone={bound.event.timezone} phase={c.phase} salesOpenAt={c.sales_open_at} lineAbove cards />}
+    {drawSignup && signup && salesLine && <ConventionSignup section={signup} line={salesLine} />}
+  </>
+)}
+
+<style>
+  /* The registration opens as /register does, close under the header. */
+  :global(.bg-section.cv-register) {
+    padding-top: clamp(1.25rem, 1rem + 1.5vw, 2.25rem);
+  }
+</style>

@@ -1,0 +1,21 @@
+---
+// ConventionFacts, a convention site's facts strip (BRIEF §5B.5): the days
+// and how far off they are, the venue, how many have registered and the
+// seats left (convention/FactsBand), drawn from the site's bound event
+// (lib/convention.ts siteConvention) as the convention's home draws them.
+// Draws nothing on a site bound to no event, or while the event's reads
+// answer nothing.
+import type { Section } from '@backgold/content'
+import FactsBand from '../../convention/FactsBand.astro'
+import { siteConvention } from '../../../lib/convention'
+import { anchorIdOf, bandOf, bleedOf } from '../../../lib/section'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const bound = await siteConvention(Astro.locals, Astro.request)
+---
+{bound && <FactsBand event={bound.event} convention={bound.convention} band={bandOf(section, 'plain')} bleed={bleedOf(section)} id={anchorIdOf(section)} section={section} />}

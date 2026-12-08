@@ -1,0 +1,24 @@
+---
+// ConventionPages: "Before you go" on a convention site (convention/
+// WrittenBand), a card for each page the organization has written on the
+// site, in its header menu's order (lib/convention.ts writtenPages), on the
+// plain band unless the section asks for another. The section's kicker and
+// heading take the place of the kit's, its body drawn under them. Draws
+// nothing with no such page, on a site bound to no event, or while the
+// event's reads answer nothing.
+import type { Section } from '@backgold/content'
+import WrittenBand from '../../convention/WrittenBand.astro'
+import { siteConvention, writtenPages, wordsOf } from '../../../lib/convention'
+import { anchorIdOf, bandOf, bleedOf } from '../../../lib/section'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const bound = await siteConvention(Astro.locals, Astro.request)
+const bg = Astro.locals.backgold
+const pages = bound && bg.setup === null ? await writtenPages(bg.client) : []
+---
+<WrittenBand pages={pages} words={wordsOf(section)} band={bandOf(section, 'plain')} bleed={bleedOf(section)} id={anchorIdOf(section)} section={section} />

@@ -20,7 +20,7 @@
 import type { ConventionProgram } from '#contract/content-api'
 import { safeHref, safeSrc } from '@backgold/astro/server'
 import SectionHead from '../sections/SectionHead.astro'
-import { bioParagraphs, type PageHead } from '../../lib/convention'
+import { bioParagraphs, type PageHead, type SectionWords } from '../../lib/convention'
 import { initials } from '../sections/TeamGrid/people'
 import { sessionsBySpeaker, type SpeakerSession } from './program/program'
 
@@ -34,9 +34,11 @@ interface Props {
   timezone?: string | null
   /** The page's own head (a convention's subpage): the heading is its <h1>, under the convention's title. */
   pageHead?: PageHead | null
+  /** A convention section's own words: each takes the place of the kicker or the heading, the body drawn under the heading. */
+  words?: SectionWords | null
 }
 
-const { program, limit, moreHref = null, timezone, pageHead = null } = Astro.props
+const { program, limit, moreHref = null, timezone, pageHead = null, words = null } = Astro.props
 const strip = limit !== undefined
 const people = strip ? program.speakers.slice(0, Math.max(0, limit)) : program.speakers
 const cut = people.length < program.speakers.length
@@ -49,7 +51,7 @@ const profiles = !strip && people.some((person) => bioParagraphs(person.bio).len
 ---
 {people.length > 0 && (
   <div class:list={['convention-speakers', strip ? 'speakers-strip' : profiles ? 'speakers-profiles' : 'speakers-grid']} style={strip || profiles ? undefined : `--speaker-columns: ${columns}`}>
-    <SectionHead kicker={pageHead?.title ?? 'Speakers'} level={pageHead ? 1 : 2} kickerHref={pageHead?.href ?? null} heading="Who is speaking" more={more ? [{ label: 'Every speaker', href: more, rel: undefined }] : []} />
+    <SectionHead kicker={words?.kicker ?? pageHead?.title ?? 'Speakers'} level={pageHead ? 1 : 2} kickerHref={pageHead?.href ?? null} heading={words?.heading ?? 'Who is speaking'} lede={words?.body ?? null} more={more ? [{ label: 'Every speaker', href: more, rel: undefined }] : []} />
     <ul class="speakers" role="list">
       {people.map((person) => {
         const photo = safeSrc(person.photo_url)

@@ -132,6 +132,22 @@
     ],
     "Advocacy": [
       "full"
+    ],
+    "ConventionPackages": [
+      "cards",
+      "full"
+    ],
+    "ConventionProgram": [
+      "teaser",
+      "full"
+    ],
+    "ConventionSpeakers": [
+      "strip",
+      "grid"
+    ],
+    "ConventionRegister": [
+      "band",
+      "frame"
     ]
   },
   "areas": {

@@ -1,0 +1,74 @@
+---
+// A convention's closing call (BRIEF §5B.3, board V10), on the contrast band
+// unless a convention section asks for another. While registration is open:
+// the convention's title over "Register", the price line and the Register
+// button; while the convention is announced, the title over the one line
+// (when registration opens, or that it is not open yet). Nothing in any
+// other phase. A convention section's words (`words`) take the place of the
+// title and the heading (the one line then drawn under it, as the price line
+// is), and its body is drawn under the heading.
+import type { EventConvention } from '#contract/content-api'
+import type { Section } from '@backgold/content'
+import Prose from '../Prose.astro'
+import ConventionBand from './ConventionBand.astro'
+import type { EventDetail } from '../../lib/events'
+import { priceLine, registering, type ConventionPaths, type SectionWords } from '../../lib/convention'
+
+interface Props {
+  event: EventDetail
+  convention: EventConvention
+  paths: ConventionPaths
+  words?: SectionWords | null
+  band?: string
+  bleed?: string
+  id?: string
+  section?: Section | null
+}
+
+const { event, convention, paths, words = null, band = 'contrast', bleed = 'full', id, section = null } = Astro.props
+const line = priceLine(convention, event.timezone)
+const open = registering(convention)
+const announced = convention.phase === 'announced' && line !== null
+const kicker = words?.kicker ?? event.title
+---
+{open && (
+  <ConventionBand band={band} bleed={bleed} class="cv-closing" labelledby="cv-closing-heading" hidesBar id={id} section={section}>
+    <p class="kicker">{kicker}</p>
+    <h2 id="cv-closing-heading">{words?.heading ?? 'Register'}</h2>
+    {words?.body && <Prose value={words.body} class="lede cv-closing-lede" />}
+    {line && <p class="cv-price-line">{line}</p>}
+    <div class="cv-calls">
+      <a class="button" href={paths.register}>Register</a>
+    </div>
+  </ConventionBand>
+)}
+{announced && (
+  <ConventionBand band={band} bleed={bleed} class="cv-closing" labelledby="cv-closing-heading" id={id} section={section}>
+    <p class="kicker">{kicker}</p>
+    <h2 id="cv-closing-heading">{words?.heading ?? line}</h2>
+    {words?.body && <Prose value={words.body} class="lede cv-closing-lede" />}
+    {words?.heading && <p class="cv-price-line">{line}</p>}
+  </ConventionBand>
+)}
+
+<style>
+  h2 {
+    margin: 0;
+  }
+  .cv-price-line {
+    margin: 0.75rem 0 0;
+    font-weight: 700;
+    font-size: var(--text-lg);
+    max-width: var(--measure);
+  }
+  .cv-calls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+    margin-top: 1.5rem;
+  }
+  :global(.cv-closing-lede) {
+    margin: 0.75rem 0 0;
+  }
+</style>

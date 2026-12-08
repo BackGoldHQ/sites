@@ -27,6 +27,12 @@
 // the visitor signed in on the site, if any (lib/visitor.ts): a section's
 // baked rows are the public courses only, and a visitor's progress and locks
 // come from the visitor's own reads, never from the cached page data.
+//
+// The convention sections (ConventionHero, ConventionFacts, ConventionPackages,
+// ConventionProgram, ConventionSpeakers, ConventionSponsors, ConventionRegister,
+// ConventionPages) carry no data: each reads a convention site's bound event
+// when it is drawn (lib/convention.ts siteConvention) and draws nothing on any
+// other site.
 
 import About from './About/index.astro'
 import Blog from './Blog/index.astro'
@@ -198,6 +204,18 @@ import MediaKitSpeaker from './MediaKit/speaker.astro'
 import MediaKitPress from './MediaKit/press.astro'
 import Booking from './Booking/index.astro'
 import BookingList from './Booking/list.astro'
+import ConventionHero from './ConventionHero/index.astro'
+import ConventionFacts from './ConventionFacts/index.astro'
+import ConventionPackages from './ConventionPackages/index.astro'
+import ConventionPackagesFull from './ConventionPackages/full.astro'
+import ConventionProgram from './ConventionProgram/index.astro'
+import ConventionProgramFull from './ConventionProgram/full.astro'
+import ConventionSpeakers from './ConventionSpeakers/index.astro'
+import ConventionSpeakersGrid from './ConventionSpeakers/grid.astro'
+import ConventionSponsors from './ConventionSponsors/index.astro'
+import ConventionRegister from './ConventionRegister/index.astro'
+import ConventionRegisterFrame from './ConventionRegister/frame.astro'
+import ConventionPages from './ConventionPages/index.astro'
 
 export const sections = {
   Hero,
@@ -370,4 +388,16 @@ export const sections = {
   'Course:outline': CourseOutline,
   Lesson,
   'Lesson:reading': LessonReading,
+  ConventionHero,
+  ConventionFacts,
+  ConventionPackages,
+  'ConventionPackages:full': ConventionPackagesFull,
+  ConventionProgram,
+  'ConventionProgram:full': ConventionProgramFull,
+  ConventionSpeakers,
+  'ConventionSpeakers:grid': ConventionSpeakersGrid,
+  ConventionSponsors,
+  ConventionRegister,
+  'ConventionRegister:frame': ConventionRegisterFrame,
+  ConventionPages,
 }

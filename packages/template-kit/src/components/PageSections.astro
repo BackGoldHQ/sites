@@ -5,7 +5,14 @@
 // page) is the <h1> above the sections, shown on screen unless the page
 // opens with a module or a card that leads with words of its own (a donate
 // form's story, a petition's header, a membership's offer, a call to action's
-// card), as boards A8, A10 and C8 draw them with no title band above. Every section, the leading
+// card), as boards A8, A10 and C8 draw them with no title band above. On a
+// convention site, a page that opens with a convention section carrying its
+// own <h1> (lib/convention.ts leadsWithConvention: the hero, the sponsors, or
+// the packages, program, speakers or registration in full) draws no title
+// either, while the site's bound event reads: that section is marked as the
+// page's lead (markLead) and draws its heading as the <h1>; the page's
+// sections are marked too (markPageSections), so a convention hero links to
+// the packages section beside it. Every section, the leading
 // Hero included, goes through <Section>, which writes the preview marker the
 // BackGold editor scrolls to, through the template's sections map
 // (`Astro.locals.template` carries it to LeadingHero, which <Section> passes
@@ -20,6 +27,7 @@ import { Section } from '@backgold/astro/components'
 import LeadingHero from './LeadingHero.astro'
 import { text } from '../lib/format'
 import { leadsWithHero } from '../lib/section'
+import { leadsWithConvention, markLead, markPageSections, siteConvention } from '../lib/convention'
 import type { TemplateConfig } from '../template'
 
 interface Props {
@@ -35,9 +43,13 @@ Astro.locals.template = template
 const [first, ...rest] = page.sections
 const heroLeads = leadsWithHero(page.sections)
 const title = (page.page.is_home ? siteName : text(page.page.title)) ?? siteName
+/** A page of a convention site that opens with a convention section carrying the <h1> (above). */
+const conventionLeads = !heroLeads && leadsWithConvention(page.sections) && (await siteConvention(Astro.locals, Astro.request)) !== null
+if (conventionLeads && first) markLead(Astro.locals, first.id)
+markPageSections(Astro.locals, page.sections)
 const quietTitle = first?.type === 'Donate' || first?.type === 'Petition' || first?.type === 'Membership' || (first?.type === 'Cta' && first.variant === 'card')
 ---
-{only !== 'rest' && (heroLeads && first ? <Section section={first} components={{ Hero: LeadingHero }} /> : (
+{only !== 'rest' && !conventionLeads && (heroLeads && first ? <Section section={first} components={{ Hero: LeadingHero }} /> : (
   quietTitle ? <h1 class="visually-hidden">{title}</h1> : (
     <header class="page-header">
       <h1>{title}</h1>

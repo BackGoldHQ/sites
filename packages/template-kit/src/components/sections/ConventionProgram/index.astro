@@ -1,0 +1,29 @@
+---
+// ConventionProgram · Teaser, the default: each day's first sessions with a
+// link to the whole program at /program (unless that is the page being
+// drawn), as the convention site's home draws them (convention/Program
+// `teaser`), from the site's bound event (lib/convention.ts siteConvention),
+// on the tint band unless the section asks for another. The section's kicker
+// and heading take the place of the kit's, its body drawn under them. Draws
+// nothing with no session, on a site bound to no event, or while the event's
+// reads answer nothing.
+import type { Section } from '@backgold/content'
+import ConventionBand from '../../convention/ConventionBand.astro'
+import Program from '../../convention/Program.astro'
+import { SITE_PATHS, siteConvention, unlessHere, wordsOf } from '../../../lib/convention'
+import { anchorIdOf, bandOf, bleedOf } from '../../../lib/section'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const bound = await siteConvention(Astro.locals, Astro.request)
+const sessions = bound?.convention.program.days.some((d) => d.sessions.length > 0) ?? false
+---
+{bound && sessions && (
+  <ConventionBand band={bandOf(section, 'tint')} bleed={bleedOf(section)} class="cv-program" id={anchorIdOf(section)} section={section}>
+    <Program program={bound.convention.program} timezone={bound.event.timezone} teaser moreHref={unlessHere(SITE_PATHS.program, Astro.url.pathname)} words={wordsOf(section)} />
+  </ConventionBand>
+)}

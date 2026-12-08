@@ -1,9 +1,34 @@
 // lib/convention.ts: which packages hold an add-on, in words; how far off a
 // convention is; which package a `?package=` value chooses; a speaker's bio
 // as paragraphs; where "Become a sponsor" leads; what is said before sales;
-// the organization's sign-up among a site's areas.
+// the organization's sign-up among a site's areas; what a page made of
+// convention sections asks of the route, which of them leads it, their
+// words, and the links a section leaves out on its own page; where the
+// hero's "See the packages" leads; when such a page falls back to what its
+// address draws without it.
 import { describe, expect, it } from 'vitest'
-import { BEFORE_SALES, bioParagraphs, chosenPackage, daysAway, includedWords, packagesLine, priceLine, signupOf, sponsorPurchaseHref, stateWords } from '../src/lib/convention'
+import {
+  BEFORE_SALES,
+  bioParagraphs,
+  chosenPackage,
+  claimSignup,
+  conventionSectionsOf,
+  daysAway,
+  includedWords,
+  isConventionSection,
+  isLead,
+  leadsWithConvention,
+  markLead,
+  pageFallsBack,
+  packagesLine,
+  priceLine,
+  seePackagesHref,
+  signupOf,
+  sponsorPurchaseHref,
+  stateWords,
+  unlessHere,
+  wordsOf,
+} from '../src/lib/convention'
 
 type Kind = 'meal_breakout' | 'gala_seat' | 'reception'
 const pkg = (id: string, name: string, holds: Partial<Record<Kind, number>>) => ({
@@ -147,5 +172,104 @@ describe('signupOf', () => {
   it('is null with none, or one with no frame', () => {
     expect(signupOf(areas([section('SignupCapture', null)]))).toBeNull()
     expect(signupOf(null)).toBeNull()
+  })
+})
+
+describe('convention sections', () => {
+  const s = (type: string, variant: string | null = null) => ({ id: `${type}-${variant ?? 'default'}`, type, variant })
+  it('knows the eight types and nothing else', () => {
+    expect(isConventionSection(s('ConventionHero'))).toBe(true)
+    expect(isConventionSection(s('ConventionPages'))).toBe(true)
+    expect(isConventionSection(s('Hero'))).toBe(false)
+    expect(isConventionSection(s('Convention'))).toBe(false)
+  })
+  it('reads what a page holds: any, nothing else, the registration frame', () => {
+    expect(conventionSectionsOf([s('Faq'), s('Cta')])).toEqual({ holds: false, only: false, frame: false })
+    expect(conventionSectionsOf([])).toEqual({ holds: false, only: false, frame: false })
+    expect(conventionSectionsOf([s('ConventionHero'), s('Faq')])).toEqual({ holds: true, only: false, frame: false })
+    expect(conventionSectionsOf([s('ConventionHero'), s('ConventionRegister')])).toEqual({ holds: true, only: true, frame: false })
+    expect(conventionSectionsOf([s('ConventionRegister', 'frame')])).toEqual({ holds: true, only: true, frame: true })
+  })
+  it('leads a page with the hero, the sponsors, or a layout drawn in full', () => {
+    expect(leadsWithConvention([s('ConventionHero'), s('Faq')])).toBe(true)
+    expect(leadsWithConvention([s('ConventionSponsors')])).toBe(true)
+    expect(leadsWithConvention([s('ConventionProgram', 'full')])).toBe(true)
+    expect(leadsWithConvention([s('ConventionPackages', 'full')])).toBe(true)
+    expect(leadsWithConvention([s('ConventionSpeakers', 'grid')])).toBe(true)
+    expect(leadsWithConvention([s('ConventionRegister', 'frame')])).toBe(true)
+  })
+  it('never leads with a teaser, a strip, the cards, the band, the facts or the pages, nor from below the first section', () => {
+    expect(leadsWithConvention([s('ConventionProgram')])).toBe(false)
+    expect(leadsWithConvention([s('ConventionProgram', 'teaser')])).toBe(false)
+    expect(leadsWithConvention([s('ConventionSpeakers', 'strip')])).toBe(false)
+    expect(leadsWithConvention([s('ConventionPackages', 'cards')])).toBe(false)
+    expect(leadsWithConvention([s('ConventionRegister')])).toBe(false)
+    expect(leadsWithConvention([s('ConventionFacts')])).toBe(false)
+    expect(leadsWithConvention([s('ConventionPages')])).toBe(false)
+    expect(leadsWithConvention([s('Faq'), s('ConventionHero')])).toBe(false)
+    expect(leadsWithConvention([])).toBe(false)
+  })
+  it('marks one lead a request, by section id', () => {
+    const locals = {}
+    expect(isLead(locals, { id: 'a' })).toBe(false)
+    markLead(locals, 'a')
+    expect(isLead(locals, { id: 'a' })).toBe(true)
+    expect(isLead(locals, { id: 'b' })).toBe(false)
+    expect(isLead({}, { id: 'a' })).toBe(false)
+  })
+  it('gives the sign-up to the first section of a request that asks', () => {
+    const locals = {}
+    expect(claimSignup(locals)).toBe(true)
+    expect(claimSignup(locals)).toBe(false)
+    expect(claimSignup({})).toBe(true)
+  })
+  it('reads the words a section sets, null for an empty or missing one', () => {
+    expect(wordsOf({ copy: { kicker: 'Saturday', heading: '  ', body: 'Bring a friend.' } })).toEqual({ kicker: 'Saturday', heading: null, body: 'Bring a friend.' })
+    expect(wordsOf({ copy: {} })).toEqual({ kicker: null, heading: null, body: null })
+    expect(wordsOf({ copy: { heading: 3 } } as never)).toEqual({ kicker: null, heading: null, body: null })
+  })
+  it('never links a section to the page it is on', () => {
+    expect(unlessHere('/program', '/')).toBe('/program')
+    expect(unlessHere('/program', '/program')).toBeNull()
+    expect(unlessHere('/program', '/program/')).toBeNull()
+    expect(unlessHere('/packages', '/program')).toBe('/packages')
+  })
+})
+
+describe('a convention section page', () => {
+  /** A convention read holding what a page needs: `packages` packages (with an add-on), sessions, speakers, sponsors. */
+  const conv = (holds: { packages?: number; sessions?: boolean; speakers?: boolean; sponsors?: boolean } = {}) =>
+    ({
+      phase: 'on_sale',
+      offer: { packages: Array.from({ length: holds.packages ?? 0 }, (_, i) => ({ id: `p${i}` })), addons: [{ id: 'a' }], windows: [] },
+      program: { days: [{ sessions: holds.sessions ? [{ id: 's' }] : [] }], speakers: holds.speakers ? [{ id: 'sp' }] : [] },
+      sponsors: { tiers: holds.sponsors ? [{ sponsors: [{}] }] : [], sponsorships: [] },
+    }) as never
+  const page = (...types: string[]) => ({ holds: true, only: types.every((t) => t.startsWith('Convention')), frame: false })
+
+  it('leads "See the packages" to the packages section on the page, at its own anchor', () => {
+    expect(seePackagesHref([{ type: 'ConventionHero', options: {} }, { type: 'ConventionPackages', options: {} }], conv({ packages: 2 }))).toBe('#packages')
+    expect(seePackagesHref([{ type: 'ConventionPackages', options: { anchorId: 'seats' } }], conv({ packages: 2 }))).toBe('#seats')
+  })
+  it('else to /packages when that page exists, else nowhere', () => {
+    expect(seePackagesHref([{ type: 'ConventionHero', options: {} }], conv({ packages: 2 }))).toBe('/packages')
+    expect(seePackagesHref([], conv({ packages: 1 }))).toBe('/packages')
+    expect(seePackagesHref([{ type: 'ConventionHero', options: {} }], { ...conv({ packages: 1 }), offer: { packages: [{ id: 'p' }], addons: [], windows: [] } } as never)).toBeNull()
+  })
+
+  it('falls back while the convention does not read, only when the page is all convention sections', () => {
+    expect(pageFallsBack(page('ConventionHero'), null, '/')).toBe(true)
+    expect(pageFallsBack(page('ConventionHero', 'Faq'), null, '/')).toBe(false)
+  })
+  it('falls back at a convention address whose page the event does not hold', () => {
+    expect(pageFallsBack(page('ConventionSpeakers'), conv({ sessions: true }), '/speakers')).toBe(true)
+    expect(pageFallsBack(page('ConventionProgram'), conv({ packages: 1 }), '/program/')).toBe(true)
+    expect(pageFallsBack(page('ConventionSpeakers'), conv({ speakers: true }), '/speakers')).toBe(false)
+    expect(pageFallsBack(page('ConventionRegister'), conv(), '/register')).toBe(false)
+    expect(pageFallsBack(page('ConventionHero'), conv(), '/')).toBe(false)
+  })
+  it('never falls back at an address of its own, nor with an ordinary section on the page', () => {
+    expect(pageFallsBack(page('ConventionSpeakers'), conv(), '/our-speakers')).toBe(false)
+    expect(pageFallsBack(page('ConventionSpeakers', 'Faq'), conv(), '/speakers')).toBe(false)
   })
 })

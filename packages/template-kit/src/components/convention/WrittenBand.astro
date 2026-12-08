@@ -1,0 +1,67 @@
+---
+// "Before you go" on a convention site (board V1), on the plain band unless a
+// convention section asks for another: a card for each page the
+// organization has written on the site (lib/convention.ts writtenPages: its
+// title, and its description when it has one), one row of up to four, else
+// rows of three, so no card is left alone on a row of its own. A convention
+// section's words (`words`) take the place of the kicker and the heading,
+// its body drawn under the heading. Draws nothing with no page.
+import type { Section } from '@backgold/content'
+import SectionHead from '../sections/SectionHead.astro'
+import ConventionBand from './ConventionBand.astro'
+import type { SectionWords, WrittenPage } from '../../lib/convention'
+
+interface Props {
+  pages: WrittenPage[]
+  words?: SectionWords | null
+  band?: string
+  bleed?: string
+  id?: string
+  section?: Section | null
+}
+
+const { pages, words = null, band = 'plain', bleed = 'full', id, section = null } = Astro.props
+const columns = pages.length <= 4 ? Math.max(1, pages.length) : 3
+---
+{pages.length > 0 && (
+  <ConventionBand band={band} bleed={bleed} class="cv-written" id={id} section={section}>
+    <SectionHead kicker={words?.kicker ?? null} heading={words?.heading ?? 'Before you go'} lede={words?.body ?? null} more={[]} />
+    <ul class="cv-written-list" role="list" style={`--cv-written-columns: ${columns}`}>
+      {pages.map((p) => (
+        <li class="card cv-written-card">
+          <h3 class="card-title"><a href={p.href}>{p.title}</a></h3>
+          {p.description && <p class="card-summary">{p.description}</p>}
+        </li>
+      ))}
+    </ul>
+  </ConventionBand>
+)}
+
+<style>
+  .cv-written-list {
+    display: grid;
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (min-width: 40rem) {
+    .cv-written-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 64rem) {
+    .cv-written-list {
+      grid-template-columns: repeat(var(--cv-written-columns), minmax(0, 1fr));
+    }
+  }
+  .cv-written-card {
+    padding: 1.25rem 1.375rem;
+  }
+  .cv-written-card .card-title {
+    margin: 0;
+  }
+  .cv-written-card .card-summary {
+    margin: 0.5rem 0 0;
+  }
+</style>

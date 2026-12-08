@@ -103,3 +103,22 @@ export function leadsWithHero(sections: Section[]): boolean {
   const first = sections[0]
   return first?.type === 'Hero' && text(first.copy.headline) !== null
 }
+
+/** The grounds a section's band can be; any other value is drawn on its fallback. */
+const BANDS = ['plain', 'tint', 'panel', 'wash', 'contrast']
+const BLEEDS = ['full', 'contained']
+
+/** packages/site urls.ts SAFE_ANCHOR_ID_RE: what the hosted renderer accepts as a section's id. */
+const SAFE_ANCHOR_ID = /^[A-Za-z][A-Za-z0-9_-]{0,40}$/
+
+/** The band a section is drawn on: its own when it is one of the bands, else `fallback`. */
+export const bandOf = (section: Pick<Section, 'band'>, fallback = 'plain'): string => (BANDS.includes(section.band) ? section.band : fallback)
+
+/** How wide a section's band runs: its own when it is `full` or `contained`, else `full`. */
+export const bleedOf = (section: Pick<Section, 'bleed'>): string => (BLEEDS.includes(section.bleed) ? section.bleed : 'full')
+
+/** A section's anchor id (`options.anchorId`) when the renderer would accept it, else undefined. */
+export function anchorIdOf(section: Pick<Section, 'options'>): string | undefined {
+  const anchorId = section.options?.anchorId
+  return typeof anchorId === 'string' && SAFE_ANCHOR_ID.test(anchorId) ? anchorId : undefined
+}

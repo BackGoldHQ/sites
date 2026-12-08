@@ -3,7 +3,7 @@ import { CONTENT_API_EXAMPLES } from '@backgold/contract/content-api-examples'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runMiddleware, type MiddlewareDeps } from '../src/middleware.js'
 import type { BackgoldReady } from '../src/server/context.js'
-import { DRAWN_ENTRY_HEADER, DRAWN_PAGE_HEADER, drawnInstead } from '../src/server/drawn.js'
+import { DRAWN_ENTRY_HEADER, DRAWN_PAGE_HEADER, drawnInstead, drawnNothing } from '../src/server/drawn.js'
 import { resolveRoute } from '../src/server/resolve.js'
 import { API_ORIGIN, PK, fakeApi, fakeCache, fakeContext, fakeKv, type FakeContext } from './fixtures.js'
 
@@ -113,6 +113,19 @@ describe('what a render drew', () => {
     expect(await named('/', '/preview')).toEqual({ page: HOME.page.id, entry: null })
     expect(await named('/endorsements/sheriff', '/preview')).toEqual({ page: null, entry: 'ci_sheriff' })
     expect(await named('/preview?bg_preview=tok_good', '/')).toEqual({ page: null, entry: null })
+  })
+
+  it('names nothing when the route draws something else in place of the page its address resolved to', async () => {
+    const ctx = fakeContext('/')
+    const next = vi.fn(async (_rewrite?: string) => {
+      const { client } = (ctx.locals as { backgold: BackgoldReady }).backgold
+      await resolveRoute(client, ctx.url)
+      drawnNothing()
+      return new Response('<html>holding</html>', { status: 200, headers: { 'Content-Type': 'text/html' } })
+    })
+    const res = await runMiddleware(ctx, next, deps())
+    expect(res.headers.get(DRAWN_PAGE_HEADER)).toBeNull()
+    expect(res.headers.get(DRAWN_ENTRY_HEADER)).toBeNull()
   })
 
   it('names nothing on a render that is not a 200 HTML page, or a request that is not a GET', async () => {

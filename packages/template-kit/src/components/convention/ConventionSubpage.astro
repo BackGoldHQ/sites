@@ -13,6 +13,8 @@
 //   board V5: every speaker with their sessions) and `sponsors` (/sponsors,
 //   board V5: the tiers and the sponsorships), each with the register bar on
 //   a phone while registration is open.
+// Each band is a ConventionBand, so the packages and the add-ons, both
+// plain, are ruled off from each other.
 import type { EventConvention } from '#contract/content-api'
 import Program from './Program.astro'
 import Speakers from './Speakers.astro'
@@ -20,6 +22,7 @@ import Sponsors from './Sponsors.astro'
 import Packages from './Packages.astro'
 import AddOns from './AddOns.astro'
 import RegisterBar from './RegisterBar.astro'
+import ConventionBand from './ConventionBand.astro'
 import { EVENTS_PATH, type EventDetail } from '../../lib/events'
 import { conventionPaths, priceLine, registering, type ConventionPaths } from '../../lib/convention'
 
@@ -46,9 +49,7 @@ const bar = paths.site && registering(convention)
     </nav>
   )}
   {view === 'program' && sessions && (
-    <section class="bg-section bg-band-tint bg-bleed-full">
-      <div class="bg-section-inner"><Program program={convention.program} timezone={event.timezone} pageHead={head} /></div>
-    </section>
+    <ConventionBand band="tint" bleed="full"><Program program={convention.program} timezone={event.timezone} pageHead={head} /></ConventionBand>
   )}
   {view === 'program' && !sessions && (
     <div class="cv-page cv-page-alone">
@@ -58,9 +59,7 @@ const bar = paths.site && registering(convention)
     </div>
   )}
   {((view === 'program' && !paths.site) || view === 'speakers') && convention.program.speakers.length > 0 && (
-    <section class="bg-section bg-band-plain bg-bleed-full">
-      <div class="bg-section-inner"><Speakers program={convention.program} timezone={event.timezone} pageHead={view === 'speakers' ? head : null} /></div>
-    </section>
+    <ConventionBand band="plain" bleed="full"><Speakers program={convention.program} timezone={event.timezone} pageHead={view === 'speakers' ? head : null} /></ConventionBand>
   )}
   {view === 'packages' && !after && (
     <>
@@ -69,19 +68,12 @@ const bar = paths.site && registering(convention)
     </>
   )}
   {view === 'sponsors' && (
-    <section class="bg-section bg-band-tint bg-bleed-full">
-      <div class="bg-section-inner"><Sponsors sponsors={after ? { ...convention.sponsors, sponsorships: [] } : convention.sponsors} pageHead={head} /></div>
-    </section>
+    <ConventionBand band="tint" bleed="full"><Sponsors sponsors={after ? { ...convention.sponsors, sponsorships: [] } : convention.sponsors} pageHead={head} /></ConventionBand>
   )}
   {bar && <RegisterBar priceLine={priceLine(convention, event.timezone)} registerHref={paths.register} />}
 </div>
 
 <style>
-  /* The packages and the add-ons are both plain bands: each keeps its top padding, ruled off from the other. */
-  .cv-subpage > :global(.bg-section.bg-bleed-full.bg-band-plain + .bg-section.bg-bleed-full.bg-band-plain) {
-    padding-top: var(--space);
-    border-top: 1px solid var(--line);
-  }
   .cv-page {
     display: block;
     max-width: calc(var(--content) + 2 * var(--gutter));

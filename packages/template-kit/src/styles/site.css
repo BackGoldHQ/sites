@@ -980,6 +980,13 @@ main:focus {
 .section-head :is(h1, h2) {
   margin: 0;
 }
+/* Words under a section head's heading (SectionHead's `lede`). */
+.section-head-lede {
+  margin: 0.75rem 0 0;
+}
+.section-head-lede > :last-child {
+  margin-bottom: 0;
+}
 .section-head-more {
   display: flex;
   flex-wrap: wrap;

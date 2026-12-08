@@ -113,9 +113,27 @@
 // While the event's reads answer nothing (not public yet), `/` is a calm
 // holding page (never indexed) and the convention's other addresses are a
 // 404. None of them is stored. They pass the event's areas.
+//
+// A page the organization made on a convention site answers its address
+// first, and may hold convention sections (components/sections/Convention*,
+// lib/convention.ts conventionSectionsOf), which draw the bound event
+// themselves, sharing the one read of it (boundConvention). A page that holds
+// one is never stored (prices, counts and the phase are live); while
+// registration is open it carries the phone's register bar (RegisterBar),
+// unless it holds the registration frame (`ConventionRegister:frame`), which
+// makes it a page that is never indexed and that reads `?package=`. A page
+// made only of convention sections draws what its address draws without it
+// (lib/convention.ts pageFallsBack), naming no page in `X-BackGold-Page`
+// (drawnNothing): while the event's reads answer nothing, the holding page at
+// `/` and a 404 elsewhere; at one of the convention's addresses whose page
+// the event does not hold (no speakers at `/speakers`), a 404. Its sections
+// keep the organization's order in every phase. Its title, description and areas stay the page's own; the
+// organization's email sign-up before sales is drawn by the hero and the
+// registration frame, once (lib/convention.ts claimSignup), never in its area
+// (src/layouts/Site.astro).
 import type { Areas } from '@backgold/content'
 import { Area } from '@backgold/astro/components'
-import { READS_QUERY_HEADER, areaEntriesOf, atomFeed, drawnInstead, jsonLdFor, pagerOf, relFor, resolveRoute, safeHref, safeSrc, type MenuPage, type Resolved } from '@backgold/astro/server'
+import { READS_QUERY_HEADER, areaEntriesOf, atomFeed, drawnInstead, drawnNothing, jsonLdFor, pagerOf, relFor, resolveRoute, safeHref, safeSrc, type MenuPage, type Resolved } from '@backgold/astro/server'
 import Site from '../layouts/Site.astro'
 import EntryCard from '../components/EntryCard.astro'
 import EventPage from '../components/EventPage.astro'
@@ -123,7 +141,8 @@ import ConventionPage from '../components/convention/ConventionPage.astro'
 import RegisterPage from '../components/convention/RegisterPage.astro'
 import ConventionSubpage from '../components/convention/ConventionSubpage.astro'
 import ConventionHolding from '../components/convention/ConventionHolding.astro'
-import { PACKAGE_PARAM, SITE_PATHS, beforeSales, boundConvention, boundSlugOf, conventionOf, conventionRouteOf, isConvention, signupOf, siteViewOf, sitePages, type SiteView } from '../lib/convention'
+import RegisterBar from '../components/convention/RegisterBar.astro'
+import { PACKAGE_PARAM, SITE_PATHS, beforeSales, boundConvention, boundSlugOf, conventionOf, conventionRouteOf, conventionSectionsOf, isConvention, pageFallsBack, priceLine, registering, signupOf, siteViewOf, sitePages, type SiteView } from '../lib/convention'
 import { notFoundLayoutFor } from '../components/not-found'
 import PageSections from '../components/PageSections.astro'
 import { entryLayoutFor, lessonLayoutFor, listLayoutFor, volunteerLayoutFor } from '../components/entries'
@@ -188,6 +207,16 @@ if (boundSlug !== null) {
 }
 // The URL, not just the path: a list's `?cursor=` asks for a later page.
 let resolved: Resolved = await resolveRoute(client, Astro.url, visitorReads)
+// A convention site's page made with convention sections (above): the bound event's read, shared with the sections and the layout.
+const conventionSections = boundSlug !== null && resolved.kind === 'page' ? conventionSectionsOf(resolved.page.sections) : null
+const pageConvention = conventionSections?.holds ? await boundConvention(client, Astro.request, boundSlug!) : null
+if (conventionSections?.holds) Astro.response.headers.set('Cache-Control', 'no-store')
+if (conventionSections && pageFallsBack(conventionSections, pageConvention?.convention ?? null, pathname)) {
+  resolved = { kind: 'not_found' }
+  drawnNothing()
+}
+/** The phone's register bar on such a page: while registration is open, and not beside the registration frame. */
+const pageBar = pageConvention && !conventionSections!.frame && registering(pageConvention.convention) ? pageConvention : null
 // The store's pages (above): what the address is, and what the api answered for it.
 type StoreView =
   | { kind: 'store'; shop: ProductsResponse; department: ProductDepartment | null; intro: PageResponse | null; cursor: string | null; filters: StoreFilters }
@@ -289,6 +318,7 @@ switch (resolved.kind) {
       image: safeSrc(page.meta.image_url) ?? firstImage ?? undefined,
       canonicalPath: typed ? pathname : page.url,
       jsonLd: jsonLdFor({ site, siteUrl, kind: 'page', page }),
+      ...(conventionSections?.frame ? { noindex: true } : {}),
     }
     break
   }
@@ -523,4 +553,5 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
       {sidebar && <div class="layout-rail"><Area name="sidebar" areas={areas} components={sections} class="rail" /></div>}
     </div>
   )}
+  {pageBar && resolved.kind === 'page' && <RegisterBar priceLine={priceLine(pageBar.convention, pageBar.event.timezone)} registerHref={SITE_PATHS.register} />}
 </Site>

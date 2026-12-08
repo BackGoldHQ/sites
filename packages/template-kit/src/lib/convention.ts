@@ -9,7 +9,13 @@
 // A convention site (`site.event`, a site bound to one event, BRIEF §5B.5)
 // draws the same sections at its own addresses: `/` its home, `/packages`,
 // `/program`, `/speakers`, `/sponsors` and `/register` (ConventionPaths
-// tells the components which addresses they link to).
+// tells the components which addresses they link to), wherever the
+// organization has published no page of its own. A page it has published
+// there, or anywhere on the site, may be made of convention sections
+// (CONVENTION_SECTION_TYPES), each drawing one of those blocks from the
+// bound event with the section's own words, band and width, in the order
+// the organization set in every phase: only the convention's own home
+// (ConventionPage) moves the program up while the convention is under way.
 //
 // The words the page derives from the read live here, so the hero, the
 // packages, the closing band and the phone's register bar say the same
@@ -20,7 +26,8 @@ import type { Areas, BackgoldContent, Section } from '@backgold/content'
 import { menuOf, safeHref } from '@backgold/astro/server'
 import type { ConventionAddon, ConventionOffer, ConventionPackage, ConventionPackageWindow, ConventionSponsors, EventConvention, EventPhase } from '#contract/content-api'
 import { EVENTS_PATH, eventPage, type EventDetail } from './events'
-import { formatCount, listOf } from './format'
+import { formatCount, listOf, text } from './format'
+import { anchorIdOf } from './section'
 import { money } from './store'
 
 /** The query parameter /register reads the chosen package from (`?package=<id>`). */
@@ -499,3 +506,146 @@ export function signupOf(areas: Areas | null | undefined): Section | null {
 
 /** Where the convention site's sign-up is drawn before sales: its anchor on Home and /register. */
 export const SIGNUP_ANCHOR = 'convention-updates'
+
+/**
+ * The section types a convention site's pages are made of (BRIEF §5B.5):
+ * each a plain section, with no data of its own, whose component
+ * (components/sections/Convention*) draws the site's bound event at render
+ * (siteConvention). Its copy, when set, takes the place of the kit's words
+ * (wordsOf).
+ */
+export const CONVENTION_SECTION_TYPES = [
+  'ConventionHero',
+  'ConventionFacts',
+  'ConventionPackages',
+  'ConventionProgram',
+  'ConventionSpeakers',
+  'ConventionSponsors',
+  'ConventionRegister',
+  'ConventionPages',
+] as const
+
+/** Whether a section draws the bound event (CONVENTION_SECTION_TYPES). */
+export const isConventionSection = (section: Pick<Section, 'type'>): boolean => (CONVENTION_SECTION_TYPES as readonly string[]).includes(section.type)
+
+/** What a page's convention sections ask of the route: whether it holds any, whether it holds nothing else, and whether one is the registration frame (`ConventionRegister:frame`). */
+export interface ConventionSections {
+  holds: boolean
+  only: boolean
+  frame: boolean
+}
+
+/** A page's sections, as the route reads them for a convention site (ConventionSections). */
+export function conventionSectionsOf(sections: Pick<Section, 'type' | 'variant'>[]): ConventionSections {
+  const held = sections.filter(isConventionSection)
+  return {
+    holds: held.length > 0,
+    only: held.length > 0 && held.length === sections.length,
+    frame: held.some((s) => s.type === 'ConventionRegister' && s.variant === 'frame'),
+  }
+}
+
+/** The layouts that carry a page's own head when they open it, as the convention site's own pages do (/packages, /program, /speakers, /register). */
+const LEAD_LAYOUTS: Record<string, string> = {
+  ConventionPackages: 'full',
+  ConventionProgram: 'full',
+  ConventionSpeakers: 'grid',
+  ConventionRegister: 'frame',
+}
+
+/**
+ * Whether a page opens with a convention section that carries its <h1>: the
+ * hero (the event's title), the sponsors, or a layout in LEAD_LAYOUTS (its
+ * heading, under the convention's title). PageSections then draws no title of
+ * its own and marks that section as the page's lead (markLead).
+ */
+export function leadsWithConvention(sections: Pick<Section, 'type' | 'variant'>[]): boolean {
+  const first = sections[0]
+  if (!first) return false
+  return first.type === 'ConventionHero' || first.type === 'ConventionSponsors' || (first.variant !== null && LEAD_LAYOUTS[first.type] === first.variant)
+}
+
+const leads = new WeakMap<object, string>()
+
+/** Mark the section (by its id) that opens this request's page and carries its <h1>. */
+export function markLead(locals: object, sectionId: string): void {
+  leads.set(locals, sectionId)
+}
+
+/** Whether `section` is the one this request's page opens with (markLead): its heading is then the <h1>. */
+export const isLead = (locals: object, section: Pick<Section, 'id'>): boolean => leads.get(locals) === section.id
+
+const pageSections = new WeakMap<object, Pick<Section, 'type' | 'options'>[]>()
+
+/** Mark the sections of the page this request draws (PageSections), for a section that links to another on the same page (seePackagesHref). */
+export function markPageSections(locals: object, sections: Pick<Section, 'type' | 'options'>[]): void {
+  pageSections.set(locals, sections)
+}
+
+/** The sections of the page this request draws (markPageSections); none off a page. */
+export const pageSectionsOf = (locals: object): Pick<Section, 'type' | 'options'>[] => pageSections.get(locals) ?? []
+
+/**
+ * Where a convention section's hero sends "See the packages" (and "See what
+ * is left"): the packages section on the same page, at its anchor id
+ * (`#packages` when it sets none); else the convention site's /packages when
+ * that page exists (sitePages); else nowhere, and the hero draws no such call.
+ */
+export function seePackagesHref(sections: Pick<Section, 'type' | 'options'>[], c: EventConvention): string | null {
+  const held = sections.find((s) => s.type === 'ConventionPackages')
+  if (held) return `#${anchorIdOf(held) ?? 'packages'}`
+  return sitePages(c).packages ? SITE_PATHS.packages : null
+}
+
+/**
+ * Whether a page made only of convention sections (`held.only`) draws what
+ * its address draws without it: while the bound convention does not read
+ * (null), and at one of the convention site's addresses (siteViewOf) whose
+ * page the event does not hold (sitePages: no speakers at /speakers, say),
+ * where the page's sections would draw nothing.
+ */
+export function pageFallsBack(held: ConventionSections, c: EventConvention | null, pathname: string): boolean {
+  if (!held.only) return false
+  if (c === null) return true
+  const view = siteViewOf(pathname)
+  return view !== null && !sitePages(c)[view]
+}
+
+const signups = new WeakSet<object>()
+
+/** True the first time a request asks: the sign-up before sales is drawn once a page, at one anchor (SIGNUP_ANCHOR), however many sections offer it. */
+export function claimSignup(locals: object): boolean {
+  if (signups.has(locals)) return false
+  signups.add(locals)
+  return true
+}
+
+/** A convention section's own words: each null when the section leaves it empty, where the kit's words are drawn. */
+export interface SectionWords {
+  kicker: string | null
+  heading: string | null
+  /** The lede under the heading (Prose); null draws none. */
+  body: string | null
+}
+
+/** A section's kicker, heading and body (SectionWords). */
+export function wordsOf(section: Pick<Section, 'copy'>): SectionWords {
+  const copy = section.copy ?? {}
+  return { kicker: text(copy.kicker), heading: text(copy.heading), body: text(copy.body) }
+}
+
+/**
+ * The convention a convention site's section draws: the site's bound event's
+ * (boundConvention, the one read the route and the layout share), or null on
+ * a site bound to no event and while the event's reads answer nothing, where
+ * the section draws nothing.
+ */
+export async function siteConvention(locals: App.Locals, request: Request): Promise<BoundConvention | null> {
+  const bg = locals.backgold
+  if (bg.setup !== null) return null
+  const slug = boundSlugOf(bg.site)
+  return slug === null ? null : boundConvention(bg.client, request, slug)
+}
+
+/** An address of the convention site, unless it is the page being drawn: a section never links to the page it is on. */
+export const unlessHere = (href: string, pathname: string): string | null => (href === (pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname) ? null : href)
