@@ -5920,6 +5920,10 @@ async function checkConventionSections(origin, chrome, { control, republish, hea
       tags(html, 'h1').length === 1 && plain(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? '') === 'Harlow County candidate forum' && !/class="page-header"/.test(html),
       "its one <h1> is the hero's, the event's title, with no page title over it",
     )
+    check(
+      /<title>Harlow County candidate forum<\/title>/.test(html) && !/<title>Home\b/.test(html),
+      `with no SEO title of its own, its <title> is the event's, as the template's is (${plain(/<title>([\s\S]*?)<\/title>/.exec(html)?.[1] ?? '')})`,
+    )
     check(/>What happens each day<\/h2>/.test(html) && !/Each day’s first sessions/.test(html), "the program's heading is the section's own")
     check(at(html, 'ConventionSpeakers') === -1 && !html.includes('Who is speaking'), 'the speakers, left out of the page, are not drawn')
     check(/>Questions about the weekend<\/h2>/.test(html) && html.includes('Is parking free?'), 'the ordinary section between them draws as it does anywhere')
@@ -5947,6 +5951,7 @@ async function checkConventionSections(origin, chrome, { control, republish, hea
       "its heading is the page's one <h1>, under the convention's title linking home, every session under its hour",
     )
     check(/data-cv-bar/.test(html) && !/<meta name="robots" content="noindex"/.test(html), 'it carries the register bar and is indexed')
+    check(/<title>Program · Harlow County candidate forum<\/title>/.test(html), `its <title> is Program and the event's (${plain(/<title>([\s\S]*?)<\/title>/.exec(html)?.[1] ?? '')})`)
 
     res = await get(origin, `/register?package=${encodeURIComponent(packageId)}`)
     html = await res.text()
