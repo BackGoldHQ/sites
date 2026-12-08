@@ -9,8 +9,11 @@
 // tag, the 404); the menus apply each link's Shows on rule against it.
 // Every route here passes it: left out, every link and the button show.
 // `areas` is the response's `areas`; null draws no area.
+// In a whole-site preview (BackGold's "Copy preview link": the middleware
+// draws the link's path with `locals.backgold.preview` set) the preview's
+// bar sits above it all.
 import type { Areas } from '@backgold/content'
-import { Analytics, Area, Disclaimer, Menu, MenuButton, Seo } from '@backgold/astro/components'
+import { Analytics, Area, Disclaimer, Menu, MenuButton, PreviewBar, Seo } from '@backgold/astro/components'
 import { relFor, safeHref, safeSrc, type MenuPage } from '@backgold/astro/server'
 import { sections } from '../components/sections'
 import { brandCss } from '../lib/brand'
@@ -49,6 +52,7 @@ const social = site.social.flatMap(({ platform, url }) => {
     <style is:inline set:html={brandCss(site.brand)}></style>
   </head>
   <body>
+    {bg.preview && <PreviewBar site />}
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
       <div class="site-header-inner">

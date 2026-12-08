@@ -41,6 +41,7 @@ import type {
   SectionsResponse,
   ShiftsResponse,
   SiteMenuKey,
+  SitePreviewResponse,
   SiteResponse,
   SitemapResponse,
   TermsResponse,
@@ -149,6 +150,7 @@ export type {
   ShiftSubject,
   SiteArea,
   SiteMenuKey,
+  SitePreviewResponse,
   SiteResponse,
   SitemapResponse,
   SitemapUrlKind,
@@ -232,6 +234,15 @@ export interface ClientOptions {
   visitor?: string
   /** Called with the fresh token when an answer renews the visitor's (`VisitorOptions.onVisitorRenew`); a per-call one takes precedence. */
   onVisitorRenew?: (token: string) => void
+  /**
+   * A site preview token (`preview(token)` answered `{ kind: 'site' }`), for
+   * a client that draws one site preview: every request sends it as
+   * `X-BackGold-Preview`, and no read reads or writes the store or persists
+   * a version. First-party, a read with a valid token answers the site as it
+   * stands (drafts, the bound event whatever its status); elsewhere the api
+   * ignores the header. Needs a secret key or `firstParty`.
+   */
+  preview?: string
 }
 
 /**
@@ -367,8 +378,12 @@ export type FieldsOf<K extends string> = K extends keyof BackgoldTypeMap ? Backg
 export type TypedEntryDetail<K extends string> = Omit<EntryDetail, 'fields'> & { fields: FieldsOf<K> }
 export type TypedEntryResponse<K extends string> = { entry: TypedEntryDetail<K>; areas: Areas }
 
-/** What `preview(token)` answers: a draft page or a draft entry, by the token's kind. */
-export type PreviewResponse = PageResponse | EntryResponse
+/**
+ * What `preview(token)` answers, by the token's kind: a draft page, a draft
+ * entry, or (a `site` token) the whole site as it stands, `{ kind: 'site',
+ * site }`. Tell them apart by `'kind' in answer && answer.kind === 'site'`.
+ */
+export type PreviewResponse = PageResponse | EntryResponse | SitePreviewResponse
 
 /**
  * The stream an organization's connected YouTube channel is showing, as

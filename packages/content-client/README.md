@@ -359,11 +359,19 @@ export function Area({ areas, name }: { areas: Areas; name: string }) {
 A site that caches its HTML runs the same check in the browser too.
 
 **`preview(token)`**: the draft a preview link names. Secret key only. See
-[Preview](#preview).
+[Preview](#preview). A page or an entry token answers that draft; a `site`
+token answers `{ kind: 'site', site }`, the whole site as it stands.
 
 ```ts
 const draft = await bg.preview(token)
 ```
+
+For a `site` token, draw the site with a client made for that one preview,
+`createClient({ firstParty: { siteId }, fetch, preview: token })` (or a
+secret `key`): every request it sends carries the token as
+`X-BackGold-Preview` (`PREVIEW_HEADER`), none of its reads is stored, and on
+BackGold's own deploys its reads answer the site as it stands. Elsewhere the
+api ignores the header.
 
 **`raw(path, query?, { preview? })`**: any `GET` under `/api/content/v1` this
 client does not name yet, cached and versioned like the rest. `null` on a 404

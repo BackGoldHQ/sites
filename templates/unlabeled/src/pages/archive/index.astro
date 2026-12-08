@@ -14,6 +14,11 @@
 // content version. A response to any of the query's names is never stored
 // at the edge (the cache keys this path by `q` and `cursor` alone), and a
 // stored copy of the door never answers one (READS_QUERY_HEADER).
+//
+// In a whole-site preview (`locals.backgold.preview`) the island is not
+// drawn: it fetches /archive/index.json from the site's own host, which on a
+// preview address answers nothing but /preview, and the form works without
+// it (the preview keeps its GET inside the preview).
 import Site from '@backgold/template-kit/layouts/Site.astro'
 import { READS_QUERY_HEADER } from '@backgold/astro/server'
 import template from '../../template'
@@ -333,5 +338,5 @@ const matched = showResults && !isEmptyQuery(result.parsed) ? matchedLine(search
       </>
     )}
   </ArchiveFrame>
-  <Island />
+  {!bg.preview && <Island />}
 </Site>

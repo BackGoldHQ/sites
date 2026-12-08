@@ -169,7 +169,7 @@ const rows: Row[] =
         capacity: null,
       }))
 const asShifts = rows.length > 0 && rows[0]!.kind === 'shift'
-const shiftsLive = asShifts && firstLiveScript(Astro.request) ? await liveSource(bg.setup === null && bg.firstParty, 'shifts') : null
+const shiftsLive = asShifts && firstLiveScript(Astro.request) ? await liveSource(bg, 'shifts') : null
 
 /** The Monday that starts the row's week, in its own calendar, as a UTC date; null for an undated row. */
 const mondayOf = (e: Row): Date | null => {

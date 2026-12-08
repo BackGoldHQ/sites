@@ -106,3 +106,18 @@ speaker's `bio`: with any bio, the speakers are profiles, one a row
 (portrait, name, role, bio, and their sessions). On a phone the
 register bar shows on each of the convention's pages while registration is
 open. A template's `conventionPage` draws the home too, given `paths`.
+
+## A whole-site preview
+
+A `site` token on `/preview` (BackGold's "Copy preview link", and every link
+on a site's preview address) is drawn by `@backgold/astro`'s middleware: the
+link's path, rendered by these same routes with `locals.backgold.preview` set
+and every read made with the token. The kit follows it: the layout draws the
+preview's bar (and, on a convention site whose event is unpublished, says
+so); the visitor's account links, the live counts' same-origin script and a
+frame's template skin are left out (a preview address answers the Worker
+nothing but `/preview` and `/_astro/`); and `/register` draws no frame, only
+"Registration is not available in a preview" and the packages. Every internal
+link is kept inside the preview by the middleware, after the page is drawn,
+in one place; a script that fetches a site path names it in `data-bg-path`.
+A convention site's bound event with no start date draws the holding page.

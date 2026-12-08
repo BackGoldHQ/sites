@@ -1941,7 +1941,8 @@ details summary {
 
 /* ── Preview bar (from @backgold/astro) ── */
 
-body:has(.bg-preview-bar) {
+/* A draft's bar is fixed over the page: room is kept for it. A whole-site preview's sits in the flow and needs none. */
+body:has(.bg-preview-bar:not(.bg-preview-bar-site)) {
   padding-top: 2.25rem;
 }
 

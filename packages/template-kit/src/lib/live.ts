@@ -20,7 +20,12 @@
 //   partner's browser code may. Without a publishable key, or with an api
 //   origin that is not an http(s) URL, there is nothing to ask and no counts
 //   are drawn.
+//
+// A whole-site preview (`locals.backgold.preview`) asks nothing: its host may
+// be the site's preview address, which answers no path of the api, and a
+// preview shows the site as it stands, not its live counts.
 
+import type { BackgoldLocals } from '@backgold/astro/server'
 import { apiOrigin, trimmed, workerVars } from './env'
 
 const PUBLISHABLE_KEY = /^bg_site_pk_[A-Za-z0-9]+$/
@@ -34,10 +39,11 @@ export interface LiveSource {
   key: string | null
 }
 
-/** The live route for this site (see above), events', shifts' or products'; null when a key-mode site has nothing to ask with. */
-export async function liveSource(firstParty: boolean, feed: keyof typeof LIVE_PATHS = 'events'): Promise<LiveSource | null> {
+/** The live route for this site (see above), events', shifts' or products'; null in a site preview, and when a key-mode site has nothing to ask with. */
+export async function liveSource(bg: BackgoldLocals, feed: keyof typeof LIVE_PATHS = 'events'): Promise<LiveSource | null> {
+  if (bg.setup !== null || bg.preview) return null
   const path = LIVE_PATHS[feed]
-  if (firstParty) return { url: path, key: null }
+  if (bg.firstParty) return { url: path, key: null }
   const env = await workerVars()
   const key = trimmed(env.BACKGOLD_SITE_KEY)
   if (!PUBLISHABLE_KEY.test(key)) return null

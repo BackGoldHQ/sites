@@ -18,7 +18,7 @@
 // unnumbered, as they are with scripts off.
 import { firstLiveScript, liveSource } from '../../../lib/live'
 
-const source = firstLiveScript(Astro.request) ? await liveSource(Astro.locals.backgold.firstParty) : null
+const source = firstLiveScript(Astro.request) ? await liveSource(Astro.locals.backgold) : null
 ---
 {source && (
   <script is:inline data-bg-live-api={source.url} data-bg-live-key={source.key ?? undefined}>

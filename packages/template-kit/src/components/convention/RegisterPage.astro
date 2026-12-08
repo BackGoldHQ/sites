@@ -18,6 +18,12 @@
 // opens, or that it is not open yet), the packages as a preview (Packages,
 // none to choose) and, on a convention site with one, the organization's
 // email sign-up (ConventionSignup) as the page's call.
+//
+// In a whole-site preview (`locals.backgold.preview`) nothing can be
+// registered either: no frame and no chosen package, the one line
+// "Registration is not available in a preview", the packages, and the
+// sign-up before sales (its frame BackGold's, which records nothing in a
+// preview).
 import type { EventConvention } from '#contract/content-api'
 import { relFor, safeHref } from '@backgold/astro/server'
 import ModuleFrame from '../sections/modules/ModuleFrame.astro'
@@ -41,9 +47,11 @@ interface Props {
 }
 
 const { event, convention, chosen, signup = null } = Astro.props
-const before = convention.phase === 'announced'
-/** Before sales, the one line in place of the registration. */
-const line = before ? priceLine(convention, event.timezone) : null
+const bg = Astro.locals.backgold
+const previewing = bg.setup === null && !!bg.preview
+const before = convention.phase === 'announced' || previewing
+/** Before sales, or in a site preview, the one line in place of the registration. */
+const line = previewing ? 'Registration is not available in a preview' : before ? priceLine(convention, event.timezone) : null
 const paths = Astro.props.paths ?? conventionPaths(event.slug)
 const range = dateRange(event.starts_at, event.ends_at, event.timezone)
 const place = event.venue ?? event.location
@@ -78,7 +86,7 @@ const elsewhere = safeHref(event.url)
 {before && (
   <>
     <Packages packages={convention.offer.packages} paths={paths} timezone={event.timezone} phase={convention.phase} salesOpenAt={convention.sales_open_at} lineAbove cards />
-    {signup && line && <ConventionSignup section={signup} line={line} />}
+    {signup && convention.phase === 'announced' && <ConventionSignup section={signup} line={priceLine(convention, event.timezone) ?? line!} />}
   </>
 )}
 

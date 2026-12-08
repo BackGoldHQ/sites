@@ -1050,6 +1050,7 @@ var visitorExchangeExample = {
 };
 var CONTENT_API_EXAMPLES = {
   SiteResponse: siteExample,
+  SitePreviewResponse: { kind: "site", site: siteExample },
   MenuResponse: menuExample,
   PagesResponse: pagesExample,
   PageResponse: pageExample,

@@ -980,6 +980,34 @@ describe('createClient: first-party reads', () => {
     }
   })
 
+  it('a site preview client sends X-BackGold-Preview on every request and never touches the store', async () => {
+    const { api, rec, client } = setup({ key: undefined, firstParty: { siteId: SITE }, preview: 'tok_site.abc123' })
+    await client.site()
+    await client.page('home')
+    await client.menu('primary')
+    await client.eventConvention('state-convention')
+    await client.site()
+    assert.ok(api.calls.length >= 5)
+    for (const call of api.calls) assert.equal(call.headers.get('X-BackGold-Preview'), 'tok_site.abc123')
+    assert.equal(api.callsTo('/site').length, 2, 'nothing is served from the store')
+    assert.equal(rec.ops.length, 0)
+  })
+
+  it('a site preview client needs secret-level reads and a token that is one', () => {
+    assert.throws(() => createClient({ key: PK, preview: 'tok_site' }), (err: unknown) => err instanceof BackgoldApiError && err.code === 'SECRET_KEY_REQUIRED')
+    for (const bad of ['', 'a b', 'x'.repeat(2049), 'tok\n']) {
+      assert.throws(() => createClient({ firstParty: { siteId: SITE }, preview: bad }), TypeError, JSON.stringify(bad))
+    }
+    assert.doesNotThrow(() => createClient({ key: SK, preview: 'tok_site' }))
+  })
+
+  it('a client made without `preview` never sends X-BackGold-Preview', async () => {
+    const { api, client } = setup({ key: undefined, firstParty: { siteId: SITE } })
+    await client.site()
+    await client.page('home', { preview: true })
+    for (const call of api.calls) assert.equal(call.headers.has('X-BackGold-Preview'), false)
+  })
+
   it('reads previews, never from or into the store', async () => {
     const { api, rec, client } = setup({ key: undefined, firstParty: { siteId: SITE } })
     assert.deepEqual(await client.page('home', { preview: true }), pageExample)

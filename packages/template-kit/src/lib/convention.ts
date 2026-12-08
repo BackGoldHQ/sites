@@ -156,7 +156,8 @@ const boundReads = new WeakMap<Request, Promise<BoundConvention | null>>()
 /**
  * The bound event and its convention read, once per request however many
  * parts of the page ask (the routes and the Site layout's chrome); null
- * while the event has no public page or either read fails, which draws the
+ * while the event has no public page, has no start date to draw (a draft in
+ * a site preview may have none), or either read fails, which draws the
  * convention site's holding state.
  */
 export function boundConvention(client: BackgoldContent, request: Request, slug: string): Promise<BoundConvention | null> {
@@ -164,7 +165,8 @@ export function boundConvention(client: BackgoldContent, request: Request, slug:
   if (!read) {
     read = (async () => {
       try {
-        const found = await eventPage(client, `${EVENTS_PATH}/${encodeURIComponent(slug)}`)
+        const read = await eventPage(client, `${EVENTS_PATH}/${encodeURIComponent(slug)}`)
+        const found = read && instant(read.event.starts_at ?? null) ? read : null
         const convention = found ? await conventionOf(client, found.event.slug) : null
         return found && convention ? { ...found, convention } : null
       } catch {

@@ -14,6 +14,9 @@
 //   - A preview read — `{ preview: true }`, a `preview=1` query, or a path
 //     under /preview/ — needs a secret key or first-party reads, is refused
 //     locally without one, and never reads or writes the store.
+//   - A site preview client — `{ preview: <site token> }` — sends the token as
+//     X-BackGold-Preview on every request; none of its reads reads or writes
+//     the store, and the version it learns is never persisted.
 //   - A visitor read — a call with a visitor's token, per call or on the
 //     client — sends X-BackGold-Visitor, never reads or writes the store, and
 //     hands a renewed token (X-BackGold-Visitor-Renew) to onVisitorRenew.
@@ -30,7 +33,7 @@
 //     X-BackGold-Visitor, and the two writes (progress, the code exchange)
 //     Content-Type: they are server-side calls.
 
-import { type SITE_KEY_PREFIXES, VISITOR_HEADER, VISITOR_RENEW_HEADER, siteKeyKind } from '@backgold/contract/content-api'
+import { PREVIEW_HEADER, type SITE_KEY_PREFIXES, VISITOR_HEADER, VISITOR_RENEW_HEADER, siteKeyKind } from '@backgold/contract/content-api'
 import type {
   AreasResponse,
   AuthorResponse,
@@ -289,6 +292,12 @@ function inBrowser(): boolean {
   return g.navigator?.userAgent !== 'Cloudflare-Workers'
 }
 
+/** A site preview token is what the preview link carried: non-empty, printable ASCII with no space, at most 2048 characters. */
+function checkPreviewToken(token: unknown): string {
+  if (typeof token !== 'string' || !/^[\x21-\x7e]{1,2048}$/.test(token)) throw new TypeError('`preview` is the site preview token the preview link carried')
+  return token
+}
+
 /** How a client names itself to the api: the headers it sends, what its store scope hashes, and what it may read. */
 interface Credential {
   kind: 'publishable' | 'secret'
@@ -335,6 +344,8 @@ export const createClient: CreateClient = (opts) => {
   const { kind, headers: credentialHeaders, scopeSeed, firstParty } = credentialOf(opts)
   if (kind === 'secret' && inBrowser()) throw new SecretKeyInBrowserError()
   const clientVisitor = opts.visitor === undefined ? undefined : checkVisitorToken(opts.visitor)
+  const previewToken = opts.preview === undefined ? undefined : checkPreviewToken(opts.preview)
+  if (previewToken !== undefined && kind !== 'secret') throw secretKeyRequired()
   const clientOnRenew = opts.onVisitorRenew
 
   const api = contentApiBase(opts.apiOrigin ?? DEFAULT_API_ORIGIN)
@@ -422,6 +433,7 @@ export const createClient: CreateClient = (opts) => {
     const headers: Record<string, string> = { ...credentialHeaders, Accept: 'application/json' }
     if (init.ifNoneMatch) headers['If-None-Match'] = init.ifNoneMatch
     if (init.visitor) headers[VISITOR_HEADER] = init.visitor
+    if (previewToken !== undefined) headers[PREVIEW_HEADER] = previewToken
     if (init.body !== undefined) headers['Content-Type'] = 'application/json'
     // A redirect is never followed: the credential goes to apiOrigin and nowhere else.
     return doFetch(url, {
@@ -519,8 +531,8 @@ export const createClient: CreateClient = (opts) => {
     checkPath(path)
     const params = normalizeQuery(opts?.preview ? { ...query, preview: '1' } : query)
     const qs = new URLSearchParams(params).toString()
-    // A draft never reaches the store, however the caller asked for it.
-    const preview = params.some(([name, value]) => name === 'preview' && value === '1') || path.startsWith('/preview/')
+    // A draft never reaches the store, however the caller asked for it, nor does any read of a site preview client.
+    const preview = previewToken !== undefined || params.some(([name, value]) => name === 'preview' && value === '1') || path.startsWith('/preview/')
     if (preview) return previewRead<T>(path, qs, onMissing)
     // Nor does an answer for one visitor.
     const visitor = visitorOf(opts)

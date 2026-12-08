@@ -192,6 +192,24 @@ const draft = result.preview
 </Layout>
 ```
 
+A `site` token (BackGold's "Copy preview link", and every link on a site's
+preview address) previews the whole site as it stands, and the middleware
+draws it, not the page: it renders the link's `path` with the site's own
+routes (an Astro rewrite, so the page is the live route's own components),
+with `locals.backgold` made for the preview: the site as it stands, a client
+for this request alone whose every read sends the token as
+`X-BackGold-Preview` and is never stored, no visitor and no analytics, and
+`preview: { token, eventDraft }`. `path` is untrusted: anything but a site
+path (one leading `/`, no `//`, no backslash or encoded slash or backslash,
+no `..`) draws the site's 404, and nothing redirects to it. The answer stays
+inside the preview: every internal link, GET form and `data-bg-path` of the
+HTML, and an internal redirect, becomes `/preview?bg_preview=<token>&path=<path>`
+(a GET form's fields ride along). The token comes only from the link's
+`bg_preview`: the middleware never reads `X-BackGold-Preview` from a request,
+and no other request sends it. A miss under `/_astro/` answers a plain 404.
+`<PreviewBar site eventDraft />` says it is a preview of the site as it
+stands, and, on a convention site whose event is unpublished, says so.
+
 Middleware runs first on every request (`@backgold/astro/middleware` exports
 `onRequest` for a site composing its own with `sequence()`; it reads the build
 id from the integration, so `backgold()` stays in the config): the setup check,
@@ -200,7 +218,7 @@ site's redirects (301/302/307/308, and 410 for a
 rule with no destination; a rule whose destination is neither an http(s) URL
 nor a path on the site is ignored), then the edge cache. `Astro.locals.backgold` holds
 `{ client, siteId, site, orgName, orgUrl, legal, version, siteUrl, variant, visitorId, visitor,
-visitorReads, analytics?, firstParty, setup }`; `orgName` is the `/site` answer's `org_name`, `orgUrl` its `org_url` (the organization's own address; null on its home site and from an older api), and `analytics` its analytics block, when it has one.
+visitorReads, analytics?, firstParty, preview?, setup }`; `orgName` is the `/site` answer's `org_name`, `orgUrl` its `org_url` (the organization's own address; null on its home site and from an older api), and `analytics` its analytics block, when it has one.
 `siteId` is the site the request renders: `BACKGOLD_SITE_ID`, the dispatched
 request's `X-BackGold-Site`, or with a site key the `/site` answer's
 `site.id`; null while the setup page shows.
@@ -626,7 +644,8 @@ Each page is its own edge-cache entry (see [Caching](#caching)).
 - `<Disclaimer legal={legal} />`
   (verbatim, as text, on every page; when the organization has none set in
   BackGold it renders nothing, never a made-up line, and logs a warning
-  naming the site), `<PreviewBar />` ("Draft · not published").
+  naming the site), `<PreviewBar />` ("Draft · not published"; with `site`,
+  a whole-site preview's bar, and `eventDraft` its unpublished-event line).
 - `<Embed embed={s.embed} title="Donate" />` places a money or consent module
   as BackGold serves it: the frame (lazy, `allow="payment"`, no `sandbox`,
   sent the page's whole address as its referrer so a petition signed in it

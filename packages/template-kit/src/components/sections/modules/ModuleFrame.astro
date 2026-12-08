@@ -85,9 +85,14 @@ const frameFont = Astro.locals.template?.frameFont
 const font = frameFont && FRAME_FONTS.includes(frameFont) ? frameFont : 'public-sans'
 const frameRadius = Astro.locals.template?.frameRadius
 const radius = typeof frameRadius === 'number' && Number.isInteger(frameRadius) && frameRadius >= 0 && frameRadius <= 40 ? frameRadius : 12
-/** The site's own https origin for a template that serves the frames its stylesheet; null otherwise (an http dev server cannot be one). */
+/**
+ * The site's own https origin for a template that serves the frames its
+ * stylesheet; null otherwise (an http dev server cannot be one), and in a
+ * whole-site preview, whose host may be the preview address, which serves
+ * the Worker nothing but /preview and /_astro/.
+ */
 function skinOrigin(): string | null {
-  if (!Astro.locals.template?.frameSkin) return null
+  if (!Astro.locals.template?.frameSkin || (bg.setup === null && bg.preview)) return null
   const site = bg.setup === null && bg.siteUrl ? bg.siteUrl : Astro.url.origin
   try {
     const url = new URL(site)
