@@ -52,7 +52,11 @@
     "Pathways": ["doors", "tabs", "quiz"],
     "Portfolio": ["grid", "featured", "strip"],
     "MediaKit": ["kit", "speaker", "press"],
-    "Booking": ["cards", "list"]
+    "Booking": ["cards", "list"],
+    "ConventionPackages": ["cards", "full"],
+    "ConventionProgram": ["teaser", "full"],
+    "ConventionSpeakers": ["strip", "grid"],
+    "ConventionRegister": ["band", "frame"]
   },
   "areas": {
     "top_banner": "Above the header",
