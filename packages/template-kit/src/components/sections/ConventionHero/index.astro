@@ -4,7 +4,10 @@
 // (lib/convention.ts siteConvention), as the convention's home draws it.
 // The section's kicker takes the place of the line over the title (the
 // organization's name), its heading the title, its body the event's words
-// and its photo (`media.photoUrl`) the event's cover. The title is the page's
+// and its photo (`media.photoUrl`) the event's cover. "See the packages"
+// leads to the packages section on the same page, else to /packages when
+// that page exists, else is not drawn (lib/convention.ts seePackagesHref).
+// The title is the page's
 // <h1> when the hero opens the page (PageSections, lib/convention.ts
 // markLead), else an <h2>. While the convention is announced, the
 // organization's email sign-up (convention/ConventionSignup, read from the
@@ -15,7 +18,7 @@ import type { Section } from '@backgold/content'
 import { safeSrc } from '@backgold/astro/server'
 import HeroBand from '../../convention/HeroBand.astro'
 import ConventionSignup from '../../convention/ConventionSignup.astro'
-import { SITE_PATHS, beforeSales, claimSignup, isLead, priceLine, signupOf, siteConvention, wordsOf } from '../../../lib/convention'
+import { SITE_PATHS, beforeSales, claimSignup, isLead, pageSectionsOf, priceLine, seePackagesHref, signupOf, siteConvention, wordsOf } from '../../../lib/convention'
 import { anchorIdOf, bandOf, bleedOf, media } from '../../../lib/section'
 
 interface Props {
@@ -41,6 +44,7 @@ const drawSignup = signup !== null && claimSignup(Astro.locals)
     eyebrow={words.kicker ?? orgName}
     title={words.heading ?? bound.event.title}
     body={words.body ?? bound.event.description}
+    packagesHref={seePackagesHref(pageSectionsOf(Astro.locals), bound.convention)}
     cover={cover}
     level={isLead(Astro.locals, section) ? 1 : 2}
     band={bandOf(section, 'contrast')}

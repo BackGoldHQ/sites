@@ -3,7 +3,9 @@
 // as paragraphs; where "Become a sponsor" leads; what is said before sales;
 // the organization's sign-up among a site's areas; what a page made of
 // convention sections asks of the route, which of them leads it, their
-// words, and the links a section leaves out on its own page.
+// words, and the links a section leaves out on its own page; where the
+// hero's "See the packages" leads; when such a page falls back to what its
+// address draws without it.
 import { describe, expect, it } from 'vitest'
 import {
   BEFORE_SALES,
@@ -17,8 +19,10 @@ import {
   isLead,
   leadsWithConvention,
   markLead,
+  pageFallsBack,
   packagesLine,
   priceLine,
+  seePackagesHref,
   signupOf,
   sponsorPurchaseHref,
   stateWords,
@@ -229,5 +233,43 @@ describe('convention sections', () => {
     expect(unlessHere('/program', '/program')).toBeNull()
     expect(unlessHere('/program', '/program/')).toBeNull()
     expect(unlessHere('/packages', '/program')).toBe('/packages')
+  })
+})
+
+describe('a convention section page', () => {
+  /** A convention read holding what a page needs: `packages` packages (with an add-on), sessions, speakers, sponsors. */
+  const conv = (holds: { packages?: number; sessions?: boolean; speakers?: boolean; sponsors?: boolean } = {}) =>
+    ({
+      phase: 'on_sale',
+      offer: { packages: Array.from({ length: holds.packages ?? 0 }, (_, i) => ({ id: `p${i}` })), addons: [{ id: 'a' }], windows: [] },
+      program: { days: [{ sessions: holds.sessions ? [{ id: 's' }] : [] }], speakers: holds.speakers ? [{ id: 'sp' }] : [] },
+      sponsors: { tiers: holds.sponsors ? [{ sponsors: [{}] }] : [], sponsorships: [] },
+    }) as never
+  const page = (...types: string[]) => ({ holds: true, only: types.every((t) => t.startsWith('Convention')), frame: false })
+
+  it('leads "See the packages" to the packages section on the page, at its own anchor', () => {
+    expect(seePackagesHref([{ type: 'ConventionHero', options: {} }, { type: 'ConventionPackages', options: {} }], conv({ packages: 2 }))).toBe('#packages')
+    expect(seePackagesHref([{ type: 'ConventionPackages', options: { anchorId: 'seats' } }], conv({ packages: 2 }))).toBe('#seats')
+  })
+  it('else to /packages when that page exists, else nowhere', () => {
+    expect(seePackagesHref([{ type: 'ConventionHero', options: {} }], conv({ packages: 2 }))).toBe('/packages')
+    expect(seePackagesHref([], conv({ packages: 1 }))).toBe('/packages')
+    expect(seePackagesHref([{ type: 'ConventionHero', options: {} }], { ...conv({ packages: 1 }), offer: { packages: [{ id: 'p' }], addons: [], windows: [] } } as never)).toBeNull()
+  })
+
+  it('falls back while the convention does not read, only when the page is all convention sections', () => {
+    expect(pageFallsBack(page('ConventionHero'), null, '/')).toBe(true)
+    expect(pageFallsBack(page('ConventionHero', 'Faq'), null, '/')).toBe(false)
+  })
+  it('falls back at a convention address whose page the event does not hold', () => {
+    expect(pageFallsBack(page('ConventionSpeakers'), conv({ sessions: true }), '/speakers')).toBe(true)
+    expect(pageFallsBack(page('ConventionProgram'), conv({ packages: 1 }), '/program/')).toBe(true)
+    expect(pageFallsBack(page('ConventionSpeakers'), conv({ speakers: true }), '/speakers')).toBe(false)
+    expect(pageFallsBack(page('ConventionRegister'), conv(), '/register')).toBe(false)
+    expect(pageFallsBack(page('ConventionHero'), conv(), '/')).toBe(false)
+  })
+  it('never falls back at an address of its own, nor with an ordinary section on the page', () => {
+    expect(pageFallsBack(page('ConventionSpeakers'), conv(), '/our-speakers')).toBe(false)
+    expect(pageFallsBack(page('ConventionSpeakers', 'Faq'), conv(), '/speakers')).toBe(false)
   })
 })

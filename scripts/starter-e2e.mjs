@@ -5776,7 +5776,7 @@ async function checkConventionSite(origin, fixture, chrome, examples) {
     html = await res.text()
     check(res.status === 200 && html.includes('/embed/e/pine-valley/gotv-dinner'), 'another event keeps its own page')
 
-    await checkConventionSections(origin, { control, republish, header, packageId })
+    await checkConventionSections(origin, chrome, { control, republish, header, packageId })
 
     if (chrome) {
       const browser = await headlessChrome(chrome)
@@ -5850,17 +5850,6 @@ async function checkConventionSite(origin, fixture, chrome, examples) {
 }
 
 /**
- * The convention site's pages as pages the organization made of convention
- * sections (packages/template-kit/src/components/sections/Convention*): a
- * home of the eight in another order, one heading changed, the speakers left
- * out and a Faq among them; /program of the program in full; /register of
- * the registration frame. Each draws the bound event live (never stored, its
- * prices and phase following the fixture's /__convention with no new content
- * version), and with the pages taken down again the three addresses are what
- * the kit drew before, byte for byte. Runs with the site bound, on sale, the
- * whole convention read.
- */
-/**
  * The pages a convention site's organization made of convention sections
  * (/__convention-pages), by slug: a home of the eight default home sections
  * in another order (the program's heading its own, the speakers left out, a
@@ -5902,7 +5891,20 @@ function madePage(examples, data, slug, made) {
   }
 }
 
-async function checkConventionSections(origin, { control, republish, header, packageId }) {
+/**
+ * The convention site's pages as pages the organization made of convention
+ * sections (packages/template-kit/src/components/sections/Convention*): a
+ * home of the eight in another order, one heading changed, the speakers left
+ * out and a Faq among them; /program of the program in full; /register of
+ * the registration frame. Each draws the bound event live (never stored, its
+ * prices and phase following the fixture's /__convention with no new content
+ * version), and with the pages taken down again the three addresses are what
+ * the kit drew before, byte for byte. Runs with the site bound, on sale, the
+ * whole convention read; the pages are the fixture's (/__convention-pages).
+ * With Chrome (the party template), the home and /register are read at 375
+ * wide: nothing wider than the screen.
+ */
+async function checkConventionSections(origin, chrome, { control, republish, header, packageId }) {
   log('\nA convention site made of convention sections')
   const ADDRESSES = ['/', '/program', `/register?package=${encodeURIComponent(packageId)}`]
   const before = {}
@@ -5928,6 +5930,7 @@ async function checkConventionSections(origin, { control, republish, header, pac
     check(/<a class="button" href="\/register"[^>]*>Register<\/a>/.test(html) && /<h2 id="cv-closing-heading"[^>]*>Register<\/h2>/.test(html) && /data-cv-bar/.test(html), 'on sale: the hero and the closing band say Register, and the phone has its register bar')
     const price = (page) => plain(/<p class="cv-price-line"[^>]*>([\s\S]*?)<\/p>/.exec(page)?.[1] ?? '')
     check(/\$\d/.test(price(html)), `the hero prints the price line (${price(html)})`)
+    check(/<a class="text-link" href="#packages"[^>]*>See the packages<\/a>/.test(html), "the hero's See the packages leads to the packages section on the page")
     await control('/__convention?phase=announced')
     html = await (await get(origin, '/')).text()
     check(
@@ -5955,13 +5958,40 @@ async function checkConventionSections(origin, { control, republish, header, pac
     check(tags(html, 'h1').length === 1 && /<h1\b[^>]*>Register<\/h1>/.test(html) && !/data-cv-bar/.test(html), "its <h1> is Register, with no register bar beside the frame")
     check(header(html).includes('href="/register"'), "the header's Register is unchanged")
 
+    if (chrome) {
+      const browser = await headlessChrome(chrome)
+      try {
+        await browser.width(375)
+        for (const path of ['/', `/register?package=${encodeURIComponent(packageId)}`]) {
+          await browser.open(`${origin}${path}`, 'light')
+          const look = await browser.evaluate(`(() => ({ wide: document.documentElement.scrollWidth, screen: window.innerWidth }))()`)
+          check(look.wide <= look.screen, `${path} made of convention sections at 375: nothing is wider than the screen (${look.wide} in ${look.screen})`)
+        }
+      } finally {
+        await browser.close()
+      }
+    }
+
+    // A convention address whose page the event does not hold: the page made only of its section is what the address is without it, a 404.
+    await control('/__convention?shape=thin')
+    res = await get(origin, '/program')
+    await res.text()
+    check(res.status === 404 && !res.headers.has('x-backgold-page'), `with no session, /program made only of the program is a 404 naming no page, as without it (got ${res.status})`)
+    await control('/__convention?shape=full')
+    res = await get(origin, '/program')
+    await res.text()
+    check(res.status === 200 && res.headers.get('x-backgold-page') === 'lp_cv_program', `with sessions again, /program is the page, named in X-BackGold-Page (${res.headers.get('x-backgold-page')})`)
+
     // Bound to an event with no public page: a page made only of convention sections draws what its address draws without it.
     await control('/__convention-pages?pages=only')
     await control('/__site-event?slug=no-such-event')
     await republish()
     res = await get(origin, '/')
     html = await res.text()
-    check(res.status === 200 && plain(html).includes('This convention’s page is not open yet.') && /<meta name="robots" content="noindex"/.test(html), 'bound to an event with no public page, a home made only of convention sections is the holding page')
+    check(
+      res.status === 200 && plain(html).includes('This convention’s page is not open yet.') && /<meta name="robots" content="noindex"/.test(html) && !res.headers.has('x-backgold-page'),
+      'bound to an event with no public page, a home made only of convention sections is the holding page, naming no page in X-BackGold-Page',
+    )
     res = await get(origin, '/program')
     await res.text()
     check(res.status === 404, `and /program made only of the program is a 404 (got ${res.status})`)

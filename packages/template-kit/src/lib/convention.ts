@@ -13,7 +13,9 @@
 // organization has published no page of its own. A page it has published
 // there, or anywhere on the site, may be made of convention sections
 // (CONVENTION_SECTION_TYPES), each drawing one of those blocks from the
-// bound event with the section's own words, band and width.
+// bound event with the section's own words, band and width, in the order
+// the organization set in every phase: only the convention's own home
+// (ConventionPage) moves the program up while the convention is under way.
 //
 // The words the page derives from the read live here, so the hero, the
 // packages, the closing band and the phone's register bar say the same
@@ -25,6 +27,7 @@ import { menuOf, safeHref } from '@backgold/astro/server'
 import type { ConventionAddon, ConventionOffer, ConventionPackage, ConventionPackageWindow, ConventionSponsors, EventConvention, EventPhase } from '#contract/content-api'
 import { EVENTS_PATH, eventPage, type EventDetail } from './events'
 import { formatCount, listOf, text } from './format'
+import { anchorIdOf } from './section'
 import { money } from './store'
 
 /** The query parameter /register reads the chosen package from (`?package=<id>`). */
@@ -571,6 +574,42 @@ export function markLead(locals: object, sectionId: string): void {
 
 /** Whether `section` is the one this request's page opens with (markLead): its heading is then the <h1>. */
 export const isLead = (locals: object, section: Pick<Section, 'id'>): boolean => leads.get(locals) === section.id
+
+const pageSections = new WeakMap<object, Pick<Section, 'type' | 'options'>[]>()
+
+/** Mark the sections of the page this request draws (PageSections), for a section that links to another on the same page (seePackagesHref). */
+export function markPageSections(locals: object, sections: Pick<Section, 'type' | 'options'>[]): void {
+  pageSections.set(locals, sections)
+}
+
+/** The sections of the page this request draws (markPageSections); none off a page. */
+export const pageSectionsOf = (locals: object): Pick<Section, 'type' | 'options'>[] => pageSections.get(locals) ?? []
+
+/**
+ * Where a convention section's hero sends "See the packages" (and "See what
+ * is left"): the packages section on the same page, at its anchor id
+ * (`#packages` when it sets none); else the convention site's /packages when
+ * that page exists (sitePages); else nowhere, and the hero draws no such call.
+ */
+export function seePackagesHref(sections: Pick<Section, 'type' | 'options'>[], c: EventConvention): string | null {
+  const held = sections.find((s) => s.type === 'ConventionPackages')
+  if (held) return `#${anchorIdOf(held) ?? 'packages'}`
+  return sitePages(c).packages ? SITE_PATHS.packages : null
+}
+
+/**
+ * Whether a page made only of convention sections (`held.only`) draws what
+ * its address draws without it: while the bound convention does not read
+ * (null), and at one of the convention site's addresses (siteViewOf) whose
+ * page the event does not hold (sitePages: no speakers at /speakers, say),
+ * where the page's sections would draw nothing.
+ */
+export function pageFallsBack(held: ConventionSections, c: EventConvention | null, pathname: string): boolean {
+  if (!held.only) return false
+  if (c === null) return true
+  const view = siteViewOf(pathname)
+  return view !== null && !sitePages(c)[view]
+}
 
 const signups = new WeakSet<object>()
 

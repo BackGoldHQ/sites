@@ -77,6 +77,18 @@ export function drawnInstead(resolved: Resolved): void {
   record.drawn = drawnOf(resolved)
 }
 
+/**
+ * Records that the request drew no page or entry of its own after all: a
+ * route that resolved its address to a page and then drew something else in
+ * its place (the template kit's convention site, whose page made of
+ * convention sections falls back to the holding page or a 404) answers with
+ * neither header, as the address answers with no page there.
+ */
+export function drawnNothing(): void {
+  const record = storage?.getStore()
+  if (record) record.drawn = null
+}
+
 /** The header naming what `record` drew, for a 200 HTML render; empty for anything else. */
 export function drawnHeaders(record: DrawnRecord, response: Response): Record<string, string> {
   const drawn = record.drawn

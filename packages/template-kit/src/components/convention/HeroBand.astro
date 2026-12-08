@@ -13,7 +13,8 @@
 // band's gold action, with "See the packages" beside it; `sold_out`, "Sold
 // out" and "See what is left" while a package is still on sale; `during`,
 // Register as a text link; `after`, "This convention has ended." and no
-// call or price.
+// call or price. The packages' calls lead to `packagesHref`, and with none
+// are not drawn.
 import type { EventConvention } from '#contract/content-api'
 import type { Section } from '@backgold/content'
 import Prose from '../Prose.astro'
@@ -32,6 +33,8 @@ interface Props {
   title?: string
   /** The words under the place; the event's own description by default. */
   body?: unknown
+  /** Where "See the packages" and "See what is left" lead (`#packages` by default); null draws neither. */
+  packagesHref?: string | null
   /** The cover picture's address (checked); null draws none. */
   cover: string | null
   /** The title's level: 1 where it is the page's heading. */
@@ -42,7 +45,7 @@ interface Props {
   section?: Section | null
 }
 
-const { event, convention, paths, eyebrow, breadcrumb = false, cover, level = 1, band = 'contrast', bleed = 'full', id, section = null } = Astro.props
+const { event, convention, paths, eyebrow, breadcrumb = false, packagesHref = '#packages', cover, level = 1, band = 'contrast', bleed = 'full', id, section = null } = Astro.props
 const title = Astro.props.title ?? event.title
 const body = 'body' in Astro.props ? Astro.props.body : event.description
 const { phase } = convention
@@ -55,7 +58,7 @@ const where = event.venue ? event.address : null
 const line = priceLine(convention, tz)
 const open = registering(convention)
 const onSale = anyOnSale(convention)
-const packages = after ? [] : convention.offer.packages
+const packages = after || packagesHref === null ? [] : convention.offer.packages
 const calls = {
   register: open,
   seePackages: open && packages.length > 0,
@@ -88,9 +91,9 @@ const Title = level === 1 ? 'h1' : 'h2'
     <div class="cv-hero-offer">
       <div class="cv-calls">
         {calls.register && <a class="button" href={paths.register} data-cv-hides-bar>Register</a>}
-        {calls.seePackages && <a class="text-link" href="#packages">See the packages</a>}
-        {calls.seePackagesButton && <a class="button button-quiet" href="#packages">See the packages</a>}
-        {calls.whatIsLeft && <a class="button button-quiet" href="#packages">See what is left</a>}
+        {calls.seePackages && <a class="text-link" href={packagesHref}>See the packages</a>}
+        {calls.seePackagesButton && <a class="button button-quiet" href={packagesHref}>See the packages</a>}
+        {calls.whatIsLeft && <a class="button button-quiet" href={packagesHref}>See what is left</a>}
         {calls.registerLink && <a class="text-link" href={paths.register}>Register</a>}
       </div>
       {line && <p class="cv-price-line">{line}</p>}

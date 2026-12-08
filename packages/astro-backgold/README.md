@@ -63,7 +63,10 @@ id is what `resolveRoute` first resolved the request's own address to, on a
 SEO routes, the 404, the setup page and `/preview` carry neither. A route
 that draws a page where its address resolved to nothing (the template kit's
 `/events/<type>`, the events page narrowed to a type) names it with
-`drawnInstead(resolved)` from `@backgold/astro/server`. The header
+`drawnInstead(resolved)` from `@backgold/astro/server`; one that resolved
+its address to a page and then draws something else in its place (the kit's
+convention site falling back to its holding page) calls `drawnNothing()`,
+and the response names neither. The header
 is stored with the edge-cache copy, so a hit carries it too. It needs
 `AsyncLocalStorage`: the `nodejs_compat` or `nodejs_als` compatibility flag,
 which the starter and BackGold's templates set; without either, pages render
