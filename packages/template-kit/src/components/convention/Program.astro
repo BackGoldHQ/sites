@@ -24,7 +24,7 @@
 import type { ConventionProgram, ConventionSession } from '#contract/content-api'
 import { safeHref } from '@backgold/astro/server'
 import SectionHead from '../sections/SectionHead.astro'
-import type { PageHead } from '../../lib/convention'
+import type { PageHead, SectionWords } from '../../lib/convention'
 import { formatCount } from '../../lib/format'
 import { dayAnchor, daysWithSessions, kindWords, placesLeft, programClock, programIndex, sessionCount } from './program/program'
 
@@ -38,11 +38,13 @@ interface Props {
   moreHref?: string | null
   /** The page's own head (a convention's subpage): the heading is its <h1>, under the convention's title. */
   pageHead?: PageHead | null
+  /** A convention section's own words: each takes the place of the kicker or the heading, the body drawn under the heading. */
+  words?: SectionWords | null
 }
 
 const TEASER_SESSIONS = 5
 
-const { program, timezone, teaser = false, moreHref = null, pageHead = null } = Astro.props
+const { program, timezone, teaser = false, moreHref = null, pageHead = null, words = null } = Astro.props
 const days = daysWithSessions(program)
 const { rooms, tracks, speakers } = programIndex(program)
 const clock = programClock(timezone)
@@ -70,10 +72,11 @@ const moreAt = (anchor: string) => (more ? (more.includes('#') ? more : `${more}
 {days.length > 0 && (
   <div class="convention-program" data-program>
     <SectionHead
-      kicker={pageHead?.title ?? 'Program'}
+      kicker={words?.kicker ?? pageHead?.title ?? 'Program'}
       level={pageHead ? 1 : 2}
       kickerHref={pageHead?.href ?? null}
-      heading={teaser ? 'Each day’s first sessions' : 'The program, day by day'}
+      heading={words?.heading ?? (teaser ? 'Each day’s first sessions' : 'The program, day by day')}
+      lede={words?.body ?? null}
       more={more ? [{ label: 'The whole program', href: more, rel: undefined }] : []}
     />
     {commonGate && <p class="program-gate-note">Who may attend: {commonGate}{gatesDiffer ? ', unless a session says otherwise.' : '.'}</p>}

@@ -39,5 +39,26 @@ export const drawn: Record<string, AstroComponent> = {
   ...archiveSections,
 }
 
-/** The layouts that draw their own running head (or carry none: a line, a strip). */
-export const OWN_HEAD = new Set(['Hero', 'Hero:centered', 'Hero:video', 'Hero:cover', 'About:letter', 'MovementTicker', 'MovementTicker:ticker', 'Cta:strip'])
+/** The layouts that draw their own running head (or carry none: a line, a strip), the kit's convention sections among them (each draws its own head, or none). */
+export const OWN_HEAD = new Set([
+  'Hero',
+  'Hero:centered',
+  'Hero:video',
+  'Hero:cover',
+  'About:letter',
+  'MovementTicker',
+  'MovementTicker:ticker',
+  'Cta:strip',
+  'ConventionHero',
+  'ConventionFacts',
+  'ConventionPackages',
+  'ConventionPackages:full',
+  'ConventionProgram',
+  'ConventionProgram:full',
+  'ConventionSpeakers',
+  'ConventionSpeakers:grid',
+  'ConventionSponsors',
+  'ConventionRegister',
+  'ConventionRegister:frame',
+  'ConventionPages',
+])

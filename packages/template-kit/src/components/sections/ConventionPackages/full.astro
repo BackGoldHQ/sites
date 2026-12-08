@@ -1,0 +1,46 @@
+---
+// ConventionPackages · Full: the convention's packages in full, then its
+// add-ons, as the convention site's /packages draws them (convention/Packages
+// and convention/AddOns), from the site's bound event (lib/convention.ts
+// siteConvention). Opening the page (lib/convention.ts markLead), its
+// heading is the page's <h1>, under the convention's title linking to the
+// site's home. The section's kicker and heading take the place of the kit's,
+// its body drawn under them; its band and width are the add-ons' too. Draws
+// nothing once the convention is over, on a site bound to no event, or while
+// the event's reads answer nothing.
+import type { Section } from '@backgold/content'
+import Packages from '../../convention/Packages.astro'
+import AddOns from '../../convention/AddOns.astro'
+import { SITE_PATHS, isLead, siteConvention, wordsOf } from '../../../lib/convention'
+import { anchorIdOf, bandOf, bleedOf } from '../../../lib/section'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const bound = await siteConvention(Astro.locals, Astro.request)
+const c = bound?.convention
+const band = bandOf(section, 'plain')
+const bleed = bleedOf(section)
+const pageHead = bound && isLead(Astro.locals, section) ? { title: bound.event.title, href: SITE_PATHS.page } : null
+---
+{bound && c && c.phase !== 'after' && (
+  <>
+    <Packages
+      packages={c.offer.packages}
+      paths={SITE_PATHS}
+      timezone={bound.event.timezone}
+      phase={c.phase}
+      salesOpenAt={c.sales_open_at}
+      pageHead={pageHead}
+      words={wordsOf(section)}
+      band={band}
+      bleed={bleed}
+      id={anchorIdOf(section) ?? 'packages'}
+      section={section}
+    />
+    <AddOns addons={c.offer.addons} packages={c.offer.packages} phase={c.phase} band={band} bleed={bleed} />
+  </>
+)}

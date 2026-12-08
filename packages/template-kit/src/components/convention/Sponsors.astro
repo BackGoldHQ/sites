@@ -23,7 +23,7 @@
 import type { ConventionSponsors } from '#contract/content-api'
 import { relFor, safeHref, safeSrc } from '@backgold/astro/server'
 import SectionHead from '../sections/SectionHead.astro'
-import { sponsorPurchaseHref, type PageHead } from '../../lib/convention'
+import { sponsorPurchaseHref, type PageHead, type SectionWords } from '../../lib/convention'
 import { formatCount } from '../../lib/format'
 import { money } from '../../lib/store'
 
@@ -33,9 +33,11 @@ interface Props {
   moreHref?: string | null
   /** The page's own head (a convention's subpage): the heading is its <h1>, under the convention's title. */
   pageHead?: PageHead | null
+  /** A convention section's own words: each takes the place of the kicker or the heading, the body drawn under the heading. */
+  words?: SectionWords | null
 }
 
-const { sponsors, moreHref = null, pageHead = null } = Astro.props
+const { sponsors, moreHref = null, pageHead = null, words = null } = Astro.props
 const tiers = sponsors.tiers.filter((tier) => tier.sponsors.length > 0)
 const strip = moreHref !== null
 const selling = strip ? [] : sponsors.sponsorships
@@ -47,10 +49,10 @@ const alone = tiers.length === 0
 {(tiers.length > 0 || sponsors.sponsorships.length > 0) && (
   <div class="convention-sponsors">
     {alone ? (
-      <SectionHead kicker={pageHead?.title ?? 'Sponsors'} level={pageHead ? 1 : 2} kickerHref={pageHead?.href ?? null} heading="Become a sponsor" more={more} />
+      <SectionHead kicker={words?.kicker ?? pageHead?.title ?? 'Sponsors'} level={pageHead ? 1 : 2} kickerHref={pageHead?.href ?? null} heading={words?.heading ?? 'Become a sponsor'} lede={words?.body ?? null} more={more} />
     ) : (
       <>
-        <SectionHead kicker={pageHead?.title ?? 'Sponsors'} level={pageHead ? 1 : 2} kickerHref={pageHead?.href ?? null} heading="With thanks to" more={more} />
+        <SectionHead kicker={words?.kicker ?? pageHead?.title ?? 'Sponsors'} level={pageHead ? 1 : 2} kickerHref={pageHead?.href ?? null} heading={words?.heading ?? 'With thanks to'} lede={words?.body ?? null} more={more} />
         <div class="sponsor-tiers">
           {tiers.map((tier, i) => (
             <section class:list={['sponsor-tier', { 'sponsor-tier-first': i === 0 }]} aria-label={tier.name}>

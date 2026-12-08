@@ -1,0 +1,38 @@
+---
+// ConventionSponsors: the convention's sponsors (convention/Sponsors), from
+// the site's bound event (lib/convention.ts siteConvention), on the tint
+// band unless the section asks for another. As the convention site's home
+// draws them (the tiers as a strip, "Every sponsor" to /sponsors, the
+// sponsorships for sale left to that page), or, opening the page
+// (lib/convention.ts markLead) or on /sponsors itself, as /sponsors draws
+// them: the tiers and each sponsorship for sale, the heading the page's
+// <h1> when it opens the page, under the convention's title linking to the
+// site's home. Once the convention is over the sponsorships for sale are left
+// out. The section's kicker and heading take the place of the kit's, its body
+// drawn under them. Draws nothing with no sponsor or sponsorship to show, on
+// a site bound to no event, or while the event's reads answer nothing.
+import type { Section } from '@backgold/content'
+import ConventionBand from '../../convention/ConventionBand.astro'
+import Sponsors from '../../convention/Sponsors.astro'
+import { SITE_PATHS, isLead, siteConvention, unlessHere, wordsOf } from '../../../lib/convention'
+import { anchorIdOf, bandOf, bleedOf } from '../../../lib/section'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const bound = await siteConvention(Astro.locals, Astro.request)
+const c = bound?.convention
+const after = c?.phase === 'after'
+const shown = c && (c.sponsors.tiers.length > 0 || (!after && c.sponsors.sponsorships.length > 0))
+const lead = isLead(Astro.locals, section)
+const pageHead = bound && lead ? { title: bound.event.title, href: SITE_PATHS.page } : null
+const moreHref = lead ? null : unlessHere(SITE_PATHS.sponsors, Astro.url.pathname)
+---
+{bound && c && shown && (
+  <ConventionBand band={bandOf(section, 'tint')} bleed={bleedOf(section)} class="cv-sponsors" id={anchorIdOf(section)} section={section}>
+    <Sponsors sponsors={after ? { ...c.sponsors, sponsorships: [] } : c.sponsors} moreHref={moreHref} pageHead={pageHead} words={wordsOf(section)} />
+  </ConventionBand>
+)}

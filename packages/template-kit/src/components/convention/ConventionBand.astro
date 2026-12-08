@@ -1,0 +1,58 @@
+---
+// One band of a convention's blocks (the hero, the facts, the packages, the
+// program, ...), on the convention's pages and as a convention section on a
+// page of the organization's (components/sections/Convention*): the kit's
+// band classes, its ground and width, and `data-cv-band`. A convention section
+// passes itself (`section`), so the band carries its type and layout as every
+// other section's does (`data-type`, `data-variant`).
+//
+// Two convention bands of one ground in a row each keep their top padding,
+// and two plain ones are ruled off from each other: the kit joins two bands
+// of one ground into one, which would run the facts, the packages and the
+// add-ons together. The facts keep their own slimmer padding.
+import type { Section } from '@backgold/content'
+
+interface Props {
+  band: string
+  bleed: string
+  class?: string
+  /** The inner column's own class (the hero's grid). */
+  innerClass?: string
+  id?: string
+  label?: string
+  labelledby?: string
+  /** True for a band whose being on screen hides the phone's register bar (RegisterBar). */
+  hidesBar?: boolean
+  /** The convention section drawing the band, if any. */
+  section?: Section | null
+}
+
+const { band, bleed, class: className, innerClass, id, label, labelledby, hidesBar = false, section = null } = Astro.props
+---
+<section
+  class:list={['bg-section', `bg-band-${band}`, `bg-bleed-${bleed}`, className]}
+  id={id}
+  aria-label={label}
+  aria-labelledby={labelledby}
+  data-cv-hides-bar={hidesBar ? '' : undefined}
+  data-cv-band
+  data-type={section?.type}
+  data-variant={section?.variant ?? undefined}
+>
+  <div class:list={['bg-section-inner', innerClass]}>
+    <slot />
+  </div>
+</section>
+
+<style is:global>
+  .bg-bleed-full.bg-band-plain[data-cv-band] + .bg-bleed-full.bg-band-plain[data-cv-band]:not(.cv-facts),
+  .bg-bleed-full.bg-band-tint[data-cv-band] + .bg-bleed-full.bg-band-tint[data-cv-band]:not(.cv-facts),
+  .bg-bleed-full.bg-band-panel[data-cv-band] + .bg-bleed-full.bg-band-panel[data-cv-band]:not(.cv-facts),
+  .bg-bleed-full.bg-band-wash[data-cv-band] + .bg-bleed-full.bg-band-wash[data-cv-band]:not(.cv-facts),
+  .bg-bleed-full.bg-band-contrast[data-cv-band] + .bg-bleed-full.bg-band-contrast[data-cv-band]:not(.cv-facts) {
+    padding-top: var(--space);
+  }
+  .bg-bleed-full.bg-band-plain[data-cv-band] + .bg-bleed-full.bg-band-plain[data-cv-band]:not(.cv-facts) {
+    border-top: 1px solid var(--line);
+  }
+</style>

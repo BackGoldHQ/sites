@@ -1,0 +1,40 @@
+---
+// ConventionPackages · Cards, the default: the convention's packages as the
+// convention site's home draws them (convention/Packages with `cards`), from
+// the site's bound event (lib/convention.ts siteConvention), with "Compare
+// all packages" leading to /packages when that page exists and is not the
+// page being drawn. The section's kicker and heading take the place of the
+// kit's, its body drawn under them. Draws nothing with no package to show
+// (none once the convention is over), on a site bound to no event, or while
+// the event's reads answer nothing.
+import type { Section } from '@backgold/content'
+import Packages from '../../convention/Packages.astro'
+import { SITE_PATHS, siteConvention, sitePages, unlessHere, wordsOf } from '../../../lib/convention'
+import { anchorIdOf, bandOf, bleedOf } from '../../../lib/section'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const bound = await siteConvention(Astro.locals, Astro.request)
+const c = bound?.convention
+const compareHref = c && sitePages(c).packages ? unlessHere(SITE_PATHS.packages, Astro.url.pathname) : null
+---
+{bound && c && (
+  <Packages
+    packages={c.phase === 'after' ? [] : c.offer.packages}
+    paths={SITE_PATHS}
+    timezone={bound.event.timezone}
+    phase={c.phase}
+    salesOpenAt={c.sales_open_at}
+    compareHref={compareHref}
+    cards
+    words={wordsOf(section)}
+    band={bandOf(section, 'plain')}
+    bleed={bleedOf(section)}
+    id={anchorIdOf(section) ?? 'packages'}
+    section={section}
+  />
+)}

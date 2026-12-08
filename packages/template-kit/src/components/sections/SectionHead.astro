@@ -5,8 +5,10 @@
 // at the right, underlined, on the heading's baseline. On a phone the links
 // wrap under the heading. Draws nothing when there is nothing to show. A page
 // whose first section's head is its own (a convention's subpage) draws it as
-// the <h1> (`level`), its kicker a link back (`kickerHref`).
+// the <h1> (`level`), its kicker a link back (`kickerHref`). A `lede` (a
+// copy value, drawn through Prose) sits under the heading.
 import type { Link } from '../../lib/section'
+import Prose from '../Prose.astro'
 
 interface Props {
   kicker: string | null
@@ -16,9 +18,11 @@ interface Props {
   level?: 1 | 2
   /** Where the kicker leads, when it names the page's parent. */
   kickerHref?: string | null
+  /** Words under the heading; null draws none. */
+  lede?: string | null
 }
 
-const { kicker, heading, more, level = 2, kickerHref = null } = Astro.props
+const { kicker, heading, more, level = 2, kickerHref = null, lede = null } = Astro.props
 const Heading = level === 1 ? 'h1' : 'h2'
 ---
 {(kicker || heading || more.length > 0) && (
@@ -27,6 +31,7 @@ const Heading = level === 1 ? 'h1' : 'h2'
       <div>
         {kicker && <p class="kicker">{kickerHref ? <a href={kickerHref}>{kicker}</a> : kicker}</p>}
         {heading && <Heading>{heading}</Heading>}
+        {lede && <Prose value={lede} class="lede section-head-lede" />}
       </div>
     )}
     {more.length > 0 && (
@@ -36,3 +41,4 @@ const Heading = level === 1 ? 'h1' : 'h2'
     )}
   </div>
 )}
+

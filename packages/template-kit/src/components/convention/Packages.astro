@@ -17,12 +17,18 @@
 // On a convention site's home (`cards`, board V1) the cards at every width,
 // four across at most; with `compareHref`, "Compare all packages" leads to
 // the packages' own page instead of opening the table here.
+//
+// A convention section (components/sections/ConventionPackages) gives its
+// words (`words`: the kicker, the heading, a lede under it), its band and
+// width, and its anchor id in place of `packages`.
 import type { ConventionPackage, EventPhase } from '#contract/content-api'
+import type { Section } from '@backgold/content'
+import ConventionBand from './ConventionBand.astro'
 import Check from '../sections/Membership/Check.astro'
 import CompareTable from './CompareTable.astro'
 import PackageOffer from './PackageOffer.astro'
 import { formatCount } from '../../lib/format'
-import { packagesLine, type ConventionPaths, type PageHead } from '../../lib/convention'
+import { packagesLine, type ConventionPaths, type PageHead, type SectionWords } from '../../lib/convention'
 import SectionHead from '../sections/SectionHead.astro'
 
 interface Props {
@@ -40,9 +46,15 @@ interface Props {
   cards?: boolean
   /** The page's own head (a convention's subpage): the heading is its <h1>, under the convention's title. */
   pageHead?: PageHead | null
+  /** A convention section's own words: each takes the place of the kicker or the heading, the body drawn under the heading. */
+  words?: SectionWords | null
+  band?: string
+  bleed?: string
+  id?: string
+  section?: Section | null
 }
 
-const { packages, paths, timezone, phase, salesOpenAt = null, lineAbove = false, compareHref = null, cards = false, pageHead = null } = Astro.props
+const { packages, paths, timezone, phase, salesOpenAt = null, lineAbove = false, compareHref = null, cards = false, pageHead = null, words = null, band = 'plain', bleed = 'full', id = 'packages', section = null } = Astro.props
 /** The block's one line before sales; null in every other phase. */
 const line = lineAbove ? null : packagesLine(phase, salesOpenAt, packages, new Date())
 /** Past four packages the columns are too narrow for their words, and on a home that leads elsewhere to compare: the cards lead at every width. */
@@ -51,9 +63,8 @@ const many = packages.length > 4 || compareHref !== null || cards
 const across = Math.min(packages.length, (compareHref !== null || cards) && packages.length <= 4 ? 4 : 3)
 ---
 {packages.length > 0 && (
-  <section id="packages" class="bg-section bg-band-plain bg-bleed-full cv-packages" aria-label="Packages" data-cv-hides-bar>
-    <div class="bg-section-inner">
-      <SectionHead kicker={pageHead?.title ?? 'Packages'} heading={phase === 'announced' ? 'The packages' : 'Choose a package'} more={[]} level={pageHead ? 1 : 2} kickerHref={pageHead?.href ?? null} />
+  <ConventionBand band={band} bleed={bleed} class="cv-packages" id={id} label="Packages" hidesBar section={section}>
+      <SectionHead kicker={words?.kicker ?? pageHead?.title ?? 'Packages'} heading={words?.heading ?? (phase === 'announced' ? 'The packages' : 'Choose a package')} lede={words?.body ?? null} more={[]} level={pageHead ? 1 : 2} kickerHref={pageHead?.href ?? null} />
       {line && <p class="cv-packages-line">{line}</p>}
       {!many && (
         <div class="cv-wide">
@@ -88,8 +99,7 @@ const across = Math.min(packages.length, (compareHref !== null || cards) && pack
           </details>
         )}
       </div>
-    </div>
-  </section>
+  </ConventionBand>
 )}
 
 <style>
@@ -193,7 +203,7 @@ const across = Math.min(packages.length, (compareHref !== null || cards) && pack
     to the gutters (the band is the container: 100cqw is its width inside its
     padding), so six slim columns fit at 1440 before it scrolls.
   */
-  .cv-packages {
+  :global(.cv-packages) {
     container-type: inline-size;
   }
   .cv-compare-all :global(.cv-scroll) {

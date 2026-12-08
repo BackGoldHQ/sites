@@ -1,0 +1,28 @@
+---
+// ConventionSpeakers · Strip, the default: the first eight speakers with a
+// link to every speaker at /speakers (unless that is the page being drawn),
+// as the convention site's home draws them (convention/Speakers), from the
+// site's bound event (lib/convention.ts siteConvention), on the plain band
+// unless the section asks for another. The section's kicker and heading
+// take the place of the kit's, its body drawn under them. Draws nothing with
+// no speaker, on a site bound to no event, or while the event's reads answer
+// nothing.
+import type { Section } from '@backgold/content'
+import ConventionBand from '../../convention/ConventionBand.astro'
+import Speakers from '../../convention/Speakers.astro'
+import { SITE_PATHS, siteConvention, unlessHere, wordsOf } from '../../../lib/convention'
+import { anchorIdOf, bandOf, bleedOf } from '../../../lib/section'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const bound = await siteConvention(Astro.locals, Astro.request)
+---
+{bound && bound.convention.program.speakers.length > 0 && (
+  <ConventionBand band={bandOf(section, 'plain')} bleed={bleedOf(section)} class="cv-speakers" id={anchorIdOf(section)} section={section}>
+    <Speakers program={bound.convention.program} limit={8} moreHref={unlessHere(SITE_PATHS.speakers, Astro.url.pathname)} words={wordsOf(section)} />
+  </ConventionBand>
+)}

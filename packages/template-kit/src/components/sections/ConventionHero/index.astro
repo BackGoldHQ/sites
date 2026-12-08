@@ -1,0 +1,52 @@
+---
+// ConventionHero, a convention site's hero (BRIEF §5B.5): the convention's
+// hero (convention/HeroBand) drawn from the site's bound event
+// (lib/convention.ts siteConvention), as the convention's home draws it.
+// The section's kicker takes the place of the line over the title (the
+// organization's name), its heading the title, its body the event's words
+// and its photo (`media.photoUrl`) the event's cover. The title is the page's
+// <h1> when the hero opens the page (PageSections, lib/convention.ts
+// markLead), else an <h2>. While the convention is announced, the
+// organization's email sign-up (convention/ConventionSignup, read from the
+// event's areas, lib/convention.ts signupOf) is drawn under it, once a page.
+// Draws nothing on a site bound to no event, or while the event's reads
+// answer nothing.
+import type { Section } from '@backgold/content'
+import { safeSrc } from '@backgold/astro/server'
+import HeroBand from '../../convention/HeroBand.astro'
+import ConventionSignup from '../../convention/ConventionSignup.astro'
+import { SITE_PATHS, beforeSales, claimSignup, isLead, priceLine, signupOf, siteConvention, wordsOf } from '../../../lib/convention'
+import { anchorIdOf, bandOf, bleedOf, media } from '../../../lib/section'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const bound = await siteConvention(Astro.locals, Astro.request)
+const bg = Astro.locals.backgold
+const orgName = bg.setup === null ? bg.orgName?.trim() || null : null
+const words = wordsOf(section)
+const cover = media(section, 'photoUrl')?.url ?? (bound ? safeSrc(bound.event.image_url) : null)
+const line = bound ? priceLine(bound.convention, bound.event.timezone) : null
+const signup = bound && line && beforeSales(bound.convention) ? signupOf(bound.areas) : null
+const drawSignup = signup !== null && claimSignup(Astro.locals)
+---
+{bound && (
+  <HeroBand
+    event={bound.event}
+    convention={bound.convention}
+    paths={SITE_PATHS}
+    eyebrow={words.kicker ?? orgName}
+    title={words.heading ?? bound.event.title}
+    body={words.body ?? bound.event.description}
+    cover={cover}
+    level={isLead(Astro.locals, section) ? 1 : 2}
+    band={bandOf(section, 'contrast')}
+    bleed={bleedOf(section)}
+    id={anchorIdOf(section)}
+    section={section}
+  />
+)}
+{drawSignup && signup && line && <ConventionSignup section={signup} line={line} />}

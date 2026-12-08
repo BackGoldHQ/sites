@@ -1,0 +1,35 @@
+---
+// ConventionRegister · Band, the default: the convention's closing call
+// (convention/ClosingBand), from the site's bound event (lib/convention.ts
+// siteConvention), on the contrast band unless the section asks for
+// another: while registration is open, "Register" with the price line and
+// the Register button; while the convention is announced, the one line
+// (when registration opens, or that it is not open yet). The section's
+// kicker and heading take the place of the convention's title and the
+// heading, its body drawn under them. Draws nothing in any other phase, on a
+// site bound to no event, or while the event's reads answer nothing.
+import type { Section } from '@backgold/content'
+import ClosingBand from '../../convention/ClosingBand.astro'
+import { SITE_PATHS, siteConvention, wordsOf } from '../../../lib/convention'
+import { anchorIdOf, bandOf, bleedOf } from '../../../lib/section'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const bound = await siteConvention(Astro.locals, Astro.request)
+---
+{bound && (
+  <ClosingBand
+    event={bound.event}
+    convention={bound.convention}
+    paths={SITE_PATHS}
+    words={wordsOf(section)}
+    band={bandOf(section, 'contrast')}
+    bleed={bleedOf(section)}
+    id={anchorIdOf(section)}
+    section={section}
+  />
+)}

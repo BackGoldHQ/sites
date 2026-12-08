@@ -8,8 +8,10 @@
 // BackGold's registration, not here. When every add-on is sold the same way,
 // that is said once under the heading rather than on every row. While the
 // convention is announced nothing is on sale, so no count of what is left
-// is drawn.
+// is drawn. A convention section (ConventionPackages · full) gives its band
+// and width.
 import type { ConventionAddon, ConventionPackage, EventPhase } from '#contract/content-api'
+import ConventionBand from './ConventionBand.astro'
 import { formatCount } from '../../lib/format'
 import { includedWords } from '../../lib/convention'
 import { money } from '../../lib/store'
@@ -18,9 +20,11 @@ interface Props {
   addons: ConventionAddon[]
   packages: ConventionPackage[]
   phase: EventPhase
+  band?: string
+  bleed?: string
 }
 
-const { addons, packages, phase } = Astro.props
+const { addons, packages, phase, band = 'plain', bleed = 'full' } = Astro.props
 
 /** How an add-on is sold, in words (the contract's EventAddonSoldWith). */
 const SOLD_WITH: Record<ConventionAddon['sold_with'], string> = {
@@ -51,8 +55,7 @@ const SOLD_ALIKE: Record<ConventionAddon['sold_with'], string> = {
 const soldAlike = addons.length > 1 && addons.every((a) => a.sold_with === addons[0]!.sold_with) ? SOLD_ALIKE[addons[0]!.sold_with] : null
 ---
 {addons.length > 0 && (
-  <section class="bg-section bg-band-plain bg-bleed-full cv-addons" aria-labelledby="cv-addons-heading">
-    <div class="bg-section-inner">
+  <ConventionBand band={band} bleed={bleed} class="cv-addons" labelledby="cv-addons-heading">
       <div class="section-head">
         <div>
           <p class="kicker">Add-ons</p>
@@ -86,8 +89,7 @@ const soldAlike = addons.length > 1 && addons.every((a) => a.sold_with === addon
           </ul>
         </div>
       ))}
-    </div>
-  </section>
+  </ConventionBand>
 )}
 
 <style>
