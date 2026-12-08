@@ -316,10 +316,13 @@ switch (resolved.kind) {
     // A convention site's own address (`/`, `/packages`, …) the organization
     // made a page of: with no SEO title of the page's own it keeps the title
     // the template gives the address (the event's, never "Home"), and with no
-    // picture of its own, the event's cover.
+    // picture of its own, the event's cover. The api answers a page with no
+    // SEO title its name as `meta.title`, so a `meta.title` that is the
+    // page's name is none of its own.
     const ownView = pageConvention ? siteViewOf(pathname) : null
     const eventTitle = ownView ? (ownView === 'home' ? pageConvention!.event.title : `${SITE_PAGE_TITLES[ownView]} · ${pageConvention!.event.title}`) : null
-    const title = page.meta.title ?? eventTitle ?? page.title ?? undefined
+    const seoTitle = ownView && page.meta.title === page.title ? null : page.meta.title
+    const title = seoTitle ?? eventTitle ?? page.title ?? undefined
     head = {
       title: typed && title ? `${typed.type.label} · ${title}` : title,
       description: page.meta.description ?? undefined,

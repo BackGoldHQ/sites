@@ -5869,7 +5869,7 @@ function conventionSectionPages(only) {
   return {
     home: { url: '/', title: 'Home', sections: home },
     program: { url: '/program', title: 'Program', sections: [section('cv-program-full', 'ConventionProgram', 'tint', 'full')] },
-    register: { url: '/register', title: 'Register', sections: [section('cv-register-frame', 'ConventionRegister', 'plain', 'frame')] },
+    register: { url: '/register', title: 'Register', seoTitle: 'Sign up for the forum', sections: [section('cv-register-frame', 'ConventionRegister', 'plain', 'frame')] },
   }
 }
 
@@ -5881,7 +5881,8 @@ function madePage(examples, data, slug, made) {
   return {
     summary: { id, slug, title: made.title, url: made.url, is_home: home, published_at: at, updated_at: at },
     response: {
-      page: { ...examples.PageResponse.page, id, slug, title: made.title, url: made.url, is_home: home, meta: { title: null, description: null, image_url: null } },
+      // `meta.title` as the api answers it: the page's SEO title, else its name, never null for a named page.
+      page: { ...examples.PageResponse.page, id, slug, title: made.title, url: made.url, is_home: home, meta: { title: made.seoTitle ?? made.title, description: null, image_url: null } },
       sections: made.sections,
       areas: { top_banner: [], sidebar: [], above_footer: [] },
       legal: data.legal,
@@ -5922,7 +5923,7 @@ async function checkConventionSections(origin, chrome, { control, republish, hea
     )
     check(
       /<title>Harlow County candidate forum<\/title>/.test(html) && !/<title>Home\b/.test(html),
-      `with no SEO title of its own, its <title> is the event's, as the template's is (${plain(/<title>([\s\S]*?)<\/title>/.exec(html)?.[1] ?? '')})`,
+      `with no SEO title of its own (the api answers its name, Home), its <title> is the event's, as the template's is (${plain(/<title>([\s\S]*?)<\/title>/.exec(html)?.[1] ?? '')})`,
     )
     check(/>What happens each day<\/h2>/.test(html) && !/Each day’s first sessions/.test(html), "the program's heading is the section's own")
     check(at(html, 'ConventionSpeakers') === -1 && !html.includes('Who is speaking'), 'the speakers, left out of the page, are not drawn')
@@ -5959,6 +5960,7 @@ async function checkConventionSections(origin, chrome, { control, republish, hea
     check(res.status === 200 && /no-store/.test(res.headers.get('cache-control') ?? '') && /<meta name="robots" content="noindex"/.test(html), `/register made of the registration frame answers 200, never stored, never indexed (got ${res.status})`)
     check(frame.includes(`package=${encodeURIComponent(packageId)}`) && /class="cv-chosen"/.test(html), `the frame carries the chosen package (${frame.split('?')[0]}), shown above it`)
     check(tags(html, 'h1').length === 1 && /<h1\b[^>]*>Register<\/h1>/.test(html) && !/data-cv-bar/.test(html), "its <h1> is Register, with no register bar beside the frame")
+    check(/<title>Sign up for the forum<\/title>/.test(html), `an SEO title of the page's own is its <title> (${plain(/<title>([\s\S]*?)<\/title>/.exec(html)?.[1] ?? '')})`)
     check(header(html).includes('href="/register"'), "the header's Register is unchanged")
 
     if (chrome) {
