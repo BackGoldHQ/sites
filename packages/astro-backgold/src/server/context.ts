@@ -53,7 +53,7 @@ export interface BackgoldReady {
    * side only: never render it.
    */
   visitorReads: VisitorOptions | undefined
-  /** The `/site` answer's analytics block; absent while the site does not share its analytics. */
+  /** The `/site` answer's analytics block; absent when the answer carries none (any site but a template site in a deploy that reports). */
   analytics?: BackgoldAnalytics
   /** True for a site Worker inside BackGold's namespace (`BACKGOLD_SITE_ID` set, or the dispatched form). */
   firstParty: boolean

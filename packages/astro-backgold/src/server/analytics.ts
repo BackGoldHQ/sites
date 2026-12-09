@@ -1,5 +1,6 @@
-// The `analytics` block BackGold puts on the `/site` answer while the site
-// shares its analytics (the switch is in BackGold, nowhere else). Typed
+// The `analytics` block BackGold puts on the `/site` answer of a template
+// site in a deploy that reports (production); null for every other site and
+// deploy, and absent from an older api. There is no switch. Typed
 // structurally: the block's presence is what turns the island on.
 
 import { safeEmbedUrl } from './urls.js'

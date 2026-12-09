@@ -171,7 +171,9 @@ var siteExample = {
   version: 184,
   org_name: "Pine Valley for Liberty",
   // The example is the organization's home site, which never links to itself.
-  org_url: null
+  org_url: null,
+  // A site built elsewhere (`mode: 'headless'`) gets no reporting block.
+  analytics: null
 };
 var menuExample = {
   menu: { key: "primary" },
