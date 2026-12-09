@@ -78,7 +78,8 @@
 //                                         SEO >= 95); needs Chrome at $CHROME_BIN
 //
 // --template party needs Chrome at $CHROME_BIN too: the party template's look
-// (the header button's contrast, the accent, the faces, light and dark) is
+// (the header button's contrast, the accent, the faces, light and dark) and a
+// phone's width (a strip of posts, a link with no break, a long year chip) are
 // read in a headless Chrome, driven over the DevTools protocol. So does
 // --template petition-drive: its starter page (dark first, the anchors, no
 // money, light after the switch) is read the same way.
@@ -4771,6 +4772,68 @@ async function checkPartyLook(origin, fixture, chrome) {
 }
 
 /**
+ * A phone's width, in Chrome at 375 and 320: home is made of the kitchen
+ * sink's Share kit on its strip layout with six posts (each carries words
+ * only a screen reader hears), its About with no photo and a link that has
+ * no break in it, and its Financials with the year written as a phrase.
+ * Nothing is wider than the screen, and the posts still scroll inside their
+ * strip. The fixture's home is put back after, and home read once under it,
+ * as Lighthouse expects to find it.
+ */
+async function checkPhoneWidth(origin, fixture, chrome) {
+  log('\nPhone width: a strip of posts, a link with no break and a long year chip (headless Chrome at 375 and 320)')
+  const own = fixture.data.page
+  const kitchen = own('kitchen-sink', fixture.state.headline).sections
+  const of = (type) => {
+    const section = kitchen.find((s) => s.type === type)
+    if (!section) throw new Error(`the kitchen sink has no ${type}`)
+    return section
+  }
+  const [share, about, financials] = [of('ShareKit'), of('About'), of('Financials')]
+  const sections = [
+    { ...share, variant: 'strip', data: { ...share.data, items: [...share.data.items, ...share.data.items] } },
+    { ...about, variant: 'right', media: {}, copy: { ...about.copy, body: 'Read the minutes.\n\npinevalleycounty.example/blobs/agenda/minutes_pl/20260303_914/WebMinutes-of-the-regular-session.pdf' } },
+    { ...financials, copy: { ...financials.copy, year: 'July 1 through September 30 of each fiscal year, as the county reports it' } },
+  ]
+  const publish = async () => {
+    const version = fixture.bump(fixture.state.headline)
+    const hook = await signedWebhook(origin, version, WEBHOOK_SECRET)
+    if (hook.status !== 204) throw new Error(`the webhook for content version ${version} answered ${hook.status}`)
+  }
+  fixture.data.page = (slug, headline) => (slug === 'home' ? { ...own('home', headline), sections, areas: { top_banner: [], sidebar: [], above_footer: [] } } : own(slug, headline))
+  await publish()
+  const browser = await headlessChrome(chrome)
+  try {
+    for (const width of [375, 320]) {
+      await browser.width(width)
+      await browser.open(`${origin}/`, 'light')
+      const look = await browser.evaluate(
+        `(() => {
+          const strip = document.querySelector('.share-strip')
+          return {
+            wide: document.documentElement.scrollWidth,
+            posts: strip ? strip.querySelectorAll('.share-tile').length : 0,
+            hidden: strip ? strip.querySelectorAll('.visually-hidden').length : 0,
+            strip: strip ? strip.scrollWidth - strip.clientWidth : 0,
+            link: !!document.querySelector('.about-right-words'),
+            year: !!document.querySelector('.financials-year'),
+          }
+        })()`,
+      )
+      check(look.posts === 6 && look.hidden >= 6 && look.link && look.year, `at ${width} the page draws the strip's six posts with their screen-reader words, the About and the year chip (${look.posts} posts, ${look.hidden} hidden)`)
+      // Against the width asked for: a phone's window grows to fit a page up to four times too wide, so innerWidth would hide one.
+      check(look.wide <= width, `at ${width} nothing is wider than the screen (${look.wide} in ${width})`)
+      check(look.strip > 0, `at ${width} the posts scroll inside their strip (${look.strip}px past its edge)`)
+    }
+  } finally {
+    await browser.close()
+    fixture.data.page = own
+    await publish()
+    await (await get(origin, '/')).text()
+  }
+}
+
+/**
  * Every non-chrome block type has a component of its own in the template (the
  * starter: every non-chrome, non-compliance one, except TEMPLATE_SECTION_TYPES,
  * which a template on the kit draws and the starter leaves to DefaultSection).
@@ -7507,6 +7570,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     if (PARTY) await checkPartyUnwired(configured.origin)
     if (PARTY) await checkPartyChrome(configured.origin)
     if (PARTY) await checkPartyLook(configured.origin, fixture, chrome)
+    if (PARTY) await checkPhoneWidth(configured.origin, fixture, chrome)
     // ── petition-drive (begin) ──
     if (PETITION_DRIVE) await checkPetitionDrive(configured.origin, fixture, chrome)
     // ── petition-drive (end) ──
