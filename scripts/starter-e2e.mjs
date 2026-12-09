@@ -4812,7 +4812,6 @@ async function checkPhoneWidth(origin, fixture, chrome) {
           const strip = document.querySelector('.share-strip')
           return {
             wide: document.documentElement.scrollWidth,
-            screen: window.innerWidth,
             posts: strip ? strip.querySelectorAll('.share-tile').length : 0,
             hidden: strip ? strip.querySelectorAll('.visually-hidden').length : 0,
             strip: strip ? strip.scrollWidth - strip.clientWidth : 0,
@@ -4822,7 +4821,8 @@ async function checkPhoneWidth(origin, fixture, chrome) {
         })()`,
       )
       check(look.posts === 6 && look.hidden >= 6 && look.link && look.year, `at ${width} the page draws the strip's six posts with their screen-reader words, the About and the year chip (${look.posts} posts, ${look.hidden} hidden)`)
-      check(look.wide <= look.screen, `at ${width} nothing is wider than the screen (${look.wide} in ${look.screen})`)
+      // Against the width asked for: a phone's window grows to fit a page up to four times too wide, so innerWidth would hide one.
+      check(look.wide <= width, `at ${width} nothing is wider than the screen (${look.wide} in ${width})`)
       check(look.strip > 0, `at ${width} the posts scroll inside their strip (${look.strip}px past its edge)`)
     }
   } finally {
