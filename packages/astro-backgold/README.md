@@ -125,9 +125,12 @@ site's setup page at `/backgold-setup` (`SETUP_PATH` from
 `Astro.locals.backgold.setup.missing` names what to fix. Once configured, that
 path answers 404.
 
-There is no analytics setting. The `<Analytics>` component follows the
-site's analytics block from BackGold, which an owner or admin turns on or off
-there.
+There is no analytics setting, here or in BackGold. The `<Analytics>`
+component follows the analytics block of the `/site` answer: BackGold sends it
+for a template site in a deploy that reports (production), and null for every
+other site and deploy and on a preview link's read. A site that gets the block
+reports its page views to the organization's Reports; one that gets null
+renders nothing.
 
 ## Options
 

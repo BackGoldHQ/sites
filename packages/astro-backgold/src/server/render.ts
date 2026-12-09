@@ -371,7 +371,7 @@ export function sectionMarkerId(sectionId: string): string {
 
 /**
  * The island's settings as one JSON string for a `data-` attribute, or null
- * when the site does not share its analytics, and on the preview page (its
+ * when the `/site` answer carries no analytics block, and on the preview page (its
  * address carries the signed preview token, and its text is a draft). The
  * visitor id is read from the `bg_vid` cookie in the browser, never written
  * into the page: a page is cached and served to every visitor.

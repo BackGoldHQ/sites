@@ -1,7 +1,8 @@
 ---
 // BackGold's analytics for this site, present only while the `/site` answer
-// carries the analytics block: the switch is the organization's, in
-// BackGold, and nothing here turns it on or off. Without the block this
+// carries the analytics block. BackGold sends it for a template site in a
+// deploy that reports (production) and null for every other site and deploy;
+// there is no switch, in BackGold or here. Without the block this
 // renders nothing at all, and on the preview page it never renders (a draft,
 // and a signed token in the address). With it, posthog-js loads after the page is idle,
 // with no session replay, and names the visitor by the `bg_vid` cookie.
