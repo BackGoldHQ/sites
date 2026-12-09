@@ -87,7 +87,9 @@ const ctas = links(section)
     outline-offset: 2px;
     border-radius: var(--radius);
   }
+  /* Positioned, so a post's screen-reader words scroll with it and never widen the page. */
   .share-tile {
+    position: relative;
     display: flex;
     flex: 0 0 82%;
     flex-direction: column;
