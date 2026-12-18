@@ -3,7 +3,8 @@ export { v as ContentWebhookEvent, w as SITE_KEY_PREFIXES, x as SitePageModuleKi
 
 /**
  * Whether an authored href may be handed to a partner as a link: a same-page
- * anchor, a same-origin path, or an http(s) or mailto URL — never
+ * anchor, a same-origin path with no backslash (a browser reads `/\x` as
+ * `//x`, another host), or an http(s) or mailto URL — never
  * javascript:, data:, vbscript: or anything unparseable. A copy of
  * isSafeLinkHref in packages/site/src/urls.ts (shared cannot import the block
  * library); the api's content-api tests hold the two to the same answers.
@@ -462,12 +463,12 @@ declare const CONVENTION_SECTION_TYPES: readonly ["ConventionHero", "ConventionF
  * The section types a template draws and BackGold's hosted renderer does not
  * (CONTRACT §2: the political sections, added 2026-10-13, the services
  * sections, added 2026-10-14, ShareKit and Financials, sections batch 3,
- * added 2026-10-14, the academy's, added 2026-10-18, and the convention
- * sections, added 2026-12-08). The hosted page
+ * added 2026-10-14, the academy's, added 2026-10-18, the convention
+ * sections, added 2026-12-08, and Locations, added 2026-12-18). The hosted page
  * draws each as one plain section (packages/site TemplateSection.tsx), and the
  * builder offers them only on a site drawn by a template or built elsewhere.
  */
-declare const TEMPLATE_SECTION_TYPES: readonly ["QuickDonate", "VoterTools", "SampleBallot", "Scorecard", "Membership", "Faq", "Comparison", "Stories", "ShareKit", "Financials", "Services", "CaseStudies", "Resources", "Pathways", "Portfolio", "MediaKit", "Booking", "Classroom", "Course", "Lesson", "ConventionHero", "ConventionFacts", "ConventionPackages", "ConventionProgram", "ConventionSpeakers", "ConventionSponsors", "ConventionRegister", "ConventionPages"];
+declare const TEMPLATE_SECTION_TYPES: readonly ["QuickDonate", "VoterTools", "SampleBallot", "Scorecard", "Membership", "Faq", "Comparison", "Stories", "ShareKit", "Financials", "Services", "CaseStudies", "Resources", "Pathways", "Portfolio", "MediaKit", "Booking", "Classroom", "Course", "Lesson", "Locations", "ConventionHero", "ConventionFacts", "ConventionPackages", "ConventionProgram", "ConventionSpeakers", "ConventionSponsors", "ConventionRegister", "ConventionPages"];
 type TemplateSectionType = (typeof TEMPLATE_SECTION_TYPES)[number];
 type SectionLayout<T extends SectionLayoutType> = (typeof SECTION_LAYOUTS)[T][number];
 /**
@@ -721,6 +722,13 @@ interface EntryResponse {
     areas: Areas;
 }
 declare const VISITOR_COOKIE = "bg_visitor";
+/**
+ * The cookie a claimed guest pass rides in, on the organization's own host
+ * (HttpOnly, Secure, host-only, SameSite=Lax, Path=/): its own name and its
+ * own token (packages/api/src/lib/guest-claim-token.ts), never a visitor. The
+ * Content API never reads it.
+ */
+declare const GUEST_CLAIM_COOKIE = "bg_guest";
 declare const VISITOR_HEADER = "X-BackGold-Visitor";
 /**
  * The header a template site's Worker sends on its first-party reads while it
@@ -732,6 +740,11 @@ declare const PREVIEW_HEADER = "X-BackGold-Preview";
 declare const VISITOR_RENEW_HEADER = "X-BackGold-Visitor-Renew";
 declare const VISITOR_TOKEN_TTL_SECONDS: number;
 declare const VISITOR_RENEW_WINDOW_SECONDS: number;
+/**
+ * A path on a template or custom site's own host, as a sign-in returns to it
+ * and a check-in link lands on it: absolute, one leading slash, no query.
+ */
+declare const SITE_RETURN_PATH_RE: RegExp;
 /** The path on the site's own host that redeems the portal's hand-off code. */
 declare const VISITOR_RETURN_PATH = "/_backgold/visitor";
 /** The path on the site's own host that signs the visitor out of the site. */
@@ -1543,7 +1556,10 @@ declare function decodeEntryCursor(value: string): EntryCursor | null;
  * operator snippets mint (packages/frontend/app/utils/embed-envelope.ts):
  * the donor host serves the donation form, petition, event and store frames;
  * the api worker serves the standalone form/poll page (`/f`), the framed
- * signup, the events list, the calendar and the advocacy widget.
+ * signup, the events list, the calendar and the advocacy widget. The form and
+ * poll frames are on `formOrigin` when one is given: a first-party template
+ * site's own address, whose host answers `/f` itself, so the frame and the
+ * page share the site's visitor cookie; on the api origin otherwise.
  */
 interface ContentApiEmbedUrls {
     donate(formId: string): string;
@@ -1578,10 +1594,15 @@ interface ContentApiEmbedUrls {
     /** The advocacy widget script. */
     advocacyScript: string;
 }
-/** The embed addresses for one environment's donor and api origins. */
+/**
+ * The embed addresses for one environment's donor and api origins; the form
+ * and poll frames on `formOrigin` when it is set (see ContentApiEmbedUrls),
+ * else on the api origin.
+ */
 declare function contentApiEmbedUrls(origins: {
     apiOrigin: string;
     donateOrigin: string;
+    formOrigin?: string | null;
 }): ContentApiEmbedUrls;
 /** What the projection needs to know about where it is serving. */
 interface ProjectDocumentContext {
@@ -2881,6 +2902,33 @@ declare const CONTENT_API_BLOCKS: {
         readonly variant: "layout";
         readonly options: readonly ["courseSlug", "anchorId"];
     };
+    readonly Locations: {
+        readonly role: "presentational";
+        readonly copy: readonly ["kicker", "heading", "body"];
+        readonly options: readonly ["showVenue", "anchorId"];
+        readonly data: {
+            readonly source: "locations";
+            readonly lists: readonly [{
+                readonly prop: "items";
+                readonly fields: {
+                    readonly name: "name";
+                    readonly label: "label";
+                    readonly location: "address";
+                    readonly note: "note";
+                    readonly href: "href";
+                    readonly linkLabel: "linkLabel";
+                    readonly lat: {
+                        readonly prop: "lat";
+                        readonly as: "number";
+                    };
+                    readonly lng: {
+                        readonly prop: "lng";
+                        readonly as: "number";
+                    };
+                };
+            }];
+        };
+    };
     readonly ConventionHero: {
         readonly role: "presentational";
         readonly copy: readonly ["kicker", "heading", "body"];
@@ -3070,4 +3118,4 @@ declare function projectedBlockProps(block: {
     props: Props;
 }, ctx: ProjectDocumentContext): Props | null;
 
-export { type AreaItem, type Areas, type AreasResponse, type Author, type AuthorResponse, type AuthorsResponse, BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, type CollectionDetail, type CollectionResponse, type CollectionSummary, type CollectionsResponse, ContentAccessLevel, type ContentApiBlockRole, type ContentApiBlockSpec, type ContentApiBlockType, type ContentApiDataSpec, type ContentApiEmbedUrls, type ContentApiError, type ContentApiLegal, type ContentApiLinkSpec, type ContentApiRowField, type ContentApiRowFields, type ContentApiRowList, ContentFieldKind, type ContentTypeField, type ContentTypeSummary, type ConventionAddon, type ConventionDay, type ConventionEntitlement, type ConventionOffer, type ConventionPackage, type ConventionPackageWindow, type ConventionProgram, type ConventionRoom, type ConventionSession, type ConventionSpeaker, type ConventionSponsor, type ConventionSponsors, type ConventionSponsorship, type ConventionTrack, type ConventionWindow, type CourseDetail, type CourseLesson, type CourseProgress, type CourseResponse, type CourseSummary, type CoursesResponse, EVENTS_WINDOW_MAX_DAYS, type EntriesResponse, type Entry, type EntryAuthor, type EntryCursor, type EntryDetail, type EntryLock, type EntryRenditions, type EntryResponse, type EntryTerm, type EventConvention, type EventConventionResponse, type EventDetail, type EventLiveCounts, EventPackageSaleState, EventPhase, type EventResponse, type EventTypeSummary, type EventsListRow, type EventsLiveResponse, type EventsResponse, LIVE_STREAM_CACHE_CONTROL, type LessonProgressRequest, type LessonProgressResponse, type LessonResponse, type LiveResponse, type LiveStream, LiveStreamStatus, type MenuItem, type MenuResponse, type MenuShowsOn, type MenuShowsOnPage, type MenuTarget, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, type PageResponse, type PageSummary, type PagesResponse, type ProductAttribute, type ProductCollectionRef, type ProductDepartment, type ProductDepartmentTerm, type ProductDetail, type ProductFacet, type ProductFacetValue, type ProductItem, type ProductLive, type ProductPhoto, type ProductQuestion, type ProductResponse, type ProductSeo, type ProductSummary, type ProductTerm, type ProductsLiveResponse, type ProductsResponse, type ProjectDocumentContext, type RedirectsResponse, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, type Section, type SectionBand, type SectionBleed, type SectionData, type SectionEmbed, type SectionLayout, type SectionLayoutType, type SectionLink, type SectionLinkTarget, type SectionMedia, type SectionOption, type SectionPetition, type SectionsResponse, type ShiftLiveCounts, type ShiftSubject, type ShiftsListRow, type ShiftsLiveResponse, type ShiftsResponse, type SiteAnalytics, type SiteArea, type SiteChromeClosing, type SiteChromeLink, type SiteChromeResponse, type SiteFooterLayout, type SiteHeaderLayout, SiteMenuKey, type SitePreviewResponse, type SiteResponse, type SiteTheme, type SiteThemeColors, type SiteThemeFont, type SiteThemeTokens, type SitemapResponse, SitemapUrlKind, TEMPLATE_SECTION_TYPES, type TemplateSectionType, type TermsResponse, type TypesResponse, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, type Visitor, type VisitorExchangeRequest, type VisitorExchangeResponse, type VisitorResponse, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, maskSiteKey, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };
+export { type AreaItem, type Areas, type AreasResponse, type Author, type AuthorResponse, type AuthorsResponse, BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, type CollectionDetail, type CollectionResponse, type CollectionSummary, type CollectionsResponse, ContentAccessLevel, type ContentApiBlockRole, type ContentApiBlockSpec, type ContentApiBlockType, type ContentApiDataSpec, type ContentApiEmbedUrls, type ContentApiError, type ContentApiLegal, type ContentApiLinkSpec, type ContentApiRowField, type ContentApiRowFields, type ContentApiRowList, ContentFieldKind, type ContentTypeField, type ContentTypeSummary, type ConventionAddon, type ConventionDay, type ConventionEntitlement, type ConventionOffer, type ConventionPackage, type ConventionPackageWindow, type ConventionProgram, type ConventionRoom, type ConventionSession, type ConventionSpeaker, type ConventionSponsor, type ConventionSponsors, type ConventionSponsorship, type ConventionTrack, type ConventionWindow, type CourseDetail, type CourseLesson, type CourseProgress, type CourseResponse, type CourseSummary, type CoursesResponse, EVENTS_WINDOW_MAX_DAYS, type EntriesResponse, type Entry, type EntryAuthor, type EntryCursor, type EntryDetail, type EntryLock, type EntryRenditions, type EntryResponse, type EntryTerm, type EventConvention, type EventConventionResponse, type EventDetail, type EventLiveCounts, EventPackageSaleState, EventPhase, type EventResponse, type EventTypeSummary, type EventsListRow, type EventsLiveResponse, type EventsResponse, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, type LessonProgressRequest, type LessonProgressResponse, type LessonResponse, type LiveResponse, type LiveStream, LiveStreamStatus, type MenuItem, type MenuResponse, type MenuShowsOn, type MenuShowsOnPage, type MenuTarget, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, type PageResponse, type PageSummary, type PagesResponse, type ProductAttribute, type ProductCollectionRef, type ProductDepartment, type ProductDepartmentTerm, type ProductDetail, type ProductFacet, type ProductFacetValue, type ProductItem, type ProductLive, type ProductPhoto, type ProductQuestion, type ProductResponse, type ProductSeo, type ProductSummary, type ProductTerm, type ProductsLiveResponse, type ProductsResponse, type ProjectDocumentContext, type RedirectsResponse, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_RETURN_PATH_RE, type Section, type SectionBand, type SectionBleed, type SectionData, type SectionEmbed, type SectionLayout, type SectionLayoutType, type SectionLink, type SectionLinkTarget, type SectionMedia, type SectionOption, type SectionPetition, type SectionsResponse, type ShiftLiveCounts, type ShiftSubject, type ShiftsListRow, type ShiftsLiveResponse, type ShiftsResponse, type SiteAnalytics, type SiteArea, type SiteChromeClosing, type SiteChromeLink, type SiteChromeResponse, type SiteFooterLayout, type SiteHeaderLayout, SiteMenuKey, type SitePreviewResponse, type SiteResponse, type SiteTheme, type SiteThemeColors, type SiteThemeFont, type SiteThemeTokens, type SitemapResponse, SitemapUrlKind, TEMPLATE_SECTION_TYPES, type TemplateSectionType, type TermsResponse, type TypesResponse, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, type Visitor, type VisitorExchangeRequest, type VisitorExchangeResponse, type VisitorResponse, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, maskSiteKey, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };
