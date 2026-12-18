@@ -33,6 +33,9 @@
 // ConventionPages) carry no data: each reads a convention site's bound event
 // when it is drawn (lib/convention.ts siteConvention) and draws nothing on any
 // other site.
+//
+// Locations draws its authored places on one map, and with `showVenue` on a
+// site bound to an event, that event's venue first (Locations/locations.ts).
 
 import About from './About/index.astro'
 import Blog from './Blog/index.astro'
@@ -55,6 +58,7 @@ import Issues from './Issues/index.astro'
 import Leaderboard from './Leaderboard/index.astro'
 import Lesson from './Lesson/index.astro'
 import LessonReading from './Lesson/reading.astro'
+import Locations from './Locations/index.astro'
 import MapSection from './Map/index.astro'
 import MovementMap from './MovementMap/index.astro'
 import MovementTicker from './MovementTicker/index.astro'
@@ -388,6 +392,7 @@ export const sections = {
   'Course:outline': CourseOutline,
   Lesson,
   'Lesson:reading': LessonReading,
+  Locations,
   ConventionHero,
   ConventionFacts,
   ConventionPackages,
