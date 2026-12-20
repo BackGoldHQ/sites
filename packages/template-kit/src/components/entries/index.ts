@@ -19,6 +19,11 @@
 // `volunteer:detail` (the kit's components/volunteer, when the template
 // registers none), given VolunteerListProps and VolunteerDetailProps
 // (volunteerLayoutFor).
+//
+// Nor are the bill pages: `/bills` is drawn by the template's `bills:list`
+// and `/bills/<slug>` by its `bills:detail` (the kit's components/bills, when
+// the template registers none), given BillsListProps and BillDetailProps
+// (billsLayoutFor).
 
 import type { AstroComponentFactory } from 'astro/runtime/server/index.js'
 import type { TemplateConfig } from '../../template'
@@ -33,6 +38,8 @@ import PostArticle from './post/article.astro'
 import PostList from './post/list.astro'
 import VideoGrid from './video/grid.astro'
 import VideoWatch from './video/watch.astro'
+import BillDetail from '../bills/detail.astro'
+import BillsList from '../bills/list.astro'
 import VolunteerDetail from '../volunteer/detail.astro'
 import VolunteerList from '../volunteer/list.astro'
 
@@ -50,6 +57,8 @@ export const entries = {
   'course:lesson': CourseLesson,
   'volunteer:list': VolunteerList,
   'volunteer:detail': VolunteerDetail,
+  'bills:list': BillsList,
+  'bills:detail': BillDetail,
 }
 
 function pick(template: TemplateConfig, key: string, which: 'entry' | 'list', fallback: AstroComponentFactory): AstroComponentFactory {
@@ -74,4 +83,10 @@ export const lessonLayoutFor = (template: TemplateConfig): AstroComponentFactory
 export function volunteerLayoutFor(template: TemplateConfig, which: 'list' | 'detail'): AstroComponentFactory {
   const name = `volunteer:${which}`
   return Object.hasOwn(template.entries, name) ? template.entries[name]! : which === 'list' ? VolunteerList : VolunteerDetail
+}
+
+/** The template's bill layout: the `bills:list` (or `bills:detail`) its entries register, else the kit's. */
+export function billsLayoutFor(template: TemplateConfig, which: 'list' | 'detail'): AstroComponentFactory {
+  const name = `bills:${which}`
+  return Object.hasOwn(template.entries, name) ? template.entries[name]! : which === 'list' ? BillsList : BillDetail
 }

@@ -6,6 +6,9 @@ import {
   areasResponseExample,
   authorExample,
   authorsExample,
+  billExample,
+  billWithoutPositionExample,
+  billsExample,
   collectionExample,
   collectionsExample,
   entriesExample,
@@ -75,6 +78,9 @@ const ROUTES: Record<string, Handler> = {
   [`/events/${eventConventionExample.convention.slug}/convention`]: () => ok(eventConventionExample),
   '/events/live': () => ({ status: 400, body: { error: 'ids must list 1 to 50 event ids, separated by commas', code: 'BAD_IDS' } }),
   '/shifts': () => ok(shiftsExample),
+  '/bills': () => ok(billsExample),
+  [`/bills/${billExample.bill.slug}`]: () => ok(billExample),
+  [`/bills/${billWithoutPositionExample.bill.slug}`]: () => ok(billWithoutPositionExample),
   '/products': (url) =>
     url.searchParams.get('department') === 'Not A Slug'
       ? { status: 400, body: { error: 'department must be a slug', code: 'BAD_DEPARTMENT' } }
@@ -172,6 +178,8 @@ describe('createClient: every named method', () => {
     assert.deepEqual(await client.events(), eventsExample)
     assert.deepEqual(await client.event(eventExample.event.slug), eventExample)
     assert.deepEqual(await client.shifts(), shiftsExample)
+    assert.deepEqual(await client.bills(), billsExample)
+    assert.deepEqual(await client.bill(billExample.bill.slug), billExample)
     assert.deepEqual(await client.terms('tag'), termsExample)
     assert.deepEqual(await client.authors(), authorsExample)
     assert.deepEqual(await client.author('dana-k'), authorExample)
@@ -195,6 +203,21 @@ describe('createClient: every named method', () => {
     assert.equal(await client.event('no-such-event'), null)
     assert.equal(await client.event('live'), null)
     assert.equal(api.callsTo('/events/live').length, 0)
+  })
+
+  it('lists the published bills with its search, cursor and limit, and reads one by its slug', async () => {
+    const { api, client } = setup()
+    await client.bills({ q: 'budget', cursor: 'abc', limit: 10 })
+    assert.equal(api.callsTo('/bills').at(-1)?.url.search, '?cursor=abc&limit=10&q=budget')
+    const supported = await client.bill(billExample.bill.slug)
+    assert.equal(supported?.bill.position?.heading, 'We support HB 41')
+    assert.equal(supported?.bill.advocacy_embed?.mount?.['data-set'], 'call-about-hb-41')
+    const published = await client.bill(billWithoutPositionExample.bill.slug)
+    assert.equal(published?.bill.position, null)
+    assert.equal(published?.bill.advocacy_embed, null)
+    assert.equal(await client.bill('88-hb-999'), null)
+    assert.equal(await client.bill('88 hb/41'), null)
+    assert.equal(api.calls.at(-1)?.url.pathname.endsWith('/bills/88%20hb%2F41'), true)
   })
 
   it('reads the preview link with a secret key', async () => {

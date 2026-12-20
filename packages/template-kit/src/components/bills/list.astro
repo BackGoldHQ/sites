@@ -1,0 +1,197 @@
+---
+// `/bills`, the bills the organization has published (the kit's
+// 'bills:list'), newest action first, in the row grammar of the volunteer
+// list: a page head (the session as the kicker, the one <h1>, a line naming
+// the legislature and the organization, and how many bills there are), then
+// one row per bill: a tile with the bill's kind in small capitals over its
+// number in the display face ("HB" over "41"), the title linking to the
+// bill's page, the legislature's latest action and its day under it, the
+// stage as a chip, and the organization's stance ("We support", "We oppose")
+// when it has one. A bill it has published with no stance has no stance
+// line. Under the rows the pager: "More bills" on to the next page, "First
+// page" back from a later one.
+//
+// With nothing published the head stands over one dashed line saying so;
+// past the last page, over one saying there are no more, with the way back.
+//
+// In a narrow column (a phone, or the list beside a Sidebar) the tile and
+// the title come first, the stage and the stance under the title.
+import type { BillsListProps } from './props'
+import { billRowView } from '../../lib/bills'
+import { formatCount } from '../../lib/format'
+import '../../styles/entries.css'
+
+type Props = BillsListProps
+
+const { bills, pager, orgName } = Astro.props
+const rows = bills.bills.map(billRowView)
+const { total, legislature } = bills
+const count = total > 0 ? `${formatCount(total)} ${total === 1 ? 'bill' : 'bills'}, newest action first.` : null
+---
+<div class="listing bills-list">
+  <header class="page-header">
+    {bills.session_name && <p class="kicker">{bills.session_name}</p>}
+    <h1>Bills</h1>
+    <p class="lede">Bills before the {legislature ?? 'legislature'} that {orgName} follows.{count && <> {count}</>}</p>
+  </header>
+  {rows.length > 0 ? (
+    <ul class="bl-list" role="list">
+      {rows.map((row) => (
+        <li class="bl-row">
+          <p class="bl-tile" aria-hidden="true">
+            <span class="bl-kind">{row.tile.kind}</span>
+            {row.tile.number && <b>{row.tile.number}</b>}
+          </p>
+          <div class="bl-body">
+            <h2 class="bl-title"><a href={row.href}><span class="visually-hidden">{row.citation}: </span>{row.title}</a></h2>
+            {row.action && <p class="bl-action">{row.action}</p>}
+          </div>
+          <p class="bl-facts">
+            <span class="chip chip-accent">{row.stage}</span>
+            {row.stance && <span class="bl-stance">{row.stance}</span>}
+          </p>
+        </li>
+      ))}
+    </ul>
+  ) : pager.first ? (
+    <p class="bl-empty">There are no more bills past here.</p>
+  ) : (
+    <p class="bl-empty">{orgName} has not published any bills yet. The bills it follows show here once it does.</p>
+  )}
+  {(pager.first || pager.more) && (
+    <nav class="pager" aria-label="Pages of bills">
+      {pager.first && <a href={pager.first}>First page</a>}
+      {pager.more && <a href={pager.more} rel="next">More bills</a>}
+    </nav>
+  )}
+</div>
+
+<style>
+  /* The rows lay out by the list's own width: beside a Sidebar it is narrower than the screen. */
+  .bills-list {
+    container-type: inline-size;
+  }
+  .bl-list {
+    display: grid;
+    gap: 0.75rem;
+    margin: clamp(1.25rem, 1rem + 1vw, 2rem) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* A phone: the tile beside the title, the stage and the stance under the title. */
+  .bl-row {
+    display: grid;
+    grid-template-columns: 3.75rem minmax(0, 1fr);
+    grid-template-areas:
+      'tile body'
+      'tile facts';
+    gap: 0.5rem 1rem;
+    align-items: center;
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+  .bl-row > * {
+    margin: 0;
+  }
+  .bl-tile {
+    grid-area: tile;
+    align-self: start;
+    display: grid;
+    justify-items: center;
+    padding: 0.5625rem 0.25rem 0.625rem;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
+    line-height: 1;
+    text-align: center;
+  }
+  .bl-tile b {
+    margin-top: 0.3125rem;
+    font-family: var(--font-display);
+    font-size: 1.375rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+  .bl-kind {
+    color: var(--accent);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+  .bl-body {
+    grid-area: body;
+    min-width: 0;
+  }
+  .bl-body > * {
+    margin: 0;
+  }
+  .bl-title {
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+  .bl-title a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .bl-title a:hover {
+    text-decoration: underline;
+  }
+  .bl-action {
+    margin-top: 0.25rem;
+    color: var(--muted);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+  .bl-facts {
+    grid-area: facts;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.75rem;
+    font-size: var(--text-sm);
+  }
+  .bl-facts .chip {
+    white-space: normal;
+  }
+  .bl-stance {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .bl-empty {
+    margin: clamp(1.25rem, 1rem + 1vw, 2rem) 0 0;
+    padding: 1.125rem 1.25rem;
+    border: 2px dashed color-mix(in srgb, var(--ink) 22%, transparent);
+    border-radius: var(--radius);
+    color: var(--muted);
+  }
+  /* Wider: one line per bill, the stage and the stance at the right. */
+  @container (min-width: 44rem) {
+    .bl-row {
+      grid-template-columns: 4.25rem minmax(0, 1fr) auto;
+      grid-template-areas: 'tile body facts';
+      gap: 0 1.5rem;
+      padding: 1rem 1.25rem;
+    }
+    .bl-tile {
+      align-self: center;
+    }
+    .bl-tile b {
+      font-size: 1.625rem;
+    }
+    .bl-facts {
+      flex-direction: column;
+      align-items: flex-end;
+      max-width: 18rem;
+      text-align: right;
+    }
+  }
+</style>

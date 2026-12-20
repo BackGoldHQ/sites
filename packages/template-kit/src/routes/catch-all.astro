@@ -75,6 +75,24 @@
 // signed-in visitor when there is one (`locals.backgold.visitorReads`), so
 // their locks open; their pages are never cached (the middleware).
 //
+// The bill pages (lib/bills.ts), each only when nothing the organization
+// published answers the address first, so a page of its own at `/bills`, or
+// an entry of a type it keeps under `/bills/`, is drawn as it is.
+// `/bills` is the list of the bills the organization has published (GET
+// /bills), drawn by the template's `bills:list` (billsLayoutFor; the kit's
+// components/bills/list when it registers none), one page of 25 at a time:
+// `?cursor=` asks for a later one, which is never stored (the edge cache keys
+// `cursor` only when it is an entry list's, which a bills cursor is not, so
+// the list names it as a query it reads). For an organization with Bills and
+// nothing published yet it says so, and is never indexed; for one without
+// Bills (the api's answer names no legislature and lists nothing) it is the
+// 404. `/bills/<slug>` is one published bill's page (GET /bills/<slug>),
+// drawn by the template's `bills:detail`, its description the lead of
+// ComityNews's summary when the bill has one; a slug with no published bill
+// is the 404. Both carry the areas of a page that holds a
+// contact-your-legislators module (GET /areas?holds=advocacy); a bill's
+// Sidebar items draw under it, full width, as under an event.
+//
 // A page passes itself to the layout as `{ id, takes_donations }`, so the
 // menus apply each link's Shows on rule; every other route passes null. A
 // page, an entry, a list, a term and an event pass their areas to the layout
@@ -145,13 +163,14 @@ import RegisterBar from '../components/convention/RegisterBar.astro'
 import { PACKAGE_PARAM, SITE_PATHS, beforeSales, boundConvention, boundSlugOf, conventionOf, conventionRouteOf, conventionSectionsOf, isConvention, pageFallsBack, priceLine, registering, signupOf, siteViewOf, sitePages, type SiteView } from '../lib/convention'
 import { notFoundLayoutFor } from '../components/not-found'
 import PageSections from '../components/PageSections.astro'
-import { entryLayoutFor, lessonLayoutFor, listLayoutFor, volunteerLayoutFor } from '../components/entries'
+import { billsLayoutFor, entryLayoutFor, lessonLayoutFor, listLayoutFor, volunteerLayoutFor } from '../components/entries'
 import type { ListLayoutProps } from '../components/entries/props'
 import { basePath, filterOf, listName, searchNews, searchQuery } from '../lib/entries'
 import { EVENTS_CALENDAR_PATH, EVENTS_PATH, MONTH_PARAM, eventSlugOf, calendarSlugOf, drawsCalendar, eventCalendar, eventPage, eventsCalendar, typedEventsPage } from '../lib/events'
 import { entryCard, leadsWithHero } from '../lib/section'
 import { DONATE_READS_QUERY, FORM_READS_QUERY, carriesDonateQuery, carriesPickQuery, drawsDonateFrame, drawsFormFrame } from '../lib/donate-frame'
 import { VOLUNTEER_PATH, openShifts, volunteerAreas } from '../lib/shifts'
+import { BILLS_CURSOR_PARAM, BILLS_PATH, billName, billPath, billSlugOf, billsAreas, leadSentences, paragraphsOf, publishedBill, publishedBills } from '../lib/bills'
 import { markReading } from '../lib/reading'
 import { COURSE_TYPE_KEY, lessonSignInTitle } from '../lib/academy'
 import { FILTER_PARAM, checkoutFor, collectionPage, departmentOf, filteredPath, productJsonLd, productPage, storeFiltersOf, storeRouteOf, storefront, type Checkout, type StoreFilters } from '../lib/store'
@@ -295,6 +314,18 @@ if (siteDraws) Astro.response.headers.set('Cache-Control', 'no-store')
 // candidate starter's among them, is the page.
 const volunteerList = resolved.kind === 'not_found' && !event && pathname === VOLUNTEER_PATH
 const shifts = volunteerList ? await openShifts(client) : null
+// The bill pages (above), when nothing else answered the address: the list at `/bills`, one bill at `/bills/<slug>`.
+const billsOpen = resolved.kind === 'not_found' && !event && !store && !siteDraws
+const billsAddress = billsOpen && pathname.replace(/\/+$/, '') === BILLS_PATH
+const billsCursor = billsAddress ? Astro.url.searchParams.get(BILLS_CURSOR_PARAM) || null : null
+const bills = billsAddress ? await publishedBills(client, billsCursor) : null
+const billsList = bills !== null
+const billSlug = billsOpen ? billSlugOf(pathname) : null
+const bill = billSlug ? await publishedBill(client, billSlug) : null
+const billsPager = {
+  first: billsList && billsCursor ? BILLS_PATH : null,
+  more: bills?.next_cursor ? `${BILLS_PATH}?${BILLS_CURSOR_PARAM}=${encodeURIComponent(bills.next_cursor)}` : null,
+}
 const rawQuery = Astro.url.searchParams.get('q')
 const calendar = Astro.url.searchParams.has(MONTH_PARAM) || (resolved.kind === 'page' && resolved.page.sections.some(drawsCalendar))
 if (rawQuery !== null || calendar) Astro.response.headers.set('Cache-Control', 'no-store')
@@ -304,7 +335,7 @@ if (resolved.kind === 'feed') {
     headers: { 'Content-Type': 'application/atom+xml; charset=utf-8' },
   })
 }
-if (resolved.kind === 'not_found' && !event && !volunteerList && !store && !siteDraws) Astro.response.status = 404
+if (resolved.kind === 'not_found' && !event && !volunteerList && !billsList && !bill && !store && !siteDraws) Astro.response.status = 404
 
 /** What a convention site's own pages are called in their titles, before the event's name. */
 const SITE_PAGE_TITLES = { packages: 'Packages', program: 'Program', speakers: 'Speakers', sponsors: 'Sponsors', register: 'Register' }
@@ -385,7 +416,21 @@ switch (resolved.kind) {
           : { title: `${event.event.title} · ${siteName}`, image: safeSrc(event.event.image_url) ?? undefined, canonicalPath: pathname }
       : volunteerList
         ? { title: `Volunteer · ${siteName}`, description: `Open volunteer shifts with ${siteName}.`, canonicalPath: VOLUNTEER_PATH }
-        : { title: `Page not found · ${siteName}`, canonicalPath: pathname, noindex: true }
+        : billsList
+          ? {
+              title: `Bills · ${siteName}`,
+              description: `Bills before the ${bills.legislature ?? 'legislature'} that ${bg.orgName || siteName} follows.`,
+              canonicalPath: BILLS_PATH,
+              // Nothing to list (none published, or a page past the last) is not a page to index.
+              ...(bills.bills.length === 0 ? { noindex: true } : {}),
+            }
+          : bill
+            ? {
+                title: `${billName(bill.bill)} · ${siteName}`,
+                description: paragraphsOf(bill.bill.summary).length > 0 ? leadSentences(bill.bill.summary!) : `${billName(bill.bill)}: where it stands in the ${bill.legislature ?? 'legislature'}.`,
+                canonicalPath: billPath(bill.bill.slug),
+              }
+            : { title: `Page not found · ${siteName}`, canonicalPath: pathname, noindex: true }
 }
 if (siteDraws === 'holding') {
   head = { title: siteName, canonicalPath: '/', noindex: true }
@@ -441,6 +486,8 @@ const areas: Areas | null = store ? storeAreas :
       ? resolved.areas
       : volunteerList
         ? await volunteerAreas(client)
+        : billsList || bill
+          ? await billsAreas(client)
         : bound && siteDraws
           ? bound.areas
           : event?.areas ?? null
@@ -454,13 +501,15 @@ const areas: Areas | null = store ? storeAreas :
     ...(drawsDonateFrame(pageSections, areas) ? [DONATE_READS_QUERY] : []),
     ...(drawsFormFrame(pageSections, areas) ? [FORM_READS_QUERY] : []),
     ...(filtersRead ? [FILTER_PARAM] : []),
+    ...(billsList ? [BILLS_CURSOR_PARAM] : []),
   ]
   if (reads.length > 0) {
     Astro.response.headers.set(READS_QUERY_HEADER, reads.join(','))
     const carries =
       (drawsDonateFrame(pageSections, areas) && carriesDonateQuery(Astro.url.searchParams)) ||
       (drawsFormFrame(pageSections, areas) && carriesPickQuery(Astro.url.searchParams)) ||
-      (filtersRead && Astro.url.searchParams.has(FILTER_PARAM))
+      (filtersRead && Astro.url.searchParams.has(FILTER_PARAM)) ||
+      (billsList && billsCursor !== null)
     if (carries) Astro.response.headers.set('Cache-Control', 'no-store')
   }
 }
@@ -502,6 +551,9 @@ const ListLayout = list?.Layout ?? null
 const EntryLayout = resolved.kind === 'entry' ? entryLayoutFor(template, resolved.entry.type) : null
 const LessonLayout = resolved.kind === 'lesson' ? lessonLayoutFor(template) : null
 const VolunteerListLayout = volunteerList ? volunteerLayoutFor(template, 'list') : null
+const BillsListLayout = billsList ? billsLayoutFor(template, 'list') : null
+const BillLayout = bill ? billsLayoutFor(template, 'detail') : null
+const billMore = bill !== null && areaEntriesOf(areas, 'sidebar').length > 0
 /** What the header's Sign in names to the portal's door: a lesson, or a course's title on the course's page. */
 const signInTitle =
   resolved.kind === 'lesson'
@@ -532,7 +584,7 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
     </div>
   )}
 
-  {!store && resolved.kind === 'not_found' && !volunteerList && (
+  {!store && resolved.kind === 'not_found' && !volunteerList && !billsList && !bill && (
     event && convention && conventionView === 'page' ? <ConventionLayout event={event.event} convention={convention} />
     : event && convention && conventionView === 'register' ? <RegisterPage event={event.event} convention={convention} chosen={Astro.url.searchParams.get(PACKAGE_PARAM)} />
     : event && convention && conventionView === 'program' ? <ConventionSubpage event={event.event} convention={convention} view="program" />
@@ -549,6 +601,14 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
       {sidebar && <div class="layout-rail"><Area name="sidebar" areas={areas} components={sections} class="rail" /></div>}
     </div>
   )}
+  {BillsListLayout && (
+    <div class:list={['layout', sidebar && 'layout-split']}>
+      <div class="layout-main"><BillsListLayout bills={bills} pager={billsPager} orgName={bg.orgName || siteName} /></div>
+      {sidebar && <div class="layout-rail"><Area name="sidebar" areas={areas} components={sections} class="rail" /></div>}
+    </div>
+  )}
+  {BillLayout && bill && <BillLayout read={bill} orgName={bg.orgName || siteName} />}
+  {billMore && <Area name="sidebar" areas={areas} components={sections} class="event-more" />}
   {eventMore && event && <Area name="sidebar" areas={event.areas} components={sections} class="event-more" />}
 
   {!store && heroOverSplit && resolved.kind === 'page' && <PageSections template={template} page={resolved.page} siteName={siteName} only="lead" />}

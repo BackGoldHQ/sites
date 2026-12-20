@@ -973,6 +973,7 @@ var billExample = {
     summary: "Every county budget hearing would be open to the public, posted a week ahead and recorded.",
     sponsors: [{ name: "Rep. Avery Holm", party: null, chamber: "lower", district: "12" }],
     source_url: "https://legislature.lakeland.example/bills/88/hb41",
+    comity_url: "https://comitynews.com/legislation/lk/88/hb/41?utm_source=backgold&utm_medium=integration",
     position: {
       kind: "support",
       heading: "We support HB 41",
@@ -1008,6 +1009,7 @@ var billWithoutPositionExample = {
     summary: null,
     sponsors: [{ name: "Sen. Rowan Pike", party: null, chamber: "upper", district: "4" }],
     source_url: "https://legislature.lakeland.example/bills/88/sb12",
+    comity_url: "https://comitynews.com/legislation/lk/88/sb/12?utm_source=backgold&utm_medium=integration",
     position: null,
     advocacy: null,
     advocacy_embed: null,

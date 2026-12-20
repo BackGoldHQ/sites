@@ -10,6 +10,20 @@
 // BackGold links every event there, an ended one included. A slug the
 // organization has no public event for is the 404.
 //
+// `/bills` that is no page of the organization's own is the list of the bills
+// it has published (src/components/BillsList.astro, the client's `bills()`,
+// 25 a page with `?cursor=`), and `/bills/<slug>` one bill's page
+// (src/components/BillPage.astro, the client's `bill(slug)`): its position
+// when it has one, ComityNews's summary, where the bill stands, and
+// BackGold's contact-your-legislators module when the organization published
+// one for it. A slug with no published bill is the 404. For an organization
+// with Bills and nothing published yet, `/bills` says so and is not indexed;
+// for one without Bills (the answer names no legislature and lists nothing)
+// it is the 404. The edge cache keys `cursor` only when it is an entry
+// list's, which a bills cursor is not, so the list names `cursor` as a query
+// it reads (READS_QUERY_HEADER): the stored first page never answers a later
+// one, and a later page is never stored.
+//
 // A page passes itself to the layout as `{ id, takes_donations }`, so the
 // menus apply each link's Shows on rule; every other route passes null. A
 // page, an entry, a list and a tag pass their areas to the layout (Top banner
@@ -25,16 +39,19 @@
 // kept for people the organization knows opens for them; locked, it is its
 // teaser with a way to sign in (src/lib/visitor.ts) when the site signs
 // visitors in.
-import type { Areas, PageResponse } from '@backgold/content'
+import { BackgoldApiError, type Areas, type PageResponse } from '@backgold/content'
 import { Area } from '@backgold/astro/components'
-import { areaEntriesOf, atomFeed, isBlogType, jsonLdFor, pagerOf, relFor, resolveRoute, safeHref, safeSrc, type MenuPage, type ResolvedType } from '@backgold/astro/server'
+import { READS_QUERY_HEADER, areaEntriesOf, atomFeed, isBlogType, jsonLdFor, pagerOf, relFor, resolveRoute, safeHref, safeSrc, type MenuPage, type ResolvedType } from '@backgold/astro/server'
 import Site from '../layouts/Site.astro'
 import EntryArticle from '../components/EntryArticle.astro'
 import EntryCard from '../components/EntryCard.astro'
+import BillPage from '../components/BillPage.astro'
+import BillsList from '../components/BillsList.astro'
 import EventPage from '../components/EventPage.astro'
 import NotFound from '../components/NotFound.astro'
 import PageSections from '../components/PageSections.astro'
 import { sections } from '../components/sections'
+import { leadSentences, paragraphsOf } from '../lib/bills'
 import { formatWhen } from '../lib/format'
 import { entryCard } from '../lib/section'
 import { signInHref, signInReady, signOutHref } from '../lib/visitor'
@@ -57,10 +74,29 @@ if (resolved.kind === 'feed') {
 const EVENT_PATH = /^\/events\/([A-Za-z0-9_-]{1,200})\/?$/
 const eventSlug = resolved.kind === 'not_found' ? (EVENT_PATH.exec(pathname)?.[1] ?? null) : null
 const found = eventSlug ? await client.event(eventSlug) : null
+/** `/bills/<slug>`, with the slugs the api gives bills (`136-hb-96`). */
+const BILL_PATH = /^\/bills\/([a-z0-9-]{1,100})\/?$/
+const billSlug = resolved.kind === 'not_found' ? (BILL_PATH.exec(pathname)?.[1] ?? null) : null
+const bill = billSlug ? await client.bill(billSlug) : null
+const billsCursor = Astro.url.searchParams.get('cursor') || null
+/** The published bills, or null when the api has no such read (a 404); any other failed read throws. */
+const billsRead = () =>
+  client.bills(billsCursor ? { cursor: billsCursor } : {}).catch((error: unknown) => {
+    if (error instanceof BackgoldApiError && error.status === 404) return null
+    throw error
+  })
+const billsAnswer = resolved.kind === 'not_found' && /^\/bills\/?$/.test(pathname) ? await billsRead() : null
+// An organization without Bills is told no legislature and no bills: it has no list to draw.
+const bills = billsAnswer && (billsAnswer.total > 0 || billsAnswer.bills.length > 0 || billsAnswer.legislature !== null) ? billsAnswer : null
+if (bills) {
+  Astro.response.headers.set(READS_QUERY_HEADER, 'cursor')
+  if (billsCursor) Astro.response.headers.set('Cache-Control', 'no-store')
+}
+const orgName = bg.orgName || siteName
 
-/** The kinds this page draws; any other is answered as not found, unless the path is an event's. */
+/** The kinds this page draws; any other is answered as not found, unless the path is an event's, a bill's or the bills list. */
 const DRAWN: readonly string[] = ['page', 'index', 'entry', 'author', 'term']
-const missing = !DRAWN.includes(resolved.kind) && !found
+const missing = !DRAWN.includes(resolved.kind) && !found && !bill && !bills
 if (missing) Astro.response.status = 404
 
 /**
@@ -129,7 +165,20 @@ switch (resolved.kind) {
           image: safeSrc(found.event.image_url) ?? undefined,
           canonicalPath: `/events/${found.event.slug}`,
         }
-      : { title: `Page not found · ${siteName}`, canonicalPath: pathname, noindex: true }
+      : bill
+        ? {
+            title: `${bill.bill.citation}: ${bill.bill.title} · ${siteName}`,
+            description: paragraphsOf(bill.bill.summary).length > 0 ? leadSentences(bill.bill.summary!) : `${bill.bill.citation}: where it stands in the ${bill.legislature ?? 'legislature'}.`,
+            canonicalPath: `/bills/${bill.bill.slug}`,
+          }
+        : bills
+          ? {
+              title: `Bills · ${siteName}`,
+              description: `Bills before the ${bills.legislature ?? 'legislature'} that ${orgName} follows.`,
+              canonicalPath: '/bills',
+              ...(bills.bills.length === 0 ? { noindex: true } : {}),
+            }
+          : { title: `Page not found · ${siteName}`, canonicalPath: pathname, noindex: true }
 }
 const menuPage: MenuPage | null =
   resolved.kind === 'page' ? { id: resolved.page.page.id, takes_donations: resolved.page.page.takes_donations } : null
@@ -224,6 +273,10 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
   )}
 
   {found && <EventPage event={found.event} />}
+
+  {bill && <BillPage read={bill} orgName={orgName} />}
+
+  {bills && <BillsList bills={bills} cursor={billsCursor} orgName={orgName} />}
 
   {missing && <NotFound />}
 </Site>

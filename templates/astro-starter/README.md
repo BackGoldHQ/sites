@@ -213,16 +213,18 @@ src/
   layouts/Site.astro           the head, header, menus and header button, Top banner,
                                Above the footer, footer and legal line
   pages/[...path].astro        every address: pages, lists, entries, authors, tags, feeds,
-                               an event's page at /events/<slug>; the Sidebar beside a
-                               page or an entry
+                               an event's page at /events/<slug>, the published bills at
+                               /bills and a bill's page at /bills/<slug>; the Sidebar
+                               beside a page or an entry
   pages/preview.astro          drafts, opened from BackGold's "Preview on your site"
   pages/404.astro              the not-found page
   pages/backgold-setup.astro   shown until the site key is set
   components/sections/         one component per section type, and index.ts
-  components/EntryArticle.astro, EntryCard.astro, EventPage.astro, FieldValue.astro,
-             PageSections.astro, LeadingHero.astro
+  components/EntryArticle.astro, EntryCard.astro, EventPage.astro, BillsList.astro,
+             BillPage.astro, FieldValue.astro, PageSections.astro, LeadingHero.astro
   styles/site.css              the whole look
   lib/brand.ts                 the brand colours and the five band grounds
+  lib/bills.ts                 a published bill's stage, sponsors and steps in words
 ```
 
 - **Sections.** A page in BackGold is an ordered list of sections, each with a

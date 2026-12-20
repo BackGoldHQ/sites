@@ -61,10 +61,12 @@ import type {
   ProductsLiveResponse,
   ProductsOptions,
   ProductsResponse,
+  PublicBillsResponse,
   ReadOptions,
   RedirectsResponse,
   SectionsResponse,
   ShiftsResponse,
+  SiteBillResponse,
   SiteResponse,
   SitemapResponse,
   TermsResponse,
@@ -661,6 +663,14 @@ export const createClient: CreateClient = (opts) => {
         undefined,
         'throw',
       ))!,
+    bills: async (billsOpts = {}) =>
+      (await read<PublicBillsResponse>(
+        '/bills',
+        { q: billsOpts.q, cursor: billsOpts.cursor, limit: billsOpts.limit === undefined ? undefined : String(billsOpts.limit) },
+        undefined,
+        'throw',
+      ))!,
+    bill: (slug) => read<SiteBillResponse>(`/bills/${seg(slug)}`, {}, undefined, 'null'),
     products: async (productsOpts = {}) =>
       (await read<ProductsResponse>(
         '/products',

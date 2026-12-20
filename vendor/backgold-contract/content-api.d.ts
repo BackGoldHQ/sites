@@ -1330,6 +1330,8 @@ interface PublicBill extends PublicBillRow {
     sponsors: PublicBillSponsor[];
     /** The bill's page on the legislature's site. */
     source_url: string | null;
+    /** The bill on ComityNews, the source of its facts and summary. */
+    comity_url: string;
     position: PublicBillPosition | null;
     /**
      * The organization's contact-your-legislator page for the bill, once it is
@@ -2411,6 +2413,26 @@ declare const CONTENT_API_BLOCKS: {
                                         readonly as: "number";
                                     };
                                     readonly body: "body";
+                                };
+                            };
+                        };
+                    };
+                    readonly budget: {
+                        readonly prop: "budget";
+                        readonly rows: {
+                            readonly side: "side";
+                            readonly lines: {
+                                readonly prop: "lines";
+                                readonly rows: {
+                                    readonly label: "label";
+                                    readonly budget_cents: {
+                                        readonly prop: "budget_cents";
+                                        readonly as: "number";
+                                    };
+                                    readonly actual_cents: {
+                                        readonly prop: "actual_cents";
+                                        readonly as: "number";
+                                    };
                                 };
                             };
                         };

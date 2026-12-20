@@ -1,0 +1,49 @@
+---
+// The bills the organization has published, at /bills: newest action first,
+// each a link to the bill's page with its stage and, when the organization
+// supports or opposes it, its stance. A page of 25: "More bills" goes on to
+// the next, "First page" back from a later one. With nothing published it
+// says so.
+import type { PublicBillsResponse } from '@backgold/content'
+import { safeHref } from '@backgold/astro/server'
+import { stageWords, stanceWords } from '../lib/bills'
+
+interface Props {
+  bills: PublicBillsResponse
+  /** This page's cursor; null on the first page. */
+  cursor: string | null
+  /** The organization's name. */
+  orgName: string
+}
+
+const { bills, cursor, orgName } = Astro.props
+const more = bills.next_cursor ? `/bills?cursor=${encodeURIComponent(bills.next_cursor)}` : null
+---
+<div class="listing">
+  <header class="page-header">
+    {bills.session_name && <p class="kicker">{bills.session_name}</p>}
+    <h1>Bills</h1>
+    <p class="lede">Bills before the {bills.legislature ?? 'legislature'} that {orgName} follows.</p>
+  </header>
+  {bills.bills.length > 0 ? (
+    <ul class="bill-list" role="list">
+      {bills.bills.map((bill) => (
+        <li class="bill-row">
+          <h2 class="bill-row-title"><a href={safeHref(bill.path) ?? `/bills/${bill.slug}`}>{bill.citation}: {bill.title}</a></h2>
+          <p class="bill-row-meta">
+            <span>{stageWords(bill.stage)}</span>
+            {stanceWords(bill.stance) && <b>{stanceWords(bill.stance)}</b>}
+          </p>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p class="empty">{cursor ? 'There are no more bills past here.' : `${orgName} has not published any bills yet.`}</p>
+  )}
+  {(cursor || more) && (
+    <nav class="pager" aria-label="Pages of bills">
+      {cursor && <a href="/bills">First page</a>}
+      {more && <a href={more} rel="next">More bills</a>}
+    </nav>
+  )}
+</div>

@@ -72,6 +72,17 @@
 //                                         (`only`: the home with no Faq;
 //                                         `off` takes them down), then bump
 //                                         and revalidate
+//   node scripts/starter-e2e.mjs --serve
+//                                         /bills lists the contract's two
+//                                         published bills and
+//                                         /bills/88-hb-41 and /bills/88-sb-12
+//                                         are their pages; take them down
+//                                         with POST <fixture>/__bills?published=none
+//                                         (`off`: an organization without
+//                                         Bills; `all` puts them back;
+//                                         `page=1` makes a page of the list
+//                                         one bill), then the content
+//                                         version's bump and revalidate
 //   node scripts/starter-e2e.mjs --lighthouse
 //                                         also score home and an entry page with
 //                                         Lighthouse (performance, accessibility,
@@ -1150,9 +1161,25 @@ async function kitchenSink() {
 }
 
 
+/** The contract's bill published with no position (SB 12), which CONTENT_API_EXAMPLES does not carry: set by loadExamples. */
+let BILL_WITHOUT_POSITION = null
+
 async function loadExamples() {
   const mod = await import(pathToFileURL(join(ROOT, 'vendor/backgold-contract/content-api-examples.js')).href)
+  BILL_WITHOUT_POSITION = structuredClone(mod.billWithoutPositionExample)
   return structuredClone(mod.CONTENT_API_EXAMPLES)
+}
+
+/**
+ * The organization's published bills as GET /bills and GET /bills/:slug
+ * answer them: the contract's examples, HB 41 (supported, in the
+ * organization's words, with a confirmed read and a contact-your-legislator
+ * page) and SB 12 (published with no position).
+ */
+function fixtureBills(ex) {
+  const supported = structuredClone(ex.SiteBillResponse)
+  const bare = structuredClone(BILL_WITHOUT_POSITION)
+  return { list: structuredClone(ex.PublicBillsResponse), bySlug: { [supported.bill.slug]: supported, [bare.bill.slug]: bare } }
 }
 
 /** The shared example's EventsList section, by type: its position in `sectionsExample` is not a contract. */
@@ -1856,6 +1883,7 @@ function fixtureData(ex, kitchenSections) {
     // other event answers 404, so its page stays the RSVP page.
     events: { upcoming, calendar, types: eventTypes, live, conventions: { 'candidate-forum': { convention: { ...structuredClone(ex.EventConventionResponse.convention), id: 'evt_w1', slug: 'candidate-forum' } } } },
     shifts: fixtureShifts(),
+    bills: fixtureBills(ex),
     menus: {
       primary: {
         ...ex.MenuResponse,
@@ -2270,7 +2298,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
   const data = academy ? withAcademy(based, examples) : withNonprofit(withCandidate(based, examples), examples)
   // `progress`: what the lesson pages saved, as the api took it; `done`, the lessons it marked finished.
   // `live`: the organization's YouTube stream as GET /live answers it (liveStream), `live`, `upcoming` or `off`.
-  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START }
+  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25 }
   // The candidate forum's convention as the contract's example draws it, for /__convention?shape=full.
   state.conventionExample = structuredClone(data.events?.conventions?.['candidate-forum']?.convention ?? null)
   const MOUNT = '/api/content/v1'
@@ -2311,6 +2339,22 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     // Worker's /api/backgold/revalidate so the edge cache moves to a new version.
     if (url.pathname === '/__bump' && req.method === 'POST') {
       state.version++
+      res.writeHead(204)
+      return res.end()
+    }
+    // The published bills GET /bills lists, for the checks and --serve:
+    // `published=none` (an organization with Bills and nothing published:
+    // the list is empty under its legislature's name, and every bill's page
+    // a 404), `off` (an organization without Bills: the list is empty and
+    // names no legislature, as the api answers one) or `all` (the contract's
+    // two again), and `page=<n>`, how many bills a page of the list holds (1
+    // pages the two). The reads are versioned, so bump and revalidate after.
+    if (url.pathname === '/__bills' && req.method === 'POST') {
+      const published = url.searchParams.get('published')
+      const page = Number(url.searchParams.get('page') ?? state.billsPage)
+      if ((published && !['none', 'off', 'all'].includes(published)) || !Number.isInteger(page) || page < 1) return send(400, { error: 'Unknown published or page', code: 'BAD_CONTROL' })
+      if (published) state.billsPublished = published
+      state.billsPage = page
       res.writeHead(204)
       return res.end()
     }
@@ -2653,6 +2697,42 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         }
         break
       }
+      case 'bills': {
+        // GET /bills: the published bills, newest action first, a page of
+        // `limit` (never more than /__bills?page=), the cursor the api's own
+        // shape: base64url of the last bill shown as JSON `[<latest action>,
+        // <its key>]`, and an unreadable one the first page. GET /bills/:slug:
+        // one of them; any other slug, and every slug while nothing is
+        // published, is a 404.
+        const published = state.billsPublished === 'all' ? data.bills.list.bills : []
+        if (parts.length === 2) {
+          const found = state.billsPublished === 'all' ? data.bills.bySlug[parts[1]] : undefined
+          if (!found) return missing()
+          body = found
+          break
+        }
+        if (parts.length !== 1) return missing()
+        const rawLimit = url.searchParams.get('limit')
+        if (rawLimit !== null && !/^\d{1,6}$/.test(rawLimit)) return send(400, { error: 'limit must be a whole number (1 to 100)', code: 'BAD_LIMIT' })
+        const cursorOf = (bill) => Buffer.from(JSON.stringify([bill.latest_action?.at ?? '', bill.slug])).toString('base64url')
+        let after = null
+        try {
+          after = JSON.parse(Buffer.from(url.searchParams.get('cursor') ?? '', 'base64url').toString('utf8'))
+        } catch {
+          after = null
+        }
+        const from = Array.isArray(after) ? published.findIndex((b) => b.slug === after[1]) + 1 : 0
+        const limit = Math.min(Math.max(Number(rawLimit ?? 25), 1), state.billsPage)
+        const shown = published.slice(from, from + limit)
+        body = {
+          ...data.bills.list,
+          bills: shown,
+          total: published.length,
+          next_cursor: from + limit < published.length ? cursorOf(shown[shown.length - 1]) : null,
+          ...(state.billsPublished === 'off' ? { legislature: null, session_name: null } : {}),
+        }
+        break
+      }
       case 'shifts':
         // GET /shifts: the open volunteer shifts, for an organization that has a feed (the nonprofit's); an older api has none, a 404.
         if (!data.shifts || parts.length !== 1) return missing()
@@ -2806,7 +2886,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         }
         break
       case 'areas':
-        // GET /areas?holds=: the areas of a route with no BackGold page (the volunteer pages); holds names at least one module.
+        // GET /areas?holds=: the areas of a route with no BackGold page (the volunteer and bill pages); holds names at least one module.
         if (parts.length !== 1 || !url.searchParams.get('holds')) return send(400, { error: 'holds names at least one module', code: 'BAD_HOLDS' })
         body = { areas: data.entryAreas }
         break
@@ -5266,6 +5346,237 @@ async function checkVolunteer(origin, fixture) {
   check(res.status === 200 && (await res.text()).includes('data-bg-fr="shift"'), "the fixture's stand-in frame answers at /embed/shift/")
 }
 
+// ── Bills (the starter, and every template on the kit) ───────────────────────
+
+/**
+ * The bill page's Share control in a headless Chrome (the Share kit's Menu):
+ * the menu opens and closes, Copy link shows where the browser can copy, the
+ * menu hangs under the control on a wide screen and spans its line on a
+ * phone, and neither bill's page is wider than a phone.
+ */
+async function checkBillShare(origin, chrome, sided, bare) {
+  const browser = await headlessChrome(chrome)
+  /** The control's state, and where its menu sits against the line it ends. */
+  const look = `(() => {
+    const d = document.querySelector('details[data-share-menu]')
+    const rect = (el) => { const r = el.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width) } }
+    const line = d.closest('.bill-meta')
+    return {
+      open: d.open,
+      copyShown: !d.querySelector('[data-share-menu-copy]').closest('li').hidden,
+      focusOnShare: document.activeElement === d.querySelector('summary'),
+      share: rect(d.querySelector('summary')),
+      line: rect(line),
+      chip: rect(line.querySelector('.chip')),
+      menu: d.open ? rect(d.querySelector('.share-menu-list')) : null,
+      page: document.documentElement.scrollWidth,
+      column: rect(document.querySelector('.bill-body')).width,
+    }
+  })()`
+  const press = (key) => `document.querySelector('details[data-share-menu]').dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(key)}, bubbles: true }))`
+  try {
+    await browser.width(1280)
+    await browser.open(`${origin}/bills/${sided}`, 'light')
+    let at = await browser.evaluate(look)
+    check(
+      !at.open && at.copyShown && at.share.right <= at.line.right + 1 && at.share.left > at.chip.right && Math.abs((at.share.top + at.share.bottom) / 2 - (at.chip.top + at.chip.bottom) / 2) <= 6,
+      `at 1280 the Share control ends the stage line, on the chip's own row, its menu shut, Copy link ready where the browser can copy (share ${JSON.stringify(at.share)}, chip ${JSON.stringify(at.chip)})`,
+    )
+    await browser.evaluate(`document.querySelector('details[data-share-menu] summary').click()`)
+    at = await browser.evaluate(look)
+    check(at.open && at.menu && Math.abs(at.menu.right - at.share.right) <= 1 && at.menu.top >= at.share.bottom && at.menu.width === 240, `pressing Share opens the menu under the control's right edge (${JSON.stringify(at.menu)})`)
+    await browser.evaluate(press('Escape'))
+    at = await browser.evaluate(look)
+    check(!at.open && at.focusOnShare, 'Escape closes the menu and puts focus back on Share')
+    await browser.evaluate(`document.querySelector('details[data-share-menu] summary').click(); document.querySelector('h1').click()`)
+    at = await browser.evaluate(look)
+    check(!at.open, 'a click outside the menu closes it')
+    await browser.width(375)
+    await browser.open(`${origin}/bills/${sided}`, 'light')
+    await browser.evaluate(`document.querySelector('details[data-share-menu] summary').click()`)
+    at = await browser.evaluate(look)
+    check(
+      at.open && at.menu && Math.abs(at.menu.left - at.line.left) <= 1 && Math.abs(at.menu.right - at.line.right) <= 1 && at.share.bottom - at.share.top >= 44 && at.page <= 375,
+      `at 375 the menu spans the stage line, Share is at least 44px tall and the page is no wider than the screen (menu ${JSON.stringify(at.menu)}, line ${JSON.stringify(at.line)}, page ${at.page})`,
+    )
+    await browser.width(1280)
+    await browser.open(`${origin}/bills/${bare}`, 'light')
+    at = await browser.evaluate(look)
+    check(at.column <= 760 + 2 * 40 && at.column >= 700 && at.share.right <= at.line.right + 1, `a bill with no module is one centered column at a reading width, its Share control still at the end of the stage line (column ${at.column})`)
+  } finally {
+    await browser.close()
+  }
+}
+
+/**
+ * The bill pages, from the contract's examples (fixtureBills): /bills lists
+ * the published bills, /bills/<slug> is one bill's page, with the
+ * organization's position when it has one and no block when it has none.
+ */
+async function checkBills(origin, fixture, chrome) {
+  log('\nBills: /bills lists the published bills; each has its page, the position first when there is one')
+  const control = (path) => fetch(`${fixture.origin}${path}`, { method: 'POST' })
+  const republish = async () => {
+    const version = fixture.bump(fixture.state.headline)
+    const hook = await signedWebhook(origin, version, WEBHOOK_SECRET)
+    if (hook.status !== 204) throw new Error(`the webhook for content version ${version} answered ${hook.status}`)
+  }
+  // The pages' markup without Astro's scoped-style attributes.
+  const read = async (res) => (await res.text()).replace(/ data-astro-cid-[a-z0-9]+(="[^"]*")?/g, '')
+  /** The page's own content: <main>, without the areas' sections under it. */
+  const main = (html) => /<main\b[\s\S]*?<\/main>/.exec(html)?.[0] ?? ''
+  const supported = fixture.data.bills.list.bills.find((b) => b.stance === 'support')
+  const bare = fixture.data.bills.list.bills.find((b) => b.stance === null)
+  const full = fixture.data.bills.bySlug[supported.slug].bill
+
+  let res = await get(origin, '/bills')
+  let html = await read(res)
+  check(res.status === 200 && tags(html, 'h1').length === 1 && /<h1[^>]*>Bills<\/h1>/.test(html) && /<title>Bills · /.test(html), `/bills is 200 with "Bills" as the one <h1> (got ${res.status})`)
+  check(
+    fixture.data.bills.list.bills.every((b) => html.includes(`href="/bills/${b.slug}"`) && plain(main(html)).includes(b.title)) && html.indexOf(`/bills/${supported.slug}`) < html.indexOf(`/bills/${bare.slug}`),
+    '/bills lists every published bill in the order the api sends them (newest action first), each linking to its page',
+  )
+  check(
+    plain(main(html)).includes('Committee · Government Oversight') && plain(main(html)).includes('We support') && !plain(main(html)).includes('We oppose') && (plain(main(html)).match(/We support/g) ?? []).length === 1,
+    '/bills shows each bill\'s stage, and "We support" on the one bill the organization supports: a bill with no stance has no stance line',
+  )
+  check(/<link rel="canonical" href="[^"]*\/bills"/.test(html) && !/<meta name="robots" content="noindex"/.test(html), '/bills is its own canonical address, and indexed while it lists a bill')
+  check(fixture.state.seen.some((s) => s.path === '/bills'), 'it read GET /bills')
+
+  res = await get(origin, `/bills/${supported.slug}`)
+  html = await read(res)
+  let body = plain(main(html))
+  check(
+    res.status === 200 && tags(html, 'h1').length === 1 && plain(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? '') === `${full.citation}: ${full.title}` && html.includes(`<title>${full.citation}: ${full.title} · `),
+    `a bill's page is 200 with its citation and title as the one <h1> and the lead of its <title> (got ${res.status})`,
+  )
+  check(
+    body.includes('Our position') && body.includes(full.position.heading) && body.includes(full.position.words) && body.indexOf(full.position.heading) < body.indexOf('What it does'),
+    "the organization's position comes first: its heading and its words, above What it does",
+  )
+  check(
+    body.includes('The planks it touches') && new RegExp(`${full.position.planks[0].number}\\D{0,4}${full.position.planks[0].title}[\\s·]*Supports`).test(body) && /Adopted by Pine Valley/.test(body) && /<time datetime="2026-10-03T15:00:00\.000Z"[^>]*>October 3, 2026<\/time>/.test(html),
+    'the position names the planks it touches with their bearing, and who adopted it and when',
+  )
+  check(
+    body.includes(full.summary) && body.includes('Summary from ComityNews') && body.includes('Sponsor: Rep. Avery Holm, District 12') && !body.includes('Rep. Rep.'),
+    "What it does is ComityNews's summary, credited to ComityNews, with the sponsor named once by office",
+  )
+  check(
+    new RegExp(`<a href="${full.source_url.replace(/[.?]/g, '\\$&')}"[^>]*>Full text at the Lakeland General Assembly</a>`).test(html) &&
+      html.includes(`<a href="${full.comity_url.replace(/&/g, '&amp;')}" rel="noopener">Read it on ComityNews</a>`),
+    'it links to the bill at the legislature and on ComityNews, by the address the api sends (its tracking query kept)',
+  )
+  const stands = body.slice(body.indexOf('Where it stands'))
+  const at = ['Introduced', 'Committee', 'Floor', 'Senate', 'Governor'].map((label) => stands.indexOf(label))
+  check(
+    at.every((index, i) => index > (i === 0 ? -1 : at[i - 1])) &&
+      (html.match(/<li[^>]*data-state="(done|current|later)"/g) ?? []).length === 5 &&
+      (html.match(/<li[^>]*data-state="current"/g) ?? []).length === 1 &&
+      body.includes('Sep 10, 2026') &&
+      body.includes('Not yet'),
+    'Where it stands is the five steps in order: one current, the day of a step behind it, "Not yet" ahead',
+  )
+  check(
+    body.includes('Tell your legislator') && /<div class="bg-embed-mount"[^>]*data-bg-advocacy(="")?[^>]*data-org="pine-valley"[^>]*data-set="call-about-hb-41"/.test(html) && /<div class="bg-embed-mount"[^>]*data-level="state"/.test(html) && html.includes(`<script src="${full.advocacy_embed.script}" async`),
+    "Tell your legislator is BackGold's contact-your-legislators module for the bill, as the api sends it, asked for the state's legislators",
+  )
+  check(/<link rel="canonical" href="[^"]*\/bills\/88-hb-41"/.test(html) && /<meta name="description" content="Every county budget hearing would be open to the public, posted a week ahead and recorded\."/.test(html), "a bill's page is its own canonical address, described by the summary's lead")
+  check(html.includes('href="/bills"'), "a bill's page leads back to Bills")
+  if (ON_KIT) {
+    // The one Share control (the Share kit's Menu), at the end of the head's stage line.
+    const head = /<header class="bill-top[\s\S]*?<\/header>/.exec(html)?.[0] ?? ''
+    const share = /<details[^>]*data-share-menu[\s\S]*?<\/details>/.exec(head)?.[0] ?? ''
+    check(
+      (html.match(/<details[^>]*data-share-menu/g) ?? []).length === 1 &&
+        head.indexOf('class="chip chip-accent"') > -1 &&
+        head.indexOf('class="chip chip-accent"') < head.indexOf('data-share-menu') &&
+        new RegExp(`data-share-url="[^"]*/bills/${full.slug}"`).test(share) &&
+        share.includes(`data-share-title="${full.citation}: ${full.title}"`) &&
+        /<summary[^>]*aria-label="Share this bill"[^>]*>[\s\S]*?Share\s*<\/summary>/.test(share),
+      "the kit draws one Share control, at the end of the head's line that carries the stage, holding the bill's name and the page's address",
+    )
+    check(
+      /<li hidden(="")?>\s*<button[^>]*data-share-menu-copy[^>]*>[\s\S]*?Copy link/.test(share) &&
+        /<a[^>]*href="mailto:\?subject=HB%2041[^"]*"[^>]*>[\s\S]*?Email\s*<\/a>/.test(share) &&
+        /<a[^>]*href="https:\/\/x\.com\/intent\/post\?[^"]*"[^>]*>[\s\S]*?Post on X\s*<\/a>/.test(share) &&
+        /<a[^>]*href="https:\/\/www\.facebook\.com\/sharer\/sharer\.php\?u=[^"]*"[^>]*>[\s\S]*?Share on Facebook\s*<\/a>/.test(share),
+      'its menu lists Copy link (hidden until script can copy), Email, Post on X and Share on Facebook, the three links plain addresses that need no script',
+    )
+    check(!/sharekit/.test(main(html)) && /<article class="bill-page"[^>]*data-side/.test(html), 'there is no share band or card, and a bill with a contact-your-legislator module is the two-column page')
+    check(
+      html.includes('data-bg-area="above_footer"') && html.indexOf('data-bg-area="above_footer"') > html.indexOf('</main>') && fixture.state.seen.some((s) => s.path === '/areas' && new URLSearchParams(s.search).get('holds') === 'advocacy'),
+      "a bill's page carries the areas it asked for as a page that holds a contact-your-legislators module (GET /areas?holds=advocacy)",
+    )
+    const order = ['class="bill-block bill-position"', 'id="bill-does-heading"', 'id="bill-stands-heading"'].map((mark) => main(html).indexOf(mark))
+    check(
+      /<div class="[^"]*\bmodule-card\b[^"]*"[^>]*data-module="Advocacy"/.test(html) && order.every((index, i) => index > (i === 0 ? -1 : order[i - 1])),
+      'the kit sets the module on a card, and draws the blocks in order: the position, What it does, Where it stands',
+    )
+  }
+
+  res = await get(origin, `/bills/${bare.slug}`)
+  html = await read(res)
+  body = plain(main(html))
+  check(
+    res.status === 200 && !body.includes('Our position') && !body.includes('Adopted by') && !body.includes('The planks it touches') && !/bill-position/.test(main(html)),
+    'a bill published with no position has no position block, and nothing in its place',
+  )
+  check(!body.includes('Tell your legislator') && !/bg-embed-mount/.test(main(html)), 'with no contact-your-legislator page, Tell your legislator is absent')
+  check(!body.includes('Summary from ComityNews') && body.includes('Sponsor: Sen. Rowan Pike, District 4') && body.includes('Read it on ComityNews'), 'a bill with no summary credits none, and keeps its sponsor and its links')
+  if (ON_KIT) {
+    check(
+      (html.match(/<details[^>]*data-share-menu/g) ?? []).length === 1 && /<header class="bill-top[\s\S]*?data-share-menu[\s\S]*?<\/header>/.test(html) && /<article class="bill-page"[^>]*>/.test(html) && !/<article class="bill-page"[^>]*data-side/.test(html),
+      'the Share control is in the same place on a bill with no position and no module, and that page is the one-column page',
+    )
+  }
+  if (ON_KIT && chrome) await checkBillShare(origin, chrome, supported.slug, bare.slug)
+
+  for (const path of ['/bills/88-hb-999', '/bills/Not_A_Slug']) {
+    res = await get(origin, path)
+    html = await read(res)
+    check(res.status === 404 && html.includes('Page not found'), `${path} (no published bill has the slug) is the 404 (got ${res.status})`)
+  }
+
+  // A page of one bill: the pager goes on to the next and back to the first.
+  await control('/__bills?page=1')
+  await republish()
+  res = await get(origin, '/bills')
+  html = await read(res)
+  const more = /<a href="(\/bills\?cursor=[^"]+)" rel="next"[^>]*>More bills<\/a>/.exec(html)?.[1]
+  check(!!more && html.includes(`/bills/${supported.slug}`) && !html.includes(`/bills/${bare.slug}`), `a list longer than a page shows its first page and "More bills" on to the next (${more})`)
+  res = await get(origin, decode(more ?? '/bills'))
+  html = await read(res)
+  check(res.status === 200 && html.includes(`/bills/${bare.slug}`) && !html.includes(`href="/bills/${supported.slug}"`) && /<a href="\/bills"[^>]*>First page<\/a>/.test(html), 'the next page lists the bills after it and leads back with "First page"')
+  check(/no-store/.test(res.headers.get('cache-control') ?? ''), "a later page is never stored: the edge cache's key leaves the bills cursor out")
+  res = await get(origin, '/bills')
+  html = await read(res)
+  check(html.includes(`/bills/${supported.slug}`) && !html.includes(`/bills/${bare.slug}`), "and the first page is still the first page after it: the later page's render did not take its place in the cache")
+
+  // An organization with Bills and nothing published: the list says so and is not indexed; a bill's page is the 404.
+  await control('/__bills?published=none&page=25')
+  await republish()
+  res = await get(origin, '/bills')
+  html = await read(res)
+  check(
+    res.status === 200 && /has not published any bills yet/.test(plain(main(html))) && /<meta name="robots" content="noindex"/.test(html) && !/\/bills\/88-/.test(main(html)),
+    `with Bills and nothing published /bills says so, lists nothing and is not indexed (got ${res.status})`,
+  )
+  res = await get(origin, `/bills/${supported.slug}`)
+  html = await read(res)
+  check(res.status === 404 && html.includes('Page not found'), `and a bill's address is the 404 (got ${res.status})`)
+  // An organization without Bills (the api names no legislature and lists nothing): no list at all.
+  await control('/__bills?published=off')
+  await republish()
+  res = await get(origin, '/bills')
+  html = await read(res)
+  check(res.status === 404 && html.includes('Page not found') && !/has not published any bills/.test(html), `for an organization without Bills /bills is the 404, not an empty list (got ${res.status})`)
+  await control('/__bills?published=all')
+  await republish()
+  res = await get(origin, `/bills/${supported.slug}`)
+  check(res.status === 200, `published again, the bill's page is back (got ${res.status})`)
+}
+
 // ── The store (every template on the kit) ────────────────────────────────────
 
 /** The HTML of the page's store body: from `.store-page` to the Sidebar's items under it (an area's own calls are its), else the end of <main>. */
@@ -7549,6 +7860,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     log(`The stream (${fixture.state.live}): curl -X POST '${fixture.origin}/__live?state=live' (or upcoming, off), then the same revalidate`)
     log(`The convention at /events/candidate-forum: curl -X POST '${fixture.origin}/__convention?phase=after' (or announced, on_sale, sold_out, during; or ?shape=thin|full); its page is never stored, so a reload shows it`)
     log(`A convention site: curl -X POST '${fixture.origin}/__site-event?slug=candidate-forum' (?slug= unbinds), then the bump and revalidate above`)
+    log(`The bills at /bills: curl -X POST '${fixture.origin}/__bills?published=none' (or all; ?page=1 pages the two), then the bump and revalidate above`)
     await new Promise(() => {})
   }
   try {
@@ -7566,6 +7878,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     if (CANDIDATE) await checkCandidateLook(configured.origin, chrome, fixture)
     if (NONPROFIT) await checkNonprofit(configured.origin)
     if (PARTY || NONPROFIT) await checkVolunteer(configured.origin, fixture)
+    if (TEMPLATE_NAME === 'astro-starter' || ON_KIT) await checkBills(configured.origin, fixture, PARTY ? chrome : null)
     if (ON_KIT) await checkWatchLive(configured.origin, fixture)
     if (ON_KIT) await checkStore(configured.origin, fixture)
     if (ON_KIT) await checkConvention(configured.origin, fixture, PARTY ? chrome : null)

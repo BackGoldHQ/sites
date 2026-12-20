@@ -948,6 +948,79 @@ details summary {
   margin-bottom: 1rem;
 }
 
+/* ── Bills: the list at /bills and a bill's page ── */
+
+.bill-list {
+  list-style: none;
+  padding: 0;
+  margin: 1.5rem 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.bill-row {
+  padding: 1.25rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.bill-row-title {
+  margin: 0;
+  font-size: var(--h3);
+}
+.bill-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+}
+.bill-row-meta b {
+  color: var(--ink);
+}
+.bill section {
+  margin-top: 2rem;
+}
+.bill section h2 {
+  font-size: var(--h3);
+}
+.bill section h3 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: var(--text);
+}
+.bill-stage {
+  color: var(--muted);
+}
+.bill-stage b {
+  color: var(--ink);
+}
+/* The organization's own words, set apart from the legislature's facts by a full outline. */
+.bill-position {
+  padding: 1.25rem 1.5rem;
+  border: 2px solid var(--link);
+  border-radius: var(--radius);
+}
+.bill-position > :last-child {
+  margin-bottom: 0;
+}
+.bill-planks,
+.bill-steps {
+  list-style: none;
+  padding: 0;
+}
+.bill-planks li,
+.bill-steps li {
+  padding: 0.375rem 0;
+}
+.bill-steps li {
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.bill-steps .badge {
+  margin-left: 0.5rem;
+}
+.bill-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  font-weight: 600;
+}
+
 /* ── An entry's page ── */
 
 .entry {
