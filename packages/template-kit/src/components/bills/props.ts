@@ -1,7 +1,6 @@
-// What the bill layouts are given, by src/routes/catch-all.astro (the list)
-// and src/routes/bill.astro. A template registers its own as 'bills:list'
-// and 'bills:detail' in its `entries` (components/entries/index.ts
-// billsLayoutFor).
+// What the bill layouts are given, by src/routes/catch-all.astro. A template
+// registers its own as 'bills:list' and 'bills:detail' in its `entries`
+// (components/entries/index.ts billsLayoutFor).
 
 import type { PublicBillsResponse, SiteBillResponse } from '@backgold/content'
 

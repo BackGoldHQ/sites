@@ -1,7 +1,43 @@
 // lib/bills.ts: a published bill's answer as the words the bill pages show, and its share section.
 import { describe, expect, it } from 'vitest'
+import { BackgoldApiError, type BackgoldContent } from '@backgold/content'
 import { billExample, billWithoutPositionExample, billsExample } from '@backgold/contract/content-api-examples'
-import { advocacyEmbedOf, billKind, billName, billRowView, citationParts, hearingWords, leadSentences, paragraphsOf, shareSection, sponsorLine, stageWords, stanceWords, stepView } from '../src/lib/bills'
+import { advocacyEmbedOf, billKind, billName, billRowView, billSlugOf, citationParts, hearingWords, leadSentences, paragraphsOf, publishedBill, publishedBills, shareSection, sponsorLine, stageWords, stanceWords, stepView } from '../src/lib/bills'
+
+/** A client whose bill reads answer as given: a value, or an error thrown. */
+const clientOf = (answer: unknown): BackgoldContent => {
+  const read = async () => {
+    if (answer instanceof Error) throw answer
+    return answer
+  }
+  return { bills: read, bill: read } as unknown as BackgoldContent
+}
+const apiError = (status: number) => new BackgoldApiError(status, status === 404 ? 'NOT_FOUND' : 'UPSTREAM', 'The api answered an error')
+
+describe('the reads', () => {
+  it('lists an organization with Bills, even with nothing published, and has no list for one without', async () => {
+    expect(await publishedBills(clientOf(billsExample), null)).toBe(billsExample)
+    const none = { ...billsExample, bills: [], total: 0 }
+    expect(await publishedBills(clientOf(none), null)).toBe(none)
+    expect(await publishedBills(clientOf({ bills: [], total: 0, next_cursor: null, legislature: null, session_name: null }), null)).toBeNull()
+  })
+
+  it("is null for the api's 404 and throws any other failed read", async () => {
+    expect(await publishedBills(clientOf(apiError(404)), null)).toBeNull()
+    expect(await publishedBill(clientOf(apiError(404)), '88-hb-41')).toBeNull()
+    await expect(publishedBills(clientOf(apiError(502)), null)).rejects.toThrow()
+    await expect(publishedBill(clientOf(apiError(502)), '88-hb-41')).rejects.toThrow()
+    expect(await publishedBill(clientOf(null), '88-hb-999')).toBeNull()
+  })
+
+  it('reads a bill slug off its address only', () => {
+    expect(billSlugOf('/bills/88-hb-41')).toBe('88-hb-41')
+    expect(billSlugOf('/bills/88-hb-41/')).toBe('88-hb-41')
+    expect(billSlugOf('/bills')).toBeNull()
+    expect(billSlugOf('/bills/Not_A_Slug')).toBeNull()
+    expect(billSlugOf('/bills/88-hb-41/text')).toBeNull()
+  })
+})
 
 describe('billRowView', () => {
   it('draws a listed bill: its tile, stage, stance and latest action', () => {
@@ -85,6 +121,12 @@ describe('advocacyEmbedOf', () => {
     const named = { advocacy_embed: { iframe: null, script: 'https://api.backgold.com/api/advocacy-pages/embed.js', mount: { 'data-bg-advocacy': '', 'data-level': 'all' } } }
     expect(advocacyEmbedOf(named)?.mount?.['data-level']).toBe('all')
     expect(advocacyEmbedOf(billWithoutPositionExample.bill)).toBeNull()
+  })
+
+  it('is null for an embed the page could draw nothing for, so no heading stands over an empty card', () => {
+    const mount = { 'data-bg-advocacy': '', 'data-org': 'pine-valley', 'data-set': 'call-about-hb-41' }
+    expect(advocacyEmbedOf({ advocacy_embed: { iframe: null, script: 'http://embed.example/a.js', mount } })).toBeNull()
+    expect(advocacyEmbedOf({ advocacy_embed: { iframe: null, script: 'https://api.backgold.com/api/advocacy-pages/embed.js' } })).toBeNull()
   })
 })
 

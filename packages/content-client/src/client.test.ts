@@ -78,10 +78,7 @@ const ROUTES: Record<string, Handler> = {
   [`/events/${eventConventionExample.convention.slug}/convention`]: () => ok(eventConventionExample),
   '/events/live': () => ({ status: 400, body: { error: 'ids must list 1 to 50 event ids, separated by commas', code: 'BAD_IDS' } }),
   '/shifts': () => ok(shiftsExample),
-  '/bills': (url) =>
-    url.searchParams.get('limit') === 'many'
-      ? { status: 400, body: { error: 'limit must be a whole number (1 to 100)', code: 'BAD_LIMIT' } }
-      : ok(billsExample),
+  '/bills': () => ok(billsExample),
   [`/bills/${billExample.bill.slug}`]: () => ok(billExample),
   [`/bills/${billWithoutPositionExample.bill.slug}`]: () => ok(billWithoutPositionExample),
   '/products': (url) =>
@@ -219,6 +216,8 @@ describe('createClient: every named method', () => {
     assert.equal(published?.bill.position, null)
     assert.equal(published?.bill.advocacy_embed, null)
     assert.equal(await client.bill('88-hb-999'), null)
+    assert.equal(await client.bill('88 hb/41'), null)
+    assert.equal(api.calls.at(-1)?.url.pathname.endsWith('/bills/88%20hb%2F41'), true)
   })
 
   it('reads the preview link with a secret key', async () => {

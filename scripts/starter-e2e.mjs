@@ -78,10 +78,11 @@
 //                                         /bills/88-hb-41 and /bills/88-sb-12
 //                                         are their pages; take them down
 //                                         with POST <fixture>/__bills?published=none
-//                                         (`all` puts them back; `page=1`
-//                                         makes a page of the list one
-//                                         bill), then the content version's
-//                                         bump and revalidate
+//                                         (`off`: an organization without
+//                                         Bills; `all` puts them back;
+//                                         `page=1` makes a page of the list
+//                                         one bill), then the content
+//                                         version's bump and revalidate
 //   node scripts/starter-e2e.mjs --lighthouse
 //                                         also score home and an entry page with
 //                                         Lighthouse (performance, accessibility,
@@ -2297,7 +2298,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
   const data = academy ? withAcademy(based, examples) : withNonprofit(withCandidate(based, examples), examples)
   // `progress`: what the lesson pages saved, as the api took it; `done`, the lessons it marked finished.
   // `live`: the organization's YouTube stream as GET /live answers it (liveStream), `live`, `upcoming` or `off`.
-  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: true, billsPage: 25 }
+  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25 }
   // The candidate forum's convention as the contract's example draws it, for /__convention?shape=full.
   state.conventionExample = structuredClone(data.events?.conventions?.['candidate-forum']?.convention ?? null)
   const MOUNT = '/api/content/v1'
@@ -2342,15 +2343,17 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
       return res.end()
     }
     // The published bills GET /bills lists, for the checks and --serve:
-    // `published=none` (nothing published: the list is empty and every
-    // bill's page a 404) or `all` (the contract's two again), and `page=<n>`,
-    // how many bills a page of the list holds (1 pages the two). The reads
-    // are versioned, so bump and revalidate after.
+    // `published=none` (an organization with Bills and nothing published:
+    // the list is empty under its legislature's name, and every bill's page
+    // a 404), `off` (an organization without Bills: the list is empty and
+    // names no legislature, as the api answers one) or `all` (the contract's
+    // two again), and `page=<n>`, how many bills a page of the list holds (1
+    // pages the two). The reads are versioned, so bump and revalidate after.
     if (url.pathname === '/__bills' && req.method === 'POST') {
       const published = url.searchParams.get('published')
       const page = Number(url.searchParams.get('page') ?? state.billsPage)
-      if ((published && !['none', 'all'].includes(published)) || !Number.isInteger(page) || page < 1) return send(400, { error: 'Unknown published or page', code: 'BAD_CONTROL' })
-      if (published) state.billsPublished = published === 'all'
+      if ((published && !['none', 'off', 'all'].includes(published)) || !Number.isInteger(page) || page < 1) return send(400, { error: 'Unknown published or page', code: 'BAD_CONTROL' })
+      if (published) state.billsPublished = published
       state.billsPage = page
       res.writeHead(204)
       return res.end()
@@ -2701,9 +2704,9 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         // <its key>]`, and an unreadable one the first page. GET /bills/:slug:
         // one of them; any other slug, and every slug while nothing is
         // published, is a 404.
-        const published = state.billsPublished ? data.bills.list.bills : []
+        const published = state.billsPublished === 'all' ? data.bills.list.bills : []
         if (parts.length === 2) {
-          const found = state.billsPublished ? data.bills.bySlug[parts[1]] : undefined
+          const found = state.billsPublished === 'all' ? data.bills.bySlug[parts[1]] : undefined
           if (!found) return missing()
           body = found
           break
@@ -2726,7 +2729,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
           bills: shown,
           total: published.length,
           next_cursor: from + limit < published.length ? cursorOf(shown[shown.length - 1]) : null,
-          ...(state.billsPublished ? {} : { legislature: null, session_name: null }),
+          ...(state.billsPublished === 'off' ? { legislature: null, session_name: null } : {}),
         }
         break
       }
@@ -2883,7 +2886,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         }
         break
       case 'areas':
-        // GET /areas?holds=: the areas of a route with no BackGold page (the volunteer pages); holds names at least one module.
+        // GET /areas?holds=: the areas of a route with no BackGold page (the volunteer and bill pages); holds names at least one module.
         if (parts.length !== 1 || !url.searchParams.get('holds')) return send(400, { error: 'holds names at least one module', code: 'BAD_HOLDS' })
         body = { areas: data.entryAreas }
         break
@@ -5430,8 +5433,15 @@ async function checkBills(origin, fixture) {
       /href="mailto:\?subject=HB%2041[^"]*"[^>]*>Email a friend</.test(share) && /href="https:\/\/x\.com\/intent\/post\?[^"]*"[^>]*>Post on X</.test(share) && /href="https:\/\/www\.facebook\.com\/sharer\/sharer\.php\?u=[^"]*"[^>]*>Share on Facebook</.test(share),
       'and its links open an email, a post on X and a post on Facebook',
     )
-    check(html.includes('data-bg-area="above_footer"') && html.indexOf('data-bg-area="above_footer"') > html.indexOf('</main>'), "a bill's page carries the areas of a page that holds a contact-your-legislators module")
-    check(/data-module="Advocacy"/.test(html) && /class="[^"]*bill-position[^"]*"/.test(html), 'the kit sets the module on its card beside the blocks, the position block the first of them')
+    check(
+      html.includes('data-bg-area="above_footer"') && html.indexOf('data-bg-area="above_footer"') > html.indexOf('</main>') && fixture.state.seen.some((s) => s.path === '/areas' && new URLSearchParams(s.search).get('holds') === 'advocacy'),
+      "a bill's page carries the areas it asked for as a page that holds a contact-your-legislators module (GET /areas?holds=advocacy)",
+    )
+    const order = ['class="bill-block bill-position"', 'id="bill-does-heading"', 'id="bill-stands-heading"'].map((mark) => main(html).indexOf(mark))
+    check(
+      /<div class="[^"]*\bmodule-card\b[^"]*"[^>]*data-module="Advocacy"/.test(html) && order.every((index, i) => index > (i === 0 ? -1 : order[i - 1])),
+      'the kit sets the module on a card, and draws the blocks in order: the position, What it does, Where it stands',
+    )
   }
 
   res = await get(origin, `/bills/${bare.slug}`)
@@ -5463,19 +5473,26 @@ async function checkBills(origin, fixture) {
   check(/no-store/.test(res.headers.get('cache-control') ?? ''), "a later page is never stored: the edge cache's key leaves the bills cursor out")
   res = await get(origin, '/bills')
   html = await read(res)
-  check(html.includes(`/bills/${supported.slug}`) && !html.includes(`/bills/${bare.slug}`), 'and the first page is still the first page after it')
+  check(html.includes(`/bills/${supported.slug}`) && !html.includes(`/bills/${bare.slug}`), "and the first page is still the first page after it: the later page's render did not take its place in the cache")
 
-  // Nothing published: the list says so and is not indexed; a bill's page is the 404.
+  // An organization with Bills and nothing published: the list says so and is not indexed; a bill's page is the 404.
   await control('/__bills?published=none&page=25')
   await republish()
   res = await get(origin, '/bills')
   html = await read(res)
   check(
     res.status === 200 && /has not published any bills yet/.test(plain(main(html))) && /<meta name="robots" content="noindex"/.test(html) && !/\/bills\/88-/.test(main(html)),
-    `with nothing published /bills says so, lists nothing and is not indexed (got ${res.status})`,
+    `with Bills and nothing published /bills says so, lists nothing and is not indexed (got ${res.status})`,
   )
   res = await get(origin, `/bills/${supported.slug}`)
-  check(res.status === 404, `and a bill's address is the 404 (got ${res.status})`)
+  html = await read(res)
+  check(res.status === 404 && html.includes('Page not found'), `and a bill's address is the 404 (got ${res.status})`)
+  // An organization without Bills (the api names no legislature and lists nothing): no list at all.
+  await control('/__bills?published=off')
+  await republish()
+  res = await get(origin, '/bills')
+  html = await read(res)
+  check(res.status === 404 && html.includes('Page not found') && !/has not published any bills/.test(html), `for an organization without Bills /bills is the 404, not an empty list (got ${res.status})`)
   await control('/__bills?published=all')
   await republish()
   res = await get(origin, `/bills/${supported.slug}`)

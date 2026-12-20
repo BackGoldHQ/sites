@@ -22,9 +22,11 @@ two addresses from the Content API's `GET /bills` and `GET /bills/<slug>`
   the bills it has published, newest action first, 25 a page (`?cursor=`).
   Each row is the bill's kind and number, its title linking to its page, the
   legislature's latest action, its stage, and "We support" or "We oppose"
-  when the organization takes a side. With nothing published the page says
-  so and is not indexed.
-- `/bills/<slug>` (`src/routes/bill.astro`): the bill's head on the tint
+  when the organization takes a side. For an organization with Bills and
+  nothing published yet the page says so and is not indexed; for one
+  without Bills the address is the 404.
+- `/bills/<slug>`, when no entry of the organization's own is at that
+  address: the bill's head on the tint
   band, then the organization's position first when it has one (absent, with
   nothing in its place, when `position` is null), What it does (ComityNews's
   summary, credited to ComityNews, the sponsors, and the links to the bill
@@ -33,6 +35,10 @@ two addresses from the Content API's `GET /bills` and `GET /bills/<slug>`
   card, only when the bill's answer carries `advocacy_embed`), and the Share
   kit's Compact layout with the bill's name and the page's address. A slug
   with no published bill is the 404.
+
+Both are drawn by `src/routes/catch-all.astro`, after everything the
+organization published. A read the api fails (anything but its 404) is an
+error answer, as for an event, never a false "not found".
 
 Every word from ComityNews and from the organization is drawn as text. A
 template draws its own pages by registering `bills:list` and `bills:detail`

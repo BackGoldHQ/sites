@@ -11,9 +11,10 @@
 // - Where it stands: the five steps of the bill's path;
 // - Tell your legislator: BackGold's contact-your-legislators module
 //   (`advocacy_embed`), when the organization has published one for the
-//   bill, asked for the state's legislators (`data-level`), as BackGold's
-//   own bill page asks it. Its lookup and every message stay BackGold's:
-//   never build a form here.
+//   bill and `<Embed>` has something to draw for it (embedPlan), asked for
+//   the state's legislators (`data-level`), as BackGold's own bill page asks
+//   it. Its lookup and every message stay BackGold's: never build a form
+//   here.
 //
 // Every word from ComityNews and from the organization is drawn as text.
 // `position.adopted_at` is a moment with no zone to say it in: its day is
@@ -21,8 +22,8 @@
 // visitor's own zone.
 import type { SiteBillResponse } from '@backgold/content'
 import { Embed } from '@backgold/astro/components'
-import { relFor, safeHref } from '@backgold/astro/server'
-import { BEARING_WORDS, STEP_STATE_WORDS, billKind, dayWords, hearingWords, paragraphsOf, sponsorLine, stageWords, stepNote } from '../lib/bills'
+import { embedPlan, relFor, safeHref } from '@backgold/astro/server'
+import { BEARING_WORDS, STEP_STATE_WORDS, billKind, hearingWords, paragraphsOf, sponsorLine, stageWords, stepNote } from '../lib/bills'
 
 interface Props {
   read: SiteBillResponse
@@ -34,12 +35,18 @@ const { read, orgName } = Astro.props
 const { bill } = read
 const hearing = hearingWords(bill.next_hearing)
 const position = bill.position
-const adopted = dayWords(position?.adopted_at, { month: 'long', day: 'numeric', year: 'numeric' })
+/** "October 3, 2026" for a moment, in UTC; null for none or a value that is not a date. */
+function utcDay(value: string | null | undefined): string | null {
+  const at = value ? new Date(value) : null
+  return at && !Number.isNaN(at.getTime()) ? at.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : null
+}
+const adopted = utcDay(position?.adopted_at)
 const summary = paragraphsOf(bill.summary)
 const sponsors = sponsorLine(bill.sponsors)
 const source = safeHref(bill.source_url)
 const comity = safeHref(bill.comity_url)
-const advocacy = bill.advocacy_embed?.mount ? { ...bill.advocacy_embed, mount: { 'data-level': 'state', ...bill.advocacy_embed.mount } } : bill.advocacy_embed
+const sent = bill.advocacy_embed && embedPlan(bill.advocacy_embed) ? bill.advocacy_embed : null
+const advocacy = sent?.mount ? { ...sent, mount: { 'data-level': 'state', ...sent.mount } } : sent
 ---
 <article class="entry bill">
   <header class="entry-header">

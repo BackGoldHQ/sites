@@ -10,7 +10,7 @@ import type { PublicBillRow, PublicBillSponsor, PublicBillStep } from '@backgold
 const DAY = /^(\d{4})-(\d{2})-(\d{2})/
 
 /** A calendar day (`2026-10-14`, or a moment's own date) in words; null for anything else. */
-export function dayWords(value: string | null | undefined, options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' }): string | null {
+function dayWords(value: string | null | undefined, options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' }): string | null {
   const m = DAY.exec(value ?? '')
   if (!m) return null
   const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12))
