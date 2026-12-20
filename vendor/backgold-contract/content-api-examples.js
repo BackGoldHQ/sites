@@ -551,7 +551,10 @@ var eventsExample = {
       sells_tickets: false,
       tickets_url: null,
       lat: null,
-      lng: null
+      lng: null,
+      live_on: true,
+      doors_at: "2026-10-08T23:30:00.000Z",
+      host_name: "Pine Valley Civic League"
     },
     {
       id: "evt_4m1",
@@ -567,7 +570,10 @@ var eventsExample = {
       sells_tickets: true,
       tickets_url: "https://pine-valley.backgold.com/events/liberty-dinner",
       lat: 32.7767,
-      lng: -96.797
+      lng: -96.797,
+      live_on: false,
+      doors_at: null,
+      host_name: null
     }
   ],
   types: [
@@ -585,7 +591,8 @@ var eventExample = {
     address: "14 Rail Street, Pine Valley, TX 75001",
     image_url: "https://api.backgold.com/lp-assets/org_pv/dinner.jpg",
     directions_url: "https://www.google.com/maps/dir/?api=1&destination=32.7767%2C-96.797",
-    embed: { iframe: "https://secure.backgold.com/embed/e/pine-valley/liberty-dinner", script: "https://secure.backgold.com/embed.js" }
+    embed: { iframe: "https://secure.backgold.com/embed/e/pine-valley/liberty-dinner", script: "https://secure.backgold.com/embed.js" },
+    frame_guest: null
   },
   areas: areasExample
 };
