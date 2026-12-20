@@ -437,8 +437,13 @@ up to a week; a browser keeps none of that. Every HTML answer leaves with no
 `Expires` and `Cache-Control: no-cache` (`private, no-cache` where the page
 said `private`, `no-store` kept as it is), whatever max-age the page set, so a
 republished page shows on the next visit. A stored page carries an `ETag`
-made from its cache key (site, build, content version, variant, address), and
-a revisit that sends it back in `If-None-Match` is a `304` with no body. Any
+made from its body (a weak tag of the SHA-256 of the HTML, computed once when
+the render is stored and kept with the copy), and a revisit that sends it
+back in `If-None-Match` is a `304` with no body, only while the page it would
+otherwise be sent is that same body: a later render of the same address that
+differs carries another tag and is a `200`. A page that is never stored (a
+pass holder's, a door token's, anything `no-store` or `private`) carries no
+tag. Any
 other content type keeps the `Cache-Control` its route set, on a hit as on a
 miss. Responses carry `X-Backgold-Cache: HIT` or `MISS`.
 

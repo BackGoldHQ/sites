@@ -16,7 +16,7 @@ import type { MiddlewareHandler } from 'astro'
 import options from 'virtual:backgold/options'
 import { backgoldFor, type BackgoldContextLike, type BackgoldLocals } from './server/context.js'
 import { drawnHeaders, withDrawnRecord, type DrawnRecord } from './server/drawn.js'
-import { CACHE_STATUS_HEADER, cacheKey, entityTag, fromCache, isPreviewPath, isStorable, isUncachedPath, matchesTag, notModified, openEdgeCache, readsGuestPass, readsRequestQuery, revalidating, toStore, type EdgeCache } from './server/edge-cache.js'
+import { CACHE_STATUS_HEADER, bodyTag, cacheKey, fromCache, isPreviewPath, isStorable, isUncachedPath, matchesTag, notModified, openEdgeCache, readsGuestPass, readsRequestQuery, revalidating, toStore, type EdgeCache } from './server/edge-cache.js'
 import { namesNoSite, waitUntilOf, workerEnv, type BackgoldEnv } from './server/env.js'
 import { liveStreamOf, liveVariant } from './server/live-stream.js'
 import { PREVIEW_HEADERS, previewClient, previewDepsOf, readPreviewOnce } from './server/preview.js'
@@ -164,7 +164,7 @@ async function pipeline(context: MiddlewareContextLike, next: MiddlewareNext, de
   const passHolder = bg.eventReads !== undefined
   if (hit && !readsRequestQuery(hit, context.url) && !(passHolder && readsGuestPass(hit))) {
     const served = fromCache(hit)
-    // A browser holding this copy (its tag, entityTag) is told it still holds the page.
+    // A browser holding this copy (the tag stored with it, bodyTag) is told it still holds the page.
     const tag = served.headers.get('ETag')
     return finish(tag && matchesTag(context.request, tag) ? notModified(served) : served)
   }
@@ -173,9 +173,11 @@ async function pipeline(context: MiddlewareContextLike, next: MiddlewareNext, de
   // Read before `finish` adds the visitor cookie, which is never stored.
   const setsCookie = [...context.cookies.headers()].length > 0
   if (isStorable(response, setsCookie)) {
-    // The stored copy and this answer carry the key's tag, so the next visit can be a 304.
-    const tag = await entityTag(key.url)
-    const tagged = withHeaders(response, { ETag: tag, [CACHE_STATUS_HEADER]: 'MISS' })
+    // The stored copy and this answer carry the tag of this body (read once,
+    // here), so the next visit can be a 304, and only for the page it holds.
+    const body = await response.arrayBuffer()
+    const tag = await bodyTag(body)
+    const tagged = withHeaders(new Response(body, response), { ETag: tag, [CACHE_STATUS_HEADER]: 'MISS' })
     const put = deps.cache.put(key, toStore(tagged.clone())).catch(() => undefined)
     if (deps.waitUntil) deps.waitUntil(put)
     else await put

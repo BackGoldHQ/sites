@@ -25,6 +25,8 @@ function deps(overrides: Partial<BackgoldEnv> = {}, cache = fakeCache()): Middle
 }
 
 const html = (init: ResponseInit = {}) => vi.fn(async (_rewrite?: string) => new Response('<html>rendered</html>', { status: 200, headers: { 'Content-Type': 'text/html' }, ...init }))
+/** A render of `body`. */
+const bodied = (body: string) => vi.fn(async (_rewrite?: string) => new Response(body, { status: 200, headers: { 'Content-Type': 'text/html' } }))
 
 describe('setup check', () => {
   it('rewrites every HTML path to the setup page while the site key is missing', async () => {
@@ -616,14 +618,15 @@ describe('an HTML answer as it leaves for a browser', () => {
     expect(never.headers.get('Cache-Control')).toBe('no-store')
   })
 
-  it('tags a stored page by its key, the same on the miss and on every hit, and a new content version retags it', async () => {
+  it('tags a stored page by its body, the same on the miss and on every hit, and another body another tag', async () => {
     const d = deps({}, cloudflareCache())
     const miss = await runMiddleware(fakeContext('/'), html(), d)
     const tag = miss.headers.get('ETag')
     expect(tag).toMatch(/^W\/"[0-9a-f]{32}"$/)
+    expect(await miss.text()).toBe('<html>rendered</html>')
     const hit = await runMiddleware(fakeContext('/'), html(), d)
     expect(hit.headers.get('ETag')).toBe(tag)
-    const other = await runMiddleware(fakeContext('/about'), html(), d)
+    const other = await runMiddleware(fakeContext('/about'), bodied('<html>about</html>'), d)
     expect(other.headers.get('ETag')).not.toBe(tag)
     const unstored = await runMiddleware(fakeContext('/donate'), html({ headers: { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' } }), d)
     expect(unstored.headers.has('ETag')).toBe(false)
@@ -653,6 +656,43 @@ describe('an HTML answer as it leaves for a browser', () => {
     const res = await runMiddleware(fakeContext('/', { headers: { 'If-None-Match': tag } }), html(), empty)
     expect(res.status).toBe(304)
     expect(empty.cache.stored.size).toBe(1)
+  })
+
+  it('answers 200 on a miss whose render differs from the page the browser holds under the same key (an evicted copy drawn again later)', async () => {
+    const monday = deps()
+    const tag = (await runMiddleware(fakeContext('/events'), bodied('<html>three events</html>'), monday)).headers.get('ETag')!
+    // The same build, content version and address, drawn again once an event has passed.
+    const wednesday = deps()
+    const res = await runMiddleware(fakeContext('/events', { headers: { 'If-None-Match': tag } }), bodied('<html>two events</html>'), wednesday)
+    expect(res.status).toBe(200)
+    expect(await res.text()).toBe('<html>two events</html>')
+    const fresh = res.headers.get('ETag')!
+    expect(fresh).not.toBe(tag)
+    // The new copy is stored with its own tag: a hit answers 304 for it and 200 for Monday's.
+    const own = await runMiddleware(fakeContext('/events', { headers: { 'If-None-Match': fresh } }), html(), wednesday)
+    expect(own.status).toBe(304)
+    expect(own.headers.get('ETag')).toBe(fresh)
+    const old = await runMiddleware(fakeContext('/events', { headers: { 'If-None-Match': tag } }), html(), wednesday)
+    expect(old.status).toBe(200)
+    expect(old.headers.get('X-Backgold-Cache')).toBe('HIT')
+    expect(await old.text()).toBe('<html>two events</html>')
+  })
+
+  it('stores the tag with the copy: a hit answers it without reading the body again', async () => {
+    const d = deps()
+    const tag = (await runMiddleware(fakeContext('/'), html(), d)).headers.get('ETag')!
+    const stored = [...d.cache.stored.values()][0]!
+    expect(stored.headers.get('ETag')).toBe(tag)
+  })
+
+  it('tags no page that is never stored: a door token’s or any private, no-store render', async () => {
+    const d = deps()
+    for (const cacheControl of ['private, no-store', 'no-store', 'private']) {
+      const res = await runMiddleware(fakeContext('/events/fall-rally?door=tok_walkin'), html({ headers: { 'Content-Type': 'text/html', 'Cache-Control': cacheControl } }), d)
+      expect(res.status).toBe(200)
+      expect(res.headers.has('ETag')).toBe(false)
+    }
+    expect(d.cache.stored.size).toBe(0)
   })
 })
 

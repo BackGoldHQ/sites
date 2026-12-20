@@ -161,13 +161,15 @@ export function fromCache(stored: Response): Response {
 }
 
 /**
- * The entity tag of the page stored under `key`: the key names the site, the
- * build, the content version, the variant and the address, and the edge cache
- * serves one copy per key, so two answers with the same key are the same
- * page. A republish bumps the version and with it the tag.
+ * The entity tag of a page's body: 16 bytes of its SHA-256, so two renders
+ * that differ by a byte never share a tag, whatever key they are stored
+ * under (a copy evicted and drawn again later, another colo's render). Weak
+ * (`W/`): a cache on the way that compresses the body keeps the tag's
+ * meaning, the same page, and matchesTag compares weakly. Computed once, for
+ * the render that is stored; a hit answers the tag its stored copy carries.
  */
-export async function entityTag(key: string): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)))
+export async function bodyTag(body: ArrayBuffer): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', body))
   let hex = ''
   for (const byte of digest.subarray(0, 16)) hex += byte.toString(16).padStart(2, '0')
   return `W/"${hex}"`
