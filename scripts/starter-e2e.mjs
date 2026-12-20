@@ -7899,6 +7899,20 @@ async function checkAcademy(origin, fixture) {
   res = await get(origin, '/', { headers: PASS_COOKIE })
   await res.text()
   check(res.headers.get('x-backgold-cache') === 'HIT', `a pass holder's other pages are answered from the cache as anyone's (${res.headers.get('x-backgold-cache')})`)
+  // The bill pages are cached as any page: asked for again on every visit,
+  // tagged by their body, and a pass holder gets the stored copy.
+  for (const path of ['/bills', `/bills/${fixture.data.bills.list.bills[0].slug}`]) {
+    await (await get(origin, path)).text()
+    res = await get(origin, path)
+    await res.text()
+    const tag = res.headers.get('etag') ?? ''
+    check(res.headers.get('x-backgold-cache') === 'HIT' && res.headers.get('cache-control') === 'no-cache' && /^W\/"[0-9a-f]{32}"$/.test(tag), `${path} is served from its stored copy, no-cache, tagged by its body (${res.headers.get('x-backgold-cache')}, ${res.headers.get('cache-control')}, ${tag})`)
+    res = await get(origin, path, { headers: PASS_COOKIE })
+    await res.text()
+    check(res.headers.get('x-backgold-cache') === 'HIT' && res.headers.get('etag') === tag, `and a pass holder gets that same stored copy (${res.headers.get('x-backgold-cache')})`)
+    res = await get(origin, path, { headers: { ...PASS_COOKIE, 'If-None-Match': tag } })
+    check(res.status === 304, `and a revisit naming its tag is a 304 (got ${res.status})`)
+  }
   const passReads = [...new Set(fixture.state.guestPassReads)]
   check(passReads.length === 1 && passReads[0] === '/api/content/v1/events/door-knock', `the pass rode the event's read and no other (${passReads.join(' ') || 'none'})`)
 }
