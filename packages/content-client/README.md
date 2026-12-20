@@ -231,6 +231,37 @@ seconds, never by version).
 const { shifts } = await bg.shifts({ limit: 10 })
 ```
 
+**`bills({ q?, cursor?, limit? })`**: the bills the organization has published
+(BackGold's Bills), of its legislature's current session, newest action first,
+one page at a time (1 to 100, default 25), with `next_cursor`. Each row has
+its `citation` ("HB 96"), `title`, `stage` (`label`, `detail`, and `step`, 1
+to 5), `latest_action`, `next_hearing`, the organization's `stance`
+(`support`, `oppose`, or `null` when it takes neither side) and `path`, the
+bill's page on the site (`/bills/<slug>`). `q` narrows the list to a bill
+number or words of a title; `total` counts the bills matching it.
+`legislature` and `session_name` say where the bills are from. An
+organization without Bills lists none.
+
+**`bill(slug)`**: one published bill for its own page, or `null`: its list
+row, its `steps` (the five points of its path, each `done`, `current` or
+`later`, with a day or a committee as `note`), its primary `sponsors`,
+`source_url` (the bill at the legislature) and the organization's `position`.
+`position` is `null` when the organization has published the bill without one:
+draw nothing in its place. `summary` is ComityNews's plain-language summary
+(plain text, paragraphs split on blank lines): credit it to ComityNews and
+link `comity_url`, the bill's page there, as given. `advocacy_embed` is the
+organization's contact-your-legislators module for the bill when it has
+published one: place it with `<Embed>` and build no form of your own.
+
+```ts
+const { bills, legislature } = await bg.bills()
+const found = await bg.bill('136-hb-96')
+if (!found) return new Response(null, { status: 404 })
+const { bill } = found
+// bill.position?.heading ("We support HB 96"), bill.summary, bill.comity_url,
+// bill.steps, and bill.advocacy_embed for "Tell your legislator"
+```
+
 **`products({ department?, collection?, attr?, cursor?, limit? })`**: the store's
 published listings, newest first, one page at a time (1 to 50, default 20),
 with `next_cursor`, the department tree (`departments`, each node counted with

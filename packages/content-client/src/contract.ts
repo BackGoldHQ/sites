@@ -37,9 +37,11 @@ import type {
   ProductResponse,
   ProductsLiveResponse,
   ProductsResponse,
+  PublicBillsResponse,
   RedirectsResponse,
   SectionsResponse,
   ShiftsResponse,
+  SiteBillResponse,
   SiteMenuKey,
   SitePreviewResponse,
   SiteResponse,
@@ -133,6 +135,13 @@ export type {
   ProductTerm,
   ProductsLiveResponse,
   ProductsResponse,
+  PublicBill,
+  PublicBillPlank,
+  PublicBillPosition,
+  PublicBillRow,
+  PublicBillSponsor,
+  PublicBillStep,
+  PublicBillsResponse,
   RedirectsResponse,
   Section,
   SectionBand,
@@ -149,6 +158,8 @@ export type {
   ShiftsResponse,
   ShiftSubject,
   SiteArea,
+  SiteBill,
+  SiteBillResponse,
   SiteMenuKey,
   SitePreviewResponse,
   SiteResponse,
@@ -324,6 +335,16 @@ export interface ShiftsOptions {
   limit?: number
 }
 
+/** What `bills()` takes. */
+export interface BillsOptions {
+  /** Only bills whose number or title matches these words (`?q=`, the first 200 characters). */
+  q?: string
+  /** The `next_cursor` of the previous page. */
+  cursor?: string
+  /** 1–100; the api's default (25) when omitted. */
+  limit?: number
+}
+
 /** What `products()` takes. */
 export interface ProductsOptions {
   /** Only listings in the department with this slug or one under it (`?department=`). */
@@ -476,6 +497,29 @@ export interface BackgoldContent {
    * version, so not through `raw`), as for events.
    */
   shifts(opts?: ShiftsOptions): Promise<ShiftsResponse>
+  /**
+   * `GET /bills`: the bills the organization has published, of its
+   * legislature's current session, newest action first, one page at a time:
+   * each with its citation ("HB 96"), title, stage, the organization's
+   * `stance` when it supports or opposes the bill, and `path`, the bill's
+   * page on the site (`/bills/<slug>`). `total` counts the published bills
+   * matching the same search; `legislature` and `session_name` name where
+   * they are from. An organization without Bills lists none. Cached and
+   * versioned like every published read.
+   */
+  bills(opts?: BillsOptions): Promise<PublicBillsResponse>
+  /**
+   * `GET /bills/:slug`: one published bill for its own page at
+   * `/bills/<slug>`: its list row, the five steps of its stage line, its
+   * primary sponsors, ComityNews's summary (`summary`, plain text) with the
+   * bill's address there (`comity_url`) and at the legislature
+   * (`source_url`), the organization's `position` (null when it has none:
+   * draw nothing in its place) and, when it has published a
+   * contact-your-legislator page for the bill, that page as
+   * `advocacy_embed`. Null when the organization has published no bill with
+   * the slug.
+   */
+  bill(slug: string): Promise<SiteBillResponse | null>
   /**
    * `GET /products`: the store's published listings, newest first, one page
    * at a time, with the organization's department tree (each node counted
