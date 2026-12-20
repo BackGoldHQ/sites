@@ -342,6 +342,12 @@ every events list links there, and `src/components/EventPage.astro` draws a
 breadcrumb back to Events over BackGold's event frame (its details, RSVP and
 tickets), read from the Content API's `GET /events/<slug>`.
 
+**The bill pages** are the kit's, for an organization that publishes bills
+in BackGold: `/bills` lists them, newest action first, and `/bills/<slug>`
+is one bill's page (the organization's position first when it has one, What
+it does, Where it stands, Tell your legislator, and the Share kit), read
+from the Content API's `GET /bills` and `GET /bills/<slug>`.
+
 **The events calendar** (Upcoming events · Calendar) shows a month at a
 time: `?month=YYYY-MM` on the page's address, else this month. It reads the
 month from the Content API's `GET /events?from=&to=` (past days included),

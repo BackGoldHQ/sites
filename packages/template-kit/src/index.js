@@ -3,7 +3,8 @@
 // `templateKit({ template: './src/template.ts' })`:
 //
 // - the routes: /preview, /backgold-setup, the 404, the volunteer shifts
-//   (/volunteer and /volunteer/<slug>), the organization's YouTube stream
+//   (/volunteer and /volunteer/<slug>), the organization's published bills
+//   (/bills and /bills/<slug>), its YouTube stream
 //   (/live), a standalone form's flyer address (/form/<slug>, a 301 to the
 //   page at /<slug>) and every other address (/[...path])
 //   are the kit's own pages (src/routes), in that order, so a template has
@@ -52,6 +53,7 @@ export function templateKit(options) {
         injectRoute({ pattern: '/backgold-setup', entrypoint: route('setup.astro'), prerender: false })
         injectRoute({ pattern: '/404', entrypoint: route('not-found.astro'), prerender: false })
         injectRoute({ pattern: '/volunteer/[slug]', entrypoint: route('volunteer-shift.astro'), prerender: false })
+        injectRoute({ pattern: '/bills/[slug]', entrypoint: route('bill.astro'), prerender: false })
         injectRoute({ pattern: '/live', entrypoint: route('live.astro'), prerender: false })
         injectRoute({ pattern: '/form/[slug]', entrypoint: route('form.astro'), prerender: false })
         injectRoute({ pattern: '/[...path]', entrypoint: route('catch-all.astro'), prerender: false })

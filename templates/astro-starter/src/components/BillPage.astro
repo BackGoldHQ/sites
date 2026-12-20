@@ -1,0 +1,120 @@
+---
+// One published bill's page at /bills/<slug>, from the client's `bill(slug)`:
+//
+// - the organization's position first, when it has one (`bill.position`):
+//   its heading, its words, the planks of its platform it touches and who
+//   adopted it. When `position` is null the block is left out, with nothing
+//   in its place;
+// - What it does: ComityNews's summary, credited to ComityNews, the
+//   sponsors, and the links to the bill at the legislature and on ComityNews
+//   (`comity_url`);
+// - Where it stands: the five steps of the bill's path;
+// - Tell your legislator: BackGold's contact-your-legislators module
+//   (`advocacy_embed`), when the organization has published one for the
+//   bill, asked for the state's legislators (`data-level`), as BackGold's
+//   own bill page asks it. Its lookup and every message stay BackGold's:
+//   never build a form here.
+//
+// Every word from ComityNews and from the organization is drawn as text.
+// `position.adopted_at` is a moment with no zone to say it in: its day is
+// written in UTC, and the script at the end writes it again in the
+// visitor's own zone.
+import type { SiteBillResponse } from '@backgold/content'
+import { Embed } from '@backgold/astro/components'
+import { relFor, safeHref } from '@backgold/astro/server'
+import { BEARING_WORDS, STEP_STATE_WORDS, billKind, dayWords, hearingWords, paragraphsOf, sponsorLine, stageWords, stepNote } from '../lib/bills'
+
+interface Props {
+  read: SiteBillResponse
+  /** The organization's name, for the position's adopted line. */
+  orgName: string
+}
+
+const { read, orgName } = Astro.props
+const { bill } = read
+const hearing = hearingWords(bill.next_hearing)
+const position = bill.position
+const adopted = dayWords(position?.adopted_at, { month: 'long', day: 'numeric', year: 'numeric' })
+const summary = paragraphsOf(bill.summary)
+const sponsors = sponsorLine(bill.sponsors)
+const source = safeHref(bill.source_url)
+const comity = safeHref(bill.comity_url)
+const advocacy = bill.advocacy_embed?.mount ? { ...bill.advocacy_embed, mount: { 'data-level': 'state', ...bill.advocacy_embed.mount } } : bill.advocacy_embed
+---
+<article class="entry bill">
+  <header class="entry-header">
+    <p class="kicker">{[billKind(bill.chamber), read.session_name].filter(Boolean).join(' · ')}</p>
+    <h1>{bill.citation}: {bill.title}</h1>
+    <p class="bill-stage"><b>{stageWords(bill.stage)}</b>{hearing && <> · {hearing}</>}</p>
+  </header>
+
+  {position && (
+    <section class="bill-position" aria-labelledby="bill-position">
+      <p class="kicker">Our position</p>
+      <h2 id="bill-position">{position.heading}</h2>
+      {position.kind === 'read' && position.alignment_label && (
+        <p class="fine">{position.alignment_label}{position.platform && <>, read against the {position.platform}</>}</p>
+      )}
+      {paragraphsOf(position.words).map((text) => <p>{text}</p>)}
+      {position.planks.length > 0 && (
+        <>
+          <h3>The planks it touches</h3>
+          <ul class="bill-planks">
+            {position.planks.map((plank) => (
+              <li>{plank.number}. {plank.title}{BEARING_WORDS[plank.bearing] && <span class="muted"> · {BEARING_WORDS[plank.bearing]}</span>}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p class="fine">
+        Adopted by {orgName}
+        {adopted && position.adopted_at && <> · <time datetime={position.adopted_at} data-bill-adopted>{adopted}</time></>}
+      </p>
+    </section>
+  )}
+
+  <section aria-labelledby="bill-does">
+    <h2 id="bill-does">What it does</h2>
+    {summary.map((text) => <p>{text}</p>)}
+    {summary.length > 0 && <p class="fine">Summary from ComityNews, a neutral bill service.</p>}
+    {sponsors && <p class="fine">{sponsors}</p>}
+    {(source || comity) && (
+      <p class="bill-links">
+        {source && <a href={source} rel={relFor(source)}>Full text at the {read.legislature ?? 'legislature'}</a>}
+        {comity && <a href={comity} rel={relFor(comity)}>Read it on ComityNews</a>}
+      </p>
+    )}
+  </section>
+
+  {bill.steps.length > 0 && (
+    <section aria-labelledby="bill-stands">
+      <h2 id="bill-stands">Where it stands</h2>
+      <ol class="bill-steps">
+        {bill.steps.map((step) => (
+          <li data-state={step.state}>
+            <b>{step.label}</b>
+            {STEP_STATE_WORDS[step.state] && <span class="badge">{STEP_STATE_WORDS[step.state]}</span>}
+            {stepNote(step) && <span class="muted"> {stepNote(step)}</span>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  )}
+
+  {advocacy && (
+    <section aria-labelledby="bill-act">
+      <h2 id="bill-act">Tell your legislator</h2>
+      <Embed embed={advocacy} title={`Tell your legislator: ${bill.citation}`} />
+    </section>
+  )}
+
+  <p class="more"><a href="/bills">All bills</a></p>
+</article>
+{adopted && (
+  <script is:inline>
+    for (const node of document.querySelectorAll('time[data-bill-adopted]')) {
+      const at = new Date(node.dateTime)
+      if (!Number.isNaN(at.getTime())) node.textContent = at.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+    }
+  </script>
+)}

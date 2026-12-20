@@ -12,6 +12,32 @@ it, and so does a project made from one with `npx backgold eject`
 ([`@backgold/cli`](https://www.npmjs.com/package/@backgold/cli)), which pins
 the exact version its template was published with. MIT.
 
+## The bill pages
+
+For an organization that publishes bills in BackGold (Bills), the kit draws
+two addresses from the Content API's `GET /bills` and `GET /bills/<slug>`
+(`src/lib/bills.ts`):
+
+- `/bills`, when the organization has no page of its own at that address:
+  the bills it has published, newest action first, 25 a page (`?cursor=`).
+  Each row is the bill's kind and number, its title linking to its page, the
+  legislature's latest action, its stage, and "We support" or "We oppose"
+  when the organization takes a side. With nothing published the page says
+  so and is not indexed.
+- `/bills/<slug>` (`src/routes/bill.astro`): the bill's head on the tint
+  band, then the organization's position first when it has one (absent, with
+  nothing in its place, when `position` is null), What it does (ComityNews's
+  summary, credited to ComityNews, the sponsors, and the links to the bill
+  at the legislature and on ComityNews), Where it stands (the five steps),
+  Tell your legislator (BackGold's contact-your-legislators module on a
+  card, only when the bill's answer carries `advocacy_embed`), and the Share
+  kit's Compact layout with the bill's name and the page's address. A slug
+  with no published bill is the 404.
+
+Every word from ComityNews and from the organization is drawn as text. A
+template draws its own pages by registering `bills:list` and `bills:detail`
+in its `entries` (`src/components/bills/props.ts` names what each is given).
+
 ## A convention's page
 
 `/events/<slug>` is one event's page, read with the client's `event(slug)`:

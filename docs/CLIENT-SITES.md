@@ -275,6 +275,8 @@ brand, social links, SEO defaults, the legal line and the content version),
 `event(slug)` (one event, for its page at `/events/<slug>`),
 `eventConvention(slug)` (an event's packages, add-ons, program, sponsors and
 phase, read live and never stored),
+`bills()` and `bill(slug)` (the bills the organization has published, and one
+of them for its page at `/bills/<slug>`),
 `products()`, `product(slug)`, `productsLive({ ids })`, `collections()` and
 `collection(slug)`,
 `terms(taxonomy)`, `authors()` and `author(slug)`, `redirects()`,
@@ -301,6 +303,21 @@ gets follows from what the event holds, never from a setting. A template
 draws its own with `conventionPage` in its config. None of the three
 addresses is ever stored, since each prints live prices, counts or the
 convention's phase. The public starter draws the RSVP page for every event.
+
+**The bill pages.** An organization that uses BackGold's Bills publishes the
+bills it follows, and BackGold links each to `/bills/<slug>` on its site. A
+site on the template kit draws `/bills`, the published bills with the newest
+action first (a page of the organization's own at `/bills` wins), and each
+bill's page: the organization's position first when it has one (its heading,
+its words, the planks of its platform it touches, who adopted it), then What
+it does (ComityNews's summary, credited to ComityNews, the sponsors, and the
+links to the bill at the legislature and on ComityNews), Where it stands (the
+five steps of its path), Tell your legislator (BackGold's
+contact-your-legislators module, when the organization published one for the
+bill) and the Share kit. A bill published with no position has no position
+block, and one with no module has no Tell your legislator. A template draws
+its own with `bills:list` and `bills:detail` in its `entries`. The public
+starter draws both pages plainly, without sharing.
 
 **A convention site.** A site can be bound to one event (`site.event` on
 `GET /site`, the event's slug; null on every other site). A site on the

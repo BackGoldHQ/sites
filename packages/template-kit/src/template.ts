@@ -40,8 +40,9 @@ export interface TemplateConfig {
   sections: Record<string, AstroComponent>
   /**
    * The entry and list layouts, as '<type>:<layout>', with the lesson
-   * (`course:lesson`) and the volunteer pages (`volunteer:list`,
-   * `volunteer:detail`) under those names (src/components/entries/index.ts).
+   * (`course:lesson`), the volunteer pages (`volunteer:list`,
+   * `volunteer:detail`) and the bill pages (`bills:list`, `bills:detail`)
+   * under those names (src/components/entries/index.ts).
    */
   entries: Record<string, AstroComponent>
   /**

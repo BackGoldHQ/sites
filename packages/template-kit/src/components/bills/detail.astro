@@ -1,0 +1,437 @@
+---
+// `/bills/<slug>`, one published bill's own page (the kit's 'bills:detail';
+// board 02 of the bills design, frame `on-the-site`). The head sits on the
+// tint band: a breadcrumb back to Bills, the bill's kind and session, its
+// citation and title as the page's one <h1>, the stage as a chip and the
+// next hearing when one is set. Under it, at the left:
+//
+// - the organization's position, first, when it has one: its heading ("We
+//   support HB 41", or "Our read of HB 41" with which way the read went),
+//   its words as paragraphs, the planks of its platform the read cites, each
+//   with its bearing, and the line saying who adopted it and when. With no
+//   position there is no block and nothing in its place;
+// - What it does: ComityNews's summary, credited to ComityNews, the
+//   sponsors, and the links to the bill at the legislature and on
+//   ComityNews. A bill with no summary keeps the sponsors and the links;
+// - Where it stands: the five steps of the bill's path, the ones behind it
+//   filled, the one it stands at ringed and marked "Now", the ones ahead
+//   dashed, each with its day or committee ("Not yet" ahead). Across on a
+//   wide column, down on a phone.
+//
+// At the right (under them on a phone), Tell your legislator: BackGold's
+// contact-your-legislators module for the bill on a raised card
+// (ModuleFrame), asked for the state's legislators, when the organization
+// has published one; absent otherwise. Its lookup, its messages and every
+// write stay BackGold's.
+//
+// Sharing is the Share kit's Compact layout (lib/bills.ts shareSection): the
+// bill's name and this page's address, with Copy and Share where the browser
+// can do them, and links that open an email, X and Facebook.
+//
+// Every word from ComityNews and from the organization is drawn as text,
+// never as markup.
+import { relFor, safeHref } from '@backgold/astro/server'
+import ModuleFrame from '../sections/modules/ModuleFrame.astro'
+import ShareKitCompact from '../sections/ShareKit/compact.astro'
+import LocalTime from '../live/LocalTime.astro'
+import type { BillDetailProps } from './props'
+import { BEARING_WORDS, BILLS_PATH, advocacyEmbedOf, billKind, billName, billPath, hearingWords, paragraphsOf, shareSection, sponsorLine, stageWords, stepView } from '../../lib/bills'
+import { streamTime } from '../../lib/stream-time'
+
+type Props = BillDetailProps
+
+const { read, orgName } = Astro.props
+const { bill } = read
+const name = billName(bill)
+const hearing = hearingWords(bill.next_hearing)
+const position = bill.position
+const words = paragraphsOf(position?.words)
+const adoptedDay = streamTime(position?.adopted_at, 'date', 'UTC')
+const summary = paragraphsOf(bill.summary)
+const sponsors = sponsorLine(bill.sponsors)
+const source = safeHref(bill.source_url)
+const comity = safeHref(bill.comity_url)
+const steps = bill.steps.map(stepView)
+const advocacy = advocacyEmbedOf(bill)
+const bg = Astro.locals.backgold
+const origin = bg.setup === null ? bg.siteUrl : Astro.url.origin
+const share = shareSection(bill, new URL(billPath(bill.slug), origin).href)
+---
+<article class="bill-page">
+  <header class="bill-top bg-band-tint">
+    <div class="bill-top-inner">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a href={BILLS_PATH}>Bills</a>
+        <span aria-hidden="true"> › </span><span>{bill.citation}</span>
+      </nav>
+      <p class="kicker">{[billKind(bill.chamber), read.session_name].filter(Boolean).join(' · ')}</p>
+      <h1>{name}</h1>
+      <p class="bill-meta">
+        <span class="chip chip-accent">{stageWords(bill.stage)}</span>
+        {hearing && <span>{hearing}</span>}
+      </p>
+    </div>
+  </header>
+  <div class="bill-body">
+    <div class="bill-grid">
+      <div class="bill-col">
+        {position && (
+          <section class="bill-block bill-position" aria-labelledby="bill-position-heading">
+            <p class="kicker">Our position</p>
+            <h2 id="bill-position-heading">{position.heading}</h2>
+            {position.kind === 'read' && position.alignment_label && (
+              <p class="bill-read">
+                <span class="chip chip-accent">{position.alignment_label}</span>
+                {position.platform && <span>read against the {position.platform}</span>}
+              </p>
+            )}
+            {words.map((text) => <p>{text}</p>)}
+            {position.planks.length > 0 && (
+              <>
+                <h3 class="kicker bill-sub">The planks it touches</h3>
+                <ul class="bill-planks" role="list">
+                  {position.planks.map((plank) => (
+                    <li>
+                      <span class="bill-plank-no">{plank.number}</span>
+                      <span class="bill-plank-title">{plank.title}</span>
+                      {BEARING_WORDS[plank.bearing] && <span class="bill-plank-bearing">{BEARING_WORDS[plank.bearing]}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <p class="bill-by">
+              Adopted by {orgName}
+              {adoptedDay && position.adopted_at && <> · <LocalTime at={position.adopted_at} text={adoptedDay} moment="date" /></>}
+            </p>
+          </section>
+        )}
+        <section class="bill-block" aria-labelledby="bill-does-heading">
+          <h2 class="kicker" id="bill-does-heading">What it does</h2>
+          {summary.map((text) => <p>{text}</p>)}
+          {summary.length > 0 && <p class="bill-by">Summary from ComityNews, a neutral bill service.</p>}
+          {sponsors && <p class="bill-by">{sponsors}</p>}
+          {(source || comity) && (
+            <p class="bill-links">
+              {source && <a href={source} rel={relFor(source)}>Full text at the {read.legislature ?? 'legislature'}</a>}
+              {comity && <a href={comity} rel={relFor(comity)}>Read it on ComityNews</a>}
+            </p>
+          )}
+        </section>
+        {steps.length > 0 && (
+          <section class="bill-block bill-stands" aria-labelledby="bill-stands-heading">
+            <h2 class="kicker" id="bill-stands-heading">Where it stands</h2>
+            <ol class="bill-steps" role="list">
+              {steps.map((step) => (
+                <li class="bill-step" data-state={step.state}>
+                  <span class="bill-dot" aria-hidden="true"></span>
+                  <b>{step.label}{step.state === 'current' && <span class="bill-now" aria-hidden="true">Now</span>}</b>
+                  <span class="visually-hidden">{step.stateWords}{step.note && ': '}</span>
+                  {step.note && <span class="bill-step-note">{step.note}</span>}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+      </div>
+      {advocacy && (
+        <div class="bill-col bill-side">
+          <ModuleFrame embed={advocacy} band="plain" type="Advocacy" layout="compact" card title={`Tell your legislator: ${bill.citation}`} height="24rem" class="bill-act">
+            <h2>Tell your legislator</h2>
+          </ModuleFrame>
+        </div>
+      )}
+    </div>
+  </div>
+  <ShareKitCompact section={share} />
+</article>
+
+<style>
+  /* The share band closes the bill's page: nearer the blocks than a section of its own, its heading the blocks' size. */
+  .bill-page {
+    --bg-section-padding: clamp(1.75rem, 1.2rem + 2vw, 2.75rem) var(--gutter) var(--space);
+  }
+  .bill-page :global(.sharekit .section-head) {
+    margin-bottom: 1rem;
+  }
+  .bill-page :global(.sharekit .section-head h2) {
+    font-size: var(--h3);
+    line-height: 1.15;
+  }
+  .bill-top {
+    padding: clamp(1.25rem, 1rem + 1.5vw, 2.25rem) var(--gutter) clamp(1.5rem, 1.1rem + 1.6vw, 2.5rem);
+    border-bottom: 1px solid var(--line);
+    background: var(--bg-band-background);
+    color: var(--ink);
+  }
+  .bill-top-inner,
+  .bill-body {
+    max-width: var(--content);
+    margin: 0 auto;
+  }
+  .bill-top .crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.125rem;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+  .bill-top .crumbs a {
+    color: var(--link);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .bill-top .kicker {
+    margin: 0 0 0.625rem;
+  }
+  .bill-top h1 {
+    max-width: 26ch;
+    margin: 0;
+    font-size: clamp(2rem, 1.5rem + 1.9vw, 3rem);
+    line-height: 1.06;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+  }
+  .bill-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.875rem;
+    margin: 1rem 0 0;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+  .bill-meta .chip,
+  .bill-read .chip {
+    white-space: normal;
+  }
+  .bill-body {
+    padding: clamp(1.5rem, 1.1rem + 1.6vw, 2.5rem) var(--gutter) 0;
+    max-width: calc(var(--content) + 2 * var(--gutter));
+  }
+  .bill-grid,
+  .bill-col {
+    display: grid;
+    gap: 1.25rem;
+    align-items: start;
+    min-width: 0;
+  }
+  .bill-block {
+    min-width: 0;
+    padding: clamp(1.125rem, 0.95rem + 0.7vw, 1.5rem);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+  /* The organization's own words: the whole edge in the accent, never one side of it. */
+  .bill-position {
+    border: 2px solid var(--accent);
+  }
+  .bill-block > * {
+    margin: 0;
+  }
+  /* A block's label is a heading in the kicker's small capitals, in the body face. */
+  .bill-block > .kicker {
+    margin-bottom: 0.5rem;
+    font-family: var(--font);
+    line-height: 1.6;
+  }
+  .bill-block h2:not(.kicker) {
+    font-size: var(--h3);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+  .bill-block > p:not(.kicker) {
+    max-width: var(--measure);
+    margin-top: 0.75rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  .bill-block > .kicker + p:not(.kicker) {
+    margin-top: 0;
+  }
+  .bill-read {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.625rem;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+  .bill-block > .bill-sub {
+    margin: 1.25rem 0 0.625rem;
+    color: var(--muted);
+  }
+  .bill-planks {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0;
+    list-style: none;
+  }
+  .bill-planks li {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-width: 0;
+  }
+  .bill-plank-no {
+    flex: 0 0 auto;
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.75rem;
+    height: 1.75rem;
+    padding: 0 0.25rem;
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+    font-size: var(--text-sm);
+    font-weight: 800;
+  }
+  .bill-plank-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .bill-plank-bearing {
+    flex: 0 0 auto;
+    padding: 0.0625rem 0.5625rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--pill);
+    color: var(--muted);
+    font-size: var(--text-xs);
+    font-weight: 700;
+  }
+  .bill-block > .bill-by {
+    color: var(--muted);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+  }
+  .bill-block > .bill-by + .bill-by {
+    margin-top: 0.25rem;
+  }
+  .bill-block > .bill-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem 1.25rem;
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .bill-links a {
+    color: var(--link);
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.25em;
+  }
+  /* The stage line lays out by its own block's width. */
+  .bill-stands {
+    container-type: inline-size;
+  }
+  /* A phone: the steps down the block, the line joining their dots. */
+  .bill-steps {
+    display: grid;
+    padding: 0;
+    list-style: none;
+  }
+  .bill-step {
+    position: relative;
+    min-width: 0;
+    padding: 0 0 0.875rem 1.75rem;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+  .bill-step:last-child {
+    padding-bottom: 0;
+  }
+  .bill-step::before {
+    content: '';
+    position: absolute;
+    top: 1rem;
+    bottom: -0.125rem;
+    left: 0.4375rem;
+    width: 3px;
+    background: var(--line-strong);
+  }
+  .bill-step:last-child::before {
+    display: none;
+  }
+  .bill-step[data-state='done']::before {
+    background: var(--accent);
+  }
+  .bill-dot {
+    position: absolute;
+    top: 0.125rem;
+    left: 0;
+    width: 1.0625rem;
+    height: 1.0625rem;
+    border: 2px dashed var(--line-strong);
+    border-radius: 50%;
+    background: var(--surface);
+  }
+  .bill-step[data-state='done'] .bill-dot {
+    border: 2px solid var(--accent);
+    background: var(--accent);
+  }
+  .bill-step[data-state='current'] .bill-dot {
+    border: 4px solid var(--accent);
+  }
+  .bill-step b {
+    display: block;
+    color: var(--ink);
+    font-size: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .bill-now {
+    margin-left: 0.5rem;
+    color: var(--accent);
+    font-size: var(--text-xs);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .bill-step-note {
+    overflow-wrap: anywhere;
+  }
+  /* Wider: the five steps across, the line over them. */
+  @container (min-width: 34rem) {
+    .bill-steps {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    .bill-step,
+    .bill-step:last-child {
+      padding: 1.75rem 0.625rem 0 0;
+    }
+    .bill-step::before {
+      top: 0.4375rem;
+      right: 0;
+      bottom: auto;
+      left: 0;
+      width: auto;
+      height: 3px;
+    }
+    .bill-step:last-child::before {
+      display: block;
+      right: auto;
+      width: 1.0625rem;
+    }
+    .bill-dot {
+      top: 0;
+    }
+    .bill-now {
+      display: block;
+      margin: 0.125rem 0 0;
+    }
+  }
+  .bill-side :global(.module-head h2) {
+    margin: 0 0 0.875rem;
+    font-size: var(--h3);
+    line-height: 1.15;
+  }
+  @media (min-width: 56rem) {
+    .bill-grid:has(.bill-side) {
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+      gap: 1.5rem;
+    }
+  }
+</style>
