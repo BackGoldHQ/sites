@@ -328,6 +328,23 @@ export interface EventsOptions {
   limit?: number
 }
 
+/**
+ * What `event()` takes. A guest who has claimed their pass holds it in the
+ * `bg_guest` cookie (GUEST_CLAIM_COOKIE) on the organization's own host; a
+ * first-party client sends it, as the cookie held it, in
+ * `X-BackGold-Guest-Pass` (GUEST_PASS_HEADER) on that one read, which then
+ * answers `event.frame_guest` when the pass holds for a confirmed
+ * registration for the event (null otherwise, never an error). Such a read
+ * is the guest's: it never reads or writes the client's store. A client with
+ * a site key never sends it (the api reads the header on a first-party read
+ * only), and neither does any other read. Server side only: never render
+ * the pass.
+ */
+export interface EventOptions {
+  /** The `bg_guest` cookie's value, exactly as the request carried it. */
+  guestPass?: string
+}
+
 export interface ShiftsOptions {
   /** The `next_cursor` of the previous page. */
   cursor?: string
@@ -473,7 +490,7 @@ export interface BackgoldContent {
    * api answers the live counts at that address, so it is null with no
    * request made.
    */
-  event(slug: string): Promise<EventResponse | null>
+  event(slug: string, opts?: EventOptions): Promise<EventResponse | null>
   /**
    * `GET /events/:slug/convention`: one public event as a convention's page
    * reads it: its phase, going and seats left, the packages and add-ons on

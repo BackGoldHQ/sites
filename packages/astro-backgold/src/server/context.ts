@@ -1,6 +1,7 @@
 import { createClient, kvStore, memoryCache } from '@backgold/content'
-import type { BackgoldContent, ContentApiLegal, KvLike, SiteResponse, Visitor, VisitorOptions } from '@backgold/content'
+import type { BackgoldContent, ContentApiLegal, EventOptions, KvLike, SiteResponse, Visitor, VisitorOptions } from '@backgold/content'
 import { analyticsOf, type BackgoldAnalytics } from './analytics.js'
+import { readGuestPass } from './guest-pass.js'
 import { DEFAULT_API_ORIGIN, SITE_ID_PATTERN, firstPartyFetch, firstPartyOf, isDispatched, kvBinding, namesNoSite, serviceBinding, text, workerEnv, type BackgoldEnv } from './env.js'
 import { withTimeout } from './timeout.js'
 import type { SitePreview } from './site-preview.js'
@@ -53,6 +54,16 @@ export interface BackgoldReady {
    * side only: never render it.
    */
   visitorReads: VisitorOptions | undefined
+  /**
+   * What the read of the event an address draws passes as its options
+   * (`client.event(slug, bg.eventReads)`; the template kit's event page does):
+   * the guest's claimed pass, the request's `bg_guest` cookie, which that read
+   * sends as `X-BackGold-Guest-Pass` so its answer names the guest to the
+   * event's frame (`frame_guest`). Set only in first-party mode, for a cookie
+   * the client will send; undefined otherwise. No other read takes it. Server
+   * side only: never render it.
+   */
+  eventReads: EventOptions | undefined
   /** The `/site` answer's analytics block; absent when the answer carries none (any site but a template site in a deploy that reports). */
   analytics?: BackgoldAnalytics
   /** True for a site Worker inside BackGold's namespace (`BACKGOLD_SITE_ID` set, or the dispatched form). */
@@ -85,6 +96,7 @@ export interface BackgoldSetup {
   visitorId: string | null
   visitor: null
   visitorReads: undefined
+  eventReads: undefined
   /** True when `BACKGOLD_SITE_ID` is set, or in the dispatched form. */
   firstParty: boolean
   /** The variable names to set or fix, for the setup page. */
@@ -201,7 +213,7 @@ export async function backgoldFor(env: BackgoldEnv, context: BackgoldContextLike
   let bg: BackgoldLocals
   if (missing.length > 0) {
     const firstParty = text(env.BACKGOLD_SITE_ID) !== undefined || isDispatched(env)
-    bg = { client: null, siteId: null, site: null, orgName: null, orgUrl: null, legal: null, version: null, siteUrl, variant: '', visitorId, visitor: null, visitorReads: undefined, firstParty, setup: { missing } }
+    bg = { client: null, siteId: null, site: null, orgName: null, orgUrl: null, legal: null, version: null, siteUrl, variant: '', visitorId, visitor: null, visitorReads: undefined, eventReads: undefined, firstParty, setup: { missing } }
   } else {
     if (namesNoSite(env, context.request?.headers)) throw new Error('No site: this dispatched request carries no well-formed X-BackGold-Site')
     const firstParty = firstPartyOf(env, context.request?.headers)
@@ -210,6 +222,8 @@ export async function backgoldFor(env: BackgoldEnv, context: BackgoldContextLike
     const { site, legal, version, org_name: orgName } = answer
     const orgUrl = answer.org_url ?? null
     const siteId = firstParty?.siteId ?? site.id
+    // A site key's site sends no pass: the api reads one on a first-party read only.
+    const guestPass = firstParty ? readGuestPass(context.cookies) : null
     bg = {
       client,
       siteId,
@@ -223,6 +237,7 @@ export async function backgoldFor(env: BackgoldEnv, context: BackgoldContextLike
       visitorId,
       visitor: null,
       visitorReads: undefined,
+      eventReads: guestPass === null ? undefined : { guestPass },
       firstParty: firstParty !== undefined,
       setup: null,
     }

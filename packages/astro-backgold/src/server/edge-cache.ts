@@ -79,6 +79,21 @@ export function readsRequestQuery(stored: Response, url: URL): boolean {
   return false
 }
 
+/**
+ * Set by a render whose page reads the guest's claimed pass (the template
+ * kit's event page: its frame names the guest, `locals.backgold.eventReads`).
+ * A stored copy that carries it is never served to a request that carries a
+ * pass, which renders instead; that render says `private, no-store`, so it
+ * never takes the entry either. Every other page answers a pass holder from
+ * the cache as it answers anyone.
+ */
+export const READS_GUEST_PASS_HEADER = 'X-Backgold-Reads-Guest-Pass'
+
+/** Whether the stored copy's page reads the guest pass (READS_GUEST_PASS_HEADER). */
+export function readsGuestPass(stored: Response): boolean {
+  return stored.headers.has(READS_GUEST_PASS_HEADER)
+}
+
 /** The site's preview page (a draft, BackGold's signed token in its query). */
 export function isPreviewPath(pathname: string): boolean {
   return pathname === '/preview' || pathname.startsWith('/preview/')
@@ -129,15 +144,74 @@ export function cacheKey(input: CacheKeyInput): string {
   return `${KEY_ORIGIN}/${encodeURIComponent(input.siteId)}/${encodeURIComponent(input.buildId)}/${input.version}/${encodeURIComponent(input.variant)}/${encodeURIComponent(input.siteUrl)}/${path}?${query}`
 }
 
-/** A stored copy as it goes back to a visitor: the render's Cache-Control, and HIT. */
+/**
+ * A stored copy as it goes back to a visitor: the render's Cache-Control
+ * (none when it set none), and HIT. The Expires the Cache API writes from the
+ * edge TTL (a week out) is the edge's, never the visitor's: it is dropped.
+ */
 export function fromCache(stored: Response): Response {
   const response = new Response(stored.body, stored)
   const original = response.headers.get(BROWSER_CACHE_CONTROL)
   response.headers.delete(BROWSER_CACHE_CONTROL)
   if (original) response.headers.set('Cache-Control', original)
   else response.headers.delete('Cache-Control')
+  response.headers.delete('Expires')
   response.headers.set(CACHE_STATUS_HEADER, 'HIT')
   return response
+}
+
+/**
+ * The entity tag of a page's body: 16 bytes of its SHA-256, so two renders
+ * that differ by a byte never share a tag, whatever key they are stored
+ * under (a copy evicted and drawn again later, another colo's render). Weak
+ * (`W/`): a cache on the way that compresses the body keeps the tag's
+ * meaning, the same page, and matchesTag compares weakly. Computed once, for
+ * the render that is stored; a hit answers the tag its stored copy carries.
+ */
+export async function bodyTag(body: ArrayBuffer): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', body))
+  let hex = ''
+  for (const byte of digest.subarray(0, 16)) hex += byte.toString(16).padStart(2, '0')
+  return `W/"${hex}"`
+}
+
+/** Whether the request's If-None-Match names `tag` (weak comparison: a cache that compressed the body may have weakened it), or is `*`. */
+export function matchesTag(request: Request, tag: string): boolean {
+  const header = request.headers.get('If-None-Match')
+  if (!header) return false
+  const bare = (value: string) => value.trim().replace(/^W\//, '')
+  return header.split(',').some((value) => value.trim() === '*' || bare(value) === bare(tag))
+}
+
+/** A 304 for `response`: its headers (the tag and Cache-Control among them) and no body. */
+export function notModified(response: Response): Response {
+  const headers = new Headers(response.headers)
+  for (const name of ['Content-Length', 'Content-Encoding']) headers.delete(name)
+  return new Response(null, { status: 304, headers })
+}
+
+/** The Cache-Control an HTML document leaves with when it is not `no-store`: asked again on every visit. */
+const PAGE_CACHE_CONTROL = 'no-cache'
+
+/**
+ * An HTML answer as it leaves for a browser, whatever drew it: never an
+ * Expires, and revalidated on every visit. `no-store` is kept as it is; any
+ * other Cache-Control (none, or a `max-age` of the render's own) becomes
+ * `no-cache`, `private, no-cache` when it said `private`. A republished page
+ * then shows on the next visit, and a visit to an unchanged page is a 304
+ * where the answer carries an ETag. Any other content type is left alone:
+ * the hashed `/_astro/` files never reach the middleware (the asset layer
+ * answers them, immutable), and a route's own CSS, JSON or font keeps its
+ * caching.
+ */
+export function revalidating(response: Response): Response {
+  if (!(response.headers.get('Content-Type') ?? '').toLowerCase().startsWith('text/html')) return response
+  const cacheControl = (response.headers.get('Cache-Control') ?? '').toLowerCase()
+  if (!response.headers.has('Expires') && /\bno-store\b/.test(cacheControl)) return response
+  const copy = new Response(response.body, response)
+  copy.headers.delete('Expires')
+  if (!/\bno-store\b/.test(cacheControl)) copy.headers.set('Cache-Control', /\bprivate\b/.test(cacheControl) ? `private, ${PAGE_CACHE_CONTROL}` : PAGE_CACHE_CONTROL)
+  return copy
 }
 
 /**

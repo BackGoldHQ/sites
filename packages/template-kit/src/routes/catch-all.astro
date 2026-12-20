@@ -33,7 +33,11 @@
 // lib/donate-frame.ts), so the edge cache never answers `?amount=25` with
 // the bare page's copy, and a request that carries one is never stored. A
 // page that draws a form frame names `pick`, the choice the form opens on,
-// the same way.
+// the same way. An event's page (its own, a convention's page, its
+// registration or program) names every query name (`*`): its frame carries
+// the page's whole query, as BackGold's own event page does (the confirm
+// link's `confirmed`, `ref`, `utm_*`, a walk-in `door`), so a request with
+// any query is never answered from or into the edge cache.
 //
 // `/events/<type>` is the events page with its Agenda and Calendar sections
 // narrowed to that type (the Agenda's rows read from the Content API's `GET
@@ -151,7 +155,7 @@
 // (src/layouts/Site.astro).
 import type { Areas } from '@backgold/content'
 import { Area } from '@backgold/astro/components'
-import { READS_QUERY_HEADER, areaEntriesOf, atomFeed, drawnInstead, drawnNothing, jsonLdFor, pagerOf, relFor, resolveRoute, safeHref, safeSrc, type MenuPage, type Resolved } from '@backgold/astro/server'
+import { READS_GUEST_PASS_HEADER, READS_QUERY_HEADER, areaEntriesOf, atomFeed, drawnInstead, drawnNothing, jsonLdFor, pagerOf, relFor, resolveRoute, safeHref, safeSrc, type MenuPage, type Resolved } from '@backgold/astro/server'
 import Site from '../layouts/Site.astro'
 import EntryCard from '../components/EntryCard.astro'
 import EventPage from '../components/EventPage.astro'
@@ -168,7 +172,7 @@ import type { ListLayoutProps } from '../components/entries/props'
 import { basePath, filterOf, listName, searchNews, searchQuery } from '../lib/entries'
 import { EVENTS_CALENDAR_PATH, EVENTS_PATH, MONTH_PARAM, eventSlugOf, calendarSlugOf, drawsCalendar, eventCalendar, eventPage, eventsCalendar, typedEventsPage } from '../lib/events'
 import { entryCard, leadsWithHero } from '../lib/section'
-import { DONATE_READS_QUERY, FORM_READS_QUERY, carriesDonateQuery, carriesPickQuery, drawsDonateFrame, drawsFormFrame } from '../lib/donate-frame'
+import { DONATE_READS_QUERY, DOOR_PARAM, DOOR_STRIP_SCRIPT, EVENT_READS_QUERY, FORM_READS_QUERY, carriesAnyQuery, carriesDonateQuery, carriesPickQuery, drawsDonateFrame, drawsFormFrame } from '../lib/donate-frame'
 import { VOLUNTEER_PATH, openShifts, volunteerAreas } from '../lib/shifts'
 import { BILLS_CURSOR_PARAM, BILLS_PATH, billName, billPath, billSlugOf, billsAreas, leadSentences, paragraphsOf, publishedBill, publishedBills } from '../lib/bills'
 import { markReading } from '../lib/reading'
@@ -290,7 +294,8 @@ if (typed) {
   resolved = { kind: 'page', page: typed.page }
   drawnInstead(resolved)
 }
-const eventRead = resolved.kind === 'not_found' && !store ? await eventPage(client, pathname) : null
+// The event the address draws is the one read that carries the guest's claimed pass (below).
+const eventRead = resolved.kind === 'not_found' && !store ? await eventPage(client, pathname, bg.eventReads) : null
 // `/events/<slug>/register` and `/events/<slug>/program`, when nothing above answered the address.
 const conventionRoute = resolved.kind === 'not_found' && !store && !eventRead ? conventionRouteOf(pathname) : null
 const routeEvent = conventionRoute ? await eventPage(client, `${EVENTS_PATH}/${encodeURIComponent(conventionRoute.slug)}`) : null
@@ -502,6 +507,7 @@ const areas: Areas | null = store ? storeAreas :
     ...(drawsFormFrame(pageSections, areas) ? [FORM_READS_QUERY] : []),
     ...(filtersRead ? [FILTER_PARAM] : []),
     ...(billsList ? [BILLS_CURSOR_PARAM] : []),
+    ...(event ? [EVENT_READS_QUERY] : []),
   ]
   if (reads.length > 0) {
     Astro.response.headers.set(READS_QUERY_HEADER, reads.join(','))
@@ -509,8 +515,36 @@ const areas: Areas | null = store ? storeAreas :
       (drawsDonateFrame(pageSections, areas) && carriesDonateQuery(Astro.url.searchParams)) ||
       (drawsFormFrame(pageSections, areas) && carriesPickQuery(Astro.url.searchParams)) ||
       (filtersRead && Astro.url.searchParams.has(FILTER_PARAM)) ||
-      (billsList && billsCursor !== null)
+      (billsList && billsCursor !== null) ||
+      (event !== null && carriesAnyQuery(Astro.url.searchParams))
     if (carries) Astro.response.headers.set('Cache-Control', 'no-store')
+  }
+}
+// A walk-in door token on an event's address (`?door=`) rides into the event
+// frame and nowhere else, as on BackGold's own event page: the answer is
+// never kept by any cache, sends no referrer, loads no analytics, and its
+// one script, after the frame, takes the token out of the address.
+const door = event !== null && !!Astro.url.searchParams.get(DOOR_PARAM)
+if (door) {
+  Astro.response.headers.set('Cache-Control', 'private, no-store')
+  Astro.response.headers.set('Referrer-Policy', 'no-referrer')
+  delete bg.analytics
+}
+// A guest who has claimed their pass (`bg_guest`, locals.backgold.eventReads)
+// is named to the event's own frame by the event's read (`frame_guest`, as
+// `guest` on the frame's address, ModuleFrame): the RSVP greets them as on
+// the list. An event's own page says it reads the pass
+// (READS_GUEST_PASS_HEADER), so its shared copy is never served to a pass
+// holder; the page drawn for one is theirs alone, never kept by any cache,
+// whatever the read answered; and one whose frame carries the token sends no
+// referrer, as BackGold's own event page does.
+if (eventRead) {
+  Astro.response.headers.set(READS_GUEST_PASS_HEADER, '1')
+  if (bg.eventReads) Astro.response.headers.set('Cache-Control', 'private, no-store')
+  const token = eventRead.event.frame_guest
+  if (token && eventRead.event.embed.iframe) {
+    Astro.locals.frameGuest = { iframe: eventRead.event.embed.iframe, token }
+    Astro.response.headers.set('Referrer-Policy', 'no-referrer')
   }
 }
 // The sections in an entry's areas leave out the entry being read (lib/reading.ts).
@@ -595,6 +629,7 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
     : event ? <EventLayout event={event.event} />
     : <NotFoundLayout />
   )}
+  {door && <script is:inline set:html={DOOR_STRIP_SCRIPT} />}
   {VolunteerListLayout && (
     <div class:list={['layout', sidebar && 'layout-split']}>
       <div class="layout-main"><VolunteerListLayout shifts={shifts ?? []} siteName={siteName} /></div>

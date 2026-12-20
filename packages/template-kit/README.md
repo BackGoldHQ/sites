@@ -47,6 +47,33 @@ Every word from ComityNews and from the organization is drawn as text. A
 template draws its own pages by registering `bills:list` and `bills:detail`
 in its `entries` (`src/components/bills/props.ts` names what each is given).
 
+## An event's doors, and `/live` before the night
+
+An event's page says when doors open, "Doors open at 5:30 PM" on the
+event's own clock under its date and time, when the event names a doors
+time (`doors_at`), as BackGold's own event page does; nothing when it names
+none. It does not name the host (`host_name`), as BackGold's page does not.
+The kit's normalizer (`lib/events.ts`) reads `live_on`, `doors_at` and
+`host_name` from the event read; an older api's answer names none of them
+(Live off, no doors, no host). `doorsLabel(doors_at, timezone)` is the line,
+for a template's own `eventPage`.
+
+The kit's `/live`, while the stream is not live (upcoming or off), also
+names the soonest upcoming event with Live on (`live_on`) from the events
+read (`GET /events`, up to 50 upcoming events), above the newest videos:
+"Next" over its name, when it starts in the event's zone, "Doors open at …"
+and "<host> hosts." when the event names them, "On the night, this page
+becomes its live page.", and its page on the site (Register while it takes
+registrations, else See the event; `/` on a convention site bound to it).
+An event is named only while its start is ahead of the request's clock, so
+one that has started or ended never is. With none, the page is as it was. A
+template's own `livePage` gets it as the `next` prop (`LivePageProps`,
+`lib/live-next.ts`; null when there is none) and draws it as it likes.
+Because the clock decides it, a `/live` that names one is answered
+`Cache-Control: no-store` and never stored. One that names none is stored as
+before and stays right: the clock only moves events out of the block, never
+into it, and a newly published event is a new content version.
+
 ## A convention's page
 
 `/events/<slug>` is one event's page, read with the client's `event(slug)`:
@@ -71,6 +98,25 @@ A template draws its own page with `conventionPage` in its config
 (`src/template.ts`), given `{ event, convention }` as the kit's is. None of
 the three addresses is ever stored (`Cache-Control: no-store`): each prints
 live prices, counts or the phase.
+
+### A guest who has claimed their pass
+
+On a first-party site, a guest who has claimed their pass (the `bg_guest`
+cookie BackGold sets on the organization's host) is known to the event's
+page: the event's read carries the pass (`locals.backgold.eventReads`, the
+only read that does), and when it holds for a confirmed registration the
+read's `frame_guest` rides on the event's own frame as `guest`, so the RSVP
+says "You're on the list" instead of asking again. The token is set after
+the page's query is copied onto the frame, and a `guest` in the page's own
+address is never copied, so it can neither supply nor replace it; no other
+frame on the page (another event's, in an area) carries it. A template's
+`eventPage` gets this with no code of its own: its `ModuleFrame` of type
+`Event` with the event's `embed` does it. The page drawn for a pass holder
+is theirs alone, whatever the read answered: `Cache-Control: private,
+no-store`, never stored, and never answered from the page's shared copy
+(`X-Backgold-Reads-Guest-Pass`); with a token on its frame it also sends no
+referrer, as BackGold's own event page does. Every other page of the site is
+cached for a pass holder as for anyone.
 
 ## A convention site
 

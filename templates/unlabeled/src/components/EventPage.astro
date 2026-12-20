@@ -4,8 +4,8 @@
 // HEARING`, the title in the centre, the folio). Then the day set huge at the
 // left (the date at the numeral size, the month and weekday under it), the
 // title as the page's one <h1> at the right with the meta line under it: the
-// time in the event's zone, the place, Directions and Add to calendar (this
-// site's .ics). Under them, at the left: the event's photo through the
+// time in the event's zone, "Doors open at 5:30 PM" when the event names a
+// doors time, the place, Directions and Add to calendar (this site's .ics). Under them, at the left: the event's photo through the
 // halftone screen when it has one, the description, the venue's map when the
 // event has coordinates, and, for a board meeting (a Hearing, or a title that
 // names a board meeting), the archive's door: "From the archive", the last
@@ -18,7 +18,7 @@ import EventMap from '@backgold/template-kit/components/EventMap.astro'
 import ModuleFrame from '@backgold/template-kit/components/sections/modules/ModuleFrame.astro'
 import LiveCounts from '@backgold/template-kit/components/sections/EventsList/LiveCounts.astro'
 import { typeLabel } from '@backgold/template-kit/components/sections/EventsList/events.ts'
-import { EVENTS_PATH, eventCalendarPath, type EventDetail } from '@backgold/template-kit/lib/events'
+import { EVENTS_PATH, doorsLabel, eventCalendarPath, type EventDetail } from '@backgold/template-kit/lib/events'
 import { safeHref, safeSrc } from '@backgold/astro/server'
 import RunningHead from './RunningHead.astro'
 import { lastMeeting } from '../lib/last-meeting'
@@ -51,6 +51,8 @@ function partsOf(value: string, timeZone: string | null) {
 }
 
 const start = partsOf(event.starts_at, event.timezone)
+/** "Doors open at 5:30 PM" beside the time, as BackGold's own event page draws it; null without a doors time. */
+const doors = doorsLabel(event.doors_at, event.timezone)
 const type = typeLabel(event.type)
 const place = event.is_virtual && !event.venue && !event.location ? 'Online' : (event.venue ?? event.location ?? event.address)
 /** The street address under the place on the map, when it says more than the place does. */
@@ -82,6 +84,7 @@ const meeting = hearing && bg.setup === null ? await lastMeeting(bg.client) : nu
       <h1 data-u-decode>{event.title}</h1>
       <p class="u-event-meta">
         {start && <b>{start.time}</b>}
+        {doors && <span data-event-doors>{doors}</span>}
         {place && <span>{place}</span>}
         {directions && <a href={directions} rel="noopener">Directions ↗</a>}
         <a href={eventCalendarPath(event.slug)}>Add to calendar</a>

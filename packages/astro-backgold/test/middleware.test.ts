@@ -25,6 +25,8 @@ function deps(overrides: Partial<BackgoldEnv> = {}, cache = fakeCache()): Middle
 }
 
 const html = (init: ResponseInit = {}) => vi.fn(async (_rewrite?: string) => new Response('<html>rendered</html>', { status: 200, headers: { 'Content-Type': 'text/html' }, ...init }))
+/** A render of `body`. */
+const bodied = (body: string) => vi.fn(async (_rewrite?: string) => new Response(body, { status: 200, headers: { 'Content-Type': 'text/html' } }))
 
 describe('setup check', () => {
   it('rewrites every HTML path to the setup page while the site key is missing', async () => {
@@ -266,13 +268,15 @@ describe('edge cache', () => {
     expect(key).toBe(`https://backgold.cache/cd_8f2a/b1/184//https%3A%2F%2Fpinevalleyliberty.org/blog?cursor=${page2}&q=levy`)
   })
 
-  it('keeps the render’s own Cache-Control for the visitor and a long one for the edge', async () => {
+  it('keeps a long Cache-Control for the edge alone, and a non-HTML render’s own for the visitor', async () => {
     const d = deps()
-    await runMiddleware(fakeContext('/'), html({ headers: { 'Cache-Control': 'public, max-age=60' } }), d)
+    const css = vi.fn(async () => new Response('a{}', { status: 200, headers: { 'Content-Type': 'text/css', 'Cache-Control': 'public, max-age=300' } }))
+    await runMiddleware(fakeContext('/frame.css'), css, d)
     const stored = [...d.cache.stored.values()][0]!
     expect(stored.headers.get('Cache-Control')).toMatch(/^public, max-age=\d{6,}$/)
-    const hit = await runMiddleware(fakeContext('/'), html(), d)
-    expect(hit.headers.get('Cache-Control')).toBe('public, max-age=60')
+    const hit = await runMiddleware(fakeContext('/frame.css'), css, d)
+    expect(hit.headers.get('X-Backgold-Cache')).toBe('HIT')
+    expect(hit.headers.get('Cache-Control')).toBe('public, max-age=300')
     expect(hit.headers.has('X-Backgold-Cache-Control')).toBe(false)
   })
 
@@ -548,5 +552,221 @@ describe('the dispatched form (a template’s shared Worker)', () => {
     expect((ctx.locals as { backgold: { siteId: string } }).backgold.siteId).toBe('cd_8f2a')
     expect([...d.cache.stored.keys()]).toEqual(['https://backgold.cache/cd_8f2a/b1/184//https%3A%2F%2Fpinevalleyliberty.org/?'])
     expect(api.headers.every((h) => !h.has('X-BackGold-Site'))).toBe(true)
+  })
+})
+
+/**
+ * The fake cache as Cloudflare's Cache API answers a match: the stored copy
+ * with an Expires written from its edge TTL (a week out), an Age and a
+ * Last-Modified, and no Cache-Control.
+ */
+function cloudflareCache(): ReturnType<typeof fakeCache> {
+  const inner = fakeCache()
+  return {
+    ...inner,
+    async match(request) {
+      const held = await inner.match(request)
+      if (!held) return undefined
+      const headers = new Headers(held.headers)
+      headers.delete('Cache-Control')
+      headers.set('Expires', new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toUTCString())
+      headers.set('Age', '120')
+      headers.set('Last-Modified', new Date(Date.now() - 120_000).toUTCString())
+      return new Response(held.body, { status: held.status, headers })
+    },
+  }
+}
+
+/** Fails when an answer could be kept by a browser without asking again: a future Expires, or a max-age above zero. */
+function expectRevalidated(res: Response): void {
+  const expires = res.headers.get('Expires')
+  if (expires !== null) expect(Date.parse(expires) <= Date.now()).toBe(true)
+  const cacheControl = res.headers.get('Cache-Control') ?? ''
+  expect(cacheControl).toMatch(/\b(no-cache|no-store)\b/)
+  for (const [, seconds] of cacheControl.matchAll(/\b(?:s-)?max-age=(\d+)/g)) expect(Number(seconds)).toBe(0)
+}
+
+describe('an HTML answer as it leaves for a browser', () => {
+  it('is never kept without asking again, whatever drew it: a miss, a hit, a 404, the render’s own max-age, signed in, the setup page, the preview', async () => {
+    const d = deps({}, cloudflareCache())
+    const answers = [
+      await runMiddleware(fakeContext('/'), html(), d),
+      await runMiddleware(fakeContext('/'), html(), d),
+      await runMiddleware(fakeContext('/missing'), html({ status: 404 }), d),
+      await runMiddleware(fakeContext('/live'), html({ headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60' } }), d),
+      await runMiddleware(fakeContext('/live'), html(), d),
+      await runMiddleware(fakeContext('/old'), html({ headers: { 'Content-Type': 'text/html', Expires: 'Thu, 01 Jan 2099 00:00:00 GMT' } }), d),
+      await runMiddleware(fakeContext('/', { cookies: { bg_visitor: 'visitor.token.sig' } }), html(), d),
+      await runMiddleware(fakeContext('/'), html(), deps({ BACKGOLD_SITE_KEY: undefined })),
+      await runMiddleware(fakeContext('/preview?bg_preview=tok_good'), html(), d),
+    ]
+    expect(answers[1]!.headers.get('X-Backgold-Cache')).toBe('HIT')
+    expect(answers[4]!.headers.get('X-Backgold-Cache')).toBe('HIT')
+    for (const res of answers) expectRevalidated(res)
+    expect(answers[0]!.headers.get('Cache-Control')).toBe('no-cache')
+    expect(answers[1]!.headers.get('Cache-Control')).toBe('no-cache')
+    expect(answers[1]!.headers.has('Expires')).toBe(false)
+    expect(answers[4]!.headers.get('Cache-Control')).toBe('no-cache')
+    expect(answers[5]!.headers.has('Expires')).toBe(false)
+  })
+
+  it('keeps private as private, and no-store as it is', async () => {
+    const d = deps()
+    const own = await runMiddleware(fakeContext('/account'), html({ headers: { 'Content-Type': 'text/html', 'Cache-Control': 'private, max-age=600' } }), d)
+    expect(own.headers.get('Cache-Control')).toBe('private, no-cache')
+    const never = await runMiddleware(fakeContext('/donate'), html({ headers: { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' } }), d)
+    expect(never.headers.get('Cache-Control')).toBe('no-store')
+  })
+
+  it('tags a stored page by its body, the same on the miss and on every hit, and another body another tag', async () => {
+    const d = deps({}, cloudflareCache())
+    const miss = await runMiddleware(fakeContext('/'), html(), d)
+    const tag = miss.headers.get('ETag')
+    expect(tag).toMatch(/^W\/"[0-9a-f]{32}"$/)
+    expect(await miss.text()).toBe('<html>rendered</html>')
+    const hit = await runMiddleware(fakeContext('/'), html(), d)
+    expect(hit.headers.get('ETag')).toBe(tag)
+    const other = await runMiddleware(fakeContext('/about'), bodied('<html>about</html>'), d)
+    expect(other.headers.get('ETag')).not.toBe(tag)
+    const unstored = await runMiddleware(fakeContext('/donate'), html({ headers: { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' } }), d)
+    expect(unstored.headers.has('ETag')).toBe(false)
+  })
+
+  it('answers a revisit that names the tag with a 304 and no body, from the stored copy without drawing, and a weakened or listed tag too', async () => {
+    const d = deps({}, cloudflareCache())
+    const tag = (await runMiddleware(fakeContext('/'), html(), d)).headers.get('ETag')!
+    for (const named of [tag, tag.replace(/^W\//, ''), `"other", ${tag}`]) {
+      const next = html()
+      const res = await runMiddleware(fakeContext('/', { headers: { 'If-None-Match': named } }), next, d)
+      expect(next).not.toHaveBeenCalled()
+      expect(res.status).toBe(304)
+      expect(await res.text()).toBe('')
+      expect(res.headers.get('ETag')).toBe(tag)
+      expectRevalidated(res)
+    }
+    const stale = await runMiddleware(fakeContext('/', { headers: { 'If-None-Match': 'W/"0000"' } }), html(), d)
+    expect(stale.status).toBe(200)
+    expect(await stale.text()).toBe('<html>rendered</html>')
+  })
+
+  it('answers 304 on a miss that renders the page the browser already holds', async () => {
+    const first = deps()
+    const tag = (await runMiddleware(fakeContext('/'), html(), first)).headers.get('ETag')!
+    const empty = deps()
+    const res = await runMiddleware(fakeContext('/', { headers: { 'If-None-Match': tag } }), html(), empty)
+    expect(res.status).toBe(304)
+    expect(empty.cache.stored.size).toBe(1)
+  })
+
+  it('answers 200 on a miss whose render differs from the page the browser holds under the same key (an evicted copy drawn again later)', async () => {
+    const monday = deps()
+    const tag = (await runMiddleware(fakeContext('/events'), bodied('<html>three events</html>'), monday)).headers.get('ETag')!
+    // The same build, content version and address, drawn again once an event has passed.
+    const wednesday = deps()
+    const res = await runMiddleware(fakeContext('/events', { headers: { 'If-None-Match': tag } }), bodied('<html>two events</html>'), wednesday)
+    expect(res.status).toBe(200)
+    expect(await res.text()).toBe('<html>two events</html>')
+    const fresh = res.headers.get('ETag')!
+    expect(fresh).not.toBe(tag)
+    // The new copy is stored with its own tag: a hit answers 304 for it and 200 for Monday's.
+    const own = await runMiddleware(fakeContext('/events', { headers: { 'If-None-Match': fresh } }), html(), wednesday)
+    expect(own.status).toBe(304)
+    expect(own.headers.get('ETag')).toBe(fresh)
+    const old = await runMiddleware(fakeContext('/events', { headers: { 'If-None-Match': tag } }), html(), wednesday)
+    expect(old.status).toBe(200)
+    expect(old.headers.get('X-Backgold-Cache')).toBe('HIT')
+    expect(await old.text()).toBe('<html>two events</html>')
+  })
+
+  it('stores the tag with the copy: a hit answers it without reading the body again', async () => {
+    const d = deps()
+    const tag = (await runMiddleware(fakeContext('/'), html(), d)).headers.get('ETag')!
+    const stored = [...d.cache.stored.values()][0]!
+    expect(stored.headers.get('ETag')).toBe(tag)
+  })
+
+  it('tags no page that is never stored: a door token’s or any private, no-store render', async () => {
+    const d = deps()
+    for (const cacheControl of ['private, no-store', 'no-store', 'private']) {
+      const res = await runMiddleware(fakeContext('/events/fall-rally?door=tok_walkin'), html({ headers: { 'Content-Type': 'text/html', 'Cache-Control': cacheControl } }), d)
+      expect(res.status).toBe(200)
+      expect(res.headers.has('ETag')).toBe(false)
+    }
+    expect(d.cache.stored.size).toBe(0)
+  })
+})
+
+describe('a guest’s claimed pass (bg_guest)', () => {
+  const PASS = 'eyJvIjoib3JnXzEiLCJlIjoiZXZfMSJ9.0a1b2c3d'
+  /** A single-site first-party Worker: BACKGOLD_SITE_ID and the binding. */
+  const firstParty = (cache = fakeCache()): MiddlewareDeps & { cache: ReturnType<typeof fakeCache> } => ({
+    env: { BACKGOLD_SITE_ID: SITE_ID, BACKGOLD_API: { fetch: vi.fn(api.fetch) }, BACKGOLD_API_ORIGIN: API_ORIGIN, SITE_URL: 'https://pinevalleyliberty.org', BACKGOLD_CACHE: fakeKv() },
+    cache,
+    buildId: 'b1',
+  })
+  /** An event page's render: it reads the pass, and for a pass holder it is theirs alone. */
+  const eventPage = (passHolder: boolean) =>
+    html({ headers: { 'Content-Type': 'text/html', 'X-Backgold-Reads-Guest-Pass': '1', ...(passHolder ? { 'Cache-Control': 'private, no-store' } : {}) } })
+  const bgOf = (ctx: { locals: object }) => (ctx.locals as { backgold: BackgoldReady }).backgold
+
+  it('hands a first-party render the pass as the event read’s options, and nothing for a malformed cookie, no cookie or a site key’s site', async () => {
+    const held = fakeContext('/events/fall-rally', { cookies: { bg_guest: PASS } })
+    await runMiddleware(held, html(), firstParty())
+    expect(bgOf(held).eventReads).toEqual({ guestPass: PASS })
+    for (const cookies of [{}, { bg_guest: 'has space' }, { bg_guest: '' }] as Record<string, string>[]) {
+      const ctx = fakeContext('/events/fall-rally', { cookies })
+      await runMiddleware(ctx, html(), firstParty())
+      expect(bgOf(ctx).eventReads).toBeUndefined()
+    }
+    const keyed = fakeContext('/events/fall-rally', { cookies: { bg_guest: PASS } })
+    await runMiddleware(keyed, html(), deps())
+    expect(bgOf(keyed).eventReads).toBeUndefined()
+    // The middleware's own reads (the site, redirects, the stream) never carry it.
+    expect(api.headers.every((h) => !h.has('X-BackGold-Guest-Pass'))).toBe(true)
+  })
+
+  it('never answers a pass holder with the shared copy of an event’s page, and never stores theirs', async () => {
+    const d = firstParty()
+    const shared = await runMiddleware(fakeContext('/events/fall-rally'), eventPage(false), d)
+    expect(shared.headers.get('X-Backgold-Cache')).toBe('MISS')
+    expect(d.cache.stored.size).toBe(1)
+    const tag = shared.headers.get('ETag')!
+
+    // A pass holder, even one whose browser holds the shared copy's tag: the page is drawn for them.
+    for (const headers of [{}, { 'If-None-Match': tag }] as Record<string, string>[]) {
+      const next = eventPage(true)
+      const res = await runMiddleware(fakeContext('/events/fall-rally', { cookies: { bg_guest: PASS }, headers }), next, d)
+      expect(next).toHaveBeenCalled()
+      expect(res.status).toBe(200)
+      expect(res.headers.get('X-Backgold-Cache')).toBe('MISS')
+      expect(res.headers.get('Cache-Control')).toBe('private, no-store')
+      expect(res.headers.has('ETag')).toBe(false)
+    }
+    expect(d.cache.stored.size).toBe(1)
+
+    // Everyone else still gets the shared copy, as before.
+    const next = eventPage(false)
+    const again = await runMiddleware(fakeContext('/events/fall-rally'), next, d)
+    expect(next).not.toHaveBeenCalled()
+    expect(again.headers.get('X-Backgold-Cache')).toBe('HIT')
+    expect(again.headers.get('Cache-Control')).toBe('no-cache')
+  })
+
+  it('a pass holder on a page that reads no pass gets the cached page as anyone does', async () => {
+    const d = firstParty()
+    await runMiddleware(fakeContext('/issues'), html(), d)
+    const next = html()
+    const res = await runMiddleware(fakeContext('/issues', { cookies: { bg_guest: PASS } }), next, d)
+    expect(next).not.toHaveBeenCalled()
+    expect(res.headers.get('X-Backgold-Cache')).toBe('HIT')
+  })
+
+  it('a site key’s site holds no pass: its event page is answered from the cache whatever the cookie', async () => {
+    const d = deps()
+    await runMiddleware(fakeContext('/events/fall-rally'), eventPage(false), d)
+    const next = eventPage(false)
+    const res = await runMiddleware(fakeContext('/events/fall-rally', { cookies: { bg_guest: PASS } }), next, d)
+    expect(next).not.toHaveBeenCalled()
+    expect(res.headers.get('X-Backgold-Cache')).toBe('HIT')
   })
 })

@@ -40,7 +40,13 @@
 //                                         `upcoming`; `off`, the default);
 //                                         change it while serving with
 //                                         POST <fixture>/__live?state=<state>,
-//                                         then the Worker's revalidate
+//                                         then the Worker's revalidate;
+//                                         POST <fixture>/__live-next?on=1
+//                                         (`on=0` takes it away), then the
+//                                         revalidate, adds an upcoming event
+//                                         with Live on, doors and a host
+//                                         (/events/levy-town-hall, and the
+//                                         kit's /live names it)
 //   node scripts/starter-e2e.mjs --serve --template party
 //                                         /events/candidate-forum is a
 //                                         convention (the fixture answers
@@ -447,6 +453,40 @@ const ACADEMY_COURSES = [ACADEMY_COURSE, ACADEMY_MEMBERS_COURSE]
 const ACADEMY_CODE = 'e2e-handoff-code'
 const ACADEMY_TOKEN = 'visitor:e2e-visitor-token'
 const ACADEMY_VISITOR = { first_name: 'Robin', email: 'robin@example.org', member: false }
+/**
+ * An upcoming event with Live on, as GET /events answers it: ten days from
+ * the run at 23:00 UTC (6:00 PM in Chicago in the fall, 5:00 PM in winter),
+ * doors half an hour before, and a host. The fixture's other rows are an
+ * older api's, with none of the three fields.
+ */
+function liveNextRow() {
+  const start = new Date()
+  start.setUTCDate(start.getUTCDate() + 10)
+  start.setUTCHours(23, 0, 0, 0)
+  return {
+    id: 'evt_live_next',
+    title: 'Town hall on the levy',
+    starts_at: start.toISOString(),
+    ends_at: new Date(start.getTime() + 2 * 3600000).toISOString(),
+    timezone: 'America/Chicago',
+    location: 'Harlow Civic Hall',
+    is_virtual: false,
+    type: 'meeting',
+    registration_closed: false,
+    url: 'https://events.example.org/levy-town-hall',
+    sells_tickets: false,
+    tickets_url: null,
+    lat: null,
+    lng: null,
+    live_on: true,
+    doors_at: new Date(start.getTime() - 30 * 60000).toISOString(),
+    host_name: 'Harlow County Taxpayers',
+  }
+}
+
+/** A guest's claimed pass as the site's `bg_guest` cookie holds it, and the frame guest token the fixture's first-party event read answers for it. */
+const GUEST_PASS = 'e2e-guest-pass.0a1b2c3d'
+const FRAME_GUEST = 'e2e-frame-guest.9f8e7d6c'
 /** When the visitor finished the budget course's first lesson: three days before the run, a weekday the course head names. */
 const ACADEMY_FINISHED_AT = new Date(Date.now() - 3 * 86400000).toISOString()
 /** A post kept for people signed in (0547): the teaser without the visitor's token, the body with it. */
@@ -2298,7 +2338,13 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
   const data = academy ? withAcademy(based, examples) : withNonprofit(withCandidate(based, examples), examples)
   // `progress`: what the lesson pages saved, as the api took it; `done`, the lessons it marked finished.
   // `live`: the organization's YouTube stream as GET /live answers it (liveStream), `live`, `upcoming` or `off`.
-  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25 }
+  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25, guestPassReads: [] }
+  // `liveNext`: whether GET /events (and GET /events/:slug) also answer
+  // LIVE_NEXT_ROW, an upcoming event with Live on, doors and a host, made
+  // once for the run ten days ahead (POST /__live-next?on=1|0 while serving).
+  state.liveNext = false
+  state.liveNextRow = liveNextRow()
+  const upcomingRows = () => (state.liveNext ? [...data.events.upcoming, state.liveNextRow] : data.events.upcoming)
   // The candidate forum's convention as the contract's example draws it, for /__convention?shape=full.
   state.conventionExample = structuredClone(data.events?.conventions?.['candidate-forum']?.convention ?? null)
   const MOUNT = '/api/content/v1'
@@ -2328,6 +2374,8 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     // of everything else.
     if (path !== '/live') state.total++
     state.requests.set(url.pathname, (state.requests.get(url.pathname) ?? 0) + 1)
+    // Every read that carried a guest's claimed pass, by its path (never its value).
+    if (req.headers['x-backgold-guest-pass'] !== undefined) state.guestPassReads.push(url.pathname)
     const etag = `"v${state.version}"`
     const headers = { 'Content-Type': 'application/json', 'X-Content-Version': String(state.version), ETag: etag, ...CORS }
     const send = (status, body, extra = {}) => {
@@ -2355,6 +2403,13 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
       if ((published && !['none', 'off', 'all'].includes(published)) || !Number.isInteger(page) || page < 1) return send(400, { error: 'Unknown published or page', code: 'BAD_CONTROL' })
       if (published) state.billsPublished = published
       state.billsPage = page
+      res.writeHead(204)
+      return res.end()
+    }
+    // --serve: whether the events reads carry LIVE_NEXT_ROW (`on=1`), a new content version; then the Worker's revalidate.
+    if (url.pathname === '/__live-next' && req.method === 'POST') {
+      state.liveNext = url.searchParams.get('on') === '1'
+      state.version++
       res.writeHead(204)
       return res.end()
     }
@@ -2742,7 +2797,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         // GET /events/:slug: an upcoming row whose url ends in the slug, with
         // its page's words and BackGold's RSVP frame; any other slug is a 404.
         if (parts.length === 2) {
-          const row = data.events.upcoming.find((e) => new URL(e.url).pathname.split('/').filter(Boolean).at(-1) === parts[1])
+          const row = upcomingRows().find((e) => new URL(e.url).pathname.split('/').filter(Boolean).at(-1) === parts[1])
           body = row
             ? {
                 event: {
@@ -2757,10 +2812,14 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
                   directions_url: 'https://www.google.com/maps/dir/?api=1&destination=39.5%2C-105.25',
                   embed: { iframe: `https://secure.backgold.com/embed/e/pine-valley/${parts[1]}`, script: 'https://secure.backgold.com/embed.js' },
                   ...(data.events.fields?.[parts[1]] ?? {}),
+                  // As the api: a first-party read carrying the guest's claimed pass names them to the frame.
+                  frame_guest: firstParty && req.headers['x-backgold-guest-pass'] === GUEST_PASS ? FRAME_GUEST : null,
                 },
                 areas: data.events.areas?.[parts[1]] ?? { top_banner: [], sidebar: [], above_footer: [] },
               }
             : undefined
+          // A read that carries a pass is the guest's: private, never stored.
+          if (body && req.headers['x-backgold-guest-pass'] !== undefined) return send(200, body, { ...PRIVATE, ETag: '' })
           break
         }
         // GET /events?type=&cursor=&limit=: upcoming, soonest first; every
@@ -2782,7 +2841,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         // else 400 BAD_RANGE): the calendar's rows starting on those UTC days.
         const from = url.searchParams.get('from')
         const to = url.searchParams.get('to')
-        let rows = data.events.upcoming
+        let rows = upcomingRows()
         if (from !== null || to !== null) {
           const day = (v) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) ? Date.parse(`${v}T00:00:00Z`) : null)
           const start = day(from)
@@ -3343,6 +3402,63 @@ async function checkConfigured(origin, fixture, disclaimer) {
     res = await get(origin, '/')
     html = await res.text()
     check(res.headers.get('x-backgold-cache') === 'HIT' && !/embed\/d\/df_general\?[^"]*amount=/.test(html), 'the bare home is still served from its stored copy, its frame with no amount')
+
+    // A page's HTML is asked for again on every visit: no Expires, no
+    // max-age above zero, and the stored copy's ETag answers a revisit 304.
+    res = await get(origin, '/')
+    await res.text()
+    const pageTag = res.headers.get('etag')
+    check(
+      res.headers.get('x-backgold-cache') === 'HIT' && res.headers.get('cache-control') === 'no-cache' && !res.headers.has('expires') && !!pageTag,
+      `home from its stored copy is no-cache with an ETag and no Expires (Cache-Control: ${res.headers.get('cache-control')}, ETag: ${pageTag}, Expires: ${res.headers.get('expires')})`,
+    )
+    res = await get(origin, '/', { headers: { 'If-None-Match': pageTag ?? '' } })
+    check(res.status === 304 && (await res.text()) === '' && res.headers.get('etag') === pageTag, `a revisit naming home's ETag is a 304 with no body (got ${res.status})`)
+
+    // An event's page carries the request's whole query onto its frame, as
+    // BackGold's own event page does (the confirm link's `confirmed`, `ref`,
+    // `utm_*`), past its stored copy, never stored; a walk-in `door` token
+    // rides into the frame alone, the answer private and no-store, with no
+    // referrer and the script that takes it out of the address.
+    res = await get(origin, '/events/door-knock')
+    await res.text()
+    const eventReads = res.headers.get('x-backgold-reads-query') ?? ''
+    check(eventReads.split(',').includes('*'), `an event's page names every query name as one it reads (X-Backgold-Reads-Query: ${eventReads})`)
+    const eventFrame = (page) => new URL(decode(/\ssrc="([^"]*)"/.exec(tags(page, 'iframe').find((t) => t.includes('/embed/e/pine-valley/door-knock')) ?? '')?.[1] ?? 'about:blank')).searchParams
+    const confirmedPath = '/events/door-knock?confirmed=1&ref=abc&utm_source=mailer&layout=wide&empty='
+    for (const read of ['first', 'second']) {
+      res = await get(origin, confirmedPath)
+      const q = eventFrame(await res.text())
+      check(
+        res.headers.get('x-backgold-cache') === 'MISS' &&
+          /no-store/.test(res.headers.get('cache-control') ?? '') &&
+          q.get('confirmed') === '1' &&
+          q.get('ref') === 'abc' &&
+          q.get('utm_source') === 'mailer' &&
+          q.get('layout') === 'detail' &&
+          !q.has('empty'),
+        `the ${read} read of ${confirmedPath} renders, no-store, its event frame carrying the page's query, the frame's own layout winning (${q})`,
+      )
+    }
+    res = await get(origin, '/events/door-knock?door=tok_walkin')
+    html = await res.text()
+    check(
+      eventFrame(html).get('door') === 'tok_walkin' &&
+        res.headers.get('cache-control') === 'private, no-store' &&
+        res.headers.get('referrer-policy') === 'no-referrer' &&
+        html.includes("u.searchParams.delete('door')") &&
+        html.split('tok_walkin').length === 2,
+      `a door token rides into the event frame and nowhere else on the page, private and no-store, no referrer, the address stripped by script (Cache-Control: ${res.headers.get('cache-control')}, Referrer-Policy: ${res.headers.get('referrer-policy')})`,
+    )
+
+    // A site key's site sends no guest pass (the api reads one first-party
+    // only): a `bg_guest` cookie changes nothing on an event's page.
+    res = await get(origin, '/events/door-knock', { headers: { Cookie: `bg_guest=${GUEST_PASS}` } })
+    html = await res.text()
+    check(
+      res.headers.get('x-backgold-cache') === 'HIT' && !eventFrame(html).has('guest') && fixture.state.guestPassReads.length === 0,
+      `on a site key's site a bg_guest cookie is answered the shared event page, its frame with no guest, and no read carries the pass (${res.headers.get('x-backgold-cache')}, ${fixture.state.guestPassReads.length} reads)`,
+    )
   }
 
   // A list page keys the edge cache by its cursor; any other query, and a
@@ -6605,7 +6721,7 @@ async function checkWatchLive(origin, fixture) {
     newest.join(' ') === '/videos/ask-the-treasurer /videos/reading-the-levy /videos/the-budget-hearing',
     `and the three newest videos as cards (${newest.join(' ')})`,
   )
-  check(title(html).startsWith('Watch Live · ') && /public, max-age=60/.test(res.headers.get('cache-control') ?? ''), `its title is "${title(html)}", and a browser may keep it a minute (${res.headers.get('cache-control')})`)
+  check(title(html).startsWith('Watch Live · ') && res.headers.get('cache-control') === 'no-cache' && !res.headers.has('expires'), `its title is "${title(html)}", and a browser asks again on every visit (${res.headers.get('cache-control')})`)
 
   await to('live')
   ;({ res, html } = await read('/'))
@@ -6651,6 +6767,49 @@ async function checkWatchLive(origin, fixture) {
   await to('off')
   ;({ res, html } = await read('/'))
   check(res.headers.get('x-backgold-cache') === 'HIT' && !/href="\/live"/.test(header(html)), `off again, home is its stored off-air copy (${res.headers.get('x-backgold-cache')}), with no Watch Live`)
+
+  // An upcoming event with Live on (LIVE_NEXT_ROW: doors and a host): the
+  // kit's /live, off the air, names it above the videos, never from a stored
+  // copy; its page says when doors open and does not name the host. Every
+  // row before it was an older api's (no live_on), and /live was as before.
+  const next = fixture.state.liveNextRow
+  const clock = (iso) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' }).format(new Date(iso))
+  const ownLivePage = /\blivePage:/.test(readFileSync(join(TEMPLATE, 'src/template.ts'), 'utf8'))
+  const withNext = async (on) => {
+    fixture.state.liveNext = on
+    fixture.state.version++
+    await to('off')
+  }
+  await withNext(true)
+  ;({ res, html } = await read('/live'))
+  const block = /<section class="live-next"[\s\S]*?<\/section>/.exec(main(html))?.[0] ?? ''
+  if (ownLivePage) {
+    check(res.status === 200 && h1(html) === 'Not live right now', `this template draws its own /live (livePage), given the next event as a prop; it still draws "Not live right now" (h1: ${h1(html)})`)
+  } else {
+    const words = plain(block)
+    const videosAt = main(html).indexOf('live-newest')
+    check(
+      words.startsWith(`Next ${next.title} `) &&
+        words.includes(` at ${clock(next.starts_at)} Central Time`) &&
+        words.includes(`Doors open at ${clock(next.doors_at)}`) &&
+        words.includes(`${next.host_name} hosts.`) &&
+        words.includes('On the night, this page becomes its live page.') &&
+        /<a class="button button-quiet" href="\/events\/levy-town-hall"[^>]*>Register<\/a>/.test(block) &&
+        (videosAt === -1 || main(html).indexOf('live-next') < videosAt),
+      `/live off the air names the next event with Live on above the videos: "${words}"`,
+    )
+  }
+  check(res.headers.get('cache-control') === (ownLivePage || block ? 'no-store' : 'no-cache'), `and a /live that knows of an upcoming Live event is never kept (Cache-Control: ${res.headers.get('cache-control')})`)
+  ;({ res } = await read('/live'))
+  check(res.headers.get('x-backgold-cache') === 'MISS', `nor answered from a stored copy (${res.headers.get('x-backgold-cache')})`)
+  ;({ res, html } = await read('/events/levy-town-hall'))
+  const doorsLine = `Doors open at ${clock(next.doors_at)}`
+  check(res.status === 200 && plain(main(html)).includes(doorsLine) && !plain(main(html)).includes(next.host_name), `the event's page says "${doorsLine}" and does not name the host`)
+  ;({ res, html } = await read('/events/door-knock'))
+  check(res.status === 200 && !/Doors open at/.test(plain(main(html))), 'an event that names no doors time (an older api’s row) says nothing of doors')
+  await withNext(false)
+  ;({ res, html } = await read('/live'))
+  check(!/class="live-next"/.test(html) && res.headers.get('cache-control') === 'no-cache', `with no upcoming Live event /live is as before (Cache-Control: ${res.headers.get('cache-control')})`)
 }
 
 // ── The nonprofit template (--template nonprofit) ────────────────────────────
@@ -7698,6 +7857,64 @@ async function checkAcademy(origin, fixture) {
   check(res.status === 303 && res.headers.get('location') === `/_backgold/sign-in?return=${encodeURIComponent(lessonAt('the-levy-line'))}`, `without the cookie the form goes to the sign-in door, back to the lesson (${res.headers.get('location')})`)
   // Put the lesson back, for the look checks.
   await signedIn(origin, '/_backgold/progress', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify({ course: 'reading-the-budget', lesson: 'the-levy-line', completed: false }) })
+
+  // A guest who has claimed their pass (`bg_guest`): first-party, the event's
+  // own read carries it (and no other read), its frame names the guest as
+  // `guest`, and the page is theirs alone, never the shared copy; everyone
+  // else gets the shared copy as before.
+  log('\nFirst-party: a guest’s claimed pass on an event’s page')
+  const PASS_COOKIE = { Cookie: `bg_guest=${GUEST_PASS}` }
+  const eventFrame = (page) => new URL(decode(/\ssrc="([^"]*)"/.exec(tags(page, 'iframe').find((t) => t.includes('/embed/e/pine-valley/door-knock')) ?? '')?.[1] ?? 'about:blank')).searchParams
+  fixture.state.guestPassReads.length = 0
+  for (const read of ['first', 'second']) {
+    res = await get(origin, '/events/door-knock')
+    html = await res.text()
+    check(
+      res.status === 200 && !eventFrame(html).has('guest') && res.headers.get('x-backgold-reads-guest-pass') === '1' && res.headers.get('x-backgold-cache') === (read === 'first' ? 'MISS' : 'HIT'),
+      `the ${read} read with no pass is the shared page (${res.headers.get('x-backgold-cache')}), its frame with no guest`,
+    )
+  }
+  for (const path of ['/events/door-knock', '/events/door-knock?guest=forged']) {
+    res = await get(origin, path, { headers: PASS_COOKIE })
+    html = await res.text()
+    const q = eventFrame(html)
+    check(
+      res.status === 200 &&
+        q.getAll('guest').length === 1 &&
+        q.get('guest') === FRAME_GUEST &&
+        res.headers.get('x-backgold-cache') === 'MISS' &&
+        res.headers.get('cache-control') === 'private, no-store' &&
+        res.headers.get('referrer-policy') === 'no-referrer' &&
+        !res.headers.has('etag') &&
+        !html.includes(GUEST_PASS),
+      `with the pass, ${path} is drawn for the guest: the frame's guest is the read's token, private and no-store, no referrer, the pass nowhere on the page (Cache-Control: ${res.headers.get('cache-control')}, Referrer-Policy: ${res.headers.get('referrer-policy')})`,
+    )
+  }
+  res = await get(origin, '/events/door-knock?guest=forged')
+  html = await res.text()
+  check(!eventFrame(html).has('guest'), 'without the pass, a `guest` in the page’s address never reaches the frame')
+  res = await get(origin, '/events/door-knock')
+  await res.text()
+  check(res.headers.get('x-backgold-cache') === 'HIT' && res.headers.get('cache-control') === 'no-cache', 'and the shared copy still answers everyone else')
+  res = await get(origin, '/', { headers: PASS_COOKIE })
+  await res.text()
+  check(res.headers.get('x-backgold-cache') === 'HIT', `a pass holder's other pages are answered from the cache as anyone's (${res.headers.get('x-backgold-cache')})`)
+  // The bill pages are cached as any page: asked for again on every visit,
+  // tagged by their body, and a pass holder gets the stored copy.
+  for (const path of ['/bills', `/bills/${fixture.data.bills.list.bills[0].slug}`]) {
+    await (await get(origin, path)).text()
+    res = await get(origin, path)
+    await res.text()
+    const tag = res.headers.get('etag') ?? ''
+    check(res.headers.get('x-backgold-cache') === 'HIT' && res.headers.get('cache-control') === 'no-cache' && /^W\/"[0-9a-f]{32}"$/.test(tag), `${path} is served from its stored copy, no-cache, tagged by its body (${res.headers.get('x-backgold-cache')}, ${res.headers.get('cache-control')}, ${tag})`)
+    res = await get(origin, path, { headers: PASS_COOKIE })
+    await res.text()
+    check(res.headers.get('x-backgold-cache') === 'HIT' && res.headers.get('etag') === tag, `and a pass holder gets that same stored copy (${res.headers.get('x-backgold-cache')})`)
+    res = await get(origin, path, { headers: { ...PASS_COOKIE, 'If-None-Match': tag } })
+    check(res.status === 304, `and a revisit naming its tag is a 304 (got ${res.status})`)
+  }
+  const passReads = [...new Set(fixture.state.guestPassReads)]
+  check(passReads.length === 1 && passReads[0] === '/api/content/v1/events/door-knock', `the pass rode the event's read and no other (${passReads.join(' ') || 'none'})`)
 }
 
 /** The academy in Chrome at 1440 and 375, light and dark, signed out then signed in. */

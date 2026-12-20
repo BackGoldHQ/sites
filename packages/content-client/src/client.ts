@@ -20,6 +20,10 @@
 //   - A visitor read — a call with a visitor's token, per call or on the
 //     client — sends X-BackGold-Visitor, never reads or writes the store, and
 //     hands a renewed token (X-BackGold-Visitor-Renew) to onVisitorRenew.
+//   - A guest's event read — `event(slug, { guestPass })` on a first-party
+//     client — sends the claimed pass as X-BackGold-Guest-Pass on that one
+//     read and never reads or writes the store. A site key's client sends it
+//     on no read; no other read takes it.
 //   - `live()` (GET /live, the organization's YouTube stream) is outside the
 //     content version: never stored, its answer held in memory for 60 s.
 //     `productsLive()` (GET /products/live) and `eventConvention(slug)`
@@ -30,10 +34,10 @@
 //     first-party client (a site Worker in BackGold's namespace, reaching the
 //     api through a service binding, where CORS does not apply) sends
 //     X-BackGold-Site in place of Authorization. Visitor calls add
-//     X-BackGold-Visitor, and the two writes (progress, the code exchange)
+//     X-BackGold-Visitor, a guest's event read X-BackGold-Guest-Pass, and the two writes (progress, the code exchange)
 //     Content-Type: they are server-side calls.
 
-import { PREVIEW_HEADER, type SITE_KEY_PREFIXES, VISITOR_HEADER, VISITOR_RENEW_HEADER, siteKeyKind } from '@backgold/contract/content-api'
+import { GUEST_PASS_HEADER, PREVIEW_HEADER, type SITE_KEY_PREFIXES, VISITOR_HEADER, VISITOR_RENEW_HEADER, siteKeyKind } from '@backgold/contract/content-api'
 import type {
   AreasResponse,
   AuthorResponse,
@@ -112,6 +116,14 @@ function checkVisitorToken(token: unknown): string {
     throw new TypeError('A visitor token is the string the api minted at sign-in: 1–4096 printable characters, no spaces')
   }
   return token
+}
+
+/** A claimed guest pass the client will send, else a TypeError that never repeats the value; the same alphabet as a visitor token. */
+function checkGuestPass(pass: unknown): string {
+  if (typeof pass !== 'string' || !VISITOR_TOKEN_PATTERN.test(pass)) {
+    throw new TypeError('A guest pass is the bg_guest cookie\'s value as the request carried it: 1–4096 printable characters, no spaces')
+  }
+  return pass
 }
 
 /** The most listing ids one `GET /products/live` names (the api's BAD_IDS bound). */
@@ -424,6 +436,8 @@ export const createClient: CreateClient = (opts) => {
     ifNoneMatch?: string
     /** The visitor's token, sent as X-BackGold-Visitor. */
     visitor?: string
+    /** A claimed guest pass, sent as X-BackGold-Guest-Pass (a first-party event read only). */
+    guestPass?: string
     method?: 'GET' | 'POST' | 'DELETE'
     /** A JSON body. */
     body?: unknown
@@ -435,6 +449,7 @@ export const createClient: CreateClient = (opts) => {
     const headers: Record<string, string> = { ...credentialHeaders, Accept: 'application/json' }
     if (init.ifNoneMatch) headers['If-None-Match'] = init.ifNoneMatch
     if (init.visitor) headers[VISITOR_HEADER] = init.visitor
+    if (init.guestPass) headers[GUEST_PASS_HEADER] = init.guestPass
     if (previewToken !== undefined) headers[PREVIEW_HEADER] = previewToken
     if (init.body !== undefined) headers['Content-Type'] = 'application/json'
     // A redirect is never followed: the credential goes to apiOrigin and nowhere else.
@@ -645,7 +660,21 @@ export const createClient: CreateClient = (opts) => {
         undefined,
         'throw',
       ))!,
-    event: async (slug) => (slug === EVENTS_LIVE_SEGMENT ? null : read<EventResponse>(`/events/${seg(slug)}`, {}, undefined, 'null')),
+    async event(slug, eventOpts) {
+      if (slug === EVENTS_LIVE_SEGMENT) return null
+      const path = `/events/${seg(slug)}`
+      // A site key's client never sends a pass: the api reads it on a first-party read only.
+      const pass = firstParty && eventOpts?.guestPass !== undefined ? checkGuestPass(eventOpts.guestPass) : undefined
+      if (pass === undefined) return read<EventResponse>(path, {}, undefined, 'null')
+      // The guest's read: never stored, its version trusted but not persisted.
+      checkPath(path)
+      const res = await send(path, '', { guestPass: pass })
+      const answered = answeredVersion(res)
+      if (answered !== null) await learn(answered, false)
+      if (res.ok) return JSON.parse(await res.text()) as EventResponse
+      if (missing(res, 'null')) return null
+      throw await apiError(res)
+    },
     async eventConvention(slug) {
       if (slug === EVENTS_LIVE_SEGMENT) return null
       const res = await send(`/events/${seg(slug)}/convention`, '')

@@ -224,7 +224,14 @@ site's redirects (301/302/307/308, and 410 for a
 rule with no destination; a rule whose destination is neither an http(s) URL
 nor a path on the site is ignored), then the edge cache. `Astro.locals.backgold` holds
 `{ client, siteId, site, orgName, orgUrl, legal, version, siteUrl, variant, visitorId, visitor,
-visitorReads, analytics?, firstParty, preview?, setup }`; `orgName` is the `/site` answer's `org_name`, `orgUrl` its `org_url` (the organization's own address; null on its home site and from an older api), and `analytics` its analytics block, when it has one.
+visitorReads, eventReads, analytics?, firstParty, preview?, setup }`; `orgName` is the `/site` answer's `org_name`, `orgUrl` its `org_url` (the organization's own address; null on its home site and from an older api), and `analytics` its analytics block, when it has one.
+`eventReads` is what the read of the event an address draws passes
+(`client.event(slug, eventReads)`): on a first-party site, a guest's claimed
+pass from the request's `bg_guest` cookie, which that one read sends as
+`X-BackGold-Guest-Pass` so its answer names the guest to the event's frame
+(`frame_guest`); undefined with no cookie, one a header cannot carry, with a
+site key, and in a preview. No other read takes it, and it is never logged,
+stored or rendered.
 `siteId` is the site the request renders: `BACKGOLD_SITE_ID`, the dispatched
 request's `X-BackGold-Site`, or with a site key the `/site` answer's
 `site.id`; null while the setup page shows.
@@ -414,12 +421,31 @@ served to a request that carries one of those names with a value; that
 request renders, and the page sets `Cache-Control: no-store` on that render so
 it never takes the bare path's entry.
 
+A page that reads the guest's claimed pass (an event's page, whose frame
+names the guest) says so with `X-Backgold-Reads-Guest-Pass`
+(`READS_GUEST_PASS_HEADER`). Its stored copy is never served to a request
+whose `locals.backgold.eventReads` carries a pass, not even as a `304`: that
+request renders, and the page sets `Cache-Control: private, no-store` on
+that render so it never takes the entry. Every other page answers a pass
+holder from the cache as it answers anyone.
+
 Never stored: `/preview` (your page), `/api/backgold/*`, `/_backgold/*`,
 the setup page, any request that carries the `bg_visitor` cookie (it is
 never answered from the cache either), anything but a 200, a render that sets a cookie, and one whose
-`Cache-Control` says `no-store`, `no-cache` or `private`. The render's own
-`Cache-Control` (what the page set for browsers) comes back on a hit; the edge copy lives up to a week. Responses carry
-`X-Backgold-Cache: HIT` or `MISS`.
+`Cache-Control` says `no-store`, `no-cache` or `private`. The edge copy lives
+up to a week; a browser keeps none of that. Every HTML answer leaves with no
+`Expires` and `Cache-Control: no-cache` (`private, no-cache` where the page
+said `private`, `no-store` kept as it is), whatever max-age the page set, so a
+republished page shows on the next visit. A stored page carries an `ETag`
+made from its body (a weak tag of the SHA-256 of the HTML, computed once when
+the render is stored and kept with the copy), and a revisit that sends it
+back in `If-None-Match` is a `304` with no body, only while the page it would
+otherwise be sent is that same body: a later render of the same address that
+differs carries another tag and is a `200`. A page that is never stored (a
+pass holder's, a door token's, anything `no-store` or `private`) carries no
+tag. Any
+other content type keeps the `Cache-Control` its route set, on a hit as on a
+miss. Responses carry `X-Backgold-Cache: HIT` or `MISS`.
 
 **Where it works.** The cache is a named one, not `caches.default`, because
 a Worker in a Workers for Platforms dispatch namespace (a template's shared

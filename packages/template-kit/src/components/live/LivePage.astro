@@ -14,16 +14,21 @@
 //             stream plays here."), and the three newest videos as the video
 //             list's cards, with All videos.
 //
+// While it is not live (upcoming or off), the soonest upcoming event with
+// Live on follows the words, above the videos (LiveNext): what this page
+// becomes on the night.
+//
 // The layout draws the page's areas around it in every state (the sign-up
 // above the footer, say). Times are written in UTC and again in the visitor's
 // own zone (LocalTime).
 import VideoCards from '../entries/video/cards.astro'
 import LocalTime from './LocalTime.astro'
+import LiveNext from './LiveNext.astro'
 import type { LivePageProps } from '../../lib/stream'
 
 type Props = LivePageProps
 
-const { stream, videos, videoList, channel } = Astro.props
+const { stream, videos, videoList, channel, next } = Astro.props
 ---
 <div class="live-page" data-live-state={stream?.status ?? 'off'}>
   {stream?.status === 'live' ? (
@@ -57,11 +62,13 @@ const { stream, videos, videoList, channel } = Astro.props
         </p>
         <p class="live-actions"><a class="button button-quiet" href={stream.watchUrl} rel="noopener">Open on YouTube</a></p>
       </div>
+      {next && <LiveNext next={next} />}
     </div>
   ) : (
     <div class="live-off">
       <h1>Not live right now</h1>
       <p class="lede">When {channel} goes live, the stream plays here.</p>
+      {next && <LiveNext next={next} />}
       {videos.length > 0 && (
         <section class="live-newest" aria-labelledby="live-newest">
           <div class="live-newest-head">
@@ -176,6 +183,10 @@ const { stream, videos, videoList, channel } = Astro.props
     translate: 10% 0;
     background: var(--button-ink);
     clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+  .live-upcoming > :global(.live-next) {
+    grid-column: 1 / -1;
+    margin-top: 0;
   }
   .live-off .lede {
     margin: 1rem 0 0;

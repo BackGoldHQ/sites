@@ -14,6 +14,8 @@ export { BackgoldApiError, SecretKeyInBrowserError } from './errors.js'
 export { parseContentEvent, verifyBackgoldWebhook } from './webhook.js'
 export { previewFromRequest } from './preview.js'
 export {
+  GUEST_CLAIM_COOKIE,
+  GUEST_PASS_HEADER,
   PREVIEW_HEADER,
   VISITOR_COOKIE,
   VISITOR_HEADER,

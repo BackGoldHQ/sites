@@ -1,0 +1,64 @@
+---
+// The next event with Live on, on /live while the stream is not live
+// (lib/live-next.ts): "Next" over the event's name, when it starts, "Doors
+// open at …" and "<host> hosts." when the event names them, the line that
+// this page becomes its live page on the night, and its page on this site
+// (Register while it takes registrations, else See the event). The words
+// are the platform's own /live where it has them (its "Nothing live" next
+// event, its "<host> hosts." and "On the night it opens the live page.").
+import type { LiveNextEvent } from '../../lib/live-next'
+
+interface Props {
+  next: LiveNextEvent
+}
+
+const { next } = Astro.props
+---
+<section class="live-next" aria-labelledby="live-next" data-live-next>
+  <p class="kicker">Next</p>
+  <h2 id="live-next">{next.title}</h2>
+  <p class="live-next-when"><time datetime={next.startsAt}>{next.when}</time></p>
+  {(next.doors || next.host) && (
+    <p class="live-next-facts">
+      {next.doors && <span data-live-next-doors>{next.doors}</span>}
+      {next.host && <span data-live-next-host>{next.host} hosts.</span>}
+    </p>
+  )}
+  <p class="live-next-line">On the night, this page becomes its live page.</p>
+  <p class="live-next-actions"><a class="button button-quiet" href={next.href}>{next.registering ? 'Register' : 'See the event'}</a></p>
+</section>
+
+<style>
+  .live-next {
+    margin-top: clamp(1.75rem, 1.25rem + 1.5vw, 2.5rem);
+    padding: clamp(1.25rem, 1rem + 0.8vw, 1.75rem);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+  .live-next .kicker {
+    margin: 0 0 0.5rem;
+  }
+  .live-next h2 {
+    margin: 0;
+  }
+  .live-next p {
+    margin: 0.625rem 0 0;
+  }
+  .live-next-when {
+    font-weight: 600;
+  }
+  .live-next-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+  .live-next-line {
+    color: var(--muted);
+  }
+  .live-next-actions {
+    margin-top: 1.125rem;
+  }
+</style>
