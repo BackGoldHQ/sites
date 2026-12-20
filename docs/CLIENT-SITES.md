@@ -308,14 +308,16 @@ convention's phase. The public starter draws the RSVP page for every event.
 bills it follows, and BackGold links each to `/bills/<slug>` on its site. A
 site on the template kit draws `/bills`, the published bills with the newest
 action first (a page of the organization's own at `/bills` wins), and each
-bill's page: the organization's position first when it has one (its heading,
-its words, the planks of its platform it touches, who adopted it), then What
-it does (ComityNews's summary, credited to ComityNews, the sponsors, and the
-links to the bill at the legislature and on ComityNews), Where it stands (the
-five steps of its path), Tell your legislator (BackGold's
+bill's page: one Share control at the end of the line that names the bill's
+stage (Copy link, Email, Post on X, Share on Facebook), then the
+organization's position first when it has one (its heading, its words, the
+planks of its platform it touches, who adopted it), What it does
+(ComityNews's summary, credited to ComityNews, the sponsors, and the links to
+the bill at the legislature and on ComityNews), Where it stands (the five
+steps of its path) and Tell your legislator (BackGold's
 contact-your-legislators module, when the organization published one for the
-bill) and the Share kit. A bill published with no position has no position
-block, and one with no module has no Tell your legislator. A template draws
+bill). A bill published with no position has no position block, and one with
+no module has no Tell your legislator and is one column. A template draws
 its own with `bills:list` and `bills:detail` in its `entries`. The public
 starter draws both pages plainly, without sharing.
 

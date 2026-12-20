@@ -5349,11 +5349,71 @@ async function checkVolunteer(origin, fixture) {
 // ── Bills (the starter, and every template on the kit) ───────────────────────
 
 /**
+ * The bill page's Share control in a headless Chrome (the Share kit's Menu):
+ * the menu opens and closes, Copy link shows where the browser can copy, the
+ * menu hangs under the control on a wide screen and spans its line on a
+ * phone, and neither bill's page is wider than a phone.
+ */
+async function checkBillShare(origin, chrome, sided, bare) {
+  const browser = await headlessChrome(chrome)
+  /** The control's state, and where its menu sits against the line it ends. */
+  const look = `(() => {
+    const d = document.querySelector('details[data-share-menu]')
+    const rect = (el) => { const r = el.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width) } }
+    const line = d.closest('.bill-meta')
+    return {
+      open: d.open,
+      copyShown: !d.querySelector('[data-share-menu-copy]').closest('li').hidden,
+      focusOnShare: document.activeElement === d.querySelector('summary'),
+      share: rect(d.querySelector('summary')),
+      line: rect(line),
+      chip: rect(line.querySelector('.chip')),
+      menu: d.open ? rect(d.querySelector('.share-menu-list')) : null,
+      page: document.documentElement.scrollWidth,
+      column: rect(document.querySelector('.bill-body')).width,
+    }
+  })()`
+  const press = (key) => `document.querySelector('details[data-share-menu]').dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(key)}, bubbles: true }))`
+  try {
+    await browser.width(1280)
+    await browser.open(`${origin}/bills/${sided}`, 'light')
+    let at = await browser.evaluate(look)
+    check(
+      !at.open && at.copyShown && at.share.right <= at.line.right + 1 && at.share.left > at.chip.right && Math.abs((at.share.top + at.share.bottom) / 2 - (at.chip.top + at.chip.bottom) / 2) <= 6,
+      `at 1280 the Share control ends the stage line, on the chip's own row, its menu shut, Copy link ready where the browser can copy (share ${JSON.stringify(at.share)}, chip ${JSON.stringify(at.chip)})`,
+    )
+    await browser.evaluate(`document.querySelector('details[data-share-menu] summary').click()`)
+    at = await browser.evaluate(look)
+    check(at.open && at.menu && Math.abs(at.menu.right - at.share.right) <= 1 && at.menu.top >= at.share.bottom && at.menu.width === 240, `pressing Share opens the menu under the control's right edge (${JSON.stringify(at.menu)})`)
+    await browser.evaluate(press('Escape'))
+    at = await browser.evaluate(look)
+    check(!at.open && at.focusOnShare, 'Escape closes the menu and puts focus back on Share')
+    await browser.evaluate(`document.querySelector('details[data-share-menu] summary').click(); document.querySelector('h1').click()`)
+    at = await browser.evaluate(look)
+    check(!at.open, 'a click outside the menu closes it')
+    await browser.width(375)
+    await browser.open(`${origin}/bills/${sided}`, 'light')
+    await browser.evaluate(`document.querySelector('details[data-share-menu] summary').click()`)
+    at = await browser.evaluate(look)
+    check(
+      at.open && at.menu && Math.abs(at.menu.left - at.line.left) <= 1 && Math.abs(at.menu.right - at.line.right) <= 1 && at.share.bottom - at.share.top >= 44 && at.page <= 375,
+      `at 375 the menu spans the stage line, Share is at least 44px tall and the page is no wider than the screen (menu ${JSON.stringify(at.menu)}, line ${JSON.stringify(at.line)}, page ${at.page})`,
+    )
+    await browser.width(1280)
+    await browser.open(`${origin}/bills/${bare}`, 'light')
+    at = await browser.evaluate(look)
+    check(at.column <= 760 + 2 * 40 && at.column >= 700 && at.share.right <= at.line.right + 1, `a bill with no module is one centered column at a reading width, its Share control still at the end of the stage line (column ${at.column})`)
+  } finally {
+    await browser.close()
+  }
+}
+
+/**
  * The bill pages, from the contract's examples (fixtureBills): /bills lists
  * the published bills, /bills/<slug> is one bill's page, with the
  * organization's position when it has one and no block when it has none.
  */
-async function checkBills(origin, fixture) {
+async function checkBills(origin, fixture, chrome) {
   log('\nBills: /bills lists the published bills; each has its page, the position first when there is one')
   const control = (path) => fetch(`${fixture.origin}${path}`, { method: 'POST' })
   const republish = async () => {
@@ -5424,15 +5484,26 @@ async function checkBills(origin, fixture) {
   check(/<link rel="canonical" href="[^"]*\/bills\/88-hb-41"/.test(html) && /<meta name="description" content="Every county budget hearing would be open to the public, posted a week ahead and recorded\."/.test(html), "a bill's page is its own canonical address, described by the summary's lead")
   check(html.includes('href="/bills"'), "a bill's page leads back to Bills")
   if (ON_KIT) {
-    const share = /<section[^>]*class="[^"]*sharekit-compact[^"]*"[\s\S]*?<\/section>/.exec(html)?.[0] ?? ''
+    // The one Share control (the Share kit's Menu), at the end of the head's stage line.
+    const head = /<header class="bill-top[\s\S]*?<\/header>/.exec(html)?.[0] ?? ''
+    const share = /<details[^>]*data-share-menu[\s\S]*?<\/details>/.exec(head)?.[0] ?? ''
     check(
-      /data-type="ShareKit"/.test(share) && /<h2[^>]*>Share this bill<\/h2>/.test(share) && new RegExp(`data-share-text="${full.citation}: ${full.title}\\s+[^"]*/bills/${full.slug}"`).test(share) && /data-share-copy/.test(share),
-      "the kit shares the bill with the Share kit's Compact layout: one post, the bill's name and the page's address, with Copy and Share",
+      (html.match(/<details[^>]*data-share-menu/g) ?? []).length === 1 &&
+        head.indexOf('class="chip chip-accent"') > -1 &&
+        head.indexOf('class="chip chip-accent"') < head.indexOf('data-share-menu') &&
+        new RegExp(`data-share-url="[^"]*/bills/${full.slug}"`).test(share) &&
+        share.includes(`data-share-title="${full.citation}: ${full.title}"`) &&
+        /<summary[^>]*aria-label="Share this bill"[^>]*>[\s\S]*?Share\s*<\/summary>/.test(share),
+      "the kit draws one Share control, at the end of the head's line that carries the stage, holding the bill's name and the page's address",
     )
     check(
-      /href="mailto:\?subject=HB%2041[^"]*"[^>]*>Email a friend</.test(share) && /href="https:\/\/x\.com\/intent\/post\?[^"]*"[^>]*>Post on X</.test(share) && /href="https:\/\/www\.facebook\.com\/sharer\/sharer\.php\?u=[^"]*"[^>]*>Share on Facebook</.test(share),
-      'and its links open an email, a post on X and a post on Facebook',
+      /<li hidden(="")?>\s*<button[^>]*data-share-menu-copy[^>]*>[\s\S]*?Copy link/.test(share) &&
+        /<a[^>]*href="mailto:\?subject=HB%2041[^"]*"[^>]*>[\s\S]*?Email\s*<\/a>/.test(share) &&
+        /<a[^>]*href="https:\/\/x\.com\/intent\/post\?[^"]*"[^>]*>[\s\S]*?Post on X\s*<\/a>/.test(share) &&
+        /<a[^>]*href="https:\/\/www\.facebook\.com\/sharer\/sharer\.php\?u=[^"]*"[^>]*>[\s\S]*?Share on Facebook\s*<\/a>/.test(share),
+      'its menu lists Copy link (hidden until script can copy), Email, Post on X and Share on Facebook, the three links plain addresses that need no script',
     )
+    check(!/sharekit/.test(main(html)) && /<article class="bill-page"[^>]*data-side/.test(html), 'there is no share band or card, and a bill with a contact-your-legislator module is the two-column page')
     check(
       html.includes('data-bg-area="above_footer"') && html.indexOf('data-bg-area="above_footer"') > html.indexOf('</main>') && fixture.state.seen.some((s) => s.path === '/areas' && new URLSearchParams(s.search).get('holds') === 'advocacy'),
       "a bill's page carries the areas it asked for as a page that holds a contact-your-legislators module (GET /areas?holds=advocacy)",
@@ -5453,6 +5524,13 @@ async function checkBills(origin, fixture) {
   )
   check(!body.includes('Tell your legislator') && !/bg-embed-mount/.test(main(html)), 'with no contact-your-legislator page, Tell your legislator is absent')
   check(!body.includes('Summary from ComityNews') && body.includes('Sponsor: Sen. Rowan Pike, District 4') && body.includes('Read it on ComityNews'), 'a bill with no summary credits none, and keeps its sponsor and its links')
+  if (ON_KIT) {
+    check(
+      (html.match(/<details[^>]*data-share-menu/g) ?? []).length === 1 && /<header class="bill-top[\s\S]*?data-share-menu[\s\S]*?<\/header>/.test(html) && /<article class="bill-page"[^>]*>/.test(html) && !/<article class="bill-page"[^>]*data-side/.test(html),
+      'the Share control is in the same place on a bill with no position and no module, and that page is the one-column page',
+    )
+  }
+  if (ON_KIT && chrome) await checkBillShare(origin, chrome, supported.slug, bare.slug)
 
   for (const path of ['/bills/88-hb-999', '/bills/Not_A_Slug']) {
     res = await get(origin, path)
@@ -7800,7 +7878,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     if (CANDIDATE) await checkCandidateLook(configured.origin, chrome, fixture)
     if (NONPROFIT) await checkNonprofit(configured.origin)
     if (PARTY || NONPROFIT) await checkVolunteer(configured.origin, fixture)
-    if (TEMPLATE_NAME === 'astro-starter' || ON_KIT) await checkBills(configured.origin, fixture)
+    if (TEMPLATE_NAME === 'astro-starter' || ON_KIT) await checkBills(configured.origin, fixture, PARTY ? chrome : null)
     if (ON_KIT) await checkWatchLive(configured.origin, fixture)
     if (ON_KIT) await checkStore(configured.origin, fixture)
     if (ON_KIT) await checkConvention(configured.origin, fixture, PARTY ? chrome : null)

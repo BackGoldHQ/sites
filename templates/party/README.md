@@ -344,8 +344,9 @@ tickets), read from the Content API's `GET /events/<slug>`.
 
 **The bill pages** are the kit's, for an organization that publishes bills
 in BackGold: `/bills` lists them, newest action first, and `/bills/<slug>`
-is one bill's page (the organization's position first when it has one, What
-it does, Where it stands, Tell your legislator, and the Share kit), read
+is one bill's page (one Share control on its stage line, the organization's
+position first when it has one, What it does, Where it stands, and Tell your
+legislator), read
 from the Content API's `GET /bills` and `GET /bills/<slug>`.
 
 **The events calendar** (Upcoming events · Calendar) shows a month at a

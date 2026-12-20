@@ -1,0 +1,225 @@
+---
+// The Share kit's one Share control, for a page that shares itself (a bill's
+// page sets it at the end of the line that carries the bill's stage): a quiet
+// "Share" that opens a small menu of Copy link, Email, Post on X and Share on
+// Facebook, the control BackGold's own bill page draws. It is a `<details>`,
+// so the menu opens without script, and Email, X and Facebook are plain links
+// with the words and the address written into them. With script:
+//
+// - on a touch device whose browser has a share sheet, Share opens that
+//   sheet with the words and the address, and the menu stays shut; if the
+//   browser refuses the sheet, the menu opens after all;
+// - Copy link, drawn hidden since it cannot work without script, shows where
+//   the browser can write the clipboard and copies the address, its label
+//   saying "Link copied" for two seconds; the menu stays open so the visitor
+//   sees it;
+// - Escape closes the menu and puts focus back on Share; a click outside it,
+//   or on one of its links, closes it.
+//
+// The menu hangs under the control's right edge. On a phone it spans the
+// line the control sits on instead: that line is the control's positioned
+// ancestor (`position: relative`). Nothing is counted, stored or sent
+// anywhere: the visitor's device does the sharing.
+import { relFor, safeHref } from '@backgold/astro/server'
+
+interface Props {
+  /** The words a share hands on with the address. */
+  title: string
+  /** The address shared: the page's own. */
+  url: string
+  /** What a screen reader hears for the control: "Share this bill". */
+  label: string
+  class?: string
+}
+
+const { title, url, label, class: className } = Astro.props
+const enc = encodeURIComponent
+const links = [
+  { kind: 'email', label: 'Email', href: safeHref(`mailto:?subject=${enc(title)}&body=${enc(`${title}\n${url}`)}`) },
+  { kind: 'x', label: 'Post on X', href: safeHref(`https://x.com/intent/post?text=${enc(title)}&url=${enc(url)}`) },
+  { kind: 'facebook', label: 'Share on Facebook', href: safeHref(`https://www.facebook.com/sharer/sharer.php?u=${enc(url)}`) },
+].flatMap((link) => (link.href ? [{ ...link, href: link.href }] : []))
+---
+<details class:list={['share-menu', className]} data-share-menu data-share-url={url} data-share-title={title}>
+  <summary class="share-menu-open" aria-label={label}>
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg>
+    Share
+  </summary>
+  <div class="share-menu-list">
+    <ul role="list">
+      <li hidden>
+        <button type="button" class="share-menu-item" data-share-menu-copy>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1" /></svg>
+          <span data-share-menu-label aria-live="polite">Copy link</span>
+        </button>
+      </li>
+      {links.map((link) => (
+        <li>
+          <a class="share-menu-item" href={link.href} rel={relFor(link.href)} data-share-menu-link={link.kind}>
+            {link.kind === 'email' && <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18v12H3zM3 7l9 6 9-6" /></svg>}
+            {link.kind === 'x' && <svg class="share-menu-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18.9 2H22l-7.2 8.3L23 22h-6.6l-5.2-6.8L5.3 22H2.2l7.7-8.8L1 2h6.8l4.7 6.2L18.9 2zm-1.1 18h1.7L7.3 3.9H5.5L17.8 20z" /></svg>}
+            {link.kind === 'facebook' && <svg class="share-menu-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13.5 22v-8.2h2.8l.4-3.2h-3.2V8.5c0-.9.3-1.6 1.6-1.6h1.7V4.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.1 1.5-4.1 4.2v2.4H7.4v3.2h2.8V22h3.3z" /></svg>}
+            {link.label}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</details>
+<script is:inline>
+  ;(function (root) {
+    if (!root || root.tagName !== 'DETAILS') return
+    var url = root.getAttribute('data-share-url') || ''
+    var title = root.getAttribute('data-share-title') || ''
+    var summary = root.querySelector('summary')
+    if (!url || !summary) return
+    var coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+    if (coarse && typeof navigator.share === 'function') {
+      summary.addEventListener('click', function (event) {
+        if (root.open) return
+        event.preventDefault()
+        navigator.share(title ? { title: title, url: url } : { url: url }).catch(function (error) {
+          // A dismissed sheet rejects with AbortError; anything else means no sheet came up.
+          if (!error || error.name !== 'AbortError') root.open = true
+        })
+      })
+    }
+    root.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape' || !root.open) return
+      root.open = false
+      summary.focus()
+    })
+    document.addEventListener('click', function (event) {
+      if (!root.open || !(event.target instanceof Node)) return
+      if (!root.contains(event.target) || (event.target instanceof Element && event.target.closest('a'))) root.open = false
+    })
+    var copy = root.querySelector('[data-share-menu-copy]')
+    if (!copy || !navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') return
+    var label = copy.querySelector('[data-share-menu-label]')
+    var words = label.textContent
+    var timer = 0
+    var note = function (text) {
+      label.textContent = text
+      clearTimeout(timer)
+      timer = setTimeout(function () {
+        label.textContent = words
+      }, 2000)
+    }
+    copy.addEventListener('click', function () {
+      navigator.clipboard.writeText(url).then(
+        function () {
+          note('Link copied')
+        },
+        function () {
+          note('Could not copy')
+        },
+      )
+    })
+    copy.closest('li').hidden = false
+  })(document.currentScript && document.currentScript.previousElementSibling)
+</script>
+
+<style>
+  .share-menu {
+    position: relative;
+  }
+  .share-menu-open {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    min-height: 2.375rem;
+    padding: 0.375rem 0.75rem;
+    border-radius: var(--radius);
+    color: var(--muted);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+  }
+  .share-menu-open::-webkit-details-marker {
+    display: none;
+  }
+  .share-menu-open:hover,
+  .share-menu[open] > .share-menu-open {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+    color: var(--ink);
+  }
+  .share-menu svg {
+    flex: 0 0 auto;
+    width: 1.0625rem;
+    height: 1.0625rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  /* The networks' own marks are filled shapes. */
+  .share-menu svg.share-menu-mark {
+    fill: currentColor;
+    stroke: none;
+  }
+  .share-menu-list {
+    position: absolute;
+    top: calc(100% + 0.375rem);
+    right: 0;
+    z-index: 5;
+    width: 15rem;
+    padding: 0.375rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  .share-menu-list ul {
+    display: grid;
+    gap: 0.125rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .share-menu-list li[hidden] {
+    display: none;
+  }
+  .share-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.625rem;
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .share-menu-item svg {
+    color: var(--muted);
+  }
+  .share-menu-item:hover {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+  /* A phone: taller targets, and the menu across the line the control sits on. */
+  @media (max-width: 32.5rem) {
+    .share-menu {
+      position: static;
+    }
+    .share-menu-open,
+    .share-menu-item {
+      min-height: 2.75rem;
+    }
+    .share-menu-list {
+      right: 0;
+      left: 0;
+      width: auto;
+    }
+  }
+</style>

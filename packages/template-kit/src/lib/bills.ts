@@ -6,15 +6,15 @@
 // summary) are the legislature's as ComityNews reports them; its position is
 // the organization's, and is null when it has none. This module turns those
 // answers into the words the pages show: the kind of bill and its session,
-// the stage, the hearing, the sponsors, each step's note, and the page's
-// share section. It writes nothing the answer does not say.
+// the stage, the hearing, the sponsors and each step's note. It writes
+// nothing the answer does not say.
 //
 // Days the api sends as a calendar day (`2026-10-14`) are said as that day.
 // `position.adopted_at` is a moment with no zone to say it in, so the page
 // writes its day in UTC and the visitor's browser writes it again in its own
 // zone (components/live/LocalTime.astro).
 
-import { BackgoldApiError, type Areas, type BackgoldContent, type PublicBillRow, type PublicBillSponsor, type PublicBillStep, type PublicBillsResponse, type Section, type SectionEmbed, type SiteBill, type SiteBillResponse } from '@backgold/content'
+import { BackgoldApiError, type Areas, type BackgoldContent, type PublicBillRow, type PublicBillSponsor, type PublicBillStep, type PublicBillsResponse, type SectionEmbed, type SiteBill, type SiteBillResponse } from '@backgold/content'
 import { embedPlan, safeHref } from '@backgold/astro/server'
 
 export const BILLS_PATH = '/bills'
@@ -214,30 +214,3 @@ export function advocacyEmbedOf(bill: Pick<SiteBill, 'advocacy_embed'>): Section
 
 /** A bill's name in full: "HB 41: Open county budget hearings". */
 export const billName = (bill: Pick<PublicBillRow, 'citation' | 'title'>): string => `${bill.citation}: ${bill.title}`
-
-/**
- * A bill's share section, as the Share kit's Compact layout draws one
- * (components/sections/ShareKit/compact.astro): one post, the bill's name and
- * the page's address, which Copy and Share carry, and three links that open
- * an email, a post on X and a post on Facebook with the same words. `url` is
- * the page's own address on this site.
- */
-export function shareSection(bill: Pick<SiteBill, 'slug' | 'citation' | 'title'>, url: string): Section {
-  const name = billName(bill)
-  const link = (label: string, href: string) => ({ label, url: href, target: { kind: 'external' as const, url: href } })
-  return {
-    id: `bill-share-${bill.slug}`,
-    type: 'ShareKit',
-    band: 'plain',
-    bleed: 'full',
-    variant: 'compact',
-    copy: { heading: 'Share this bill' },
-    media: {},
-    links: [
-      link('Email a friend', `mailto:?subject=${encodeURIComponent(name)}&body=${encodeURIComponent(`${name}\n${url}`)}`),
-      link('Post on X', `https://x.com/intent/post?text=${encodeURIComponent(name)}&url=${encodeURIComponent(url)}`),
-      link('Share on Facebook', `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`),
-    ],
-    data: { source: 'share', items: [{ text: `${name}\n${url}` }] },
-  }
-}

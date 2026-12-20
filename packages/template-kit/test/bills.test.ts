@@ -1,8 +1,8 @@
-// lib/bills.ts: a published bill's answer as the words the bill pages show, and its share section.
+// lib/bills.ts: the bill reads, and a published bill's answer as the words the bill pages show.
 import { describe, expect, it } from 'vitest'
 import { BackgoldApiError, type BackgoldContent } from '@backgold/content'
 import { billExample, billWithoutPositionExample, billsExample } from '@backgold/contract/content-api-examples'
-import { advocacyEmbedOf, billKind, billName, billRowView, billSlugOf, citationParts, hearingWords, leadSentences, paragraphsOf, publishedBill, publishedBills, shareSection, sponsorLine, stageWords, stanceWords, stepView } from '../src/lib/bills'
+import { advocacyEmbedOf, billKind, billName, billRowView, billSlugOf, citationParts, hearingWords, leadSentences, paragraphsOf, publishedBill, publishedBills, sponsorLine, stageWords, stanceWords, stepView } from '../src/lib/bills'
 
 /** A client whose bill reads answer as given: a value, or an error thrown. */
 const clientOf = (answer: unknown): BackgoldContent => {
@@ -127,17 +127,5 @@ describe('advocacyEmbedOf', () => {
     const mount = { 'data-bg-advocacy': '', 'data-org': 'pine-valley', 'data-set': 'call-about-hb-41' }
     expect(advocacyEmbedOf({ advocacy_embed: { iframe: null, script: 'http://embed.example/a.js', mount } })).toBeNull()
     expect(advocacyEmbedOf({ advocacy_embed: { iframe: null, script: 'https://api.backgold.com/api/advocacy-pages/embed.js' } })).toBeNull()
-  })
-})
-
-describe('shareSection', () => {
-  it("is a Share kit section whose one post is the bill's name and the page's address", () => {
-    const section = shareSection(billExample.bill, 'https://pinevalley.example/bills/88-hb-41')
-    expect(section.type).toBe('ShareKit')
-    expect(section.copy.heading).toBe('Share this bill')
-    expect(section.data?.items).toEqual([{ text: 'HB 41: Open county budget hearings\nhttps://pinevalley.example/bills/88-hb-41' }])
-    expect(section.links.map((l) => l.label)).toEqual(['Email a friend', 'Post on X', 'Share on Facebook'])
-    expect(section.links[0]!.url).toBe('mailto:?subject=HB%2041%3A%20Open%20county%20budget%20hearings&body=HB%2041%3A%20Open%20county%20budget%20hearings%0Ahttps%3A%2F%2Fpinevalley.example%2Fbills%2F88-hb-41')
-    expect(section.links[2]!.url).toBe('https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fpinevalley.example%2Fbills%2F88-hb-41')
   })
 })

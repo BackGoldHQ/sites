@@ -26,15 +26,18 @@ two addresses from the Content API's `GET /bills` and `GET /bills/<slug>`
   nothing published yet the page says so and is not indexed; for one
   without Bills the address is the 404.
 - `/bills/<slug>`, when no entry of the organization's own is at that
-  address: the bill's head on the tint
-  band, then the organization's position first when it has one (absent, with
+  address: the bill's head on the tint band, whose stage line ends with the
+  page's one Share control (the Share kit's Menu,
+  `src/components/sections/ShareKit/Menu.astro`: Copy link, Email, Post on
+  X, Share on Facebook, or the device's share sheet on a touch device); under
+  it the organization's position first when it has one (absent, with
   nothing in its place, when `position` is null), What it does (ComityNews's
   summary, credited to ComityNews, the sponsors, and the links to the bill
   at the legislature and on ComityNews), Where it stands (the five steps),
-  Tell your legislator (BackGold's contact-your-legislators module on a
-  card, only when the bill's answer carries `advocacy_embed`), and the Share
-  kit's Compact layout with the bill's name and the page's address. A slug
-  with no published bill is the 404.
+  and beside them Tell your legislator (BackGold's contact-your-legislators
+  module on a card), only when the bill's answer carries `advocacy_embed`:
+  without it the page is one column at a reading width. A slug with no
+  published bill is the 404.
 
 Both are drawn by `src/routes/catch-all.astro`, after everything the
 organization published. A read the api fails (anything but its 404) is an

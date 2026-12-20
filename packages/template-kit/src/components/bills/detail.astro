@@ -1,9 +1,13 @@
 ---
 // `/bills/<slug>`, one published bill's own page (the kit's 'bills:detail';
-// board 02 of the bills design, frame `on-the-site`). The head sits on the
-// tint band: a breadcrumb back to Bills, the bill's kind and session, its
-// citation and title as the page's one <h1>, the stage as a chip and the
-// next hearing when one is set. Under it, at the left:
+// boards 02, frame `on-the-site`, and 05, direction B, of the bills design).
+// The head sits on the tint band: a breadcrumb back to Bills, the bill's
+// kind and session, its citation and title as the page's one <h1>, then one
+// line with the stage as a chip, the next hearing when one is set, and at
+// its right end the page's one Share control (the Share kit's Menu: Copy
+// link, Email, Post on X, Share on Facebook, or the device's share sheet on
+// a touch device), in the same place on every bill's page. Under it, at the
+// left:
 //
 // - the organization's position, first, when it has one: its heading ("We
 //   support HB 41", or "Our read of HB 41" with which way the read went),
@@ -21,21 +25,18 @@
 // At the right (under them on a phone), Tell your legislator: BackGold's
 // contact-your-legislators module for the bill on a raised card
 // (ModuleFrame), asked for the state's legislators, when the organization
-// has published one; absent otherwise. Its lookup, its messages and every
-// write stay BackGold's.
-//
-// Sharing is the Share kit's Compact layout (lib/bills.ts shareSection): the
-// bill's name and this page's address, with Copy and Share where the browser
-// can do them, and links that open an email, X and Facebook.
+// has published one. Its lookup, its messages and every write stay
+// BackGold's. Without one there is no column: the page is one column at a
+// reading width, centered, its head with it.
 //
 // Every word from ComityNews and from the organization is drawn as text,
 // never as markup.
 import { relFor, safeHref } from '@backgold/astro/server'
 import ModuleFrame from '../sections/modules/ModuleFrame.astro'
-import ShareKitCompact from '../sections/ShareKit/compact.astro'
+import ShareMenu from '../sections/ShareKit/Menu.astro'
 import LocalTime from '../live/LocalTime.astro'
 import type { BillDetailProps } from './props'
-import { BEARING_WORDS, BILLS_PATH, advocacyEmbedOf, billKind, billName, billPath, hearingWords, paragraphsOf, shareSection, sponsorLine, stageWords, stepView } from '../../lib/bills'
+import { BEARING_WORDS, BILLS_PATH, advocacyEmbedOf, billKind, billName, billPath, hearingWords, paragraphsOf, sponsorLine, stageWords, stepView } from '../../lib/bills'
 import { streamTime } from '../../lib/stream-time'
 
 type Props = BillDetailProps
@@ -55,9 +56,9 @@ const steps = bill.steps.map(stepView)
 const advocacy = advocacyEmbedOf(bill)
 const bg = Astro.locals.backgold
 const origin = bg.setup === null ? bg.siteUrl : Astro.url.origin
-const share = shareSection(bill, new URL(billPath(bill.slug), origin).href)
+const address = new URL(billPath(bill.slug), origin).href
 ---
-<article class="bill-page">
+<article class="bill-page" data-side={advocacy ? '' : undefined}>
   <header class="bill-top bg-band-tint">
     <div class="bill-top-inner">
       <nav class="crumbs" aria-label="Breadcrumb">
@@ -66,10 +67,11 @@ const share = shareSection(bill, new URL(billPath(bill.slug), origin).href)
       </nav>
       <p class="kicker">{[billKind(bill.chamber), read.session_name].filter(Boolean).join(' · ')}</p>
       <h1>{name}</h1>
-      <p class="bill-meta">
+      <div class="bill-meta">
         <span class="chip chip-accent">{stageWords(bill.stage)}</span>
         {hearing && <span>{hearing}</span>}
-      </p>
+        <ShareMenu title={name} url={address} label="Share this bill" class="bill-share" />
+      </div>
     </div>
   </header>
   <div class="bill-body">
@@ -143,20 +145,12 @@ const share = shareSection(bill, new URL(billPath(bill.slug), origin).href)
       )}
     </div>
   </div>
-  <ShareKitCompact section={share} />
 </article>
 
 <style>
-  /* The share band closes the bill's page: nearer the blocks than a section of its own, its heading the blocks' size. */
-  .bill-page {
-    --bg-section-padding: clamp(1.75rem, 1.2rem + 2vw, 2.75rem) var(--gutter) var(--space);
-  }
-  .bill-page :global(.sharekit .section-head) {
-    margin-bottom: 1rem;
-  }
-  .bill-page :global(.sharekit .section-head h2) {
-    font-size: var(--h3);
-    line-height: 1.15;
+  /* One column (no Tell your legislator beside the blocks): a reading width, centered, the head with it. */
+  .bill-page:not([data-side]) {
+    --bill-width: 47.5rem;
   }
   .bill-top {
     padding: clamp(1.25rem, 1rem + 1.5vw, 2.25rem) var(--gutter) clamp(1.5rem, 1.1rem + 1.6vw, 2.5rem);
@@ -166,7 +160,7 @@ const share = shareSection(bill, new URL(billPath(bill.slug), origin).href)
   }
   .bill-top-inner,
   .bill-body {
-    max-width: var(--content);
+    max-width: var(--bill-width, var(--content));
     margin: 0 auto;
   }
   .bill-top .crumbs {
@@ -194,7 +188,9 @@ const share = shareSection(bill, new URL(billPath(bill.slug), origin).href)
     font-weight: 800;
     overflow-wrap: anywhere;
   }
+  /* The line the Share control ends: its menu spans this line on a phone. */
   .bill-meta {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -207,9 +203,12 @@ const share = shareSection(bill, new URL(billPath(bill.slug), origin).href)
   .bill-read .chip {
     white-space: normal;
   }
+  .bill-meta :global(.bill-share) {
+    margin-left: auto;
+  }
   .bill-body {
-    padding: clamp(1.5rem, 1.1rem + 1.6vw, 2.5rem) var(--gutter) 0;
-    max-width: calc(var(--content) + 2 * var(--gutter));
+    padding: clamp(1.5rem, 1.1rem + 1.6vw, 2.5rem) var(--gutter) var(--space);
+    max-width: calc(var(--bill-width, var(--content)) + 2 * var(--gutter));
   }
   .bill-grid,
   .bill-col {
