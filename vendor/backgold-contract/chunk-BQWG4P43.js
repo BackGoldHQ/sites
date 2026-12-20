@@ -1,4 +1,4 @@
-import { SITE_KEY_PREFIXES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-XOEMVEDB.js';
+import { SITE_KEY_PREFIXES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-UIQJDO7F.js';
 
 // src/safe-href.ts
 function isSafeContentHref(href) {
@@ -701,7 +701,10 @@ var CONTENT_API_BLOCKS = {
   // rest (`amended` true says "amended"; a version above 1 alone may be a
   // report started again after a withdrawal). Each line's `key`
   // is its catalog key without the dimension ('summary.net', 'funds.raised';
-  // null for a line the treasurer added). No report rows means none is
+  // null for a line the treasurer added). A report's `budget` is its Budget
+  // and actual section's public lines, by side ('income', 'spending'), each
+  // line's adopted `budget_cents` and its `actual_cents` for the period (null:
+  // not tracked); empty when none is public. No report rows means none is
   // published. The typed rows stay in the items either way; a site draws the
   // ones its source names. With the report: `reportLayout` (absent =
   // 'statement'; 'figures' is the summary alone), `showPastReports` (absent =
@@ -739,6 +742,20 @@ var CONTENT_API_BLOCKS = {
                 lines: {
                   prop: "lines",
                   rows: { key: "key", label: "label", amount_cents: { prop: "amount_cents", as: "number" }, body: "body" }
+                }
+              }
+            },
+            budget: {
+              prop: "budget",
+              rows: {
+                side: "side",
+                lines: {
+                  prop: "lines",
+                  rows: {
+                    label: "label",
+                    budget_cents: { prop: "budget_cents", as: "number" },
+                    actual_cents: { prop: "actual_cents", as: "number" }
+                  }
                 }
               }
             }
