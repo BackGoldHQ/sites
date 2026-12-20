@@ -4,7 +4,8 @@
 // event's month, its type and place as chips, the title as the page's one
 // <h1>, its description, its facts (the day and the time in the event's own
 // zone, named as a reader knows it, "6:30 PM to 8:00 PM Mountain Time", with
-// Add to calendar, which is the event's .ics file on this site; the venue and
+// Add to calendar, which is the event's .ics file on this site, and under
+// them "Doors open at 5:30 PM" when the event names a doors time; the venue and
 // address with Get directions; the live "going" and "seats left"), and, when
 // the event has coordinates, the kit's map of the venue across the column
 // (EventMap, board C6). At the
@@ -16,7 +17,7 @@ import LiveCounts from './sections/EventsList/LiveCounts.astro'
 import Prose from './Prose.astro'
 import EventMap from './EventMap.astro'
 import { typeLabel } from './sections/EventsList/events'
-import { EVENTS_PATH, eventCalendarPath, type EventDetail } from '../lib/events'
+import { EVENTS_PATH, doorsLabel, eventCalendarPath, type EventDetail } from '../lib/events'
 import { formatWhen, zoneName } from '../lib/format'
 
 interface Props {
@@ -59,6 +60,8 @@ const span =
       : `${start.time} to ${end.day}, ${end.time}`
     : (start?.time ?? null)
 const time = span && zone ? `${span} ${zone}` : span
+/** "Doors open at 5:30 PM" under the time, as BackGold's own event page draws it beside the date; null without a doors time. */
+const doors = doorsLabel(event.doors_at, event.timezone)
 const type = typeLabel(event.type)
 const place = event.is_virtual && !event.venue && !event.location ? 'Online' : (event.venue ?? event.location)
 const where = event.venue ? event.address : null
@@ -91,6 +94,7 @@ const chips = [event.sells_tickets ? 'Ticketed' : type, event.is_virtual ? 'Onli
                 {time && <>{time} · </>}
                 <a href={eventCalendarPath(event.slug)}>Add to calendar</a>
               </span>
+              {doors && <span class="event-doors" data-event-doors>{doors}</span>}
             </div>
           </li>
         )}
@@ -174,6 +178,9 @@ const chips = [event.sells_tickets ? 'Ticketed' : type, event.is_virtual ? 'Onli
   .event-facts span {
     color: var(--muted);
     font-size: var(--text-sm);
+  }
+  .event-facts .event-doors {
+    display: block;
   }
   .event-facts a {
     color: var(--link);

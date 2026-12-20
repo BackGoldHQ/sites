@@ -18,6 +18,7 @@
 // addresses for that id; anything else is built from the id.
 
 import type { Areas, Entry, LiveStream } from '@backgold/content'
+import type { LiveNextEvent } from './live-next'
 import { liveStreamOf, safeSrc, type BackgoldReady, type MenuNode } from '@backgold/astro/server'
 import { streamTime } from './stream-time'
 
@@ -126,6 +127,12 @@ export interface LivePageProps {
   channel: string
   /** The page's areas (the video list's), which the layout draws around it. */
   areas: Areas | null
+  /**
+   * While the stream is not live: the soonest upcoming event with Live on,
+   * whose live page this address becomes on the night (lib/live-next.ts);
+   * null while the stream is live, and when there is none.
+   */
+  next: LiveNextEvent | null
 }
 
 /** The /live page's title and description in each state. */

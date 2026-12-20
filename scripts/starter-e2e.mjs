@@ -40,7 +40,13 @@
 //                                         `upcoming`; `off`, the default);
 //                                         change it while serving with
 //                                         POST <fixture>/__live?state=<state>,
-//                                         then the Worker's revalidate
+//                                         then the Worker's revalidate;
+//                                         POST <fixture>/__live-next?on=1
+//                                         (`on=0` takes it away), then the
+//                                         revalidate, adds an upcoming event
+//                                         with Live on, doors and a host
+//                                         (/events/levy-town-hall, and the
+//                                         kit's /live names it)
 //   node scripts/starter-e2e.mjs --serve --template party
 //                                         /events/candidate-forum is a
 //                                         convention (the fixture answers
@@ -447,6 +453,37 @@ const ACADEMY_COURSES = [ACADEMY_COURSE, ACADEMY_MEMBERS_COURSE]
 const ACADEMY_CODE = 'e2e-handoff-code'
 const ACADEMY_TOKEN = 'visitor:e2e-visitor-token'
 const ACADEMY_VISITOR = { first_name: 'Robin', email: 'robin@example.org', member: false }
+/**
+ * An upcoming event with Live on, as GET /events answers it: ten days from
+ * the run at 23:00 UTC (6:00 PM in Chicago in the fall, 5:00 PM in winter),
+ * doors half an hour before, and a host. The fixture's other rows are an
+ * older api's, with none of the three fields.
+ */
+function liveNextRow() {
+  const start = new Date()
+  start.setUTCDate(start.getUTCDate() + 10)
+  start.setUTCHours(23, 0, 0, 0)
+  return {
+    id: 'evt_live_next',
+    title: 'Town hall on the levy',
+    starts_at: start.toISOString(),
+    ends_at: new Date(start.getTime() + 2 * 3600000).toISOString(),
+    timezone: 'America/Chicago',
+    location: 'Harlow Civic Hall',
+    is_virtual: false,
+    type: 'meeting',
+    registration_closed: false,
+    url: 'https://events.example.org/levy-town-hall',
+    sells_tickets: false,
+    tickets_url: null,
+    lat: null,
+    lng: null,
+    live_on: true,
+    doors_at: new Date(start.getTime() - 30 * 60000).toISOString(),
+    host_name: 'Harlow County Taxpayers',
+  }
+}
+
 /** A guest's claimed pass as the site's `bg_guest` cookie holds it, and the frame guest token the fixture's first-party event read answers for it. */
 const GUEST_PASS = 'e2e-guest-pass.0a1b2c3d'
 const FRAME_GUEST = 'e2e-frame-guest.9f8e7d6c'
@@ -2302,6 +2339,12 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
   // `progress`: what the lesson pages saved, as the api took it; `done`, the lessons it marked finished.
   // `live`: the organization's YouTube stream as GET /live answers it (liveStream), `live`, `upcoming` or `off`.
   const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25, guestPassReads: [] }
+  // `liveNext`: whether GET /events (and GET /events/:slug) also answer
+  // LIVE_NEXT_ROW, an upcoming event with Live on, doors and a host, made
+  // once for the run ten days ahead (POST /__live-next?on=1|0 while serving).
+  state.liveNext = false
+  state.liveNextRow = liveNextRow()
+  const upcomingRows = () => (state.liveNext ? [...data.events.upcoming, state.liveNextRow] : data.events.upcoming)
   // The candidate forum's convention as the contract's example draws it, for /__convention?shape=full.
   state.conventionExample = structuredClone(data.events?.conventions?.['candidate-forum']?.convention ?? null)
   const MOUNT = '/api/content/v1'
@@ -2360,6 +2403,13 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
       if ((published && !['none', 'off', 'all'].includes(published)) || !Number.isInteger(page) || page < 1) return send(400, { error: 'Unknown published or page', code: 'BAD_CONTROL' })
       if (published) state.billsPublished = published
       state.billsPage = page
+      res.writeHead(204)
+      return res.end()
+    }
+    // --serve: whether the events reads carry LIVE_NEXT_ROW (`on=1`), a new content version; then the Worker's revalidate.
+    if (url.pathname === '/__live-next' && req.method === 'POST') {
+      state.liveNext = url.searchParams.get('on') === '1'
+      state.version++
       res.writeHead(204)
       return res.end()
     }
@@ -2747,7 +2797,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         // GET /events/:slug: an upcoming row whose url ends in the slug, with
         // its page's words and BackGold's RSVP frame; any other slug is a 404.
         if (parts.length === 2) {
-          const row = data.events.upcoming.find((e) => new URL(e.url).pathname.split('/').filter(Boolean).at(-1) === parts[1])
+          const row = upcomingRows().find((e) => new URL(e.url).pathname.split('/').filter(Boolean).at(-1) === parts[1])
           body = row
             ? {
                 event: {
@@ -2791,7 +2841,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         // else 400 BAD_RANGE): the calendar's rows starting on those UTC days.
         const from = url.searchParams.get('from')
         const to = url.searchParams.get('to')
-        let rows = data.events.upcoming
+        let rows = upcomingRows()
         if (from !== null || to !== null) {
           const day = (v) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) ? Date.parse(`${v}T00:00:00Z`) : null)
           const start = day(from)
@@ -6717,6 +6767,49 @@ async function checkWatchLive(origin, fixture) {
   await to('off')
   ;({ res, html } = await read('/'))
   check(res.headers.get('x-backgold-cache') === 'HIT' && !/href="\/live"/.test(header(html)), `off again, home is its stored off-air copy (${res.headers.get('x-backgold-cache')}), with no Watch Live`)
+
+  // An upcoming event with Live on (LIVE_NEXT_ROW: doors and a host): the
+  // kit's /live, off the air, names it above the videos, never from a stored
+  // copy; its page says when doors open and does not name the host. Every
+  // row before it was an older api's (no live_on), and /live was as before.
+  const next = fixture.state.liveNextRow
+  const clock = (iso) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' }).format(new Date(iso))
+  const ownLivePage = /\blivePage:/.test(readFileSync(join(TEMPLATE, 'src/template.ts'), 'utf8'))
+  const withNext = async (on) => {
+    fixture.state.liveNext = on
+    fixture.state.version++
+    await to('off')
+  }
+  await withNext(true)
+  ;({ res, html } = await read('/live'))
+  const block = /<section class="live-next"[\s\S]*?<\/section>/.exec(main(html))?.[0] ?? ''
+  if (ownLivePage) {
+    check(res.status === 200 && h1(html) === 'Not live right now', `this template draws its own /live (livePage), given the next event as a prop; it still draws "Not live right now" (h1: ${h1(html)})`)
+  } else {
+    const words = plain(block)
+    const videosAt = main(html).indexOf('live-newest')
+    check(
+      words.startsWith(`Next ${next.title} `) &&
+        words.includes(` at ${clock(next.starts_at)} Central Time`) &&
+        words.includes(`Doors open at ${clock(next.doors_at)}`) &&
+        words.includes(`${next.host_name} hosts.`) &&
+        words.includes('On the night, this page becomes its live page.') &&
+        /<a class="button button-quiet" href="\/events\/levy-town-hall"[^>]*>Register<\/a>/.test(block) &&
+        (videosAt === -1 || main(html).indexOf('live-next') < videosAt),
+      `/live off the air names the next event with Live on above the videos: "${words}"`,
+    )
+  }
+  check(res.headers.get('cache-control') === (ownLivePage || block ? 'no-store' : 'no-cache'), `and a /live that knows of an upcoming Live event is never kept (Cache-Control: ${res.headers.get('cache-control')})`)
+  ;({ res } = await read('/live'))
+  check(res.headers.get('x-backgold-cache') === 'MISS', `nor answered from a stored copy (${res.headers.get('x-backgold-cache')})`)
+  ;({ res, html } = await read('/events/levy-town-hall'))
+  const doorsLine = `Doors open at ${clock(next.doors_at)}`
+  check(res.status === 200 && plain(main(html)).includes(doorsLine) && !plain(main(html)).includes(next.host_name), `the event's page says "${doorsLine}" and does not name the host`)
+  ;({ res, html } = await read('/events/door-knock'))
+  check(res.status === 200 && !/Doors open at/.test(plain(main(html))), 'an event that names no doors time (an older api’s row) says nothing of doors')
+  await withNext(false)
+  ;({ res, html } = await read('/live'))
+  check(!/class="live-next"/.test(html) && res.headers.get('cache-control') === 'no-cache', `with no upcoming Live event /live is as before (Cache-Control: ${res.headers.get('cache-control')})`)
 }
 
 // ── The nonprofit template (--template nonprofit) ────────────────────────────

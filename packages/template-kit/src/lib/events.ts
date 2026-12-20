@@ -14,6 +14,7 @@
 import { BackgoldApiError } from '@backgold/content'
 import type { Areas, BackgoldContent, EventOptions, PageResponse, Section, SectionEmbed } from '@backgold/content'
 import { resolveRoute } from '@backgold/astro/server'
+import { formatWhen } from './format'
 
 /** The built-in events page's address, where the tabs lead. */
 export const EVENTS_PATH = '/events'
@@ -319,6 +320,25 @@ export interface EventDetail {
    * null for every other read and from an api older than the field.
    */
   frame_guest: string | null
+  /** The event has Live on: on the night its live page opens at the site's `/live`. False from an api older than the field. */
+  live_on: boolean
+  /** When doors open (an instant, before the start); null when the event names none, and from an older api. */
+  doors_at: string | null
+  /** Who hosts the event, as the organizer wrote it; null when it names none, and from an older api. The event's page does not draw it. */
+  host_name: string | null
+}
+
+/**
+ * "Doors open at 5:30 PM": the doors time on the event's own clock (the
+ * time formatWhen writes, without the zone the page says after the start),
+ * as BackGold's own event page words it beside the date; null when the event
+ * names no doors time or it does not parse.
+ */
+export function doorsLabel(doorsAt: string | null, timeZone: string | null): string | null {
+  const full = formatWhen(doorsAt, timeZone, false)
+  if (!full) return null
+  const at = full.lastIndexOf(' at ')
+  return at < 0 ? null : `Doors open at ${full.slice(at + 4)}`
 }
 
 function detailOf(body: unknown): { event: EventDetail; areas: Areas } | null {
@@ -351,6 +371,9 @@ function detailOf(body: unknown): { event: EventDetail; areas: Areas } | null {
       url: str(e.url),
       embed: { iframe: embed.iframe as string | null, script: embed.script },
       frame_guest: str(e.frame_guest),
+      live_on: e.live_on === true,
+      doors_at: str(e.doors_at),
+      host_name: str(e.host_name),
     },
     areas: body.areas as Areas,
   }
