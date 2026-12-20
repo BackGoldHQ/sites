@@ -1019,6 +1019,21 @@ function kitchenSinkDocument() {
       }),
       block('Course', { courseSlug: ACADEMY_COURSE.slug, layout: 'syllabus' }),
       block('Lesson', { courseSlug: ACADEMY_COURSE.slug, layout: 'player' }),
+      // Places on one map: three with coordinates (numbered pins), one with
+      // none, listed without a pin, its directions to its address. The kitchen sink's site names no event,
+      // so showVenue adds nothing here.
+      block('Locations', {
+        kicker: 'Getting there',
+        heading: 'Where to stay and park',
+        body: 'Rooms are held at both hotels until two weeks before the convention.',
+        showVenue: true,
+        items: [
+          { name: 'Plaza Tower Hotel', label: 'Headquarters hotel', address: '106 Mills Avenue, El Paso, TX 79901', note: 'Ask for the convention rate.', href: 'https://hotels.example.org/plaza-tower', linkLabel: 'Book a room', lat: 31.7593, lng: -106.4895 },
+          { name: 'Franklin Street Inn', label: 'Overflow hotel', address: '500 Franklin Avenue, El Paso, TX 79901', note: null, href: null, linkLabel: null, lat: 31.7612, lng: -106.4845 },
+          { name: 'Regional airport', label: 'Airport', address: '6701 Convair Road, El Paso, TX 79925', note: 'A shuttle runs to both hotels every half hour.', href: null, linkLabel: null, lat: 31.8072, lng: -106.3776 },
+          { name: 'Kansas Street garage', label: 'Parking', address: '300 Kansas Street, El Paso, TX 79901', note: 'Enter from Mills Avenue.', href: null, linkLabel: null, lat: null, lng: null },
+        ],
+      }),
       // Compliance: each frames what BackGold serves, or carries only its heading.
       block('Donate', { heading: 'Chip in', presetAmounts: '10,25,50', donationFormId: 'df_general' }),
       block('FormBlock', { heading: 'Get updates', subtext: 'One email a week.', buttonText: 'Sign up', pageId: 'lp_ks', fields: [{ label: 'Email', type: 'email', required: true }] }),
@@ -3751,6 +3766,8 @@ const ROW_TEXT = {
   MediaKit: (i) => (i.kind === 'asset' ? [i.title] : []),
   Booking: (i) => [i.name],
   Classroom: (i) => [i.title],
+  // Each place's name, address (`location`) and label; a placed one's pin is drawn in the browser.
+  Locations: (i) => [i.name, i.location, i.label],
   Countdown: () => [],
   Leaderboard: () => [],
   SocialFeed: () => [],
@@ -3857,6 +3874,20 @@ async function checkKitchenSink(origin, kitchen, disclaimer) {
   }
   check(failures.length === 0, `every non-chrome block type renders as its projection says (${types.length} types)${failures.length ? `:\n      ${failures.join('\n      ')}` : ''}`)
   check(rendered.length === types.length - ALWAYS_EMPTY.length, `no section renders twice or unasked (${rendered.length} sections)`)
+  if (ON_KIT) {
+    // Three places with coordinates, numbered, and one listed with no pin, its directions to its address; showVenue adds nothing on a site bound to no event.
+    const places = rendered.find((r) => r.type === 'Locations')?.html ?? ''
+    check(
+      [...places.matchAll(/\bdata-n="(\d+)"/g)].map((m) => m[1]).join(',') === '1,2,3' &&
+        (places.match(/<li class="loc-row"/g) ?? []).length === 4 &&
+        /<div class="loc-map"[^>]*data-locations-map/.test(places) &&
+        !/>Venue</.test(places) &&
+        /<a class="text-link" href="https:\/\/hotels\.example\.org\/plaza-tower"[^>]*>Book a room<span class="visually-hidden"[^>]*>: Plaza Tower Hotel<\/span><\/a>/.test(places) &&
+        places.includes('href="https://www.google.com/maps/dir/?api=1&amp;destination=31.7593%2C-106.4895"') &&
+        places.includes('href="https://www.google.com/maps/dir/?api=1&amp;destination=300%20Kansas%20Street%2C%20El%20Paso%2C%20TX%2079901"'),
+      'Locations: three pinned places numbered 1 to 3 beside the map with directions to each, the row link in its own words, the fourth listed with no pin and directions to its address, and no venue on a site bound to no event',
+    )
+  }
 }
 
 // ── The party boards' data drawings ──────────────────────────────────────────
@@ -5851,7 +5882,8 @@ async function checkConventionSite(origin, fixture, chrome, examples) {
  * The pages a convention site's organization made of convention sections
  * (/__convention-pages), by slug: a home of the eight default home sections
  * in another order (the program's heading its own, the speakers left out, a
- * Faq between them; with `only`, no Faq), /program of the program in full
+ * Faq and a Locations section that shows the venue between them; with
+ * `only`, neither), /program of the program in full
  * and /register of the registration frame.
  */
 function conventionSectionPages(only) {
@@ -5860,7 +5892,15 @@ function conventionSectionPages(only) {
     section('cv-hero', 'ConventionHero', 'contrast'),
     section('cv-facts', 'ConventionFacts', 'plain'),
     section('cv-program', 'ConventionProgram', 'tint', 'teaser', { heading: 'What happens each day' }),
-    ...(only ? [] : [section('cv-faq', 'Faq', 'plain', null, { heading: 'Questions about the weekend' }, { data: { items: [{ question: 'Is parking free?', answer: 'Yes, in the north lot.' }] } })]),
+    ...(only
+      ? []
+      : [
+          section('cv-faq', 'Faq', 'plain', null, { heading: 'Questions about the weekend' }, { data: { items: [{ question: 'Is parking free?', answer: 'Yes, in the north lot.' }] } }),
+          section('cv-places', 'Locations', 'plain', null, { heading: 'Where to stay' }, {
+            options: { showVenue: true },
+            data: { source: 'locations', items: [{ name: 'Harlow Station Hotel', label: 'Headquarters hotel', location: '12 Depot Street, Harlow', note: null, href: null, linkLabel: null, lat: 39.502, lng: -105.247 }] },
+          }),
+        ]),
     section('cv-packages', 'ConventionPackages', 'plain', 'cards'),
     section('cv-sponsors', 'ConventionSponsors', 'tint'),
     section('cv-pages', 'ConventionPages', 'plain'),
@@ -5894,7 +5934,8 @@ function madePage(examples, data, slug, made) {
  * The convention site's pages as pages the organization made of convention
  * sections (packages/template-kit/src/components/sections/Convention*): a
  * home of the eight in another order, one heading changed, the speakers left
- * out and a Faq among them; /program of the program in full; /register of
+ * out and a Faq and a Locations section among them (the bound event's venue
+ * its first place); /program of the program in full; /register of
  * the registration frame. Each draws the bound event live (never stored, its
  * prices and phase following the fixture's /__convention with no new content
  * version), and with the pages taken down again the three addresses are what
@@ -5928,6 +5969,18 @@ async function checkConventionSections(origin, chrome, { control, republish, hea
     check(/>What happens each day<\/h2>/.test(html) && !/Each day’s first sessions/.test(html), "the program's heading is the section's own")
     check(at(html, 'ConventionSpeakers') === -1 && !html.includes('Who is speaking'), 'the speakers, left out of the page, are not drawn')
     check(/>Questions about the weekend<\/h2>/.test(html) && html.includes('Is parking free?'), 'the ordinary section between them draws as it does anywhere')
+    const places = sectionWith(html, 'Locations', 'Where to stay')
+    const placeNames = [...places.matchAll(/<span class="loc-name-text"[^>]*>([^<]*)<\/span>/g)].map((m) => m[1])
+    check(
+      JSON.stringify(placeNames) === JSON.stringify(['Harlow Civic Hall', 'Harlow Station Hotel']) &&
+        /<span class="chip chip-wash"[^>]*>Venue<\/span>/.test(places) &&
+        /data-n="1"[^>]*data-lat="39\.5"[^>]*data-lng="-105\.25"/.test(places) &&
+        /data-n="2"/.test(places) &&
+        /<p class="loc-address"[^>]*>12 Depot Street, Harlow<\/p>/.test(places) &&
+        places.includes('href="https://www.google.com/maps/dir/?api=1&amp;destination=39.5%2C-105.25"') &&
+        places.includes('href="https://www.google.com/maps/dir/?api=1&amp;destination=39.502%2C-105.247"'),
+      `a Locations section with showVenue draws the bound event's venue first, labeled Venue, pinned 1, with the event's directions; then its own place, pinned 2 (${placeNames.join(', ')})`,
+    )
     check(/href="\/packages"[^>]*>Compare all packages/.test(html) && /href="\/program"[^>]*>The whole program/.test(html) && /href="\/sponsors"[^>]*>Every sponsor/.test(html), "the sections lead to the convention's pages")
     check(/>Before you go<\/h2>/.test(html) && html.includes('href="/hotel-and-travel"'), "the pages section draws the organization's pages")
     check(/<a class="button" href="\/register"[^>]*>Register<\/a>/.test(html) && /<h2 id="cv-closing-heading"[^>]*>Register<\/h2>/.test(html) && /data-cv-bar/.test(html), 'on sale: the hero and the closing band say Register, and the phone has its register bar')

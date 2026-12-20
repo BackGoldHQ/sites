@@ -1,9 +1,9 @@
-import { SITE_KEY_PREFIXES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-3O5XBS52.js';
+import { SITE_KEY_PREFIXES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-XOEMVEDB.js';
 
 // src/safe-href.ts
 function isSafeContentHref(href) {
   if (href.startsWith("#")) return true;
-  if (href.startsWith("/") && !href.startsWith("//")) return true;
+  if (href.startsWith("/")) return !href.startsWith("//") && !href.includes("\\");
   try {
     const u = new URL(href);
     return u.protocol === "https:" || u.protocol === "http:" || u.protocol === "mailto:";
@@ -175,6 +175,7 @@ var TEMPLATE_SECTION_TYPES = [
   "Classroom",
   "Course",
   "Lesson",
+  "Locations",
   ...CONVENTION_SECTION_TYPES
 ];
 var SITE_CHROME_LAYOUTS = {
@@ -182,11 +183,13 @@ var SITE_CHROME_LAYOUTS = {
   footer: ["columns", "closing", "compact", "giving"]
 };
 var VISITOR_COOKIE = "bg_visitor";
+var GUEST_CLAIM_COOKIE = "bg_guest";
 var VISITOR_HEADER = "X-BackGold-Visitor";
 var PREVIEW_HEADER = "X-BackGold-Preview";
 var VISITOR_RENEW_HEADER = "X-BackGold-Visitor-Renew";
 var VISITOR_TOKEN_TTL_SECONDS = 60 * 60;
 var VISITOR_RENEW_WINDOW_SECONDS = 30 * 24 * 60 * 60;
+var SITE_RETURN_PATH_RE = /^\/(?!\/)[A-Za-z0-9_\-/.]{0,200}$/;
 var VISITOR_RETURN_PATH = "/_backgold/visitor";
 var VISITOR_SIGN_OUT_PATH = "/_backgold/sign-out";
 var VISITOR_SIGN_IN_PATH = "/_backgold/sign-in";
@@ -239,10 +242,11 @@ var seg = encodeURIComponent;
 function contentApiEmbedUrls(origins) {
   const api = origins.apiOrigin.replace(/\/+$/, "");
   const donor = origins.donateOrigin.replace(/\/+$/, "");
+  const forms = origins.formOrigin ? origins.formOrigin.replace(/\/+$/, "") : api;
   return {
     donate: (formId) => `${donor}/embed/d/${seg(formId)}`,
-    form: (pageId, blockId) => `${api}/f/${seg(pageId)}/${seg(blockId)}`,
-    poll: (pageId, blockId) => `${api}/f/${seg(pageId)}/${seg(blockId)}`,
+    form: (pageId, blockId) => `${forms}/f/${seg(pageId)}/${seg(blockId)}`,
+    poll: (pageId, blockId) => `${forms}/f/${seg(pageId)}/${seg(blockId)}`,
     signup: (pageId, blockId) => `${api}/embed/signup/${seg(pageId)}/${seg(blockId)}`,
     signupSection: (sectionId, blockId) => `${api}/embed/signup/section/${seg(sectionId)}/${seg(blockId)}`,
     petition: (orgSlug, slug) => `${donor}/embed/p/${seg(orgSlug)}/${seg(slug)}`,
@@ -256,6 +260,13 @@ function contentApiEmbedUrls(origins) {
     store: (orgSlug) => `${donor}/embed/s/${seg(orgSlug)}`,
     loaderScript: `${donor}/embed.js`,
     advocacyScript: `${api}/api/advocacy-pages/embed.js`
+  };
+}
+function advocacyEmbed(urls, orgSlug, setSlug) {
+  return {
+    iframe: null,
+    script: urls.advocacyScript,
+    mount: { "data-bg-advocacy": "", "data-org": orgSlug, "data-set": setSlug }
   };
 }
 function str(value) {
@@ -1347,6 +1358,39 @@ var CONTENT_API_BLOCKS = {
     variant: "layout",
     options: ["courseSlug", "anchorId"]
   },
+  // Places on one map (2026-12-18): hotels, offices, parking, a venue. Each
+  // row is a place: its `name`, a short `label` ("Headquarters hotel"), its
+  // street address on one line as `location` (the name an event's row gives
+  // its place; a row key that reads as contact details is never sent), a
+  // `note`, one link (`href` with `linkLabel`, such as "Book a room") and its
+  // `lat` and `lng`, null until the place has been found on the map. A row
+  // with no coordinates is listed without a pin.
+  // `showVenue` asks a site bound to an event (`site.event`) to draw that
+  // event's venue as the first place, read live from the event; on any other
+  // site it draws nothing.
+  Locations: {
+    role: "presentational",
+    copy: ["kicker", "heading", "body"],
+    options: ["showVenue", "anchorId"],
+    data: {
+      source: "locations",
+      lists: [
+        {
+          prop: "items",
+          fields: {
+            name: "name",
+            label: "label",
+            location: "address",
+            note: "note",
+            href: "href",
+            linkLabel: "linkLabel",
+            lat: { prop: "lat", as: "number" },
+            lng: { prop: "lng", as: "number" }
+          }
+        }
+      ]
+    }
+  },
   // The convention sections (2026-12-08): a convention site's pages (a
   // template site bound to one event, `site.event`). Each carries only the
   // organization's words and its place on the page; a template draws what it
@@ -1501,12 +1545,7 @@ var CONTENT_API_BLOCKS = {
     variant: "layout",
     embed: (p, ctx) => {
       const set = str(p.setSlug);
-      if (!set) return null;
-      return {
-        iframe: null,
-        script: ctx.embedUrls.advocacyScript,
-        mount: { "data-bg-advocacy": "", "data-org": ctx.orgSlug, "data-set": set }
-      };
+      return set ? advocacyEmbed(ctx.embedUrls, ctx.orgSlug, set) : null;
     }
   }
 };
@@ -1557,6 +1596,7 @@ var BLOCK_BAND_INTRINSICS = {
   Classroom: { role: "plain", bleed: "full" },
   Course: { role: "plain", bleed: "full" },
   Lesson: { role: "plain", bleed: "full" },
+  Locations: { role: "plain", bleed: "full" },
   ConventionHero: { role: "contrast", bleed: "full" },
   ConventionFacts: { role: "plain", bleed: "full" },
   ConventionPackages: { role: "plain", bleed: "full" },
@@ -1830,4 +1870,4 @@ function projectedBlockProps(block, ctx) {
   return props;
 }
 
-export { BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, EVENTS_WINDOW_MAX_DAYS, LIVE_STREAM_CACHE_CONTROL, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, TEMPLATE_SECTION_TYPES, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, maskSiteKey, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };
+export { BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, EVENTS_WINDOW_MAX_DAYS, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_RETURN_PATH_RE, TEMPLATE_SECTION_TYPES, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, maskSiteKey, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };

@@ -1,5 +1,5 @@
-import { Areas, AreasResponse, AuthorResponse, AuthorsResponse, CollectionResponse, CollectionsResponse, CourseResponse, CoursesResponse, EntriesResponse, EntryResponse, EventConventionResponse, EventResponse, EventsResponse, EventsLiveResponse, LessonResponse, LessonProgressResponse, LiveResponse, MenuResponse, PageResponse, PagesResponse, ProductResponse, ProductsResponse, ProductsLiveResponse, RedirectsResponse, SectionsResponse, ShiftsResponse, ShiftsLiveResponse, SiteResponse, SitemapResponse, TermsResponse, TypesResponse, VisitorResponse, VisitorExchangeResponse } from './content-api.js';
-import './constants-2k3SAZsq.js';
+import { Areas, AreasResponse, AuthorResponse, AuthorsResponse, SiteBillResponse, PublicBillsResponse, CollectionResponse, CollectionsResponse, CourseResponse, CoursesResponse, EntriesResponse, EntryResponse, EventConventionResponse, EventResponse, EventsResponse, EventsLiveResponse, LessonResponse, LessonProgressResponse, LiveResponse, MenuResponse, PageResponse, PagesResponse, ProductResponse, ProductsResponse, ProductsLiveResponse, RedirectsResponse, SectionsResponse, ShiftsResponse, ShiftsLiveResponse, SiteResponse, SitemapResponse, TermsResponse, TypesResponse, VisitorResponse, VisitorExchangeResponse } from './content-api.js';
+import './constants-DstQ1Pt8.js';
 
 /**
  * One example of every headless Content API response, in the contract's own
@@ -59,6 +59,11 @@ declare const collectionExample: CollectionResponse;
 /** Two open public shifts: one of the town hall's with room, one standalone that is full. */
 declare const shiftsExample: ShiftsResponse;
 declare const shiftsLiveExample: ShiftsLiveResponse;
+declare const billsExample: PublicBillsResponse;
+/** HB 41's page: its stage line, summary, sponsor, the organization's position and its contact-your-legislator embed. */
+declare const billExample: SiteBillResponse;
+/** SB 12's page: published with no position and no contact-your-legislator page. */
+declare const billWithoutPositionExample: SiteBillResponse;
 /** The organization's channel is live: the town hall, streamed from the Grange. */
 declare const liveExample: LiveResponse;
 declare const coursesExample: CoursesResponse;
@@ -70,4 +75,4 @@ declare const visitorExchangeExample: VisitorExchangeResponse;
 /** Each response's example, by its OpenAPI schema name (the api's openapi-content.test.ts holds each against its schema). */
 declare const CONTENT_API_EXAMPLES: Record<string, unknown>;
 
-export { CONTENT_API_EXAMPLES, areasExample, areasResponseExample, authorExample, authorsExample, collectionExample, collectionsExample, courseExample, coursesExample, entriesExample, entryExample, eventConventionExample, eventExample, eventsExample, eventsLiveExample, legalExample, lessonExample, lessonProgressExample, liveExample, menuExample, pageExample, pagesExample, productExample, productsExample, productsLiveExample, redirectsExample, sectionsExample, shiftsExample, shiftsLiveExample, siteExample, sitemapExample, termsExample, typesExample, visitorExample, visitorExchangeExample };
+export { CONTENT_API_EXAMPLES, areasExample, areasResponseExample, authorExample, authorsExample, billExample, billWithoutPositionExample, billsExample, collectionExample, collectionsExample, courseExample, coursesExample, entriesExample, entryExample, eventConventionExample, eventExample, eventsExample, eventsLiveExample, legalExample, lessonExample, lessonProgressExample, liveExample, menuExample, pageExample, pagesExample, productExample, productsExample, productsLiveExample, redirectsExample, sectionsExample, shiftsExample, shiftsLiveExample, siteExample, sitemapExample, termsExample, typesExample, visitorExample, visitorExchangeExample };

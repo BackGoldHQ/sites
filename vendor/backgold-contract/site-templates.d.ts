@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { S as SiteNavItemType } from './constants-2k3SAZsq.js';
+import { S as SiteNavItemType } from './constants-DstQ1Pt8.js';
 
 /**
  * A site template's manifest: the `template.json` at the root of each
@@ -168,9 +168,9 @@ declare const siteTemplateManifestSchema: z.ZodObject<{
                         quotes: "quotes";
                         work: "work";
                         share: "share";
+                        words: "words";
                         ladder: "ladder";
                         ballot: "ballot";
-                        words: "words";
                         stats: "stats";
                         votes: "votes";
                         faq: "faq";
@@ -248,9 +248,9 @@ declare const siteTemplateManifestSchema: z.ZodObject<{
                         quotes: "quotes";
                         work: "work";
                         share: "share";
+                        words: "words";
                         ladder: "ladder";
                         ballot: "ballot";
-                        words: "words";
                         stats: "stats";
                         votes: "votes";
                         faq: "faq";
@@ -357,9 +357,9 @@ declare const deployTemplateManifestSchema: z.ZodObject<{
                         quotes: "quotes";
                         work: "work";
                         share: "share";
+                        words: "words";
                         ladder: "ladder";
                         ballot: "ballot";
-                        words: "words";
                         stats: "stats";
                         votes: "votes";
                         faq: "faq";
@@ -437,9 +437,9 @@ declare const deployTemplateManifestSchema: z.ZodObject<{
                         quotes: "quotes";
                         work: "work";
                         share: "share";
+                        words: "words";
                         ladder: "ladder";
                         ballot: "ballot";
-                        words: "words";
                         stats: "stats";
                         votes: "votes";
                         faq: "faq";
@@ -486,6 +486,7 @@ declare const deployTemplateManifestSchema: z.ZodObject<{
         }, z.core.$strip>>;
     }, z.core.$strip>;
     name: z.ZodString;
+    version: z.ZodNumber;
     chrome: z.ZodObject<{
         header: z.ZodArray<z.ZodEnum<{
             bar: "bar";
@@ -500,7 +501,6 @@ declare const deployTemplateManifestSchema: z.ZodObject<{
         takeoverBanner: z.ZodBoolean;
         legalLine: z.ZodBoolean;
     }, z.core.$strip>;
-    version: z.ZodNumber;
     variants: z.ZodRecord<z.ZodString, z.ZodArray<z.ZodString>>;
     areas: z.ZodObject<{
         unknown: z.ZodLiteral<"after_page">;
