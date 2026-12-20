@@ -33,7 +33,11 @@
 // lib/donate-frame.ts), so the edge cache never answers `?amount=25` with
 // the bare page's copy, and a request that carries one is never stored. A
 // page that draws a form frame names `pick`, the choice the form opens on,
-// the same way.
+// the same way. An event's page (its own, a convention's page, its
+// registration or program) names every query name (`*`): its frame carries
+// the page's whole query, as BackGold's own event page does (the confirm
+// link's `confirmed`, `ref`, `utm_*`, a walk-in `door`), so a request with
+// any query is never answered from or into the edge cache.
 //
 // `/events/<type>` is the events page with its Agenda and Calendar sections
 // narrowed to that type (the Agenda's rows read from the Content API's `GET
@@ -168,7 +172,7 @@ import type { ListLayoutProps } from '../components/entries/props'
 import { basePath, filterOf, listName, searchNews, searchQuery } from '../lib/entries'
 import { EVENTS_CALENDAR_PATH, EVENTS_PATH, MONTH_PARAM, eventSlugOf, calendarSlugOf, drawsCalendar, eventCalendar, eventPage, eventsCalendar, typedEventsPage } from '../lib/events'
 import { entryCard, leadsWithHero } from '../lib/section'
-import { DONATE_READS_QUERY, FORM_READS_QUERY, carriesDonateQuery, carriesPickQuery, drawsDonateFrame, drawsFormFrame } from '../lib/donate-frame'
+import { DONATE_READS_QUERY, DOOR_PARAM, DOOR_STRIP_SCRIPT, EVENT_READS_QUERY, FORM_READS_QUERY, carriesAnyQuery, carriesDonateQuery, carriesPickQuery, drawsDonateFrame, drawsFormFrame } from '../lib/donate-frame'
 import { VOLUNTEER_PATH, openShifts, volunteerAreas } from '../lib/shifts'
 import { BILLS_CURSOR_PARAM, BILLS_PATH, billName, billPath, billSlugOf, billsAreas, leadSentences, paragraphsOf, publishedBill, publishedBills } from '../lib/bills'
 import { markReading } from '../lib/reading'
@@ -502,6 +506,7 @@ const areas: Areas | null = store ? storeAreas :
     ...(drawsFormFrame(pageSections, areas) ? [FORM_READS_QUERY] : []),
     ...(filtersRead ? [FILTER_PARAM] : []),
     ...(billsList ? [BILLS_CURSOR_PARAM] : []),
+    ...(event ? [EVENT_READS_QUERY] : []),
   ]
   if (reads.length > 0) {
     Astro.response.headers.set(READS_QUERY_HEADER, reads.join(','))
@@ -509,9 +514,20 @@ const areas: Areas | null = store ? storeAreas :
       (drawsDonateFrame(pageSections, areas) && carriesDonateQuery(Astro.url.searchParams)) ||
       (drawsFormFrame(pageSections, areas) && carriesPickQuery(Astro.url.searchParams)) ||
       (filtersRead && Astro.url.searchParams.has(FILTER_PARAM)) ||
-      (billsList && billsCursor !== null)
+      (billsList && billsCursor !== null) ||
+      (event !== null && carriesAnyQuery(Astro.url.searchParams))
     if (carries) Astro.response.headers.set('Cache-Control', 'no-store')
   }
+}
+// A walk-in door token on an event's address (`?door=`) rides into the event
+// frame and nowhere else, as on BackGold's own event page: the answer is
+// never kept by any cache, sends no referrer, loads no analytics, and its
+// one script, after the frame, takes the token out of the address.
+const door = event !== null && !!Astro.url.searchParams.get(DOOR_PARAM)
+if (door) {
+  Astro.response.headers.set('Cache-Control', 'private, no-store')
+  Astro.response.headers.set('Referrer-Policy', 'no-referrer')
+  delete bg.analytics
 }
 // The sections in an entry's areas leave out the entry being read (lib/reading.ts).
 if (resolved.kind === 'entry') markReading(Astro.locals, resolved.entry.id)
@@ -595,6 +611,7 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
     : event ? <EventLayout event={event.event} />
     : <NotFoundLayout />
   )}
+  {door && <script is:inline set:html={DOOR_STRIP_SCRIPT} />}
   {VolunteerListLayout && (
     <div class:list={['layout', sidebar && 'layout-split']}>
       <div class="layout-main"><VolunteerListLayout shifts={shifts ?? []} siteName={siteName} /></div>

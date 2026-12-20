@@ -4,7 +4,9 @@
 // cookie, (c) the signed-in visitor (`bg_visitor`), (d) the site's
 // redirects, (e) the edge cache, which a signed-in visitor's request never
 // reads or writes, keyed on the organization's live stream too
-// (server/live-stream.ts). Registered by the integration; `@backgold/astro/middleware`
+// (server/live-stream.ts), whose copies carry an ETag a revisit is answered
+// 304 by. Every HTML answer leaves revalidated on each visit (`no-cache`, or
+// `no-store`), never with an Expires. Registered by the integration; `@backgold/astro/middleware`
 // exports `onRequest` for a site that composes its own middleware with
 // `sequence()`.
 
@@ -13,7 +15,7 @@ import type { MiddlewareHandler } from 'astro'
 import options from 'virtual:backgold/options'
 import { backgoldFor, type BackgoldContextLike, type BackgoldLocals } from './server/context.js'
 import { drawnHeaders, withDrawnRecord, type DrawnRecord } from './server/drawn.js'
-import { CACHE_STATUS_HEADER, cacheKey, fromCache, isPreviewPath, isStorable, isUncachedPath, openEdgeCache, readsRequestQuery, toStore, type EdgeCache } from './server/edge-cache.js'
+import { CACHE_STATUS_HEADER, cacheKey, entityTag, fromCache, isPreviewPath, isStorable, isUncachedPath, matchesTag, notModified, openEdgeCache, readsRequestQuery, revalidating, toStore, type EdgeCache } from './server/edge-cache.js'
 import { namesNoSite, waitUntilOf, workerEnv, type BackgoldEnv } from './server/env.js'
 import { liveStreamOf, liveVariant } from './server/live-stream.js'
 import { PREVIEW_HEADERS, previewClient, previewDepsOf, readPreviewOnce } from './server/preview.js'
@@ -65,13 +67,14 @@ function withHeaders(response: Response, headers: Record<string, string>): Respo
  * page's or a route's, before its response started) answered by a 504 that
  * no cache keeps. On the preview page every answer carries PREVIEW_HEADERS
  * and any error is a bounded 502; elsewhere any other error is the page's to
- * report.
+ * report. Every HTML answer leaves revalidating (edge-cache.ts): no Expires,
+ * and `no-cache` unless it is `no-store`.
  */
 export async function runMiddleware(context: MiddlewareContextLike, next: MiddlewareNext, deps: MiddlewareDeps): Promise<Response> {
   const preview = isPreviewPath(context.url.pathname)
   try {
     const response = await pipeline(context, preview || context.request.method !== 'GET' ? next : drawing(context.url.pathname, next), deps)
-    return preview ? withHeaders(response, PREVIEW_HEADERS) : response
+    return revalidating(preview ? withHeaders(response, PREVIEW_HEADERS) : response)
   } catch (error) {
     if (isApiTimeout(error)) return preview ? withHeaders(apiUnavailable(), PREVIEW_HEADERS) : apiUnavailable()
     if (preview) return errorResponse(502, 'PREVIEW_UNAVAILABLE', 'This preview could not be shown. Try again.', PREVIEW_HEADERS)
@@ -156,15 +159,24 @@ async function pipeline(context: MiddlewareContextLike, next: MiddlewareNext, de
   const key = new Request(cacheKey({ siteId: bg.siteId, buildId: deps.buildId, siteUrl: bg.siteUrl, version: bg.version, variant, url: context.url }))
   const hit = await deps.cache.match(key).catch(() => undefined)
   // A copy whose page reads a query name this request carries is not this request's page.
-  if (hit && !readsRequestQuery(hit, context.url)) return finish(fromCache(hit))
+  if (hit && !readsRequestQuery(hit, context.url)) {
+    const served = fromCache(hit)
+    // A browser holding this copy (its tag, entityTag) is told it still holds the page.
+    const tag = served.headers.get('ETag')
+    return finish(tag && matchesTag(context.request, tag) ? notModified(served) : served)
+  }
 
   const response = await next()
   // Read before `finish` adds the visitor cookie, which is never stored.
   const setsCookie = [...context.cookies.headers()].length > 0
   if (isStorable(response, setsCookie)) {
-    const put = deps.cache.put(key, toStore(response.clone())).catch(() => undefined)
+    // The stored copy and this answer carry the key's tag, so the next visit can be a 304.
+    const tag = await entityTag(key.url)
+    const tagged = withHeaders(response, { ETag: tag, [CACHE_STATUS_HEADER]: 'MISS' })
+    const put = deps.cache.put(key, toStore(tagged.clone())).catch(() => undefined)
     if (deps.waitUntil) deps.waitUntil(put)
     else await put
+    return finish(matchesTag(context.request, tag) ? notModified(tagged) : tagged)
   }
   return finish(withHeaders(response, { [CACHE_STATUS_HEADER]: 'MISS' }))
 }

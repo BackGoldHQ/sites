@@ -8,8 +8,8 @@
 // list (GET /entries/video), whose areas the page draws (the Top banner and
 // Above the footer, the sign-up band there): an organization with no video
 // type has neither. The edge cache keys this page on the stream as it keys
-// every page (@backgold/astro's liveVariant), and a browser may keep it for
-// the stream's own minute.
+// every page (@backgold/astro's liveVariant), and a browser asks again on
+// every visit, as for every page.
 // The kit's integration serves it, for the template its `template` option
 // names (`virtual:backgold-template`).
 import { appearanceOf } from '../lib/brand'
@@ -42,7 +42,6 @@ const videoList = listOf(types?.types.find((t) => t.key === 'video'))
 const areas = newest?.areas ?? null
 const head = liveHead(view, channel, siteName)
 const LiveLayout = template.livePage ?? LivePage
-Astro.response.headers.set('Cache-Control', 'public, max-age=60')
 ---
 <Site template={template} title={head.title} description={head.description} canonicalPath={LIVE_PATH} page={null} areas={areas}>
   <LiveLayout stream={view} videos={(newest?.entries ?? []).slice(0, NEWEST)} videoList={videoList} channel={channel} areas={areas} />

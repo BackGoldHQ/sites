@@ -3343,6 +3343,54 @@ async function checkConfigured(origin, fixture, disclaimer) {
     res = await get(origin, '/')
     html = await res.text()
     check(res.headers.get('x-backgold-cache') === 'HIT' && !/embed\/d\/df_general\?[^"]*amount=/.test(html), 'the bare home is still served from its stored copy, its frame with no amount')
+
+    // A page's HTML is asked for again on every visit: no Expires, no
+    // max-age above zero, and the stored copy's ETag answers a revisit 304.
+    res = await get(origin, '/')
+    await res.text()
+    const pageTag = res.headers.get('etag')
+    check(
+      res.headers.get('x-backgold-cache') === 'HIT' && res.headers.get('cache-control') === 'no-cache' && !res.headers.has('expires') && !!pageTag,
+      `home from its stored copy is no-cache with an ETag and no Expires (Cache-Control: ${res.headers.get('cache-control')}, ETag: ${pageTag}, Expires: ${res.headers.get('expires')})`,
+    )
+    res = await get(origin, '/', { headers: { 'If-None-Match': pageTag ?? '' } })
+    check(res.status === 304 && (await res.text()) === '' && res.headers.get('etag') === pageTag, `a revisit naming home's ETag is a 304 with no body (got ${res.status})`)
+
+    // An event's page carries the request's whole query onto its frame, as
+    // BackGold's own event page does (the confirm link's `confirmed`, `ref`,
+    // `utm_*`), past its stored copy, never stored; a walk-in `door` token
+    // rides into the frame alone, the answer private and no-store, with no
+    // referrer and the script that takes it out of the address.
+    res = await get(origin, '/events/door-knock')
+    await res.text()
+    const eventReads = res.headers.get('x-backgold-reads-query') ?? ''
+    check(eventReads.split(',').includes('*'), `an event's page names every query name as one it reads (X-Backgold-Reads-Query: ${eventReads})`)
+    const eventFrame = (page) => new URL(decode(/\ssrc="([^"]*)"/.exec(tags(page, 'iframe').find((t) => t.includes('/embed/e/pine-valley/door-knock')) ?? '')?.[1] ?? 'about:blank')).searchParams
+    const confirmedPath = '/events/door-knock?confirmed=1&ref=abc&utm_source=mailer&layout=wide&empty='
+    for (const read of ['first', 'second']) {
+      res = await get(origin, confirmedPath)
+      const q = eventFrame(await res.text())
+      check(
+        res.headers.get('x-backgold-cache') === 'MISS' &&
+          /no-store/.test(res.headers.get('cache-control') ?? '') &&
+          q.get('confirmed') === '1' &&
+          q.get('ref') === 'abc' &&
+          q.get('utm_source') === 'mailer' &&
+          q.get('layout') === 'detail' &&
+          !q.has('empty'),
+        `the ${read} read of ${confirmedPath} renders, no-store, its event frame carrying the page's query, the frame's own layout winning (${q})`,
+      )
+    }
+    res = await get(origin, '/events/door-knock?door=tok_walkin')
+    html = await res.text()
+    check(
+      eventFrame(html).get('door') === 'tok_walkin' &&
+        res.headers.get('cache-control') === 'private, no-store' &&
+        res.headers.get('referrer-policy') === 'no-referrer' &&
+        html.includes("u.searchParams.delete('door')") &&
+        html.split('tok_walkin').length === 2,
+      `a door token rides into the event frame and nowhere else on the page, private and no-store, no referrer, the address stripped by script (Cache-Control: ${res.headers.get('cache-control')}, Referrer-Policy: ${res.headers.get('referrer-policy')})`,
+    )
   }
 
   // A list page keys the edge cache by its cursor; any other query, and a
@@ -6605,7 +6653,7 @@ async function checkWatchLive(origin, fixture) {
     newest.join(' ') === '/videos/ask-the-treasurer /videos/reading-the-levy /videos/the-budget-hearing',
     `and the three newest videos as cards (${newest.join(' ')})`,
   )
-  check(title(html).startsWith('Watch Live · ') && /public, max-age=60/.test(res.headers.get('cache-control') ?? ''), `its title is "${title(html)}", and a browser may keep it a minute (${res.headers.get('cache-control')})`)
+  check(title(html).startsWith('Watch Live · ') && res.headers.get('cache-control') === 'no-cache' && !res.headers.has('expires'), `its title is "${title(html)}", and a browser asks again on every visit (${res.headers.get('cache-control')})`)
 
   await to('live')
   ;({ res, html } = await read('/'))

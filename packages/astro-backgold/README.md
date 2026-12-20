@@ -417,9 +417,15 @@ it never takes the bare path's entry.
 Never stored: `/preview` (your page), `/api/backgold/*`, `/_backgold/*`,
 the setup page, any request that carries the `bg_visitor` cookie (it is
 never answered from the cache either), anything but a 200, a render that sets a cookie, and one whose
-`Cache-Control` says `no-store`, `no-cache` or `private`. The render's own
-`Cache-Control` (what the page set for browsers) comes back on a hit; the edge copy lives up to a week. Responses carry
-`X-Backgold-Cache: HIT` or `MISS`.
+`Cache-Control` says `no-store`, `no-cache` or `private`. The edge copy lives
+up to a week; a browser keeps none of that. Every HTML answer leaves with no
+`Expires` and `Cache-Control: no-cache` (`private, no-cache` where the page
+said `private`, `no-store` kept as it is), whatever max-age the page set, so a
+republished page shows on the next visit. A stored page carries an `ETag`
+made from its cache key (site, build, content version, variant, address), and
+a revisit that sends it back in `If-None-Match` is a `304` with no body. Any
+other content type keeps the `Cache-Control` its route set, on a hit as on a
+miss. Responses carry `X-Backgold-Cache: HIT` or `MISS`.
 
 **Where it works.** The cache is a named one, not `caches.default`, because
 a Worker in a Workers for Platforms dispatch namespace (a template's shared

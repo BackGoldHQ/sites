@@ -102,3 +102,49 @@ export function carriesPickQuery(page: URLSearchParams): boolean {
 export function drawsFormFrame(sections: Section[], areas: Areas | null): boolean {
   return drawsFrame(sections, areas, isFormFrame)
 }
+
+// ── An event frame's share of the page's address ─────────────────────────────
+//
+// BackGold's own page for an event passes the request's whole query onto the
+// event's frame (the platform's renderEventPageResponse), so the confirm
+// link's `?confirmed=1` ("You're confirmed"), `ref`, `utm_*` and a walk-in
+// `door` token reach the RSVP. An event frame here does the same: every name
+// of the page's address with a value that the frame's address does not
+// already carry (BackGold's own, and the look the frame sets after it, win).
+// A page that draws one says it reads every name (`*`, READS_QUERY_HEADER),
+// and a request that carries any is never stored (catch-all.astro).
+
+const EVENT_FRAME_TYPES = new Set(['Event'])
+/** The value of the page's READS_QUERY_HEADER when it is an event's page: every name. */
+export const EVENT_READS_QUERY = '*'
+/** The walk-in door token's name: it rides into the frame and nowhere else (catch-all.astro). */
+export const DOOR_PARAM = 'door'
+/** Takes the door token out of the address, keeping everything else (the platform's DOOR_STRIP_SCRIPT). */
+export const DOOR_STRIP_SCRIPT =
+  "(function(){var u=new URL(location.href);u.searchParams.delete('door');history.replaceState(history.state,'',u.pathname+u.search+u.hash)})()"
+
+/** Whether a frame of this module type takes the page's whole query. */
+export function isEventFrame(type: string): boolean {
+  return EVENT_FRAME_TYPES.has(type)
+}
+
+/**
+ * The names the kit's frame sets itself (ModuleFrame: the layout, the look,
+ * the skin, a petition's `text`, and `package`, sent only once the page has
+ * found it in the convention's read): never copied from the page.
+ */
+const FRAME_OWN_NAMES = new Set(['layout', 'look', 'look_dark', 'radius', 'font', 'skin', 'text', 'package'])
+
+/** The frame's address with every name of the page's that has a value, that the address does not carry and that the frame does not set itself, each of its values in order. */
+export function withEventQuery(frame: URL, page: URLSearchParams): void {
+  const own = new Set(frame.searchParams.keys())
+  for (const [name, value] of page) {
+    if (value && !own.has(name) && !FRAME_OWN_NAMES.has(name)) frame.searchParams.append(name, value)
+  }
+}
+
+/** Whether the page's address carries any name with a value. */
+export function carriesAnyQuery(page: URLSearchParams): boolean {
+  for (const [, value] of page) if (value) return true
+  return false
+}
