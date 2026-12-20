@@ -930,6 +930,92 @@ var shiftsLiveExample = {
     { id: "shf_9d4", signed_up: 6, waitlisted: 2, state: "waitlist" }
   ]
 };
+var hb41Row = {
+  slug: "88-hb-41",
+  citation: "HB 41",
+  title: "Open county budget hearings",
+  chamber: "lower",
+  stage: { label: "Committee", detail: "Government Oversight", step: 2 },
+  stance: "support",
+  latest_action: { text: "Referred to Government Oversight", at: "2026-10-02T00:00:00.000Z" },
+  next_hearing: { date: "2026-10-14", committee: "Government Oversight" },
+  path: "/bills/88-hb-41"
+};
+var sb12Row = {
+  slug: "88-sb-12",
+  citation: "SB 12",
+  title: "Rural broadband easements",
+  chamber: "upper",
+  stage: { label: "Floor", detail: null, step: 3 },
+  stance: null,
+  latest_action: { text: "Reported out of Energy and Utilities", at: "2026-09-24T00:00:00.000Z" },
+  next_hearing: null,
+  path: "/bills/88-sb-12"
+};
+var billsExample = {
+  bills: [hb41Row, sb12Row],
+  total: 2,
+  next_cursor: null,
+  legislature: "Lakeland General Assembly",
+  session_name: "88th General Assembly"
+};
+var billExample = {
+  bill: {
+    ...hb41Row,
+    long_title: "To require that county budget hearings be held in public and recorded",
+    steps: [
+      { key: "introduced", label: "Introduced", state: "done", note: "2026-09-10" },
+      { key: "committee", label: "Committee", state: "current", note: "Government Oversight" },
+      { key: "floor", label: "Floor", state: "later", note: null },
+      { key: "otherChamber", label: "Senate", state: "later", note: null },
+      { key: "governor", label: "Governor", state: "later", note: null }
+    ],
+    summary: "Every county budget hearing would be open to the public, posted a week ahead and recorded.",
+    sponsors: [{ name: "Rep. Avery Holm", party: null, chamber: "lower", district: "12" }],
+    source_url: "https://legislature.lakeland.example/bills/88/hb41",
+    position: {
+      kind: "support",
+      heading: "We support HB 41",
+      words: "Public money should be spent in public view. This bill opens the hearings where it is decided.",
+      alignment: "aligns",
+      alignment_label: "Aligns",
+      planks: [{ number: 3, title: "Open government", bearing: "supports" }],
+      platform: "Pine Valley Platform",
+      adopted_at: "2026-10-03T15:00:00.000Z"
+    },
+    advocacy: { org_slug: "pine-valley", set_slug: "call-about-hb-41" },
+    advocacy_embed: {
+      iframe: null,
+      script: "https://api.backgold.com/api/advocacy-pages/embed.js",
+      mount: { "data-bg-advocacy": "", "data-org": "pine-valley", "data-set": "call-about-hb-41" }
+    },
+    published_at: "2026-10-03T15:05:00.000Z"
+  },
+  legislature: "Lakeland General Assembly",
+  session_name: "88th General Assembly"
+};
+var billWithoutPositionExample = {
+  bill: {
+    ...sb12Row,
+    long_title: null,
+    steps: [
+      { key: "introduced", label: "Introduced", state: "done", note: "2026-08-20" },
+      { key: "committee", label: "Committee", state: "done", note: "2026-09-01" },
+      { key: "floor", label: "Floor", state: "current", note: null },
+      { key: "otherChamber", label: "House", state: "later", note: null },
+      { key: "governor", label: "Governor", state: "later", note: null }
+    ],
+    summary: null,
+    sponsors: [{ name: "Sen. Rowan Pike", party: null, chamber: "upper", district: "4" }],
+    source_url: "https://legislature.lakeland.example/bills/88/sb12",
+    position: null,
+    advocacy: null,
+    advocacy_embed: null,
+    published_at: "2026-09-25T18:00:00.000Z"
+  },
+  legislature: "Lakeland General Assembly",
+  session_name: "88th General Assembly"
+};
 var liveExample = {
   live: {
     status: "live",
@@ -1072,6 +1158,8 @@ var CONTENT_API_EXAMPLES = {
   EventsLiveResponse: eventsLiveExample,
   ShiftsResponse: shiftsExample,
   ShiftsLiveResponse: shiftsLiveExample,
+  PublicBillsResponse: billsExample,
+  SiteBillResponse: billExample,
   LiveResponse: liveExample,
   CoursesResponse: coursesExample,
   CourseResponse: courseExample,
@@ -1086,4 +1174,4 @@ var CONTENT_API_EXAMPLES = {
   CollectionResponse: collectionExample
 };
 
-export { CONTENT_API_EXAMPLES, areasExample, areasResponseExample, authorExample, authorsExample, collectionExample, collectionsExample, courseExample, coursesExample, entriesExample, entryExample, eventConventionExample, eventExample, eventsExample, eventsLiveExample, legalExample, lessonExample, lessonProgressExample, liveExample, menuExample, pageExample, pagesExample, productExample, productsExample, productsLiveExample, redirectsExample, sectionsExample, shiftsExample, shiftsLiveExample, siteExample, sitemapExample, termsExample, typesExample, visitorExample, visitorExchangeExample };
+export { CONTENT_API_EXAMPLES, areasExample, areasResponseExample, authorExample, authorsExample, billExample, billWithoutPositionExample, billsExample, collectionExample, collectionsExample, courseExample, coursesExample, entriesExample, entryExample, eventConventionExample, eventExample, eventsExample, eventsLiveExample, legalExample, lessonExample, lessonProgressExample, liveExample, menuExample, pageExample, pagesExample, productExample, productsExample, productsLiveExample, redirectsExample, sectionsExample, shiftsExample, shiftsLiveExample, siteExample, sitemapExample, termsExample, typesExample, visitorExample, visitorExchangeExample };

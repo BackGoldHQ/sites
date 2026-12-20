@@ -1,5 +1,8 @@
-import { B as BackgoldSurfacePath, P as ProductAvailability, C as ContentFieldKind, E as EventAddonSoldWith, a as EventEntitlementKind, b as EventSessionKind, c as EventSessionReservationMode, d as EventPackageSaleState, e as EventSaleWindowKind, f as EventTrackColor, g as EventSponsorBenefitKind, h as ContentAccessLevel, i as BylineRoleLabel, j as EventPhase, L as LiveStreamStatus, S as SiteNavItemType, k as SiteNavShowsOn, l as SiteMenuKey, m as StoreAttributeKind, n as ProductShipTo, I as ItemQuestionScope, o as SiteSectionKind, p as SiteSectionRole, q as ShiftPublicState, r as ShiftPublicSubjectKind, s as SiteMode, t as SitemapUrlKind, u as SiteApiKeyKind } from './constants-2k3SAZsq.js';
-export { v as ContentWebhookEvent, w as SITE_KEY_PREFIXES, x as SitePageModuleKind } from './constants-2k3SAZsq.js';
+import { B as BackgoldSurfacePath, P as ProductAvailability, C as ContentFieldKind, E as EventAddonSoldWith, a as EventEntitlementKind, b as EventSessionKind, c as EventSessionReservationMode, d as EventPackageSaleState, e as EventSaleWindowKind, f as EventTrackColor, g as EventSponsorBenefitKind, h as ContentAccessLevel, i as BylineRoleLabel, j as EventPhase, L as LiveStreamStatus, S as SiteNavItemType, k as SiteNavShowsOn, l as SiteMenuKey, m as StoreAttributeKind, n as ProductShipTo, I as ItemQuestionScope, o as BillStepKey, p as BillPublicStepState, q as BillPositionKind, r as BillReadAlignment, s as BillCitationBearing, t as SiteSectionKind, u as SiteSectionRole, v as ShiftPublicState, w as ShiftPublicSubjectKind, x as SiteMode, y as SitemapUrlKind, z as SiteApiKeyKind } from './constants-DstQ1Pt8.js';
+export { A as ContentWebhookEvent, D as SITE_KEY_PREFIXES, F as SitePageModuleKind } from './constants-DstQ1Pt8.js';
+
+type ComityChamber = 'lower' | 'upper';
+type BillStageStep = 0 | 1 | 2 | 3 | 4 | 5;
 
 /**
  * Whether an authored href may be handed to a partner as a link: a same-page
@@ -1226,6 +1229,140 @@ interface ShiftsLiveResponse {
     shifts: ShiftLiveCounts[];
 }
 /**
+ * One bill the organization put on its site, as GET /bills lists it. Bill
+ * facts are the legislature's, as ComityNews reports them; `stance` is the
+ * organization's when it supports or opposes the bill (the page's position
+ * then leads with it, PublicBill `position`). Nothing here is proposed, and
+ * nothing names who read it.
+ */
+interface PublicBillRow {
+    /** The bill's address segment: `<session>-<type>-<number>`, lowercased (`136-hb-96`). */
+    slug: string;
+    /** "HB 96". */
+    citation: string;
+    title: string;
+    chamber: ComityChamber | null;
+    stage: {
+        /** The stage chip's words ("Committee", "Law"). */
+        label: string;
+        /** The committee (step 2) or the other chamber (step 4), else null. */
+        detail: string | null;
+        /** 1 to 5 on the stage line, 0 for none. */
+        step: BillStageStep;
+    };
+    /** The organization's stance in one word; null when it neither supports nor opposes the bill. */
+    stance: 'support' | 'oppose' | null;
+    latest_action: {
+        text: string;
+        at: string | null;
+    } | null;
+    next_hearing: {
+        date: string;
+        committee: string | null;
+    } | null;
+    /** The bill's path on the site: `/bills/<slug>`. */
+    path: string;
+}
+/** GET /bills — the organization's published bills of its current session, newest action first, one page at a time. */
+interface PublicBillsResponse {
+    bills: PublicBillRow[];
+    /** Published bills matching the same search. */
+    total: number;
+    next_cursor: string | null;
+    /** "Ohio General Assembly"; null when unknown. */
+    legislature: string | null;
+    /** "136th General Assembly"; null when unknown. */
+    session_name: string | null;
+}
+/** One point of a published bill's stage line. */
+interface PublicBillStep {
+    key: BillStepKey;
+    /** "Introduced", "Committee", "Floor", the other chamber's name ("Senate"), "Governor". */
+    label: string;
+    state: BillPublicStepState;
+    /** The step's date (YYYY-MM-DD), or the committee's name while the bill stands there; null for none. */
+    note: string | null;
+}
+/** A primary sponsor of a published bill. */
+interface PublicBillSponsor {
+    name: string;
+    party: string | null;
+    chamber: ComityChamber | null;
+    district: string | null;
+}
+/** One plank of the organization's platform a published position cites. */
+interface PublicBillPlank {
+    number: number;
+    title: string;
+    bearing: BillCitationBearing;
+}
+/**
+ * The organization's position on a published bill: drawn when the
+ * organization supports or opposes it, or when its read of the bill against
+ * the platform it shows is confirmed; absent otherwise. The heading leads with
+ * the stance ("We support HB 96", "We oppose HB 96"), else "Our read of HB
+ * 96". The words are the organization's own when it wrote them, else the
+ * confirmed read's rationale; a heading alone is a complete position. The
+ * alignment, the planks and the platform come only from a confirmed read.
+ */
+interface PublicBillPosition {
+    kind: BillPositionKind;
+    heading: string;
+    /** The position's words, as plain text (paragraphs split on blank lines); null for a heading alone. */
+    words: string | null;
+    /** The confirmed read's alignment; null without one. */
+    alignment: BillReadAlignment | null;
+    /** The alignment in words ("Aligns", "Mixed"); null without a confirmed read. */
+    alignment_label: string | null;
+    /** The platform's planks the confirmed read cites; empty without one. */
+    planks: PublicBillPlank[];
+    /** The platform the confirmed read is of, by its name; null without one. */
+    platform: string | null;
+    /** When the organization adopted what is shown: the words written, else the read confirmed, else the stance set. */
+    adopted_at: string | null;
+}
+/** One published bill, as GET /bills/:slug reads it. */
+interface PublicBill extends PublicBillRow {
+    long_title: string | null;
+    steps: PublicBillStep[];
+    /** ComityNews's plain-language summary of the bill's newest print; null when it has none. */
+    summary: string | null;
+    sponsors: PublicBillSponsor[];
+    /** The bill's page on the legislature's site. */
+    source_url: string | null;
+    position: PublicBillPosition | null;
+    /**
+     * The organization's contact-your-legislator page for the bill, once it is
+     * published: draw it with the advocacy embed (`data-org`, `data-set`).
+     */
+    advocacy: {
+        org_slug: string;
+        set_slug: string;
+    } | null;
+    published_at: string;
+}
+/** One published bill and its legislature, as the hosted bill page reads it. */
+interface PublicBillResponse {
+    bill: PublicBill;
+    legislature: string | null;
+    session_name: string | null;
+}
+/**
+ * One published bill as GET /bills/:slug answers it: the hosted page's bill,
+ * and its contact-your-legislator page as the embed a site draws, the shape
+ * the Advocacy section's embed carries (no frame; the widget script and the
+ * container it fills). Null when `advocacy` is.
+ */
+interface SiteBill extends PublicBill {
+    advocacy_embed: SectionEmbed | null;
+}
+/** GET /bills/:slug */
+interface SiteBillResponse {
+    bill: SiteBill;
+    legislature: string | null;
+    session_name: string | null;
+}
+/**
  * The organization's YouTube stream that is on now, else its next scheduled
  * one, as BackGold last read the connected channel's live address (every five
  * minutes). `url` is the watch page; `embed_url` plays it in a frame. Times
@@ -1604,6 +1741,12 @@ declare function contentApiEmbedUrls(origins: {
     donateOrigin: string;
     formOrigin?: string | null;
 }): ContentApiEmbedUrls;
+/**
+ * An advocacy set as an embed: no frame, the widget script, and the container
+ * it fills (`data-bg-advocacy`, `data-org`, `data-set`). The Advocacy block's
+ * embed and a published bill's `advocacy_embed` (GET /bills/:slug).
+ */
+declare function advocacyEmbed(urls: Pick<ContentApiEmbedUrls, 'advocacyScript'>, orgSlug: string, setSlug: string): SectionEmbed;
 /** What the projection needs to know about where it is serving. */
 interface ProjectDocumentContext {
     /** The api worker origin; relative asset paths are made absolute against it. */
@@ -3052,15 +3195,7 @@ declare const CONTENT_API_BLOCKS: {
         readonly role: "compliance";
         readonly copy: readonly ["heading"];
         readonly variant: "layout";
-        readonly embed: (p: Props, ctx: ProjectDocumentContext) => {
-            iframe: null;
-            script: string;
-            mount: {
-                'data-bg-advocacy': string;
-                'data-org': string;
-                'data-set': string;
-            };
-        } | null;
+        readonly embed: (p: Props, ctx: ProjectDocumentContext) => SectionEmbed | null;
     };
 };
 type ContentApiBlockType = keyof typeof CONTENT_API_BLOCKS;
@@ -3118,4 +3253,4 @@ declare function projectedBlockProps(block: {
     props: Props;
 }, ctx: ProjectDocumentContext): Props | null;
 
-export { type AreaItem, type Areas, type AreasResponse, type Author, type AuthorResponse, type AuthorsResponse, BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, type CollectionDetail, type CollectionResponse, type CollectionSummary, type CollectionsResponse, ContentAccessLevel, type ContentApiBlockRole, type ContentApiBlockSpec, type ContentApiBlockType, type ContentApiDataSpec, type ContentApiEmbedUrls, type ContentApiError, type ContentApiLegal, type ContentApiLinkSpec, type ContentApiRowField, type ContentApiRowFields, type ContentApiRowList, ContentFieldKind, type ContentTypeField, type ContentTypeSummary, type ConventionAddon, type ConventionDay, type ConventionEntitlement, type ConventionOffer, type ConventionPackage, type ConventionPackageWindow, type ConventionProgram, type ConventionRoom, type ConventionSession, type ConventionSpeaker, type ConventionSponsor, type ConventionSponsors, type ConventionSponsorship, type ConventionTrack, type ConventionWindow, type CourseDetail, type CourseLesson, type CourseProgress, type CourseResponse, type CourseSummary, type CoursesResponse, EVENTS_WINDOW_MAX_DAYS, type EntriesResponse, type Entry, type EntryAuthor, type EntryCursor, type EntryDetail, type EntryLock, type EntryRenditions, type EntryResponse, type EntryTerm, type EventConvention, type EventConventionResponse, type EventDetail, type EventLiveCounts, EventPackageSaleState, EventPhase, type EventResponse, type EventTypeSummary, type EventsListRow, type EventsLiveResponse, type EventsResponse, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, type LessonProgressRequest, type LessonProgressResponse, type LessonResponse, type LiveResponse, type LiveStream, LiveStreamStatus, type MenuItem, type MenuResponse, type MenuShowsOn, type MenuShowsOnPage, type MenuTarget, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, type PageResponse, type PageSummary, type PagesResponse, type ProductAttribute, type ProductCollectionRef, type ProductDepartment, type ProductDepartmentTerm, type ProductDetail, type ProductFacet, type ProductFacetValue, type ProductItem, type ProductLive, type ProductPhoto, type ProductQuestion, type ProductResponse, type ProductSeo, type ProductSummary, type ProductTerm, type ProductsLiveResponse, type ProductsResponse, type ProjectDocumentContext, type RedirectsResponse, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_RETURN_PATH_RE, type Section, type SectionBand, type SectionBleed, type SectionData, type SectionEmbed, type SectionLayout, type SectionLayoutType, type SectionLink, type SectionLinkTarget, type SectionMedia, type SectionOption, type SectionPetition, type SectionsResponse, type ShiftLiveCounts, type ShiftSubject, type ShiftsListRow, type ShiftsLiveResponse, type ShiftsResponse, type SiteAnalytics, type SiteArea, type SiteChromeClosing, type SiteChromeLink, type SiteChromeResponse, type SiteFooterLayout, type SiteHeaderLayout, SiteMenuKey, type SitePreviewResponse, type SiteResponse, type SiteTheme, type SiteThemeColors, type SiteThemeFont, type SiteThemeTokens, type SitemapResponse, SitemapUrlKind, TEMPLATE_SECTION_TYPES, type TemplateSectionType, type TermsResponse, type TypesResponse, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, type Visitor, type VisitorExchangeRequest, type VisitorExchangeResponse, type VisitorResponse, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, maskSiteKey, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };
+export { type AreaItem, type Areas, type AreasResponse, type Author, type AuthorResponse, type AuthorsResponse, BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, type CollectionDetail, type CollectionResponse, type CollectionSummary, type CollectionsResponse, ContentAccessLevel, type ContentApiBlockRole, type ContentApiBlockSpec, type ContentApiBlockType, type ContentApiDataSpec, type ContentApiEmbedUrls, type ContentApiError, type ContentApiLegal, type ContentApiLinkSpec, type ContentApiRowField, type ContentApiRowFields, type ContentApiRowList, ContentFieldKind, type ContentTypeField, type ContentTypeSummary, type ConventionAddon, type ConventionDay, type ConventionEntitlement, type ConventionOffer, type ConventionPackage, type ConventionPackageWindow, type ConventionProgram, type ConventionRoom, type ConventionSession, type ConventionSpeaker, type ConventionSponsor, type ConventionSponsors, type ConventionSponsorship, type ConventionTrack, type ConventionWindow, type CourseDetail, type CourseLesson, type CourseProgress, type CourseResponse, type CourseSummary, type CoursesResponse, EVENTS_WINDOW_MAX_DAYS, type EntriesResponse, type Entry, type EntryAuthor, type EntryCursor, type EntryDetail, type EntryLock, type EntryRenditions, type EntryResponse, type EntryTerm, type EventConvention, type EventConventionResponse, type EventDetail, type EventLiveCounts, EventPackageSaleState, EventPhase, type EventResponse, type EventTypeSummary, type EventsListRow, type EventsLiveResponse, type EventsResponse, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, type LessonProgressRequest, type LessonProgressResponse, type LessonResponse, type LiveResponse, type LiveStream, LiveStreamStatus, type MenuItem, type MenuResponse, type MenuShowsOn, type MenuShowsOnPage, type MenuTarget, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, type PageResponse, type PageSummary, type PagesResponse, type ProductAttribute, type ProductCollectionRef, type ProductDepartment, type ProductDepartmentTerm, type ProductDetail, type ProductFacet, type ProductFacetValue, type ProductItem, type ProductLive, type ProductPhoto, type ProductQuestion, type ProductResponse, type ProductSeo, type ProductSummary, type ProductTerm, type ProductsLiveResponse, type ProductsResponse, type ProjectDocumentContext, type PublicBill, type PublicBillPlank, type PublicBillPosition, type PublicBillResponse, type PublicBillRow, type PublicBillSponsor, type PublicBillStep, type PublicBillsResponse, type RedirectsResponse, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_RETURN_PATH_RE, type Section, type SectionBand, type SectionBleed, type SectionData, type SectionEmbed, type SectionLayout, type SectionLayoutType, type SectionLink, type SectionLinkTarget, type SectionMedia, type SectionOption, type SectionPetition, type SectionsResponse, type ShiftLiveCounts, type ShiftSubject, type ShiftsListRow, type ShiftsLiveResponse, type ShiftsResponse, type SiteAnalytics, type SiteArea, type SiteBill, type SiteBillResponse, type SiteChromeClosing, type SiteChromeLink, type SiteChromeResponse, type SiteFooterLayout, type SiteHeaderLayout, SiteMenuKey, type SitePreviewResponse, type SiteResponse, type SiteTheme, type SiteThemeColors, type SiteThemeFont, type SiteThemeTokens, type SitemapResponse, SitemapUrlKind, TEMPLATE_SECTION_TYPES, type TemplateSectionType, type TermsResponse, type TypesResponse, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, type Visitor, type VisitorExchangeRequest, type VisitorExchangeResponse, type VisitorResponse, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, maskSiteKey, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };
