@@ -112,7 +112,10 @@ export function drawsFormFrame(sections: Section[], areas: Areas | null): boolea
 // of the page's address with a value that the frame's address does not
 // already carry (BackGold's own, and the look the frame sets after it, win).
 // A page that draws one says it reads every name (`*`, READS_QUERY_HEADER),
-// and a request that carries any is never stored (catch-all.astro).
+// and a request that carries any is never stored (catch-all.astro). The
+// page's own `guest` is never copied: the event's frame carries a `guest`
+// only from the event's read (withFrameGuest), for the guest whose claimed
+// pass the request held.
 
 const EVENT_FRAME_TYPES = new Set(['Event'])
 /** The value of the page's READS_QUERY_HEADER when it is an event's page: every name. */
@@ -128,12 +131,32 @@ export function isEventFrame(type: string): boolean {
   return EVENT_FRAME_TYPES.has(type)
 }
 
+/** The name the event's embed reads its guest from (the platform's renderEventPageResponse sets it the same way). */
+export const GUEST_PARAM = 'guest'
+
 /**
  * The names the kit's frame sets itself (ModuleFrame: the layout, the look,
- * the skin, a petition's `text`, and `package`, sent only once the page has
- * found it in the convention's read): never copied from the page.
+ * the skin, a petition's `text`, `package`, sent only once the page has
+ * found it in the convention's read, and `guest`, only from the event's own
+ * read): never copied from the page.
  */
-const FRAME_OWN_NAMES = new Set(['layout', 'look', 'look_dark', 'radius', 'font', 'skin', 'text', 'package'])
+const FRAME_OWN_NAMES = new Set(['layout', 'look', 'look_dark', 'radius', 'font', 'skin', 'text', 'package', GUEST_PARAM])
+
+/**
+ * The guest an event's page was drawn for (catch-all.astro sets it on
+ * `Astro.locals.frameGuest` from the event read's `frame_guest`): the token,
+ * and the frame address BackGold sent for that event, so no other event's
+ * frame on the page (an area's) carries it.
+ */
+export interface FrameGuest {
+  iframe: string
+  token: string
+}
+
+/** The frame's address with the guest's token as `guest`, when the frame is the event's own (its address as BackGold sent it is `guest.iframe`). */
+export function withFrameGuest(frame: URL, sent: string, guest: FrameGuest | null | undefined): void {
+  if (guest && sent === guest.iframe) frame.searchParams.set(GUEST_PARAM, guest.token)
+}
 
 /** The frame's address with every name of the page's that has a value, that the address does not carry and that the frame does not set itself, each of its values in order. */
 export function withEventQuery(frame: URL, page: URLSearchParams): void {

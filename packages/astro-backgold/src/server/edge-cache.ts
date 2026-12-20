@@ -79,6 +79,21 @@ export function readsRequestQuery(stored: Response, url: URL): boolean {
   return false
 }
 
+/**
+ * Set by a render whose page reads the guest's claimed pass (the template
+ * kit's event page: its frame names the guest, `locals.backgold.eventReads`).
+ * A stored copy that carries it is never served to a request that carries a
+ * pass, which renders instead; that render says `private, no-store`, so it
+ * never takes the entry either. Every other page answers a pass holder from
+ * the cache as it answers anyone.
+ */
+export const READS_GUEST_PASS_HEADER = 'X-Backgold-Reads-Guest-Pass'
+
+/** Whether the stored copy's page reads the guest pass (READS_GUEST_PASS_HEADER). */
+export function readsGuestPass(stored: Response): boolean {
+  return stored.headers.has(READS_GUEST_PASS_HEADER)
+}
+
 /** The site's preview page (a draft, BackGold's signed token in its query). */
 export function isPreviewPath(pathname: string): boolean {
   return pathname === '/preview' || pathname.startsWith('/preview/')

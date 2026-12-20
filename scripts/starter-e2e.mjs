@@ -447,6 +447,9 @@ const ACADEMY_COURSES = [ACADEMY_COURSE, ACADEMY_MEMBERS_COURSE]
 const ACADEMY_CODE = 'e2e-handoff-code'
 const ACADEMY_TOKEN = 'visitor:e2e-visitor-token'
 const ACADEMY_VISITOR = { first_name: 'Robin', email: 'robin@example.org', member: false }
+/** A guest's claimed pass as the site's `bg_guest` cookie holds it, and the frame guest token the fixture's first-party event read answers for it. */
+const GUEST_PASS = 'e2e-guest-pass.0a1b2c3d'
+const FRAME_GUEST = 'e2e-frame-guest.9f8e7d6c'
 /** When the visitor finished the budget course's first lesson: three days before the run, a weekday the course head names. */
 const ACADEMY_FINISHED_AT = new Date(Date.now() - 3 * 86400000).toISOString()
 /** A post kept for people signed in (0547): the teaser without the visitor's token, the body with it. */
@@ -2298,7 +2301,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
   const data = academy ? withAcademy(based, examples) : withNonprofit(withCandidate(based, examples), examples)
   // `progress`: what the lesson pages saved, as the api took it; `done`, the lessons it marked finished.
   // `live`: the organization's YouTube stream as GET /live answers it (liveStream), `live`, `upcoming` or `off`.
-  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25 }
+  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25, guestPassReads: [] }
   // The candidate forum's convention as the contract's example draws it, for /__convention?shape=full.
   state.conventionExample = structuredClone(data.events?.conventions?.['candidate-forum']?.convention ?? null)
   const MOUNT = '/api/content/v1'
@@ -2328,6 +2331,8 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     // of everything else.
     if (path !== '/live') state.total++
     state.requests.set(url.pathname, (state.requests.get(url.pathname) ?? 0) + 1)
+    // Every read that carried a guest's claimed pass, by its path (never its value).
+    if (req.headers['x-backgold-guest-pass'] !== undefined) state.guestPassReads.push(url.pathname)
     const etag = `"v${state.version}"`
     const headers = { 'Content-Type': 'application/json', 'X-Content-Version': String(state.version), ETag: etag, ...CORS }
     const send = (status, body, extra = {}) => {
@@ -2757,10 +2762,14 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
                   directions_url: 'https://www.google.com/maps/dir/?api=1&destination=39.5%2C-105.25',
                   embed: { iframe: `https://secure.backgold.com/embed/e/pine-valley/${parts[1]}`, script: 'https://secure.backgold.com/embed.js' },
                   ...(data.events.fields?.[parts[1]] ?? {}),
+                  // As the api: a first-party read carrying the guest's claimed pass names them to the frame.
+                  frame_guest: firstParty && req.headers['x-backgold-guest-pass'] === GUEST_PASS ? FRAME_GUEST : null,
                 },
                 areas: data.events.areas?.[parts[1]] ?? { top_banner: [], sidebar: [], above_footer: [] },
               }
             : undefined
+          // A read that carries a pass is the guest's: private, never stored.
+          if (body && req.headers['x-backgold-guest-pass'] !== undefined) return send(200, body, { ...PRIVATE, ETag: '' })
           break
         }
         // GET /events?type=&cursor=&limit=: upcoming, soonest first; every
@@ -3390,6 +3399,15 @@ async function checkConfigured(origin, fixture, disclaimer) {
         html.includes("u.searchParams.delete('door')") &&
         html.split('tok_walkin').length === 2,
       `a door token rides into the event frame and nowhere else on the page, private and no-store, no referrer, the address stripped by script (Cache-Control: ${res.headers.get('cache-control')}, Referrer-Policy: ${res.headers.get('referrer-policy')})`,
+    )
+
+    // A site key's site sends no guest pass (the api reads one first-party
+    // only): a `bg_guest` cookie changes nothing on an event's page.
+    res = await get(origin, '/events/door-knock', { headers: { Cookie: `bg_guest=${GUEST_PASS}` } })
+    html = await res.text()
+    check(
+      res.headers.get('x-backgold-cache') === 'HIT' && !eventFrame(html).has('guest') && fixture.state.guestPassReads.length === 0,
+      `on a site key's site a bg_guest cookie is answered the shared event page, its frame with no guest, and no read carries the pass (${res.headers.get('x-backgold-cache')}, ${fixture.state.guestPassReads.length} reads)`,
     )
   }
 
@@ -7746,6 +7764,50 @@ async function checkAcademy(origin, fixture) {
   check(res.status === 303 && res.headers.get('location') === `/_backgold/sign-in?return=${encodeURIComponent(lessonAt('the-levy-line'))}`, `without the cookie the form goes to the sign-in door, back to the lesson (${res.headers.get('location')})`)
   // Put the lesson back, for the look checks.
   await signedIn(origin, '/_backgold/progress', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify({ course: 'reading-the-budget', lesson: 'the-levy-line', completed: false }) })
+
+  // A guest who has claimed their pass (`bg_guest`): first-party, the event's
+  // own read carries it (and no other read), its frame names the guest as
+  // `guest`, and the page is theirs alone, never the shared copy; everyone
+  // else gets the shared copy as before.
+  log('\nFirst-party: a guest’s claimed pass on an event’s page')
+  const PASS_COOKIE = { Cookie: `bg_guest=${GUEST_PASS}` }
+  const eventFrame = (page) => new URL(decode(/\ssrc="([^"]*)"/.exec(tags(page, 'iframe').find((t) => t.includes('/embed/e/pine-valley/door-knock')) ?? '')?.[1] ?? 'about:blank')).searchParams
+  fixture.state.guestPassReads.length = 0
+  for (const read of ['first', 'second']) {
+    res = await get(origin, '/events/door-knock')
+    html = await res.text()
+    check(
+      res.status === 200 && !eventFrame(html).has('guest') && res.headers.get('x-backgold-reads-guest-pass') === '1' && res.headers.get('x-backgold-cache') === (read === 'first' ? 'MISS' : 'HIT'),
+      `the ${read} read with no pass is the shared page (${res.headers.get('x-backgold-cache')}), its frame with no guest`,
+    )
+  }
+  for (const path of ['/events/door-knock', '/events/door-knock?guest=forged']) {
+    res = await get(origin, path, { headers: PASS_COOKIE })
+    html = await res.text()
+    const q = eventFrame(html)
+    check(
+      res.status === 200 &&
+        q.getAll('guest').length === 1 &&
+        q.get('guest') === FRAME_GUEST &&
+        res.headers.get('x-backgold-cache') === 'MISS' &&
+        res.headers.get('cache-control') === 'private, no-store' &&
+        res.headers.get('referrer-policy') === 'no-referrer' &&
+        !res.headers.has('etag') &&
+        !html.includes(GUEST_PASS),
+      `with the pass, ${path} is drawn for the guest: the frame's guest is the read's token, private and no-store, no referrer, the pass nowhere on the page (Cache-Control: ${res.headers.get('cache-control')}, Referrer-Policy: ${res.headers.get('referrer-policy')})`,
+    )
+  }
+  res = await get(origin, '/events/door-knock?guest=forged')
+  html = await res.text()
+  check(!eventFrame(html).has('guest'), 'without the pass, a `guest` in the page’s address never reaches the frame')
+  res = await get(origin, '/events/door-knock')
+  await res.text()
+  check(res.headers.get('x-backgold-cache') === 'HIT' && res.headers.get('cache-control') === 'no-cache', 'and the shared copy still answers everyone else')
+  res = await get(origin, '/', { headers: PASS_COOKIE })
+  await res.text()
+  check(res.headers.get('x-backgold-cache') === 'HIT', `a pass holder's other pages are answered from the cache as anyone's (${res.headers.get('x-backgold-cache')})`)
+  const passReads = [...new Set(fixture.state.guestPassReads)]
+  check(passReads.length === 1 && passReads[0] === '/api/content/v1/events/door-knock', `the pass rode the event's read and no other (${passReads.join(' ') || 'none'})`)
 }
 
 /** The academy in Chrome at 1440 and 375, light and dark, signed out then signed in. */

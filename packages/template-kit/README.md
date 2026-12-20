@@ -72,6 +72,25 @@ A template draws its own page with `conventionPage` in its config
 the three addresses is ever stored (`Cache-Control: no-store`): each prints
 live prices, counts or the phase.
 
+### A guest who has claimed their pass
+
+On a first-party site, a guest who has claimed their pass (the `bg_guest`
+cookie BackGold sets on the organization's host) is known to the event's
+page: the event's read carries the pass (`locals.backgold.eventReads`, the
+only read that does), and when it holds for a confirmed registration the
+read's `frame_guest` rides on the event's own frame as `guest`, so the RSVP
+says "You're on the list" instead of asking again. The token is set after
+the page's query is copied onto the frame, and a `guest` in the page's own
+address is never copied, so it can neither supply nor replace it; no other
+frame on the page (another event's, in an area) carries it. A template's
+`eventPage` gets this with no code of its own: its `ModuleFrame` of type
+`Event` with the event's `embed` does it. The page drawn for a pass holder
+is theirs alone, whatever the read answered: `Cache-Control: private,
+no-store`, never stored, and never answered from the page's shared copy
+(`X-Backgold-Reads-Guest-Pass`); with a token on its frame it also sends no
+referrer, as BackGold's own event page does. Every other page of the site is
+cached for a pass holder as for anyone.
+
 ## A convention site
 
 A site can be bound to one event in BackGold: `GET /site` then answers

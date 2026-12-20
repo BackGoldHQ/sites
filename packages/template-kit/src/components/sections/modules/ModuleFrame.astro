@@ -42,7 +42,12 @@
 // the choice it opens on (lib/donate-frame.ts withPickQuery); an event frame
 // carries every name of the page's address it does not already name, as
 // BackGold's own event page passes its query (lib/donate-frame.ts
-// withEventQuery), the look set after it winning.
+// withEventQuery), the look set after it winning, never the page's `guest`.
+// The event's own frame on its page (its address as BackGold sent it, the
+// event read's) then carries the guest the read named (`frame_guest`, set on
+// `Astro.locals.frameGuest` by the routes) as `guest`, so the RSVP greets a
+// guest who has claimed their pass as on the list (lib/donate-frame.ts
+// withFrameGuest); no other frame does.
 //
 // A section BackGold sends with no embed has nothing to frame (no donation
 // form for the organization, no petition picked, an event no longer public):
@@ -52,7 +57,7 @@
 import type { SectionEmbed } from '@backgold/content'
 import { Embed } from '@backgold/astro/components'
 import { SECTION_BANDS, appearanceOf, moduleLook, type SectionBand } from '../../../lib/brand'
-import { isDonateFrame, isEventFrame, isFormFrame, withDonateQuery, withEventQuery, withPickQuery } from '../../../lib/donate-frame'
+import { isDonateFrame, isEventFrame, isFormFrame, withDonateQuery, withEventQuery, withFrameGuest, withPickQuery } from '../../../lib/donate-frame'
 
 interface Props {
   /** The section's (or the event page's) embed, as BackGold sends it. */
@@ -118,7 +123,10 @@ function framed(iframe: string | null): string | null {
   }
   if (isDonateFrame(type)) withDonateQuery(url, Astro.url.searchParams)
   if (isFormFrame(type)) withPickQuery(url, Astro.url.searchParams)
-  if (isEventFrame(type)) withEventQuery(url, Astro.url.searchParams)
+  if (isEventFrame(type)) {
+    withEventQuery(url, Astro.url.searchParams)
+    withFrameGuest(url, iframe, Astro.locals.frameGuest)
+  }
   url.searchParams.set('layout', layout)
   for (const [key, value] of Object.entries(moduleLook(brand, band, appearance, theme, Astro.locals.template?.frameColors ?? null))) url.searchParams.set(key, value)
   url.searchParams.set('radius', String(radius))

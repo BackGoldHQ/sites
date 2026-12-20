@@ -155,7 +155,7 @@
 // (src/layouts/Site.astro).
 import type { Areas } from '@backgold/content'
 import { Area } from '@backgold/astro/components'
-import { READS_QUERY_HEADER, areaEntriesOf, atomFeed, drawnInstead, drawnNothing, jsonLdFor, pagerOf, relFor, resolveRoute, safeHref, safeSrc, type MenuPage, type Resolved } from '@backgold/astro/server'
+import { READS_GUEST_PASS_HEADER, READS_QUERY_HEADER, areaEntriesOf, atomFeed, drawnInstead, drawnNothing, jsonLdFor, pagerOf, relFor, resolveRoute, safeHref, safeSrc, type MenuPage, type Resolved } from '@backgold/astro/server'
 import Site from '../layouts/Site.astro'
 import EntryCard from '../components/EntryCard.astro'
 import EventPage from '../components/EventPage.astro'
@@ -294,7 +294,8 @@ if (typed) {
   resolved = { kind: 'page', page: typed.page }
   drawnInstead(resolved)
 }
-const eventRead = resolved.kind === 'not_found' && !store ? await eventPage(client, pathname) : null
+// The event the address draws is the one read that carries the guest's claimed pass (below).
+const eventRead = resolved.kind === 'not_found' && !store ? await eventPage(client, pathname, bg.eventReads) : null
 // `/events/<slug>/register` and `/events/<slug>/program`, when nothing above answered the address.
 const conventionRoute = resolved.kind === 'not_found' && !store && !eventRead ? conventionRouteOf(pathname) : null
 const routeEvent = conventionRoute ? await eventPage(client, `${EVENTS_PATH}/${encodeURIComponent(conventionRoute.slug)}`) : null
@@ -528,6 +529,23 @@ if (door) {
   Astro.response.headers.set('Cache-Control', 'private, no-store')
   Astro.response.headers.set('Referrer-Policy', 'no-referrer')
   delete bg.analytics
+}
+// A guest who has claimed their pass (`bg_guest`, locals.backgold.eventReads)
+// is named to the event's own frame by the event's read (`frame_guest`, as
+// `guest` on the frame's address, ModuleFrame): the RSVP greets them as on
+// the list. An event's own page says it reads the pass
+// (READS_GUEST_PASS_HEADER), so its shared copy is never served to a pass
+// holder; the page drawn for one is theirs alone, never kept by any cache,
+// whatever the read answered; and one whose frame carries the token sends no
+// referrer, as BackGold's own event page does.
+if (eventRead) {
+  Astro.response.headers.set(READS_GUEST_PASS_HEADER, '1')
+  if (bg.eventReads) Astro.response.headers.set('Cache-Control', 'private, no-store')
+  const token = eventRead.event.frame_guest
+  if (token && eventRead.event.embed.iframe) {
+    Astro.locals.frameGuest = { iframe: eventRead.event.embed.iframe, token }
+    Astro.response.headers.set('Referrer-Policy', 'no-referrer')
+  }
 }
 // The sections in an entry's areas leave out the entry being read (lib/reading.ts).
 if (resolved.kind === 'entry') markReading(Astro.locals, resolved.entry.id)

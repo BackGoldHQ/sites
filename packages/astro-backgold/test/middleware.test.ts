@@ -655,3 +655,78 @@ describe('an HTML answer as it leaves for a browser', () => {
     expect(empty.cache.stored.size).toBe(1)
   })
 })
+
+describe('a guest’s claimed pass (bg_guest)', () => {
+  const PASS = 'eyJvIjoib3JnXzEiLCJlIjoiZXZfMSJ9.0a1b2c3d'
+  /** A single-site first-party Worker: BACKGOLD_SITE_ID and the binding. */
+  const firstParty = (cache = fakeCache()): MiddlewareDeps & { cache: ReturnType<typeof fakeCache> } => ({
+    env: { BACKGOLD_SITE_ID: SITE_ID, BACKGOLD_API: { fetch: vi.fn(api.fetch) }, BACKGOLD_API_ORIGIN: API_ORIGIN, SITE_URL: 'https://pinevalleyliberty.org', BACKGOLD_CACHE: fakeKv() },
+    cache,
+    buildId: 'b1',
+  })
+  /** An event page's render: it reads the pass, and for a pass holder it is theirs alone. */
+  const eventPage = (passHolder: boolean) =>
+    html({ headers: { 'Content-Type': 'text/html', 'X-Backgold-Reads-Guest-Pass': '1', ...(passHolder ? { 'Cache-Control': 'private, no-store' } : {}) } })
+  const bgOf = (ctx: { locals: object }) => (ctx.locals as { backgold: BackgoldReady }).backgold
+
+  it('hands a first-party render the pass as the event read’s options, and nothing for a malformed cookie, no cookie or a site key’s site', async () => {
+    const held = fakeContext('/events/fall-rally', { cookies: { bg_guest: PASS } })
+    await runMiddleware(held, html(), firstParty())
+    expect(bgOf(held).eventReads).toEqual({ guestPass: PASS })
+    for (const cookies of [{}, { bg_guest: 'has space' }, { bg_guest: '' }] as Record<string, string>[]) {
+      const ctx = fakeContext('/events/fall-rally', { cookies })
+      await runMiddleware(ctx, html(), firstParty())
+      expect(bgOf(ctx).eventReads).toBeUndefined()
+    }
+    const keyed = fakeContext('/events/fall-rally', { cookies: { bg_guest: PASS } })
+    await runMiddleware(keyed, html(), deps())
+    expect(bgOf(keyed).eventReads).toBeUndefined()
+    // The middleware's own reads (the site, redirects, the stream) never carry it.
+    expect(api.headers.every((h) => !h.has('X-BackGold-Guest-Pass'))).toBe(true)
+  })
+
+  it('never answers a pass holder with the shared copy of an event’s page, and never stores theirs', async () => {
+    const d = firstParty()
+    const shared = await runMiddleware(fakeContext('/events/fall-rally'), eventPage(false), d)
+    expect(shared.headers.get('X-Backgold-Cache')).toBe('MISS')
+    expect(d.cache.stored.size).toBe(1)
+    const tag = shared.headers.get('ETag')!
+
+    // A pass holder, even one whose browser holds the shared copy's tag: the page is drawn for them.
+    for (const headers of [{}, { 'If-None-Match': tag }] as Record<string, string>[]) {
+      const next = eventPage(true)
+      const res = await runMiddleware(fakeContext('/events/fall-rally', { cookies: { bg_guest: PASS }, headers }), next, d)
+      expect(next).toHaveBeenCalled()
+      expect(res.status).toBe(200)
+      expect(res.headers.get('X-Backgold-Cache')).toBe('MISS')
+      expect(res.headers.get('Cache-Control')).toBe('private, no-store')
+      expect(res.headers.has('ETag')).toBe(false)
+    }
+    expect(d.cache.stored.size).toBe(1)
+
+    // Everyone else still gets the shared copy, as before.
+    const next = eventPage(false)
+    const again = await runMiddleware(fakeContext('/events/fall-rally'), next, d)
+    expect(next).not.toHaveBeenCalled()
+    expect(again.headers.get('X-Backgold-Cache')).toBe('HIT')
+    expect(again.headers.get('Cache-Control')).toBe('no-cache')
+  })
+
+  it('a pass holder on a page that reads no pass gets the cached page as anyone does', async () => {
+    const d = firstParty()
+    await runMiddleware(fakeContext('/issues'), html(), d)
+    const next = html()
+    const res = await runMiddleware(fakeContext('/issues', { cookies: { bg_guest: PASS } }), next, d)
+    expect(next).not.toHaveBeenCalled()
+    expect(res.headers.get('X-Backgold-Cache')).toBe('HIT')
+  })
+
+  it('a site key’s site holds no pass: its event page is answered from the cache whatever the cookie', async () => {
+    const d = deps()
+    await runMiddleware(fakeContext('/events/fall-rally'), eventPage(false), d)
+    const next = eventPage(false)
+    const res = await runMiddleware(fakeContext('/events/fall-rally', { cookies: { bg_guest: PASS } }), next, d)
+    expect(next).not.toHaveBeenCalled()
+    expect(res.headers.get('X-Backgold-Cache')).toBe('HIT')
+  })
+})

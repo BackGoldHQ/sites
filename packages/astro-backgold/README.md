@@ -224,7 +224,14 @@ site's redirects (301/302/307/308, and 410 for a
 rule with no destination; a rule whose destination is neither an http(s) URL
 nor a path on the site is ignored), then the edge cache. `Astro.locals.backgold` holds
 `{ client, siteId, site, orgName, orgUrl, legal, version, siteUrl, variant, visitorId, visitor,
-visitorReads, analytics?, firstParty, preview?, setup }`; `orgName` is the `/site` answer's `org_name`, `orgUrl` its `org_url` (the organization's own address; null on its home site and from an older api), and `analytics` its analytics block, when it has one.
+visitorReads, eventReads, analytics?, firstParty, preview?, setup }`; `orgName` is the `/site` answer's `org_name`, `orgUrl` its `org_url` (the organization's own address; null on its home site and from an older api), and `analytics` its analytics block, when it has one.
+`eventReads` is what the read of the event an address draws passes
+(`client.event(slug, eventReads)`): on a first-party site, a guest's claimed
+pass from the request's `bg_guest` cookie, which that one read sends as
+`X-BackGold-Guest-Pass` so its answer names the guest to the event's frame
+(`frame_guest`); undefined with no cookie, one a header cannot carry, with a
+site key, and in a preview. No other read takes it, and it is never logged,
+stored or rendered.
 `siteId` is the site the request renders: `BACKGOLD_SITE_ID`, the dispatched
 request's `X-BackGold-Site`, or with a site key the `/site` answer's
 `site.id`; null while the setup page shows.
@@ -413,6 +420,14 @@ for every name with that prefix (`amount,place,utm_*`). Its stored copy is not
 served to a request that carries one of those names with a value; that
 request renders, and the page sets `Cache-Control: no-store` on that render so
 it never takes the bare path's entry.
+
+A page that reads the guest's claimed pass (an event's page, whose frame
+names the guest) says so with `X-Backgold-Reads-Guest-Pass`
+(`READS_GUEST_PASS_HEADER`). Its stored copy is never served to a request
+whose `locals.backgold.eventReads` carries a pass, not even as a `304`: that
+request renders, and the page sets `Cache-Control: private, no-store` on
+that render so it never takes the entry. Every other page answers a pass
+holder from the cache as it answers anyone.
 
 Never stored: `/preview` (your page), `/api/backgold/*`, `/_backgold/*`,
 the setup page, any request that carries the `bg_visitor` cookie (it is

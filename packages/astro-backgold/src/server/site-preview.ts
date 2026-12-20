@@ -47,6 +47,7 @@ export function previewLocals(live: BackgoldReady, client: BackgoldContent, toke
     version: answer.version,
     visitor: null,
     visitorReads: undefined,
+    eventReads: undefined,
     preview: { token, eventDraft },
   }
 }

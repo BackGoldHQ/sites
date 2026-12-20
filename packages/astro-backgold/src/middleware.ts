@@ -5,7 +5,8 @@
 // redirects, (e) the edge cache, which a signed-in visitor's request never
 // reads or writes, keyed on the organization's live stream too
 // (server/live-stream.ts), whose copies carry an ETag a revisit is answered
-// 304 by. Every HTML answer leaves revalidated on each visit (`no-cache`, or
+// 304 by, and which never answers a guest's claimed pass (`bg_guest`) with
+// the shared copy of a page that reads it (an event's page). Every HTML answer leaves revalidated on each visit (`no-cache`, or
 // `no-store`), never with an Expires. Registered by the integration; `@backgold/astro/middleware`
 // exports `onRequest` for a site that composes its own middleware with
 // `sequence()`.
@@ -15,7 +16,7 @@ import type { MiddlewareHandler } from 'astro'
 import options from 'virtual:backgold/options'
 import { backgoldFor, type BackgoldContextLike, type BackgoldLocals } from './server/context.js'
 import { drawnHeaders, withDrawnRecord, type DrawnRecord } from './server/drawn.js'
-import { CACHE_STATUS_HEADER, cacheKey, entityTag, fromCache, isPreviewPath, isStorable, isUncachedPath, matchesTag, notModified, openEdgeCache, readsRequestQuery, revalidating, toStore, type EdgeCache } from './server/edge-cache.js'
+import { CACHE_STATUS_HEADER, cacheKey, entityTag, fromCache, isPreviewPath, isStorable, isUncachedPath, matchesTag, notModified, openEdgeCache, readsGuestPass, readsRequestQuery, revalidating, toStore, type EdgeCache } from './server/edge-cache.js'
 import { namesNoSite, waitUntilOf, workerEnv, type BackgoldEnv } from './server/env.js'
 import { liveStreamOf, liveVariant } from './server/live-stream.js'
 import { PREVIEW_HEADERS, previewClient, previewDepsOf, readPreviewOnce } from './server/preview.js'
@@ -158,8 +159,10 @@ async function pipeline(context: MiddlewareContextLike, next: MiddlewareNext, de
   const variant = [bg.variant, liveVariant(await liveStreamOf(bg))].filter(Boolean).join('~')
   const key = new Request(cacheKey({ siteId: bg.siteId, buildId: deps.buildId, siteUrl: bg.siteUrl, version: bg.version, variant, url: context.url }))
   const hit = await deps.cache.match(key).catch(() => undefined)
-  // A copy whose page reads a query name this request carries is not this request's page.
-  if (hit && !readsRequestQuery(hit, context.url)) {
+  // A copy whose page reads a query name this request carries, or the guest
+  // pass it carries (an event's page), is not this request's page.
+  const passHolder = bg.eventReads !== undefined
+  if (hit && !readsRequestQuery(hit, context.url) && !(passHolder && readsGuestPass(hit))) {
     const served = fromCache(hit)
     // A browser holding this copy (its tag, entityTag) is told it still holds the page.
     const tag = served.headers.get('ETag')

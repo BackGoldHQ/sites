@@ -190,6 +190,8 @@ declare global {
     interface Locals {
       /** The template drawing this request; the routes (and PageSections) set it for LeadingHero and ModuleFrame. */
       template?: TemplateConfig
+      /** The guest an event's page is drawn for (catch-all.astro), for that event's frame alone (ModuleFrame). */
+      frameGuest?: import('./lib/donate-frame').FrameGuest
     }
   }
 }

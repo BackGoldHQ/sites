@@ -12,7 +12,7 @@
 // card and agenda row opens the event on the site.
 
 import { BackgoldApiError } from '@backgold/content'
-import type { Areas, BackgoldContent, PageResponse, Section, SectionEmbed } from '@backgold/content'
+import type { Areas, BackgoldContent, EventOptions, PageResponse, Section, SectionEmbed } from '@backgold/content'
 import { resolveRoute } from '@backgold/astro/server'
 
 /** The built-in events page's address, where the tabs lead. */
@@ -312,6 +312,13 @@ export interface EventDetail {
   /** The event's own page on BackGold; null when the answer has none. */
   url: string | null
   embed: SectionEmbed
+  /**
+   * The guest the read was made for, as the token the event's frame carries
+   * as `guest` (ModuleFrame): set only when the read sent a claimed pass
+   * that holds for a confirmed registration (`locals.backgold.eventReads`);
+   * null for every other read and from an api older than the field.
+   */
+  frame_guest: string | null
 }
 
 function detailOf(body: unknown): { event: EventDetail; areas: Areas } | null {
@@ -343,6 +350,7 @@ function detailOf(body: unknown): { event: EventDetail; areas: Areas } | null {
       directions_url: str(e.directions_url),
       url: str(e.url),
       embed: { iframe: embed.iframe as string | null, script: embed.script },
+      frame_guest: str(e.frame_guest),
     },
     areas: body.areas as Areas,
   }
@@ -354,14 +362,16 @@ export const eventSlugOf = eventTypeKeyOf
 /**
  * `/events/<slug>`: the event and its page's areas, or null (a 404) when the
  * path names none, the api has no such event, or the answer is not the
- * route's shape. Any other failed read throws.
+ * route's shape. Any other failed read throws. `opts` is the read's own
+ * (`locals.backgold.eventReads`, a guest's claimed pass), given only for the
+ * event the address draws.
  */
-export async function eventPage(client: BackgoldContent, pathname: string): Promise<{ event: EventDetail; areas: Areas } | null> {
+export async function eventPage(client: BackgoldContent, pathname: string, opts?: EventOptions): Promise<{ event: EventDetail; areas: Areas } | null> {
   const slug = eventSlugOf(pathname)
   if (slug === null) return null
   let body: unknown
   try {
-    body = await client.event(slug)
+    body = await client.event(slug, opts)
   } catch (error) {
     if (error instanceof BackgoldApiError && error.status === 404) return null
     throw error

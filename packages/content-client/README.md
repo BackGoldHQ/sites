@@ -198,6 +198,23 @@ const { event, areas } = found
 // event.description, and event.embed.iframe for the RSVP and tickets frame
 ```
 
+A guest who has claimed their pass holds it in the `bg_guest` cookie
+(`GUEST_CLAIM_COOKIE`) on the organization's own host, which the event's
+frame, on BackGold's origin, never sees. A **first-party** client passes it,
+exactly as the request carried it, to that event's read:
+`event(slug, { guestPass })` sends it as `X-BackGold-Guest-Pass`
+(`GUEST_PASS_HEADER`), and when it holds for a confirmed registration for
+the event the answer's `event.frame_guest` is a short-lived token (ten
+minutes) naming them; add it to `embed.iframe` as `guest=<token>` and the
+frame greets them as on the list instead of asking them to RSVP. Any other
+pass (another event's, a canceled registration, an expired or malformed
+one) answers `frame_guest: null`, never an error. Such a read is answered
+`private, no-store` and **never reads or writes the store**; never cache a
+page drawn from it. A client with a site key never sends the pass (the api
+reads it on a first-party read only), no other read takes it, and the
+client refuses a value a header cannot carry before any request, without
+naming it.
+
 **`eventConvention(slug)`**: one public event as a convention's page reads
 it, or `null` (`GET /events/:slug/convention`): its `phase`, `going` and
 `seats_left`, the packages, add-ons and sale windows on `offer`, the
