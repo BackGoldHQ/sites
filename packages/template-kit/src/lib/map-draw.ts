@@ -7,13 +7,16 @@
 // rotates or tilts. The credit, OpenFreeMap's and "© OpenStreetMap
 // contributors", opens in the corner and folds to its ⓘ button after five
 // seconds or the first touch of the map; the button opens it again. A map
-// follows the page's light or dark mode (the mode switch's `data-gg-mode`,
-// else the system's). MapLibre's tile worker is its own file beside the
-// module. Without WebGL no map is drawn and the frame's fallback stays.
+// is drawn in the mode the page is drawn in (the palette's `color-scheme`),
+// so a site pinned to light keeps a light map on a visitor's dark system,
+// and it changes with the mode switch and the system where the page does.
+// MapLibre's tile worker is its own file beside the module. Without WebGL no
+// map is drawn and the frame's fallback stays.
 
 import { AttributionControl, Map as MapLibreMap, NavigationControl, setWorkerUrl, type LngLatBoundsLike, type PaddingOptions } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import { mapMode, type MapMode } from './map-mode'
 
 const STYLES = {
   light: 'https://tiles.openfreemap.org/styles/positron',
@@ -27,10 +30,14 @@ const CREDIT_FOLDS_AFTER_MS = 5000
 export const PIN =
   '<svg viewBox="0 0 32 42" aria-hidden="true" focusable="false"><path d="M16 41s14-13.2 14-24.5A14 14 0 0 0 2 16.5C2 27.8 16 41 16 41z"/><circle cx="16" cy="16.5" r="5.5"/></svg>'
 
-function mode(): keyof typeof STYLES {
-  const chosen = document.documentElement.getAttribute('data-gg-mode')
-  if (chosen === 'dark' || chosen === 'light') return chosen
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+/** The mode this page is drawn in, read from the document (lib/map-mode.ts). */
+function mode(): MapMode {
+  const root = document.documentElement
+  return mapMode({
+    colorScheme: getComputedStyle(root).colorScheme,
+    chosen: root.getAttribute('data-gg-mode'),
+    systemDark: window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false,
+  })
 }
 
 /** Where a map opens: one place at a zoom, or the box that holds several, with room around it. */
