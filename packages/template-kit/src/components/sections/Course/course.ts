@@ -12,6 +12,7 @@
 import type { Section } from '@backgold/content'
 import type { ContentAccessLevel, CourseDetail, CourseLesson, CourseProgress, EntryLock, Visitor } from '#contract/content-api'
 import { safeHref, safeSrc, signInHref, signOutHref } from '@backgold/astro/server'
+import { materialRows, type MaterialRow } from '../../../lib/materials'
 import { COURSE_TYPE_KEY, finishedOn, lockWordOf, whoCanWatch } from '../../../lib/academy'
 import { SLUG, academyReads, type AcademyReads } from '../../../lib/visitor'
 
@@ -78,6 +79,8 @@ export interface CourseView {
   whoCanWatch: string
   /** The lessons whose rule is not the course's: "Lesson 9", "Members of <org>". */
   exceptions: { n: number; who: string }[]
+  /** The course's own files; empty when it has none or is locked for this visitor. */
+  materials: MaterialRow[]
   signIn: string
   signOut: string
 }
@@ -132,6 +135,7 @@ export function courseView(course: CourseDetail, visitor: Visitor | null, path: 
     next: nextRow ? { row: nextRow, verb: progress && progress.completed > 0 ? 'Continue' : 'Start' } : null,
     whoCanWatch: whoCanWatch(course.access, orgName, course.lock?.tag_label ?? null),
     exceptions: rows.filter((r) => r.access !== course.access).map((r) => ({ n: r.n, who: whoCanWatch(r.access, orgName, r.lock?.tag_label ?? null) })),
+    materials: course.locked ? [] : materialRows(course.materials),
     signIn: signInHref(path, course.title),
     signOut: signOutHref(path),
   }

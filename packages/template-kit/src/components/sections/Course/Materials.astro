@@ -1,0 +1,131 @@
+---
+// A list of files a course or a lesson hands its students (lib/materials.ts),
+// in the order the organization set: each row the file's name, a link that
+// opens the file, over "PDF · 822 KB". A PDF's row also has Read at the
+// right, which opens the file over the whole page, its name and Close above
+// it. Read is a checkbox and Close a second label for it, shown by CSS alone,
+// so it works without script and from the keyboard (Space opens and closes
+// it); the frame is lazy, so a file loads only once its reader opens. Some
+// phones show only a framed PDF's first page: the name's link is the whole
+// file. The caller draws the heading, and nothing at all for an empty list.
+//
+// `id` starts the ids of the list's checkboxes, so it is one per list on a page.
+import { relFor } from '@backgold/astro/server'
+import type { MaterialRow } from '../../../lib/materials'
+
+interface Props {
+  rows: MaterialRow[]
+  id: string
+}
+
+const { rows, id } = Astro.props
+---
+<ul class="mt-rows" role="list">
+  {rows.map((row, i) => (
+    <li class="mt-row">
+      <div class="mt-words">
+        <a class="mt-name" href={row.href} rel={relFor(row.href)}>{row.title}</a>
+        <span class="mt-detail">{row.detail}</span>
+      </div>
+      {row.pdf && (
+        <>
+          <input class="visually-hidden mt-toggle" type="checkbox" id={`${id}-${i + 1}`} aria-label={`Read ${row.title}`} autocomplete="off" />
+          <label class="button button-quiet button-small mt-read" for={`${id}-${i + 1}`}>Read</label>
+          <div class="mt-reader">
+            <div class="mt-reader-bar">
+              <span class="mt-reader-name">{row.title}</span>
+              <label class="button button-quiet button-small mt-close" for={`${id}-${i + 1}`}>Close</label>
+            </div>
+            <iframe src={row.href} title={row.title} loading="lazy"></iframe>
+          </div>
+        </>
+      )}
+    </li>
+  ))}
+</ul>
+
+<style>
+  .mt-rows {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--line);
+    list-style: none;
+  }
+  .mt-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .mt-words {
+    display: grid;
+    flex: 1;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+  .mt-name {
+    justify-self: start;
+    color: var(--link);
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .mt-detail {
+    color: var(--muted);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  .mt-read,
+  .mt-close {
+    flex: none;
+    cursor: pointer;
+  }
+  .mt-toggle:focus-visible ~ .mt-read,
+  .mt-toggle:focus-visible ~ .mt-reader .mt-close {
+    outline: 3px solid var(--link);
+    outline-offset: 3px;
+  }
+  .mt-reader {
+    display: none;
+  }
+  .mt-toggle:checked ~ .mt-reader {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.75rem;
+    background: var(--bg-band-background);
+    color: var(--ink);
+  }
+  .mt-reader-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-width: 0;
+  }
+  .mt-reader-name {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mt-reader iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  /* The page behind an open reader does not scroll. */
+  :global(html:has(.mt-toggle:checked)) {
+    overflow: hidden;
+  }
+</style>

@@ -657,8 +657,8 @@ header.
 | Method | |
 | --- | --- |
 | `courses({ cursor?, limit?, visitor? })` | `GET /courses`: the published courses, each with its lesson count and running time, and with a visitor their `progress`; null when the site has no course type |
-| `course(slug, { visitor? })` | `GET /courses/:slug`: the course and its lessons in order (each `locked` or not, `completed` and `position_seconds` for the visitor) |
-| `lesson(courseSlug, lessonSlug, { visitor? })` | `GET /courses/:course/:lesson`: the lesson read through its course, the course, and the lessons either side |
+| `course(slug, { visitor? })` | `GET /courses/:slug`: the course and its lessons in order (each `locked` or not, `completed` and `position_seconds` for the visitor), and its `materials`, the files it hands its students (none while the course is locked) |
+| `lesson(courseSlug, lessonSlug, { visitor? })` | `GET /courses/:course/:lesson`: the lesson read through its course, its own `materials` (none while it is locked), the course, and the lessons either side |
 | `visitor(token)` | `GET /visitor`: `{ visitor: { first_name, email, member } }`, or `{ visitor: null }` for a token the api no longer takes (clear the cookie then) |
 | `lessonProgress(courseSlug, lessonSlug, { completed?, position_seconds? }, token)` | `POST …/progress`: saves the visitor's place or that they finished; post to your own server from the lesson page and forward from there |
 | `exchangeVisitor(code)` | `POST /visitor/exchange`: the portal's one-minute hand-off code for the token. A secret-key client or a first-party one; a publishable-key client throws `403 SECRET_KEY_REQUIRED` without a request |

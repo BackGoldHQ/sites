@@ -192,6 +192,16 @@ var COURSE_LESSONS_MAX = 200;
 z.strictObject({
   ids: z.array(z.string().min(1).max(CONTENT_LIMITS.REF_ID_MAX)).max(COURSE_LESSONS_MAX).refine((ids) => new Set(ids).size === ids.length, { message: "A lesson is listed once" })
 });
+var ENTRY_MATERIALS_MAX = 50;
+var ENTRY_MATERIAL_LABEL_MAX = 120;
+z.strictObject({
+  materials: z.array(
+    z.strictObject({
+      media_id: z.string().min(1).max(CONTENT_LIMITS.REF_ID_MAX),
+      label: z.string().trim().max(ENTRY_MATERIAL_LABEL_MAX).nullable().optional()
+    })
+  ).max(ENTRY_MATERIALS_MAX).refine((list) => new Set(list.map((m) => m.media_id)).size === list.length, { message: "A file is listed once" })
+});
 z.strictObject({
   publish_at: z.string().datetime({ offset: true }).nullable().optional()
 });

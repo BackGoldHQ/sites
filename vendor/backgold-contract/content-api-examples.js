@@ -1096,9 +1096,18 @@ var course = {
       completed_at: null,
       position_seconds: null
     }
+  ],
+  materials: [
+    {
+      title: "Course workbook",
+      url: "https://api.backgold.com/api/media-files/med_4c1",
+      file_name: "foundations-workbook.pdf",
+      content_type: "application/pdf",
+      size_bytes: 842113
+    }
   ]
 };
-var { body: _courseBody, lessons: _courseLessons, ...courseSummary } = course;
+var { body: _courseBody, lessons: _courseLessons, materials: _courseMaterials, ...courseSummary } = course;
 var coursesExample = { courses: [courseSummary], next_cursor: null, areas: areasExample };
 var courseExample = { course, areas: areasExample };
 var lessonExample = {
@@ -1123,6 +1132,15 @@ var lessonExample = {
     body: { markdown: "Three questions before the next lesson." },
     fields: {}
   },
+  materials: [
+    {
+      title: "The three questions",
+      url: "https://api.backgold.com/api/media-files/med_7d8",
+      file_name: "three-questions-worksheet.pdf",
+      content_type: "application/pdf",
+      size_bytes: 96240
+    }
+  ],
   course,
   previous: { slug: "start-here", title: "Start here", url: "/courses/foundations/start-here" },
   next: { slug: "run-the-meeting", title: "Run the meeting", url: "/courses/foundations/run-the-meeting" },

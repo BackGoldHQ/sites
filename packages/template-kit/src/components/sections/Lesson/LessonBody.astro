@@ -28,6 +28,9 @@
 //               the end" line is left off. Without the script the forms post
 //               and the page comes back.
 //   the notes   the lesson's body under "Notes".
+//   materials   under "Materials" (LessonMaterials.astro), the lesson's own
+//               files, then the course's under "For the whole course";
+//               nothing without any, or on a locked lesson.
 //   Previous and Next, then the course's rail (Rail.astro).
 // `layout` is the section's: `player` puts the rail at the right on a wide
 // screen; `reading` holds everything to the reading column, the rail last.
@@ -36,6 +39,7 @@ import { VISITOR_PROGRESS_PATH } from '#contract/content-api'
 import Crumbs from '../Course/Crumbs.astro'
 import Icon from '../Course/Icon.astro'
 import Door from './Door.astro'
+import LessonMaterials from './LessonMaterials.astro'
 import Rail from './Rail.astro'
 import Tracker from './Tracker.astro'
 import type { LessonView } from './lesson'
@@ -157,6 +161,9 @@ const notes = view.notes?.replace(/<(\/?)h([2-5])>/g, (_, slash: string, level: 
           <div class="prose" set:html={notes} />
         </section>
       )}
+      <LessonMaterials view={view} section={section}>
+        <Sub class="ls-label" slot="heading">Materials</Sub>
+      </LessonMaterials>
       {view.locked && <p class="ls-notes-locked">The notes for this lesson open with the video.</p>}
       {(view.previous || view.next) && (
         <nav class="ls-pn" aria-label="Other lessons in this course">
