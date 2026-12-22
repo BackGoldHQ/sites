@@ -1,0 +1,44 @@
+---
+// A lesson's files under its notes: the caller's heading (the `heading` slot,
+// "Materials" set as its "Notes" is), the lesson's own files (Materials),
+// then the course's under the quiet line "For the whole course". Nothing,
+// the heading included, when neither has any; a locked lesson has none
+// (lesson.ts).
+import type { Section } from '@backgold/content'
+import Materials from '../Course/Materials.astro'
+import { idFor } from '../SampleBallot/ballot'
+import type { LessonView } from './lesson'
+
+interface Props {
+  view: LessonView
+  section: Section
+}
+
+const { view, section } = Astro.props
+const { lesson, course } = view.materials
+---
+{(lesson.length > 0 || course.length > 0) && (
+  <section class="ls-materials">
+    <slot name="heading" />
+    {lesson.length > 0 && <Materials rows={lesson} id={idFor(section, 'materials')} />}
+    {course.length > 0 && (
+      <>
+        <p class="fine ls-materials-course">For the whole course</p>
+        <Materials rows={course} id={idFor(section, 'course-materials')} />
+      </>
+    )}
+  </section>
+)}
+
+<style>
+  .ls-materials {
+    min-width: 0;
+    max-width: var(--measure);
+  }
+  .ls-materials-course {
+    margin: 0 0 0.5rem;
+  }
+  .ls-materials > :global(.mt-rows) + .ls-materials-course {
+    margin-top: 1.25rem;
+  }
+</style>

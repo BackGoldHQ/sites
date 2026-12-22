@@ -38,8 +38,8 @@ the components under `src/components/classroom/`), under the names
 | Address | What draws it |
 | --- | --- |
 | `/courses` | The course type's list layout, `classroom`: every course as a card with its cover, the ember line at its foot, the access chip and, for a signed-in visitor, its progress ring; from `GET /courses`. |
-| `/courses/<course>` | The course type's entry layout, `syllabus`: the course head on the hearth band (the ring, the bar, Start or Continue), the ruled syllabus with numerals, About this course. |
-| `/courses/<course>/<lesson>` | The `course:lesson` layout: the theater (the player, the lesson's numeral, Mark complete, Up next, the course's rail with a still per lesson), the notes, previous and next; a locked lesson's teaser and its door. |
+| `/courses/<course>` | The course type's entry layout, `syllabus`: the course head on the hearth band (the ring, the bar, Start or Continue), the ruled syllabus with numerals, About this course, and Materials (the course's files, a PDF with Read) when it has any. |
+| `/courses/<course>/<lesson>` | The `course:lesson` layout: the theater (the player, the lesson's numeral, Mark complete, Up next, the course's rail with a still per lesson), the notes, Materials (the lesson's files, then the course's), previous and next; a locked lesson's teaser and its door. |
 
 A page can draw the same sections anywhere: Classroom (`grid`, `list`),
 Course (`syllabus`, `outline`, pinned to a course) and Lesson (`player`,

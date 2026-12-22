@@ -1479,7 +1479,8 @@ a.kc-rail-name:focus-visible {
 .kc-reading > * {
   margin: 0;
 }
-.kc-notes .kc-notes-label {
+.kc-notes .kc-notes-label,
+.kc-materials-label {
   margin: 0 0 1.375rem;
   font-family: var(--font);
   line-height: 1.4;

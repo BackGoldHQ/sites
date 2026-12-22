@@ -29,20 +29,22 @@
 //                on a wide screen, under the lesson on a narrow one.
 // Then on the section's own band (the page ground on a lesson's own page):
 // the notes under "Notes" in the display face, the first letter dropped in
-// ember (or, locked, "The notes for this lesson open with the video."), and
-// Previous and Next as a ruled pair with their numerals; beside them, for a
+// ember (or, locked, "The notes for this lesson open with the video."), the
+// lesson's files and its course's under "Materials" (the kit's
+// LessonMaterials; nothing without any, or locked), and Previous and Next as a ruled pair with their numerals; beside them, for a
 // visitor, "Your place" with who is signed in and Sign out.
 //
 // `layout` is the section's: `player` sets the player on the theater's
 // stage beside the rail; `reading` keeps the theater to the breadcrumb, the
 // head and the door, and holds the player (when the lesson has one), the
-// notes, completion, Previous and Next and the rail to the reading column
+// notes, the materials, completion, Previous and Next and the rail to the reading column
 // under it, the rail last.
 import type { Section } from '@backgold/content'
 import { VISITOR_PROGRESS_PATH } from '@backgold/template-kit/contract/content-api'
 import { signOutHref } from '@backgold/astro/server'
 import Band from '@backgold/template-kit/components/sections/Band.astro'
 import Door from '@backgold/template-kit/components/sections/Lesson/Door.astro'
+import LessonMaterials from '@backgold/template-kit/components/sections/Lesson/LessonMaterials.astro'
 import Tracker from '@backgold/template-kit/components/sections/Lesson/Tracker.astro'
 import type { LessonView } from '@backgold/template-kit/components/sections/Lesson/lesson.ts'
 import { clockOf, lessonTitle } from '@backgold/template-kit/lib/academy'
@@ -77,7 +79,7 @@ const upNext = view.next ? (view.rail.rows.find((row) => row.n === view.next!.n)
 const upNextWord = upNext ? (upNext.locked ? upNext.word : clockOf(upNext.seconds)) : null
 const reading = layout === 'reading'
 const name = view.visitor ? (view.visitor.first_name ?? view.visitor.email) : null
-const below = reading || notes !== null || view.locked || view.previous !== null || view.next !== null || name !== null
+const below = reading || notes !== null || view.materials.lesson.length > 0 || view.materials.course.length > 0 || view.locked || view.previous !== null || view.next !== null || name !== null
 ---
 <Band section={section} class:list={['lesson', `lesson-${layout}`, 'kc-lesson-band']}>
   <div
@@ -139,6 +141,9 @@ const below = reading || notes !== null || view.locked || view.previous !== null
                 {notes ? <div class="prose" set:html={notes} /> : <p class="kc-notes-locked">The notes for this lesson open with the video.</p>}
               </section>
             )}
+            <LessonMaterials view={view} section={section}>
+              <Sub class="kicker kc-materials-label" slot="heading">Materials</Sub>
+            </LessonMaterials>
             {reading && tracks && <Complete view={view} />}
             {(view.previous || view.next) && (
               <nav class="kc-pn" aria-label="Other lessons in this course">

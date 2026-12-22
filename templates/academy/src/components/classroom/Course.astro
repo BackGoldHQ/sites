@@ -8,8 +8,9 @@
 // ground on the course's own page): the syllabus under "Syllabus" and the
 // count (Syllabus, the ruled list with its gold numerals) beside "About
 // this course" on a card under a gold rule (Lessons, Length, Who can watch, the lessons whose rule is
-// not the course's) and, for a visitor, "Your place" with Sign out; on a
-// phone the panels follow the syllabus.
+// not the course's), "Materials" on a card of its own (the course's files, the
+// kit's Materials; no card without any) and, for a visitor, "Your place" with
+// Sign out; on a phone the panels follow the syllabus.
 //
 // The course is the one at this address or the section's pinned course
 // (the kit's sections/Course/course.ts); with neither, or one the api does
@@ -17,11 +18,13 @@
 // `syllabus` and any layout it has no file for but `outline` (the kit's).
 import type { Section } from '@backgold/content'
 import Band from '@backgold/template-kit/components/sections/Band.astro'
+import Materials from '@backgold/template-kit/components/sections/Course/Materials.astro'
 import { courseOf, type CourseView } from '@backgold/template-kit/components/sections/Course/course.ts'
 import { lengthOf, lessonsOf } from '@backgold/template-kit/lib/academy'
 import CourseHead from './CourseHead.astro'
 import Syllabus from './Syllabus.astro'
 import Trail from './Trail.astro'
+import { partId } from './place'
 
 interface Props {
   section: Section
@@ -65,6 +68,12 @@ const length = view ? lengthOf(view.seconds) : null
               {view.exceptions.map((e) => <div><dt>Lesson {e.n}</dt><dd>{e.who}</dd></div>)}
             </dl>
           </section>
+          {view.materials.length > 0 && (
+            <section class="kc-panel">
+              <Sub class="kc-panel-title">Materials</Sub>
+              <Materials rows={view.materials} id={partId(section, 'materials')} />
+            </section>
+          )}
           {view.visitor && (
             <section class="kc-panel">
               <Sub class="kc-panel-title">Your place</Sub>

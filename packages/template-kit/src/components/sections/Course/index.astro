@@ -4,8 +4,9 @@
 // bar and "Continue · Lesson 5"), then the syllabus (Syllabus: every lesson
 // in order with Done, Up next, the locks and the lengths) beside "About this
 // course" (Lessons, Length, Who can watch, and the lessons whose rule is not
-// the course's) and, for a visitor, "Your place" with Sign out. On a phone
-// the cover moves above the title and the panels follow the syllabus.
+// the course's), "Materials" (the course's own files, Materials; no panel
+// without any) and, for a visitor, "Your place" with Sign out. On a phone the
+// cover moves above the title and the panels follow the syllabus.
 //
 // The course is the one at this address, or the section's pinned course
 // (course.ts); with neither, or one the api does not have, nothing is drawn.
@@ -15,9 +16,11 @@ import type { Section } from '@backgold/content'
 import Band from '../Band.astro'
 import Crumbs from './Crumbs.astro'
 import CourseHead from './CourseHead.astro'
+import Materials from './Materials.astro'
 import Syllabus from './Syllabus.astro'
 import { courseOf, type CourseView } from './course'
 import { lengthOf, lessonsOf } from '../../../lib/academy'
+import { idFor } from '../SampleBallot/ballot'
 
 interface Props {
   section: Section
@@ -55,6 +58,12 @@ const name = view?.visitor ? (view.visitor.first_name ?? view.visitor.email) : n
             {view.exceptions.map((e) => <div><dt>Lesson {e.n}</dt><dd>{e.who}</dd></div>)}
           </dl>
         </section>
+        {view.materials.length > 0 && (
+          <section class="cs-panel">
+            <Sub class="cs-panel-title">Materials</Sub>
+            <Materials rows={view.materials} id={idFor(section, 'materials')} />
+          </section>
+        )}
         {view.visitor && (
           <section class="cs-panel">
             <Sub class="cs-panel-title">Your place</Sub>

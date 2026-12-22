@@ -441,6 +441,19 @@ const ACADEMY_MEMBERS_COURSE = (() => {
   }
 })()
 
+/** A library file as a course or a lesson lists it. */
+const material = (id, title, file_name, content_type, size_bytes) => ({ title, url: `https://api.backgold.com/api/media-files/${id}`, file_name, content_type, size_bytes })
+/** The budget course's own files, for a reader who may open the course. */
+const COURSE_MATERIALS = [material('med_workbook.pdf', 'Course workbook', 'budget-workbook.pdf', 'application/pdf', 842113)]
+/** Its lessons' files, by lesson, for a reader who may open the lesson. */
+const LESSON_MATERIALS = {
+  'where-the-money-goes': [
+    material('med_worksheet.pdf', 'The budget worksheet', 'worksheet.pdf', 'application/pdf', 96240),
+    material('med_slides.pptx', 'The slides', 'slides.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 2411724),
+  ],
+  'asking-at-the-hearing': [material('med_script.pdf', 'What to say at the hearing', 'script.pdf', 'application/pdf', 51200)],
+}
+
 const ACADEMY_COURSES = [ACADEMY_COURSE, ACADEMY_MEMBERS_COURSE]
 
 /** The visitor the fixture's portal hands back (`ACADEMY_CODE`), and their token: signed in with their email, not a member. */
@@ -480,7 +493,8 @@ function courseFor(course, visitor, done = new Set()) {
     }
   })
   const courseOpen = course.access === 'public' || (visitor !== null && course.access === 'signed_in')
-  if (!visitor) return { ...course, lessons }
+  const materials = courseOpen && course.slug === ACADEMY_COURSE.slug ? COURSE_MATERIALS : []
+  if (!visitor) return { ...course, lessons, materials }
   const openable = lessons.filter((l) => !l.locked)
   const left = openable.filter((l) => !l.completed)
   return {
@@ -488,6 +502,7 @@ function courseFor(course, visitor, done = new Set()) {
     locked: !courseOpen,
     lock: courseOpen ? null : course.lock,
     lessons,
+    materials,
     progress: {
       completed: lessons.filter((l) => l.completed).length,
       total: lessons.length,
@@ -498,9 +513,9 @@ function courseFor(course, visitor, done = new Set()) {
   }
 }
 
-/** A course's row in GET /courses: the course without its body and lessons. */
+/** A course's row in GET /courses: the course without its body, lessons and materials. */
 function courseSummary(course) {
-  const { body, lessons, ...summary } = course
+  const { body, lessons, materials, ...summary } = course
   return summary
 }
 
@@ -2297,8 +2312,9 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
   // `academy`: the organization is an academy on the academy template's starter (withAcademy).
   const data = academy ? withAcademy(based, examples) : withNonprofit(withCandidate(based, examples), examples)
   // `progress`: what the lesson pages saved, as the api took it; `done`, the lessons it marked finished.
+  // `pdfs`: each PDF a browser fetched.
   // `live`: the organization's YouTube stream as GET /live answers it (liveStream), `live`, `upcoming` or `off`.
-  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25 }
+  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), pdfs: [], live: LIVE_AT_START, billsPublished: 'all', billsPage: 25 }
   // The candidate forum's convention as the contract's example draws it, for /__convention?shape=full.
   state.conventionExample = structuredClone(data.events?.conventions?.['candidate-forum']?.convention ?? null)
   const MOUNT = '/api/content/v1'
@@ -2428,6 +2444,12 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
       // A lesson's file or one of its copies (`?size=`): no video to play here, so nothing at all.
       res.writeHead(204, { 'Cache-Control': 'no-store' })
       return res.end()
+    }
+    if (url.pathname.startsWith('/media/') && url.pathname.endsWith('.pdf')) {
+      // A material: no page to draw here, and each load is kept, so a check can tell when a reader fetched its file.
+      state.pdfs.push(url.pathname)
+      res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' })
+      return res.end('<!doctype html><title>A PDF</title><p>A PDF</p>')
     }
     if (url.pathname.startsWith('/media/')) {
       res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' })
@@ -2690,6 +2712,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
             publish_at: course.publish_at, updated_at: course.updated_at, terms: [], authors: [], access: row.access, locked: row.locked,
             lock: row.lock, duration_seconds: row.duration_seconds, body: { markdown: row.locked ? '' : 'Where each dollar of the levy lands.' }, fields: {},
           },
+          materials: row.locked ? [] : (LESSON_MATERIALS[row.slug] ?? []),
           course,
           previous: near(course.lessons[at - 1]),
           next: near(course.lessons[at + 1]),
@@ -7597,6 +7620,16 @@ const signedIn = (origin, path, init = {}) => get(origin, path, { ...init, heade
 const courseAt = '/courses/reading-the-budget'
 const lessonAt = (slug) => `${courseAt}/${slug}`
 
+/** Each list of materials on a page: its rows' names, details and whether each has Read. */
+const materialsOf = (html) =>
+  [...html.matchAll(/<ul class="mt-rows"[\s\S]*?<\/ul>/g)].map(([list]) =>
+    [...list.matchAll(/<li class="mt-row"[\s\S]*?<\/li>/g)].map(([row]) => {
+      const part = (name) => plain(new RegExp(`class="${name}"[^>]*>([\\s\\S]*?)</`).exec(row)?.[1] ?? '')
+      return `${part('mt-name')} (${part('mt-detail')})${/type="checkbox"/.test(row) && /<iframe\b[^>]*loading="lazy"/.test(row) ? ' Read' : ''}`
+    }).join(', '),
+  )
+const WORKBOOK_ROW = 'Course workbook (PDF · 822 KB) Read'
+
 /** The academy's pages in the HTML, signed out and signed in, and a lesson's progress saved through its form. */
 async function checkAcademy(origin, fixture) {
   log('\nAcademy (first-party): the classroom, a course, a lesson and its doors, signed out and signed in')
@@ -7624,11 +7657,15 @@ async function checkAcademy(origin, fixture) {
   check(res.status === 200 && rows === 3 && /<h1 class="cs-title[^"]*"[^>]*>Reading the Budget<\/h1>/.test(html) && html.includes('Where the money goes') && html.includes('The levy line') && html.includes('Asking at the hearing'), `a course's page is its syllabus, every lesson in order (${rows} rows)`)
   const courseSignIn = `/_backgold/sign-in?${new URLSearchParams({ return: courseAt, title: 'Reading the Budget' })}`.replace(/&/g, '&amp;')
   check(html.includes(`href="${courseSignIn}"`), "the course's sign-in names the course to the portal")
+  check(!html.includes('>Materials<') && materialsOf(html).length === 0, 'and a course locked for this reader draws no Materials')
 
   res = await get(origin, lessonAt('where-the-money-goes'))
   html = await res.text()
   check(res.status === 200 && /<video\b/.test(html) && /<h1[^>]*>Lesson 1: Where the money goes<\/h1>/.test(html), 'the free lesson draws its player and its title as the <h1>')
   check(!/action="\/_backgold\/progress"/.test(html), 'signed out, it offers no Mark complete')
+  const own = materialsOf(html)
+  check(/<h2[^>]*>Materials<\/h2>/.test(html) && own.length === 1 && own[0] === 'The budget worksheet (PDF · 94 KB) Read, The slides (File · 2.3 MB)', `its files are listed under Materials in order, Read on the PDF alone (${JSON.stringify(own)})`)
+  check(!html.includes('For the whole course'), "and none of the course's, which is locked")
   const freeVideo = /<video\b[^>]*>/.exec(html)?.[0] ?? ''
   check(
     /\ssrc="[^"]*\/med_where-the-money-goes\.mp4\?size=1080"/.test(freeVideo) && /\sdata-src-720="[^"]*\/med_where-the-money-goes\.mp4\?size=720"/.test(freeVideo) && /\sdata-src-original="[^"]*\/med_where-the-money-goes\.mp4"/.test(freeVideo),
@@ -7638,6 +7675,7 @@ async function checkAcademy(origin, fixture) {
   res = await get(origin, lessonAt('the-levy-line'))
   html = await res.text()
   check(res.status === 200 && !/<video\b/.test(html) && html.includes('Sign in with your email to watch') && /<form class="ls-door-form" method="get" action="\/_backgold\/sign-in"/.test(html), 'a lesson for anyone signed in draws its teaser and the sign-in door')
+  check(!html.includes('>Materials<') && materialsOf(html).length === 0, 'and no Materials')
   const levyTitle = 'Lesson 2: The levy line, in Reading the Budget'
   check(html.includes(`name="title" value="${levyTitle}"`), 'the door names the lesson to the portal: "Lesson 2: The levy line, in Reading the Budget"')
   const levySignIn = `/_backgold/sign-in?${new URLSearchParams({ return: lessonAt('the-levy-line'), title: levyTitle })}`.replace(/&/g, '&amp;')
@@ -7673,12 +7711,17 @@ async function checkAcademy(origin, fixture) {
   const weekday = WEEKDAYS[new Date(ACADEMY_FINISHED_AT).getUTCDay()]
   check(plain(html).includes(`Lesson 1 finished on ${weekday}`), `the course head says when the newest lesson was finished ("Lesson 1 finished on ${weekday}")`)
   check(/>Continue · Lesson 2</.test(html), 'and Continue opens the next lesson')
+  check(/<h2[^>]*>Materials<\/h2>/.test(html) && materialsOf(html).join() === WORKBOOK_ROW, `and the course's own file is listed under Materials (${JSON.stringify(materialsOf(html))})`)
 
   res = await signedIn(origin, lessonAt('the-levy-line'))
   html = await res.text()
   check(/<video\b/.test(html) && !html.includes('Sign in with your email to watch'), 'signed in, the lesson for anyone signed in opens its player')
   check(/action="\/_backgold\/progress"/.test(html) && /name="return" value="\/courses\/reading-the-budget\/the-levy-line"/.test(html), 'with Mark complete, a form that comes back to the lesson')
   check(plain(html).includes('Picks up at 1:12, where you stopped.'), 'and picks up where the visitor stopped')
+  check(/<h2[^>]*>Materials<\/h2>/.test(html) && html.includes('For the whole course') && materialsOf(html).join() === WORKBOOK_ROW, `a lesson with no files of its own lists the course's (${JSON.stringify(materialsOf(html))})`)
+  res = await signedIn(origin, lessonAt('where-the-money-goes'))
+  const both = materialsOf(await res.text())
+  check(both.length === 2 && both[0].startsWith('The budget worksheet') && both[1] === WORKBOOK_ROW, `a lesson with files lists its own, then the course's (${JSON.stringify(both)})`)
   res = await signedIn(origin, lessonAt('asking-at-the-hearing'))
   html = await res.text()
   check(html.includes('Join to watch') && html.includes('You are signed in as Robin'), 'the members lesson still draws the Join door, naming who is signed in')
@@ -7701,7 +7744,7 @@ async function checkAcademy(origin, fixture) {
 }
 
 /** The academy in Chrome at 1440 and 375, light and dark, signed out then signed in. */
-async function checkAcademyLook(origin, chrome) {
+async function checkAcademyLook(origin, chrome, fixture) {
   log('\nAcademy: the classroom, the courses list, a course, a lesson and its doors in Chrome at 1440 and 375, light and dark')
   if (SHOTS) mkdirSync(SHOTS, { recursive: true })
   const browser = await headlessChrome(chrome)
@@ -7749,6 +7792,27 @@ async function checkAcademyLook(origin, chrome) {
         const free = await look(lessonAt('where-the-money-goes'), 'lesson-free', `() => document.querySelector('video')?.getAttribute('src') ?? null`)
         const size = width <= 768 ? 720 : 1080
         check(free?.endsWith(`/med_where-the-money-goes.mp4?size=${size}`), `${where}: the free lesson plays its ${size}p copy (${free})`)
+
+        // Read, pressed as a visitor does: nothing is fetched before, then the reader covers the page, and Close takes it away.
+        const before = fixture.state.pdfs.length
+        const reader = await browser.evaluate(`(async () => {
+          const input = document.querySelector('.ls-materials .mt-toggle')
+          const view = input.parentElement.querySelector('.mt-reader')
+          input.scrollIntoView({ block: 'center' })
+          await new Promise((r) => setTimeout(r, 400))
+          const closed = getComputedStyle(view).display
+          const loaded = new Promise((r) => { view.querySelector('iframe').addEventListener('load', () => r(true)); setTimeout(() => r(false), 5000) })
+          document.querySelector('.ls-materials .mt-read').click()
+          const box = view.getBoundingClientRect()
+          const close = view.querySelector('.mt-close').getBoundingClientRect()
+          const onTop = [[close.x + close.width / 2, close.y + close.height / 2], [innerWidth / 2, innerHeight - 40]].every(([x, y]) => view.contains(document.elementFromPoint(x, y)))
+          return { closed, covers: box.x <= 0 && box.y <= 0 && box.right >= document.documentElement.clientWidth && box.bottom >= innerHeight, onTop, closeInView: close.right <= innerWidth, loaded: await loaded }
+        })()`)
+        check(reader.closed === 'none' && reader.covers && reader.onTop && reader.closeInView && reader.loaded, `${where}: Read opens the PDF over the whole page, Close in view (${JSON.stringify(reader)})`)
+        check(fixture.state.pdfs.length === before + 1, `${where}: the file is fetched once, when Read is pressed (${fixture.state.pdfs.length - before})`)
+        if (SHOTS) await browser.shot(join(SHOTS, `lesson-reader-${width}-${scheme}.png`))
+        const shut = await browser.evaluate(`(() => { document.querySelector('.ls-materials .mt-close').click(); return getComputedStyle(document.querySelector('.ls-materials .mt-reader')).display })()`)
+        check(shut === 'none', `${where}: Close goes back to the lesson (${shut})`)
 
         // Signed in through the portal's return leg, as a browser follows it.
         await browser.open(`${origin}/_backgold/visitor?code=${ACADEMY_CODE}&return=%2F`, scheme)
@@ -7897,7 +7961,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     const firstParty = await startFirstPartyWorker(siteDir, academyFixture)
     try {
       await checkAcademy(firstParty.origin, academyFixture)
-      await checkAcademyLook(firstParty.origin, chrome)
+      await checkAcademyLook(firstParty.origin, chrome, academyFixture)
     } finally {
       await killTree(firstParty.child)
     }

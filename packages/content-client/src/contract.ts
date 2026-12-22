@@ -110,6 +110,7 @@ export type {
   LessonProgressRequest,
   LessonProgressResponse,
   LessonResponse,
+  Material,
   MenuItem,
   MenuResponse,
   MenuShowsOn,

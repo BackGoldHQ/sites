@@ -32,5 +32,6 @@ export type {
   EventPackageSaleState,
   EventPhase,
   LessonResponse,
+  Material,
   Visitor,
 } from '@backgold/contract/content-api'

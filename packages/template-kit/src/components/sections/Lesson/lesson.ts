@@ -9,8 +9,8 @@
 // course's first.
 //
 // A locked lesson is what the api left of it: its title, cover, length and
-// place in the course, no video and no notes. The page draws its teaser and
-// the door the lock names: `signed_in` the sign-in door (the newsletter box
+// place in the course, no video, no notes and no materials. The page draws
+// its teaser and the door the lock names: `signed_in` the sign-in door (the newsletter box
 // unticked, riding along to the sign-in as `newsletter=1`), `members` the
 // Join door, `tag` the door that says to ask. Which door is the api's call
 // (`lesson.lock.reason`); nothing here decides who qualifies.
@@ -21,6 +21,7 @@ import { renderMarkdown, safeHref, safeSrc, signInHref, signOutHref } from '@bac
 import { playerOf } from '../../../lib/entries'
 import { countAndLength, inSentence, lessonSignInTitle, lockWordOf } from '../../../lib/academy'
 import { listOf, text } from '../../../lib/format'
+import { materialRows, type MaterialRow } from '../../../lib/materials'
 import { academyReads } from '../../../lib/visitor'
 import { pinnedCourseOf, routeOf, type AcademyContext } from '../Course/course'
 
@@ -90,6 +91,8 @@ export interface LessonView {
   resumeAt: number | null
   /** The notes (the lesson's body) as sanitized HTML; null when it has none or is locked. */
   notes: string | null
+  /** The lesson's own files, then its course's; both empty when the lesson is locked, the course's when the course is. */
+  materials: { lesson: MaterialRow[]; course: MaterialRow[] }
   previous: Neighbor | null
   next: Neighbor | null
   rail: {
@@ -190,6 +193,7 @@ export function lessonView(answer: LessonResponse, visitor: Visitor | null, path
     completed,
     resumeAt: position !== null && position > 0 ? position : null,
     notes: notes.trim() ? notes : null,
+    materials: { lesson: locked ? [] : materialRows(answer.materials), course: locked || course.locked ? [] : materialRows(course.materials) },
     previous: neighborOf(lessons, answer.previous?.slug),
     next: neighborOf(lessons, answer.next?.slug),
     rail: {
