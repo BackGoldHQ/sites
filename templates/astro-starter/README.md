@@ -17,6 +17,9 @@ the typed client for the Content API, and [`@backgold/astro`](https://www.npmjs.
 the plumbing (routing, caching, the webhook, preview, the SEO routes). This
 repository is the thin layer on top that you restyle.
 
+To run it on BackGold's hosting instead, as a custom site built from your own
+design, read [docs/CUSTOM-SITE-GUIDE.md](docs/CUSTOM-SITE-GUIDE.md).
+
 ## Connect it in five steps
 
 You need the site's **Developer** page in BackGold: open **Sites**, choose the
@@ -155,6 +158,22 @@ other for a site, not both.
 A site on one of BackGold's templates starts from that template's own source
 instead of this starter: `npx @backgold/cli eject --from <template key>` writes
 it into a new directory and links it (the package's README has the steps).
+
+### Building a custom site from a design
+
+A site deployed this way is a **custom site**: your code draws it, and the
+organization keeps editing its pages in BackGold.
+[docs/CUSTOM-SITE-GUIDE.md](docs/CUSTOM-SITE-GUIDE.md) is the full guide:
+what you need, how content arrives, how to turn a finished design into pages
+of sections the organization can edit, the `/preview` route BackGold's editor
+frames, deploys, domains, working for clients, a finished-site checklist and
+troubleshooting by error message.
+
+If you work with Claude Code, this repository carries a skill for it,
+[.claude/skills/backgold-custom-site/SKILL.md](.claude/skills/backgold-custom-site/SKILL.md).
+Claude Code loads it by itself in a project made from this starter; ask it to
+"turn this design into a BackGold site" and it follows the guide's steps,
+keeps every page editable, and asks you before anything goes live.
 
 ## Settings
 
