@@ -96,10 +96,13 @@ for every custom site; nothing in the deploy checks them for you.
   (the typed client) and, as a dev dependency,
   [`@backgold/cli`](https://www.npmjs.com/package/@backgold/cli) (the
   `backgold` command). They need Astro 7 and `@astrojs/cloudflare` 14.
-- **An organization with custom sites on.** Custom sites must be on for the
-  organization: turn it on in Settings (the price is shown there), or ask
-  BackGold. Without it no deploy token can be made and every deploy and
-  promote is refused (`NOT_ENTITLED`, exit code 3).
+- **An organization with custom sites on.** Turn them on in BackGold: on a
+  template site, open the site's **Overview** and find **A design of your
+  own**; on any other site, open its **Developer** page. The card shows the
+  monthly price, which comes out of the organization's credits, and what
+  turning on today takes. It takes a member whose role can edit
+  **Settings**. Without custom sites no deploy token can be made and every
+  deploy and promote is refused (`NOT_ENTITLED`, exit code 3).
 - **A site in BackGold** that is Hosted by BackGold or on a template. A site
   set to **Built elsewhere** takes no deploy (`SITE_MODE`).
 - **A deploy token for that site.** In BackGold open **Sites**, choose the
@@ -988,9 +991,10 @@ What to tell the client before they choose:
   site's Developer page and make deploy tokens. Reach also covers the rest
   of that area (the inbox, forms and text messages), and a role cannot be
   limited to one site.
-- Making a site, connecting or verifying its domain, and turning custom
-  sites on are the owner's or an admin's. Plan for the client to do those
-  three, or to make you an admin for the build.
+- Making a site and connecting or verifying its domain are the owner's or
+  an admin's. Turning custom sites on, which starts a monthly charge to the
+  client's credits, takes a role that can edit Settings. Plan for the client
+  to do those three, or to make you an admin for the build.
 - A client who would rather not add you can make the deploy token
   themselves and hand it to you through a password manager. You can then
   deploy, promote and manage previews and secrets, and nothing else. You
@@ -1078,7 +1082,7 @@ Going live
 | `the token must be a deploy token: bg_deploy_ followed by letters and digits` (exit 3) | The variable holds something else: a site key, a truncated paste, quotes. | Paste the whole token, without quotes or spaces. |
 | `Invalid or expired deploy token (INVALID_TOKEN, HTTP 401)` and `The deploy token was refused …` (exit 3) | Unknown, revoked or expired, or the site is gone. | Make a new token on the Developer page. |
 | `This deploy token lacks the … scope. (SCOPE, HTTP 403)` (exit 3) | The token cannot do this: a token has the scopes `deploy`, `promote` or both, and `npx backgold whoami` lists them. | Use a token that has the scope the message names. |
-| `this organization does not have custom sites on BackGold yet …` (`NOT_ENTITLED`, exit 3) | Custom sites are off for the organization. | Turn it on in Settings, or ask BackGold. |
+| `this organization does not have custom sites on BackGold yet …` (`NOT_ENTITLED`, exit 3) | Custom sites are off for the organization. | Turn them on in BackGold ([section 2](#2-what-you-need)). |
 | `Site not found (NOT_FOUND, HTTP 404)` | The token is for another site than `backgold.json` names, or the site was removed. | `npx backgold whoami`, then `npx backgold link` again. |
 | `no backgold.json in …: run backgold link first`, or `backgold.json in … names no site: run backgold link` (exit 2) | The project is not linked. | `npx backgold link`. |
 | `warning: the deploy token goes to …, not https://api.backgold.com` | `backgold.json`'s `api` (or `--api`) names another origin. | Stop unless you know why. Fix `backgold.json`. |
