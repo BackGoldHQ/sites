@@ -86,7 +86,8 @@ Read the whole mock or artifact. Write down:
 
 ### 2. Map every region to BackGold
 
-Use the table in the guide, section 6. For each region name one of: a
+Use "Sections you can use" below, and the tables in the guide, section 6.
+For each region name one of: a
 section type (and a layout, if the design has more than one shape of that
 type), a menu, an area (`top_banner`, `sidebar`, `above_footer`), the brand
 or theme, an entry type, a record (event, bill, product), a BackGold frame,
@@ -132,8 +133,10 @@ it; do not paste the mock's copy into components to fill the gap.
   (guide, section 6).
 - Sections: one component per type in `src/components/sections/`,
   registered in `index.ts`. Wrap each in `Band`. A layout of its own is
-  registered as `'<Type>:<layout>'`. Types you do not list draw through the
-  package's `DefaultSection`; make sure that still looks acceptable.
+  registered as `'<Type>:<layout>'`. Start from the file the starter has for
+  the type ("Sections you can use", below); its opening comment names every
+  field. A type you do not list draws through the package's
+  `DefaultSection`, and `/preview` names the file to add for it.
 - Chrome: `src/layouts/Site.astro`. Keep `<Seo>`, `<Menu>`, `<MenuButton>`
   with `page`, the three `<Area>`s, `<Disclaimer>` and `<Analytics />`.
 - Pages: `src/pages/[...path].astro` draws what `resolveRoute` says the
@@ -171,7 +174,9 @@ test what the mock does not show:
 - every band (`plain`, `tint`, `panel`, `wash`, `contrast`) and both bleeds;
 - long and short copy; one item and many in every list;
 - something in each of the three areas;
-- a section type you wrote no component for;
+- a page with each section type the design does not use, since the
+  organization can add any of them, and no "No component for …" notice on
+  `/preview`;
 - an entry list, an entry, an event's page, the 404.
 
 ### 9. Deploy to a preview
@@ -206,6 +211,115 @@ of page in BackGold's editor and compare the preview frame with the live
 page (guide, section 7). The site is not finished until that is done. If
 something is wrong, `npx backgold rollback` puts the previous deploy back;
 ask first unless they have already told you to roll back on failure.
+
+## Sections you can use
+
+**The rule:** anything in the design that the organization may want to
+change is a BackGold section or an entry, never markup you typed. A list of
+services, a price, a question, a gallery picture, an opening line: if a
+visitor reads it, it is in a section's `copy`, its rows or an entry, and
+your component only draws it.
+
+Each file is in `src/components/sections/` and draws one type's default
+layout, plainly. Restyle it in place. Read its opening comment first: it
+says which fields it reads, where they are filled in, and what it leaves
+out. The guide's "Every section type" has the fields side by side.
+
+| When the design has | Map it to | File |
+| --- | --- | --- |
+| The top of a page: headline, line, button, picture | Hero | `Hero.astro` |
+| A story beside a photo | About | `About.astro` |
+| Points, steps, features, "how it works" | Issues | `Issues.astro` |
+| Big numbers | StatCards | `StatCards.astro` |
+| One ask with a button or two | Cta | `Cta.astro` |
+| Testimonials, press quotes | QuoteStrip | `QuoteStrip.astro` |
+| Services, packages, a price list | Services | `Services.astro` |
+| "Book a call", appointment types | Booking | `Booking.astro` |
+| Questions and answers, an accordion | Faq | `Faq.astro` |
+| A gallery of work, projects | Portfolio | `Portfolio.astro` |
+| Results: challenge, approach, outcome | CaseStudies | `CaseStudies.astro` |
+| One client's story, then more | Stories | `Stories.astro` |
+| Guides, downloads, lead magnets | Resources | `Resources.astro` |
+| "Which one are you?" cards | Pathways | `Pathways.astro` |
+| Us against them, a comparison table | Comparison | `Comparison.astro` |
+| Membership plans | Membership | `Membership.astro` |
+| Bios and a press kit | MediaKit | `MediaKit.astro` |
+| Offices, shops, parking | Locations | `Locations.astro` |
+| The team, open roles | TeamGrid | `TeamGrid.astro` |
+| Latest posts; entries of one type; one featured entry | Blog; Collection; ContentPost | the same names |
+| Upcoming events | EventsList | `EventsList.astro` |
+| A video; a PDF; a countdown | VideoEmbed; PdfEmbed; Countdown | the same names |
+| A course list | Classroom | `Classroom.astro` |
+| Where the money goes | Financials | `Financials.astro` |
+| Raised toward a goal; amounts to give | Progress; QuickDonate | the same names |
+| Posts to share | ShareKit | `ShareKit.astro` |
+| A platform; candidates; votes; how to vote; a slate | PlatformPlanks; CandidateRoster; Scorecard; VoterTools; SampleBallot | the same names |
+| Places organized; figures of a movement | Map; MovementMap, MovementTicker | the same names |
+| A bar across the top of every page | TakeoverBanner, in the Top banner area | `TakeoverBanner.astro` |
+| A contact form, any form; a newsletter sign-up; a poll | FormBlock; SignupCapture; PollBlock | BackGold's frame |
+| A donate form, petition, shop, event sign-up, calendar, "contact your legislator" | Donate, Petition, Store, Event, Calendar, Advocacy | BackGold's frame |
+
+- **Rows that are not typed in the section.** Booking's come from the
+  organization's booking links, Membership's from its membership program,
+  Classroom's from its courses, TeamGrid's from its team, events and posts
+  from their own editors. If a section draws nothing, look there first: a
+  list section with no rows draws nothing, heading or not.
+- **Where the visitor goes to act.** Booking links to BackGold's booking
+  page, Membership to its join page, QuickDonate to its donate page, a gated
+  resource to a page with BackGold's sign-up. Follow those links as given.
+- **Prices.** Services prices are the organization's words: draw them as
+  typed. Booking and Membership prices are cents: use `formatPrice`, which
+  never rounds. Never work out or invent one.
+- **No starter component:** Course, Lesson and the Convention sections need
+  pages this project does not have. Leaderboard and SocialFeed draw nothing,
+  because BackGold sends no rows for them. Tell the person if the design
+  needs one of these; do not fake it.
+
+### Worked example: a services business
+
+A design studio's one-page mock has six regions. The plan:
+
+| Region in the mock | Section | What is content | What you write |
+| --- | --- | --- | --- |
+| Full-width photo, headline, "Book a call" | Hero | headline, subheadline, button, picture | `Hero.astro` restyled, headline over the picture |
+| "What we do", four cards with prices | Services | each card's name, summary, price, term, list, button | `Services.astro`: four across, price first |
+| "Recent work", a picture grid | Portfolio | each piece's title, client, year, pictures | `Portfolio.astro`: large pictures, words on focus and hover, and always shown on a phone |
+| "Book a time", two meeting types | Booking | the heading and button words; the rows are the booking links | `Booking.astro`: two wide rows |
+| "Good to know", an accordion | Faq | the questions and answers | CSS only |
+| "Tell us about your project", a form | FormBlock | the heading; the form is built in BackGold | nothing but the space around the frame |
+
+1. **In BackGold** (the person, or you if they ask): make the two booking
+   links and the contact form, then the home page with the six sections in
+   order, with the real words, prices and pictures. The Hero's button links
+   to the booking page or to a page that holds the Booking section.
+2. **Restyle Services.** The mock puts the price above the name and has no
+   button on the last card. Change the order in the markup and leave the
+   checks alone; the card without a button is a row with no link:
+
+   ```astro
+   <li class:list={['tile', 'service', s.featured && 'tile-featured']}>
+     {s.price && <p class="price">{s.price}</p>}
+     <Name class="item-title">{s.link ? <a href={s.link.href} rel={s.link.rel}>{s.name}</a> : s.name}</Name>
+     {s.summary && <p>{s.summary}</p>}
+     {s.button && <p class="actions"><a class="button" href={s.button.href} rel={s.button.rel}>{s.button.label}</a></p>}
+   </li>
+   ```
+
+   ```css
+   .services .grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+   .service { border: 0; border-top: 2px solid var(--ink); border-radius: 0; }
+   ```
+
+   This version no longer draws `term`, `includes` or the featured label. If
+   the organization fills those in, they vanish, so keep them in the markup
+   unless the person agrees to drop them, and say so in the file's comment.
+3. **Do not type "From $1,200" because the mock says it.** It is the row's
+   `price`. Do not build the mock's date picker: `Booking.astro` links to the
+   page that has the real times. Do not build the mock's form fields: place
+   the FormBlock and leave its frame alone.
+4. **Check it** with one service and with nine, a piece of work with no
+   picture, no booking links (the section disappears), a long answer, and
+   the page in BackGold's editor beside the live one.
 
 ## Finished-site checklist
 

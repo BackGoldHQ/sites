@@ -240,7 +240,8 @@ src/
   pages/backgold-setup.astro   shown until the site key is set
   components/sections/         one component per section type, and index.ts
   components/EntryArticle.astro, EntryCard.astro, EventPage.astro, BillsList.astro,
-             BillPage.astro, FieldValue.astro, PageSections.astro, LeadingHero.astro
+             BillPage.astro, FieldValue.astro, PageSections.astro, LeadingHero.astro,
+             TreasurerReport.astro, MissingSection.astro
   styles/site.css              the whole look
   lib/brand.ts                 the brand colours and the five band grounds
   lib/bills.ts                 a published bill's stage, sponsors and steps in words
@@ -249,8 +250,24 @@ src/
 - **Sections.** A page in BackGold is an ordered list of sections, each with a
   `type` (Hero, About, Issues, …). `src/components/sections/index.ts` maps
   each type to its component; replace a component, or point a type at your
-  own. A type you do not list (including one BackGold adds later) renders
-  through the package's `DefaultSection`, so nothing goes missing.
+  own. The starter has a plain component, made to be restyled, for:
+  - words and pictures: Hero, About, Issues, StatCards, Cta, QuoteStrip,
+    VideoEmbed, PdfEmbed, Countdown, TakeoverBanner;
+  - a business or a practice: Services, Booking, Faq, Portfolio, CaseStudies,
+    Stories, Resources, Pathways, Comparison, Membership, MediaKit, Locations;
+  - posts, events, people and courses: Blog, Collection, ContentPost,
+    EventsList, TeamGrid, Classroom;
+  - money and campaigns: Financials, Progress, QuickDonate, ShareKit,
+    PlatformPlanks, CandidateRoster, Scorecard, VoterTools, SampleBallot, Map,
+    MovementMap, MovementTicker, Leaderboard, SocialFeed.
+
+  The list sections (Services, Booking and the like) draw nothing until they
+  have rows, and each file opens with the fields it reads.
+  [The guide](docs/CUSTOM-SITE-GUIDE.md#every-section-type) has the whole
+  table. A type you do not list (including one BackGold adds later) renders
+  through the package's `DefaultSection`, and `/preview` names the file to
+  add for it. Course, Lesson and the convention sections are such types: they
+  need pages this starter does not have.
 - **Layouts.** A section's `variant` is the Layout chosen for it in BackGold.
   `<Section>` looks it up as `'<Type>:<layout>'` first, then `'<Type>'`, so
   you can give one layout a component of its own (`'Hero:split'` in

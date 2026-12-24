@@ -1,0 +1,76 @@
+---
+// One published treasurer's report, as a Financials section's row carries it:
+// { title, period_from, period_through, amended, approved_at,
+//   sections: [{ section, lines: [{ label, amount_cents, body }] }],
+//   budget: [{ side, lines: [{ label, budget_cents, actual_cents }] }] }.
+// Only the lines the treasurer made public are here, each amount as reported
+// (a null `actual_cents` was not tracked). Nothing is added up.
+import { nested, type Row } from '../lib/section'
+import { formatDay, formatPrice, text } from '../lib/format'
+
+interface Props {
+  report: Row
+  /** The summary lines alone (the section's `reportLayout` is 'figures'). */
+  summaryOnly: boolean
+  /** The report's heading level; its parts sit one below. */
+  level: 2 | 3
+}
+
+const PARTS: Record<string, string> = {
+  summary: 'Summary',
+  income: 'Income',
+  spending: 'Spending',
+  funds: 'Funds',
+  balances: 'Balances',
+  notes: 'Notes',
+}
+
+const { report, summaryOnly, level } = Astro.props
+const Title = level === 2 ? 'h2' : 'h3'
+const Part = level === 2 ? 'h3' : 'h4'
+const title = text(report.title)
+const from = formatDay(report.period_from)
+const through = formatDay(report.period_through)
+const approved = formatDay(report.approved_at)
+const parts = nested(report, 'sections').filter((part) => !summaryOnly || part.section === 'summary')
+const budget = summaryOnly ? [] : nested(report, 'budget')
+---
+{title && <Title class="item-title">{title}</Title>}
+<p class="fine">
+  {[from && through && `${from} to ${through}`, report.amended === true && 'Amended', approved && `Approved ${approved}`].filter(Boolean).join(' · ')}
+</p>
+{parts.map((part) => (
+  <>
+    <Part class="item-title">{PARTS[text(part.section) ?? ''] ?? text(part.section)}</Part>
+    <ul class="money-list" role="list">
+      {nested(part, 'lines').map((line) => (
+        <li>
+          <p class="money-line">
+            <span>{text(line.label)}</span>
+            {typeof line.amount_cents === 'number' && <strong>{formatPrice(line.amount_cents)}</strong>}
+          </p>
+          {text(line.body) && <p class="fine">{text(line.body)}</p>}
+        </li>
+      ))}
+    </ul>
+  </>
+))}
+{budget.map((side) => (
+  <>
+    <Part class="item-title">{side.side === 'income' ? 'Income: budget and actual' : 'Spending: budget and actual'}</Part>
+    <table class="data-table">
+      <thead>
+        <tr><th scope="col">Line</th><th scope="col">Budget</th><th scope="col">Actual</th></tr>
+      </thead>
+      <tbody>
+        {nested(side, 'lines').map((line) => (
+          <tr>
+            <th scope="row">{text(line.label)}</th>
+            <td data-label="Budget">{formatPrice(line.budget_cents)}</td>
+            <td data-label="Actual">{formatPrice(line.actual_cents) ?? 'Not tracked'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </>
+))}

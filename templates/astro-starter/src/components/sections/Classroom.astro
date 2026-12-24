@@ -1,0 +1,70 @@
+---
+// Classroom: the organization's published courses, a card each.
+//
+// In BackGold: the Classroom section. Its rows are the published courses,
+//   filled in when the page is published.
+// Reads: copy kicker, heading; rows { slug, title, summary, url, hero_url,
+//   lesson_count, total_seconds, access }. `access` is who can watch:
+//   'public', 'signed_in', 'members' or 'tag'.
+// The rows are the same for every visitor, so they carry no one's progress; a
+//   course's own page is an entry, drawn by ../EntryArticle.astro.
+// Not drawn: `locked`, which says the same as `access` for a visitor who has
+//   not signed in.
+// With no rows: nothing.
+// Other layout in BackGold: list.
+import type { Section } from '@backgold/content'
+import { safeSrc } from '@backgold/astro/server'
+import Band from './Band.astro'
+import Intro from './Intro.astro'
+import { linkOf, rows } from '../../lib/section'
+import { text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const ACCESS: Record<string, string> = { signed_in: 'Free with your email', members: 'For members', tag: 'By invitation' }
+
+/** "1 h 5 min", or null when no lesson has a length. */
+function lengthOf(seconds: unknown): string | null {
+  if (typeof seconds !== 'number' || seconds <= 0) return null
+  const minutes = Math.max(1, Math.round(seconds / 60))
+  const hours = Math.floor(minutes / 60)
+  return [hours > 0 && `${hours} h`, minutes % 60 > 0 && `${minutes % 60} min`].filter(Boolean).join(' ')
+}
+
+const { section } = Astro.props
+const Title = text(section.copy.heading) ? 'h3' : 'h2'
+const courses = rows(section).flatMap((row) => {
+  const title = text(row.title)
+  if (!title) return []
+  const lessons = typeof row.lesson_count === 'number' ? `${row.lesson_count} ${row.lesson_count === 1 ? 'lesson' : 'lessons'}` : null
+  return [
+    {
+      title,
+      link: linkOf(title, row.url),
+      summary: text(row.summary),
+      picture: safeSrc(row.hero_url),
+      facts: [lessons, lengthOf(row.total_seconds)].filter(Boolean).join(' · '),
+      access: ACCESS[text(row.access) ?? ''],
+    },
+  ]
+})
+---
+{courses.length > 0 && (
+  <Band section={section} class="classroom">
+    <Intro section={section} />
+    <ul class="grid grid-3" role="list">
+      {courses.map((course) => (
+        <li class="tile">
+          {course.picture && <img class="tile-image" src={course.picture} alt="" loading="lazy" decoding="async" />}
+          <Title class="item-title">{course.link ? <a href={course.link.href} rel={course.link.rel}>{course.title}</a> : course.title}</Title>
+          {course.summary && <p>{course.summary}</p>}
+          {course.facts && <p class="fine">{course.facts}</p>}
+          {course.access && <p><span class="badge">{course.access}</span></p>}
+        </li>
+      ))}
+    </ul>
+  </Band>
+)}

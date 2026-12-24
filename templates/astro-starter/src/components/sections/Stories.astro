@@ -1,0 +1,89 @@
+---
+// Stories: one featured story, then a list of shorter ones.
+//
+// In BackGold: the Stories section. The featured story is the section's own
+//   fields; the rest is a list the organization types.
+// Reads: copy kicker, heading, body, and for the featured story label, title,
+//   summary, status, outcome, readLabel, watchLabel; media imageUrl; the
+//   section's links (read, then watch); rows { label, title, body, status,
+//   tone, imageUrl, href }. `tone` is how the status went ('won', 'progress',
+//   'lost' or 'none'), kept as `data-tone` for your CSS; the status word
+//   carries the meaning.
+// There is no featured story without a title, and no row without one.
+// With no featured title and no rows: nothing.
+// Other layouts in BackGold: cards, timeline.
+import type { Section } from '@backgold/content'
+import { safeSrc } from '@backgold/astro/server'
+import Band from './Band.astro'
+import Intro from './Intro.astro'
+import { linkOf, links, media, rows } from '../../lib/section'
+import { text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const Title = text(section.copy.heading) ? 'h3' : 'h2'
+const title = text(section.copy.title)
+const featured = title && {
+  title,
+  label: text(section.copy.label),
+  summary: text(section.copy.summary),
+  status: text(section.copy.status),
+  outcome: text(section.copy.outcome),
+  picture: media(section, 'imageUrl'),
+  buttons: links(section),
+}
+const stories = rows(section).flatMap((row) => {
+  const name = text(row.title)
+  if (!name) return []
+  return [
+    {
+      title: name,
+      link: linkOf(name, row.href),
+      label: text(row.label),
+      body: text(row.body),
+      status: text(row.status),
+      tone: text(row.tone) ?? 'none',
+      picture: safeSrc(row.imageUrl),
+    },
+  ]
+})
+---
+{(featured || stories.length > 0) && (
+  <Band section={section} class="stories">
+    <Intro section={section} />
+    {featured && (
+      <article class:list={['feature', featured.picture && 'feature-pictured']}>
+        {featured.picture && <img class="feature-image" src={featured.picture.url} alt={featured.picture.alt} loading="lazy" decoding="async" />}
+        <div>
+          {featured.label && <p class="kicker">{featured.label}</p>}
+          <Title>{featured.title}</Title>
+          {featured.summary && <p>{featured.summary}</p>}
+          {featured.status && <p><span class="badge">{featured.status}</span></p>}
+          {featured.outcome && <p><strong>{featured.outcome}</strong></p>}
+          {featured.buttons.length > 0 && (
+            <p class="actions">
+              {featured.buttons.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
+            </p>
+          )}
+        </div>
+      </article>
+    )}
+    {stories.length > 0 && (
+      <ul class="grid grid-3" role="list">
+        {stories.map((s) => (
+          <li class="tile">
+            {s.picture && <img class="tile-image" src={s.picture} alt="" loading="lazy" decoding="async" />}
+            {s.label && <p class="kicker">{s.label}</p>}
+            <Title class="item-title">{s.link ? <a href={s.link.href} rel={s.link.rel}>{s.title}</a> : s.title}</Title>
+            {s.body && <p>{s.body}</p>}
+            {s.status && <p><span class="badge" data-tone={s.tone}>{s.status}</span></p>}
+          </li>
+        ))}
+      </ul>
+    )}
+  </Band>
+)}

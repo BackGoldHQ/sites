@@ -1,0 +1,72 @@
+---
+// Scorecard: recorded votes, and whether each agrees with the organization.
+//
+// In BackGold: the Scorecard section, a list the organization types.
+// Reads: copy kicker, heading, body, sourceNote; rows { bill, issue, vote
+//   ('yea', 'nay' or 'absent'), position ('agrees' or 'disagrees'), date
+//   (YYYY-MM-DD), href (the roll call) }. A column no vote fills is left out.
+// On a phone each vote is a block (the .data-table rules in site.css).
+// Not drawn: the graded people the same list can hold (name, office, grade,
+//   score, imageUrl), which are the grades layout's, and the copy
+//   promiseLabel, promise, promiseSource, didLabel, did and didDetail, which
+//   are the promise layout's.
+// With no votes: nothing.
+// Other layouts in BackGold: grades, promise.
+import type { Section } from '@backgold/content'
+import Band from './Band.astro'
+import Intro from './Intro.astro'
+import { linkOf, rows } from '../../lib/section'
+import { formatDay, text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const VOTES: Record<string, string> = { yea: 'Yea', nay: 'Nay', absent: 'Absent' }
+const POSITIONS: Record<string, string> = { agrees: 'Agrees', disagrees: 'Disagrees' }
+
+const { section } = Astro.props
+const heading = text(section.copy.heading)
+const sourceNote = text(section.copy.sourceNote)
+const votes = rows(section).flatMap((row) => {
+  const bill = text(row.bill)
+  if (!bill) return []
+  return [
+    {
+      bill,
+      link: linkOf(bill, row.href),
+      cells: {
+        Issue: text(row.issue),
+        Vote: VOTES[text(row.vote) ?? ''] ?? null,
+        Position: POSITIONS[text(row.position) ?? ''] ?? null,
+        Date: formatDay(row.date),
+      },
+    },
+  ]
+})
+const columns = (['Issue', 'Vote', 'Position', 'Date'] as const).filter((column) => votes.some((vote) => vote.cells[column]))
+---
+{votes.length > 0 && (
+  <Band section={section} class="scorecard">
+    <Intro section={section} />
+    <table class="data-table">
+      {heading && <caption class="visually-hidden">{heading}</caption>}
+      <thead>
+        <tr>
+          <th scope="col">Bill</th>
+          {columns.map((column) => <th scope="col">{column}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {votes.map((vote) => (
+          <tr>
+            <th scope="row">{vote.link ? <a href={vote.link.href} rel={vote.link.rel}>{vote.bill}</a> : vote.bill}</th>
+            {columns.map((column) => <td data-label={column}>{vote.cells[column] ?? '—'}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    {sourceNote && <p class="fine section-note">{sourceNote}</p>}
+  </Band>
+)}

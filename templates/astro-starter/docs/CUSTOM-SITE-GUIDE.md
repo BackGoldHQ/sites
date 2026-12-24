@@ -198,10 +198,10 @@ it from the starter repository if you want them there.
 
 | | Starter | Ejected template |
 | --- | --- | --- |
-| Who draws a section | Your components in `src/components/sections/` | The kit's, until you register your own in `src/template.ts` |
+| Who draws a section | Your components in `src/components/sections/`: one plain file per section type, made to be restyled ([the list](#every-section-type)) | The kit's, until you register your own in `src/template.ts` |
 | Layout choices in BackGold's composer | Each section type with its default layout only, unless you add a `template.json` ([section 6](#layouts-and-templatejson)) | The layouts `template.json` lists |
 | Fonts | The system stack in `src/styles/site.css` until you set your own | The site's theme in BackGold, else the faces in `src/template.ts` |
-| Store, convention, bills, volunteer pages | Bills and an event's page; the store as BackGold's frame | The kit draws them all |
+| Store, convention, course, bills, volunteer pages | Bills and an event's page; the store as BackGold's frame; a course as an entry, with no lesson pages | The kit draws them all |
 | Picking up fixes | `npm update` the packages; your `src/` is yours | Change the pinned `@backgold/*` versions together |
 
 ## 4. The project, file by file
@@ -222,10 +222,12 @@ This is the starter. An ejected template's files are in the list above.
 | `src/pages/auth/` | Visitors signing in with a secret site key. These routes are for the own-Cloudflare path and answer 404 on BackGold hosting ([section 5](#visitors-signing-in)). |
 | `src/components/PageSections.astro` | A page's sections in BackGold's order, each through `<Section>`. Decides which heading is the page's one `<h1>`. |
 | `src/components/sections/index.ts` | The map from a section type to the component that draws it. |
-| `src/components/sections/*.astro` | One component per section type, and `Band.astro`, the wrapper every section sits in. |
+| `src/components/sections/*.astro` | One component per section type, `Band.astro`, the wrapper every section sits in, and `Intro.astro`, the kicker, heading and body most of them open with. |
+| `src/components/MissingSection.astro` | The notice `/preview` shows for a section type with no component. |
+| `src/components/TreasurerReport.astro` | One published treasurer's report, for the Financials section. |
 | `src/components/EntryArticle.astro`, `EntryCard.astro`, `FieldValue.astro` | One entry, an entry in a list, and a custom field by its kind. |
 | `src/components/EventPage.astro`, `BillsList.astro`, `BillPage.astro` | The record pages the starter draws. |
-| `src/lib/section.ts` | Reading a section safely: `rows`, `nested`, `media`, `links`, `linkOf`, `entryCard`. |
+| `src/lib/section.ts` | Reading a section safely: `rows`, `nested`, `strings`, `media`, `links`, `linkOf`, `entryCard`. |
 | `src/lib/brand.ts` | The brand colors from BackGold as CSS custom properties, with contrast checked. |
 | `src/lib/format.ts`, `bills.ts`, `visitor.ts` | Text and date helpers, a bill in words, the `/auth/` routes' helpers. |
 | `src/styles/site.css` | The whole look. |
@@ -341,7 +343,10 @@ The catch-all route resolves the address and hands a page to
 
 `<Section>` looks the section up in your map as `'<Type>:<variant>'` first,
 then `'<Type>'`, and falls back to the package's `DefaultSection`, so a type
-you have no component for (including one BackGold adds later) still shows.
+you have no component for (including one BackGold adds later) still shows
+its heading, its words and what it can of its rows. On `/preview`, a type
+that has no component and is not one of BackGold's frames is also followed
+by a notice naming the file to add; the published page never carries it.
 The map is `src/components/sections/index.ts`:
 
 ```ts
@@ -349,28 +354,15 @@ export const sections = {
   Hero,
   About,
   Issues,
-  StatCards,
-  Cta,
-  QuoteStrip,
-  VideoEmbed,
-  PdfEmbed,
-  Progress,
-  Countdown,
-  Map: MapSection,
-  MovementMap,
-  Blog,
-  Collection,
-  ContentPost,
-  EventsList,
-  PlatformPlanks,
-  CandidateRoster,
-  TeamGrid,
-  Leaderboard,
-  SocialFeed,
-  MovementTicker,
-  TakeoverBanner,
+  // …
+  Services,
+  Booking,
+  Faq,
+  // …
 }
 ```
+
+[Every section type](#every-section-type) is the whole list.
 
 A section component is small. This is the whole of `Cta.astro`:
 
@@ -482,8 +474,10 @@ sets `--site-font-heading` and `--site-font-body`.
 ### Forms, donations and the other frames
 
 Money and consent modules arrive as a section whose `embed` is BackGold's
-own frame. That is why `index.ts` lists no Donate, FormBlock, PollBlock,
-Petition, Store, Event, Calendar, SignupCapture, SocialFrame or Advocacy:
+own frame. That is why the map in `index.ts` lists no Donate, FormBlock,
+PollBlock, Petition, Store, Event, Calendar, SignupCapture, SocialFrame or
+Advocacy (they are named under it, as `frames`, only so `/preview` does not
+call them missing):
 they draw through `DefaultSection`, which places the frame with the
 package's `<Embed>`. A component of yours that carries an embed places it
 the same way, as the Hero does for its sign-up form:
@@ -568,6 +562,14 @@ footer, anything that repeats on every page.
 | Entries of one content type | A Collection section | `sections/Collection.astro` |
 | Upcoming events | An EventsList section | `sections/EventsList.astro` |
 | People | A TeamGrid section, or CandidateRoster | their components |
+| What you offer, with prices | A Services section | `sections/Services.astro` |
+| "Book a call", appointment types | A Booking section (rows from the organization's booking links) | `sections/Booking.astro` |
+| Questions and answers | A Faq section | `sections/Faq.astro` |
+| A gallery of work, case studies, client stories | A Portfolio, CaseStudies or Stories section | their components |
+| Guides and downloads | A Resources section | `sections/Resources.astro` |
+| Membership plans | A Membership section (rows from the membership program) | `sections/Membership.astro` |
+| An "us and them" table | A Comparison section | `sections/Comparison.astro` |
+| Offices, shops, where to park | A Locations section | `sections/Locations.astro` |
 | A donate form, a sign-up, a petition, a contact form | That module's section | BackGold's frame, through `DefaultSection` |
 | Header and footer links | The primary and footer menus | `<Menu>`, `<MenuButton>` in `Site.astro` |
 | A banner on every page, a sidebar box | An area: `top_banner`, `sidebar`, `above_footer` | `<Area>` |
@@ -576,14 +578,11 @@ footer, anything that repeats on every page.
 | A blog post, an episode, an event, a product | An entry or a record | the entry and record components |
 | "Paid for by …" | The legal line | `<Disclaimer>` |
 
-BackGold has more section types than the starter has components for, among
-them Faq, Comparison, Stories, Services, CaseStudies, Resources, Pathways,
-Portfolio, MediaKit, Membership, Booking, Financials, ShareKit, Scorecard,
-VoterTools, SampleBallot and QuickDonate. On a custom site the composer
-offers them, and each draws through `DefaultSection` until you give it a
-component. To see exactly what a section carries, add one to a page in
-BackGold and read it (`client.page('<slug>')`, or the page's JSON in the API
-reference at <https://api.backgold.com/api/content/v1/docs>).
+These are the usual ones. [Every section type](#every-section-type) lists
+them all, with the fields each carries. To see exactly what a section holds,
+add one to a page in BackGold and read it (`client.page('<slug>')`, or the
+page's JSON in the API reference at
+<https://api.backgold.com/api/content/v1/docs>).
 
 When a region fits no section type exactly, choose the closest type and draw
 it your way. The type decides what the organization can edit (which words,
@@ -627,8 +626,17 @@ For each section type the design uses, choose one:
   example `'Hero:split'`; every other layout of the type keeps `'<Type>'`.
   The component also receives the layout as its `variant` prop, and `Band`
   writes it as `data-variant`, so a small difference can be CSS alone.
-- **Add a component for a type the starter lacks** (Faq, Services, …) by
-  writing it and adding it to the map under the type's name.
+- **Add a component for a type the starter lacks** (one BackGold adds later)
+  by writing it and adding it to the map under the type's name. `/preview`
+  names each one it meets on a page:
+  `No component for <Type>: add src/components/sections/<Type>.astro`. (A
+  section in an area is not checked.)
+
+Each list section's file (Services, Booking, Faq and the rest) opens with a
+comment that says where its data comes from, which fields it reads, which it
+leaves out and why, and which other layouts BackGold has for the type. Read
+it before you restyle the file, and keep it true when you change what the
+file draws.
 
 In an ejected template the same choices are made in `src/template.ts`:
 `sections: { ...kitSections, 'Hero:portrait': HeroPortrait }` registers a
@@ -694,6 +702,91 @@ Make each page of the mock in BackGold with the sections you mapped, in
 order, with the real words and pictures. Do this early: your components are
 only as good as the content you test them with, and the organization is
 going to edit these pages after you leave.
+
+### Every section type
+
+Every type below is a section the organization adds to a page in BackGold's
+page editor and fills in there, unless **Filled in BackGold** says the rows
+come from somewhere else. The files are in `src/components/sections/`.
+"Copy" is `section.copy`; "rows" are `rows(section)`, which is
+`section.data.items`; "link" and "links" are `links(section)`. Most sections
+also carry `kicker`, `heading` and `body`, written here as *the intro*. An
+empty field is `null` or missing: draw nothing for it.
+
+Each file draws the type's default layout. When a section is stored with
+another layout, the same file draws it unless you register one under
+`'<Type>:<layout>'`.
+
+| Type (name in the editor) | What it is for | Starter file | What it reads | Filled in BackGold | What to restyle |
+| --- | --- | --- | --- | --- | --- |
+| Hero (Hero) | The top of a page | `Hero.astro` | copy headline, subheadline; one link; media imageUrl, photoUrl, videoPosterUrl; an optional sign-up frame | The section | Type scale, picture treatment, `'Hero:<layout>'` |
+| About (About) | A story with a photo | `About.astro` | copy heading, body; media photoUrl | The section | Photo side, proportions |
+| Issues (Key issues) | Points, steps, features | `Issues.astro` | copy kicker, heading, lead; links; rows title, body | The section | The cards; draw icon, note, imageUrl if the design has them |
+| StatCards (Stat cards) | Figures | `StatCards.astro` | copy heading; rows value, label, note, accent | The section | The numerals |
+| Cta (Call to action) | One ask | `Cta.astro` | copy eyebrow, heading, body; two links | The section | The band and the buttons |
+| QuoteStrip (Press quotes) | Testimonials | `QuoteStrip.astro` | copy heading; rows quote, attribution (also sent: role, logoUrl) | The section | The quote, a logo row |
+| Services (Services) | What you offer and what it costs | `Services.astro` | the intro, featuredLabel, note; rows name, summary, price, term, includes[], href, buttonLabel, featured | The section. Prices are words the organization types | The cards, the featured one |
+| Booking (Booking) | Meetings people can book | `Booking.astro` | the intro, pickLabel; rows name, description, duration_minutes, durations[], host_first_name, location_kind, price_cents, url | Words in the section; rows from the organization's booking links | The cards. The time is picked on BackGold's booking page, `url` |
+| Faq (FAQ) | Questions and answers | `Faq.astro` | the intro, contactHeading; one link; rows question, answer; options.firstOpen | The section | The `<details>`; keep it a `<details>` |
+| Portfolio (Portfolio) | Work, with pictures | `Portfolio.astro` | the intro, clientLabel; rows title, kind, client, year, summary, role, result, imageUrl, images[], href | The section | The grid, how more pictures show |
+| CaseStudies (Case studies) | Results, case by case | `CaseStudies.astro` | the intro, readLabel, note; one link; media imageUrl; rows title, tag, challenge, approach, result, metric to metric3 with labels, href, imageUrl | The section | The article, the figures |
+| Stories (Stories) | One featured story and a list | `Stories.astro` | the intro, and label, title, summary, status, outcome; two links; media imageUrl; rows label, title, body, status, tone, imageUrl, href | The section | The featured story, `data-tone` on the status |
+| Resources (Resources) | Guides and downloads | `Resources.astro` | the intro, openLabel, gatedLabel; one link; rows title, kind, detail, summary, href, imageUrl, gated | The section. A gated row leads to the section's link, a page with BackGold's sign-up | The cards |
+| Pathways (Pathways) | "Which one is for you?" | `Pathways.astro` | the intro, programsLabel; rows title, summary, outcome, programs[], href | The section | The cards |
+| Comparison (Comparison) | Sides, issue by issue | `Comparison.astro` | the intro, usLabel, themLabel, them2Label; rows issue, us, them, them2 | The section | The table, and how it stacks on a phone |
+| Membership (Membership) | What joining costs and gives | `Membership.astro` | the intro, benefitsHeading, note; one link; rows name, model, monthly_cents, annual_cents, lifetime_cents, onetime_cents, benefits[] | Words in the section; rows from the membership program | The plans. Joining is on BackGold's join page |
+| MediaKit (Media kit) | Bios, photo, downloads | `MediaKit.astro` | copy kicker, heading, role, shortBio, longBio, facts, kitLabel; links; media imageUrl; rows of kind `asset`: title, detail, href | The section | The columns; talks and press mentions are the other layouts' |
+| Locations (Places on a map) | Addresses and directions | `Locations.astro` | the intro; rows name, label, location, note, href, linkLabel, lat, lng; options.showVenue | The section | The list; add a map from `lat` and `lng` if the design has one |
+| TeamGrid (Team & open roles) | People, open roles | `TeamGrid.astro` | copy heading, teamOpenRolesIntro; one link; rows by `group`: exec, staff, open | Words in the section; rows from the organization's team | The portraits |
+| Blog (Blog) | The newest posts | `Blog.astro` | copy heading; reads the posts itself | The posts | `EntryCard.astro` |
+| Collection (Collection) | Entries of one type | `Collection.astro` | copy heading; rows title, summary, url, image_url, publish_at, terms, authors | The entries | `EntryCard.astro` |
+| ContentPost (Content piece) | One featured entry | `ContentPost.astro` | copy heading; one row title, slug, date | The entry | The feature |
+| EventsList (Upcoming events) | What is on | `EventsList.astro` | copy heading; rows title, starts_at, timezone, location, url; options.actions | The events | The rows |
+| VideoEmbed (Video) | A video | `VideoEmbed.astro` | copy caption; media url or videoUrl, videoPosterUrl | The section | The frame |
+| PdfEmbed (PDF) | A document in the page | `PdfEmbed.astro` | copy title, caption; media pdfUrl | The section | The frame |
+| Countdown (Countdown) | Time left | `Countdown.astro` | copy heading; one row deadline | The section, or a campaign's date | The numerals |
+| Classroom (Classroom) | The courses | `Classroom.astro` | copy kicker, heading; rows title, summary, url, hero_url, lesson_count, total_seconds, access | The published courses | The cards |
+| Financials (Financials) | Where the money goes | `Financials.astro`, `../TreasurerReport.astro` | the intro, year, sourceNote; one link; rows category, share, amount, note; or, when options.source is `treasurer_report`, the published reports | The section, or the treasurer's reports | The bars, the statement |
+| Progress (Fundraising progress) | Raised toward a goal | `Progress.astro` | one row raised_cents, goal_cents | The campaign | The meter |
+| QuickDonate (Quick donate) | Amounts that open the donate page | `QuickDonate.astro` | the intro, monthlyLabel, note; one link; options.amounts, defaultAmount, monthly | The section | The amounts. The gift is on BackGold's page |
+| ShareKit (Share kit) | Posts to pass on | `ShareKit.astro` | the intro, copyLabel, shareLabel; rows network, text, href, imageUrl | The section | The cards; keep the script's `data-` attributes |
+| PlatformPlanks (Platform planks) | A platform | `PlatformPlanks.astro` | copy heading; rows num, title, ethos, planks[] | The organization's platform | The planks |
+| CandidateRoster (Candidate roster) | Candidates | `CandidateRoster.astro` | copy heading; rows name, office, region, issues, status, web_url, donate_url | The approved candidates | The cards |
+| Scorecard (Scorecard) | Recorded votes | `Scorecard.astro` | the intro, sourceNote; rows bill, issue, vote, position, date, href | The section | The table |
+| VoterTools (Voter tools) | Registering and voting | `VoterTools.astro` | the intro, electionDay, earlyVoting, idNote, datesHeading; two links; rows label, date, note; BackGold's lookup frame when it is on | The section | The dates |
+| SampleBallot (Sample ballot) | A slate and measures | `SampleBallot.astro` | the intro, printLabel, endorsedLabel, measuresHeading, note; rows kind, office, name, party, region, position, summary, href, endorsed | The section | The slate |
+| Map (Coverage map) | Where you are organized | `Map.astro` | copy heading, litLabel, darkLabel; links; rows region, status, url | The section | The lists; draw a map from them if the design has one |
+| MovementMap, MovementTicker (Movement map, Movement ticker) | Figures of a movement | `MovementMap.astro`, `MovementTicker.astro` | copy heading; rows value, label | The section. BackGold's live map and feed are not drawn | The numerals |
+| Leaderboard, SocialFeed (Referral leaderboard, Social feed) | Live lists | `Leaderboard.astro`, `SocialFeed.astro` | Nothing yet: the Content API sends no rows for them, so they draw nothing | BackGold keeps the rows | Leave them out of the design |
+| TakeoverBanner | A banner in the Top banner area | `TakeoverBanner.astro` | copy headline, pitch | The Top banner area | The bar |
+| Donate, FormBlock, PollBlock, Petition, SignupCapture, Store, Event, Calendar, Advocacy (Donation form, Form, Opinion poll, Petition, Email signup, Store, One event, Calendar, Contact your legislators) | Money, consent and sign-ups | BackGold's frame | copy heading; `embed` | The form, petition, store or event itself | The space around the frame only |
+| SocialFrame (Profile frame) | A picture frame for supporters | BackGold's own pages only | copy heading; no frame is sent | BackGold | Leave it out of the design |
+
+**Two groups the starter does not draw.** On the published site they go
+through `DefaultSection`, which has little or nothing to show for them, so
+keep them off the site's pages until you have built what they need:
+
+- **Course and Lesson.** They need a page for each lesson at
+  `/<courses>/<course>/<lesson>`, with the way in for a lesson kept for
+  people the organization knows and a player that saves each visitor's
+  place. The starter has no lesson page: its catch-all answers 404 for one,
+  so every link in a syllabus would lead nowhere. Classroom still lists the courses, and a course's own page is drawn
+  as an entry.
+- **The convention sections** (ConventionHero, ConventionFacts,
+  ConventionPackages, ConventionProgram, ConventionSpeakers,
+  ConventionSponsors, ConventionRegister, ConventionPages). They draw the one
+  event a convention site is bound to and link to its register, packages,
+  program, speakers and sponsors pages, which the starter does not have.
+
+For either, start from a template with `eject`
+([section 3](#from-a-template-with-eject)): the kit draws them and has their
+pages.
+
+What else the starter leaves out: the open times a Booking section can show
+on BackGold's own pages (the Content API does not send them, so each meeting
+links to the page that has them), and a section's anchor id
+(`options.anchorId`), which you can put on the `<section>` in `Band.astro`
+when a menu links to a part of a page.
 
 ## 7. The /preview route
 
@@ -1019,8 +1112,9 @@ Content
       `<Menu>` and `<MenuButton>`.
 - [ ] The three areas (`top_banner`, `sidebar`, `above_footer`) are drawn,
       and the design holds up with something in each.
-- [ ] A section type with no component of yours still draws
-      (`DefaultSection`) and looks acceptable.
+- [ ] `/preview` shows no "No component for …" notice on any page, and the
+      section types the design does not use still look acceptable: the
+      organization can add any of them.
 - [ ] Emptying an optional field in BackGold (no heading, no picture, no
       button) leaves no gap, empty tag or broken layout.
 

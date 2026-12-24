@@ -1,0 +1,61 @@
+---
+// VoterTools: how to register, where to vote, and the dates that matter.
+//
+// In BackGold: the Voter tools section, its fields and a list of dates the
+//   organization types.
+// Reads: copy kicker, heading, body, registerLabel, pollingLabel, idNote,
+//   earlyVoting, electionDay, datesHeading; the section's links (the official
+//   registration check, then the official polling-place finder); rows
+//   { label, date (YYYY-MM-DD), note }; `embed`, BackGold's own polling-place
+//   lookup, when the section carries it.
+// Never ask for an address in a form of your own: the lookup is BackGold's
+//   frame or the official site's.
+// With no link, no date and no lookup: nothing.
+// Other layouts in BackGold: polling, dates.
+import type { Section } from '@backgold/content'
+import { Embed } from '@backgold/astro/components'
+import Band from './Band.astro'
+import Intro from './Intro.astro'
+import { links, rows } from '../../lib/section'
+import { formatDay, text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const Sub = text(section.copy.heading) ? 'h3' : 'h2'
+const buttons = links(section)
+const lines = [section.copy.electionDay, section.copy.earlyVoting, section.copy.idNote].map(text).filter(Boolean)
+const datesHeading = text(section.copy.datesHeading)
+const dates = rows(section)
+  .map((row) => ({ label: text(row.label), iso: text(row.date), day: formatDay(row.date), note: text(row.note) }))
+  .filter((date) => date.label)
+---
+{(buttons.length > 0 || dates.length > 0 || section.embed) && (
+  <Band section={section} class="voter-tools">
+    <Intro section={section} />
+    {section.embed && <Embed embed={section.embed} title="Find your polling place" />}
+    {buttons.length > 0 && (
+      <p class="actions">
+        {buttons.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
+      </p>
+    )}
+    {lines.length > 0 && <ul class="section-note">{lines.map((line) => <li>{line}</li>)}</ul>}
+    {dates.length > 0 && (
+      <div class="section-note">
+        {datesHeading && <Sub class="item-title">{datesHeading}</Sub>}
+        <ul class="staff-list" role="list">
+          {dates.map((date) => (
+            <li>
+              <strong>{date.label}</strong>
+              {date.day && <span class="muted"> · <time datetime={date.iso}>{date.day}</time></span>}
+              {date.note && <p class="fine">{date.note}</p>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+  </Band>
+)}

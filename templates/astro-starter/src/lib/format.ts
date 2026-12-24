@@ -80,6 +80,14 @@ export function formatCents(cents: unknown): string | null {
   return typeof cents === 'number' && Number.isFinite(cents) ? DOLLARS.format(Math.round(cents / 100)) : null
 }
 
+const TO_THE_CENT = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+
+/** A price from cents, never rounded: 25000 → "$250", 1971 → "$19.71". */
+export function formatPrice(cents: unknown): string | null {
+  if (typeof cents !== 'number' || !Number.isFinite(cents)) return null
+  return cents % 100 === 0 ? DOLLARS.format(cents / 100) : TO_THE_CENT.format(cents / 100)
+}
+
 /** A file size: 2048 → "2 KB". */
 export function formatBytes(bytes: unknown): string | null {
   if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return null

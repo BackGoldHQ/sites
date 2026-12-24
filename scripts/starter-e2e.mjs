@@ -1128,6 +1128,41 @@ const KITCHEN_PETITION = {
   goal: 5000,
 }
 
+/** A Financials block that draws the treasurer's published reports, as the api's bake fills it: the newest report, then an older one. */
+const TREASURER_REPORT_BLOCK = {
+  type: 'Financials',
+  props: {
+    id: 'Financials-report',
+    heading: 'The treasurer’s report',
+    source: 'treasurer_report',
+    // Typed rows stay in the block; a section whose source is the report draws none of them.
+    rows: [{ category: 'A typed row', share: 40, amount: '$1', note: '' }],
+    reports: [
+      {
+        title: 'Third quarter 2026',
+        period_from: '2026-07-01',
+        period_through: '2026-09-30',
+        version: 2,
+        amended: true,
+        approved_at: '2026-10-09T15:00:00.000Z',
+        sections: [
+          { section: 'summary', lines: [{ key: 'summary.raised', label: 'Raised', amount_cents: 1840050, body: null }, { key: 'summary.net', label: 'Net', amount_cents: -120000, body: null }] },
+          { section: 'notes', lines: [{ key: null, label: 'Audit', amount_cents: null, body: 'The books were reviewed by two members.' }] },
+        ],
+        budget: [{ side: 'spending', lines: [{ label: 'Printing', budget_cents: 500000, actual_cents: 412500 }, { label: 'Postage', budget_cents: 200000, actual_cents: null }] }],
+      },
+      { title: 'Second quarter 2026', period_from: '2026-04-01', period_through: '2026-06-30', version: 1, amended: false, approved_at: '2026-07-10T15:00:00.000Z', sections: [] },
+    ],
+  },
+}
+
+/** What the starter's /every-section page holds: set by kitchenSink. */
+let EVERY_SECTION = []
+
+/** The same sections as an organization that has filled in only the headings: no rows, and none of the links, pictures or words that stand in for them. */
+const everySectionEmpty = () =>
+  EVERY_SECTION.map((s) => ({ ...s, copy: { kicker: 'Nothing under this', heading: s.copy.heading }, media: {}, links: [], ...(s.data ? { data: { ...s.data, items: [] } } : {}) }))
+
 /** The kitchen sink's sections, made by the api's own projection from the vendored contract (vendor/backgold-contract). */
 async function kitchenSink() {
   const shared = await import(pathToFileURL(join(ROOT, 'vendor/backgold-contract/content-api.js')).href)
@@ -1145,12 +1180,17 @@ async function kitchenSink() {
   // the block, so the vendored projectDocument does not make it).
   const petition = sections.find((s) => s.type === 'Petition')
   if (petition) petition.data = { ...(petition.data ?? { source: 'petition', items: [] }), petition: KITCHEN_PETITION }
+  // The template sections the starter draws, each once with its rows, and the
+  // Financials again from the treasurer's published reports.
+  const kitOnly = new Set(['Course', 'Lesson', ...shared.CONVENTION_SECTION_TYPES])
+  const [report] = shared.projectDocument({ content: [TREASURER_REPORT_BLOCK] }, { ...origins, orgSlug: 'pine-valley', embedUrls: shared.contentApiEmbedUrls(origins) })
+  EVERY_SECTION = [...sections.filter((s) => shared.TEMPLATE_SECTION_TYPES.includes(s.type) && !kitOnly.has(s.type)), report]
   return {
     blocks: shared.CONTENT_API_BLOCKS,
     areaBlocks: shared.CONTENT_API_AREA_BLOCKS,
-    // Drawn by a template on the kit. The public starter has no component for
-    // them and falls through to DefaultSection.
-    templateSections: new Set(shared.TEMPLATE_SECTION_TYPES),
+    // Drawn by a template on the kit only: the public starter has no page for
+    // a lesson and binds no event, so these fall through to DefaultSection.
+    kitOnly,
     // Drawn from the event a convention site is bound to. The kitchen sink's
     // site names none, so its document holds none of them;
     // checkConventionSections draws all eight.
@@ -1908,6 +1948,11 @@ function fixtureData(ex, kitchenSections) {
       // The party template's starter page `news`. On this organization, still
       // at /blog, it is a page of its own; at /news it is the list's intro
       // (newsBaseData).
+      ...(TEMPLATE_NAME === 'astro-starter'
+        ? [['lp_every', 'every-section', 'Every section'], ['lp_every_empty', 'every-section-empty', 'Every section, empty']].map(([id, slug, title]) => ({
+            id, slug, title, url: `/${slug}`, is_home: false, published_at: '2026-10-02T14:00:00.000Z', updated_at: '2026-10-02T14:00:00.000Z',
+          }))
+        : []),
       ...(PARTY ? [{ id: 'lp_news', slug: 'news', title: 'News', url: '/news', is_home: false, published_at: '2026-10-02T14:00:00.000Z', updated_at: '2026-10-02T14:00:00.000Z' }] : []),
       ...(PARTY ? [{ id: 'lp_coverage', slug: 'coverage', title: 'Coverage', url: '/coverage', is_home: false, published_at: '2026-10-13T14:00:00.000Z', updated_at: '2026-10-13T14:00:00.000Z' }] : []),
       ...(PARTY ? [{ id: 'lp_unwired', slug: 'unwired', title: 'Unwired', url: '/unwired', is_home: false, published_at: '2026-10-13T14:00:00.000Z', updated_at: '2026-10-13T14:00:00.000Z' }] : []),
@@ -1946,7 +1991,11 @@ function fixtureData(ex, kitchenSections) {
                 ? boardPage('lp_leadership', 'leadership', 'Leadership', leadershipSections)
                 : slug === 'a1-home'
                   ? { ...boardPage('lp_a1', 'a1-home', 'A1 home', a1Sections), areas: a1Areas }
-                  : null,
+                  : slug === 'every-section' && TEMPLATE_NAME === 'astro-starter'
+                    ? boardPage('lp_every', slug, 'Every section', EVERY_SECTION)
+                    : slug === 'every-section-empty' && TEMPLATE_NAME === 'astro-starter'
+                      ? boardPage('lp_every_empty', slug, 'Every section, empty', everySectionEmpty())
+                      : null,
     entryAreas,
     entries: { post: [postSummary, secondSummary], endorsement: [endorsementSummary, quarryRoadSummary], newsletter: [issueSummary], video: videoSummaries },
     pageSize: { endorsement: 1 },
@@ -2262,6 +2311,8 @@ function previewDraft(page) {
         id: 'Petition-draft', type: 'Petition', band: 'plain', bleed: 'full', variant: null,
         copy: { heading: 'Put every party on the ballot' }, media: {}, links: [], options: {},
       },
+      // A type the starter has no component for (checkEverySection).
+      ...(TEMPLATE_NAME === 'astro-starter' ? [{ id: 'Course-draft', type: 'Course', band: 'plain', bleed: 'full', variant: null, copy: {}, media: {}, links: [], options: {} }] : []),
     ],
     areas,
   }
@@ -3938,10 +3989,10 @@ async function checkKitchenSink(origin, kitchen, disclaimer) {
     }
 
     const rowText = ROW_TEXT[type]
-    // A kit template's components must show every column. The public
-    // starter draws these through DefaultSection, which shows the heading
-    // and the row fields it knows, not each column the kit's component draws.
-    const plainFallback = !ON_KIT && kitchen.templateSections.has(type)
+    // A component must show every column. The starter draws the kit-only
+    // types through DefaultSection, which shows the heading and the row
+    // fields it knows, not each column the kit's component draws.
+    const plainFallback = !ON_KIT && kitchen.kitOnly.has(type)
     if (section.data && !rowText && !plainFallback) {
       failures.push(`${type}: a data block with no row rule in starter-e2e.mjs ROW_TEXT`)
       continue
@@ -3968,6 +4019,68 @@ async function checkKitchenSink(origin, kitchen, disclaimer) {
       'Locations: three pinned places numbered 1 to 3 beside the map with directions to each, the row link in its own words, the fourth listed with no pin and directions to its address, and no venue on a site bound to no event',
     )
   }
+}
+
+/**
+ * The starter's /every-section (each template section it draws, with rows)
+ * and /every-section-empty (the same with headings alone, which draws none),
+ * and the notice /preview puts after a type the starter has no component for.
+ */
+async function checkEverySection(origin) {
+  log('\nThe starter’s own components for the template sections')
+  const res = await get(origin, '/every-section')
+  const html = await res.text()
+  check(res.status === 200, `GET /every-section is 200 (got ${res.status})`)
+  const rendered = sectionsOf(html)
+  check(
+    rendered.map((r) => r.type).join() === EVERY_SECTION.map((s) => s.type).join(),
+    `it draws each of its ${EVERY_SECTION.length} sections once, in order (${rendered.length} drawn)`,
+  )
+  const failures = []
+  EVERY_SECTION.forEach((section, i) => {
+    const markup = rendered[i].html
+    const text = plain(markup)
+    const levels = [...markup.matchAll(/<h([1-6])\b/g)].map((m) => Number(m[1]))
+    if (!decode(markup).includes(`>${section.copy.heading}</h2>`)) failures.push(`${section.id}: heading missing`)
+    if (levels.some((level, n) => level > (levels[n - 1] ?? 1) + 1)) failures.push(`${section.id}: heading levels skip (${levels.join(' ')})`)
+    if (/<(form|input|select|textarea)\b/.test(markup)) failures.push(`${section.id}: draws a form of its own`)
+    if (section.id === 'Financials-report') return
+    for (const row of section.data?.items ?? []) {
+      for (const want of ROW_TEXT[section.type](row)) if (want && !text.includes(want)) failures.push(`${section.id}: row text ${JSON.stringify(want)} missing`)
+    }
+  })
+  check(failures.length === 0, `each with its heading and its rows, its headings in order and no form of its own${failures.length ? `:\n      ${failures.join('\n      ')}` : ''}`)
+
+  const words = (type) => plain(rendered.find((r) => r.type === type).html)
+  const markup = (type) => decode(rendered.find((r) => r.type === type).html)
+  check(['$2,500', '$4,500/mo', '15% of spend', '3-month minimum'].every((w) => words('Services').includes(w)), 'Services: prices and terms as typed')
+  const meetings = EVERY_SECTION.find((s) => s.type === 'Booking').data.items
+  check(
+    meetings.every((m) => markup('Booking').includes(`href="${m.url}"`)) && words('Booking').includes('Free') && words('Booking').includes('$250') && words('Booking').includes('15 min · Video call'),
+    'Booking: each meeting type links to its BackGold booking page, with its length, place and price',
+  )
+  check(
+    ['$19.71 a month', '$25 a year', '$500 once, for life'].every((w) => words('Membership').includes(w)) && /<a class="button" href="[^"]*\/join"/.test(markup('Membership')),
+    'Membership: every price to the cent, and the join page’s link',
+  )
+  check(/href="[^"]*\/donate\?amount=50"/.test(markup('QuickDonate')) && /href="[^"]*\/donate\?frequency=monthly"/.test(markup('QuickDonate')), 'QuickDonate: each amount, and monthly, handed to the donate page')
+  const faq = jsonLdBlocks(rendered.find((r) => r.type === 'Faq').html).flatMap((block) => JSON.parse(block)).find((block) => block['@type'] === 'FAQPage')
+  check(faq?.mainEntity.length === 4 && /<details class="faq-item" open/.test(markup('Faq')), 'Faq: the first answer open, and the questions as FAQPage data')
+  const report = plain(rendered.at(-1).html)
+  check(
+    ['Third quarter 2026', 'July 1, 2026 to September 30, 2026', 'Amended', '$18,400.50', '-$1,200', 'The books were reviewed by two members.', '$4,125', 'Not tracked', 'Second quarter 2026'].every((w) => report.includes(w)) && !report.includes('A typed row'),
+    'Financials from the treasurer’s report: the newest statement as published, the older one listed, no typed row',
+  )
+
+  const empty = await (await get(origin, '/every-section-empty')).text()
+  const left = sectionsOf(empty).map((s) => s.type)
+  check(empty.includes('<h1>Every section, empty</h1>') && left.length === 0, `with headings alone every one draws nothing${left.length ? ` (drawn: ${left.join(', ')})` : ''}`)
+
+  const notice = 'No component for Course: add src/components/sections/Course.astro'
+  const draft = await (await get(origin, `/preview?bg_preview=${PREVIEW_TOKEN}&path=/`)).text()
+  check(draft.split(notice).length === 2 && draft.split('No component for').length === 2, '/preview names the one type the starter has no component for, and no frame')
+  const published = await (await get(origin, '/kitchen-sink')).text()
+  check(!published.includes('No component for'), 'a published page with that type carries no notice')
 }
 
 // ── The party boards' data drawings ──────────────────────────────────────────
@@ -4883,14 +4996,14 @@ async function checkPartyLook(origin, fixture, chrome) {
 
 /**
  * Every non-chrome block type has a component of its own in the template (the
- * starter: every non-chrome, non-compliance one, except TEMPLATE_SECTION_TYPES,
+ * starter: every non-chrome, non-compliance one, except the kit-only types,
  * which a template on the kit draws and the starter leaves to DefaultSection).
  * A template on the kit draws the compliance modules for their frame (heading
  * and card around BackGold's own frame), all but SocialFrame, which has no
  * frame a site can place. A block the api projects only inside an area
  * (areaBlocks) counts with its area role.
  */
-function checkSectionsMap(chromeBlocks, areaBlocks, templateSections) {
+function checkSectionsMap(chromeBlocks, areaBlocks, kitOnly) {
   const blocks = { ...chromeBlocks, ...areaBlocks }
   // A template on the kit draws the kit's sections map (its own layouts add keys of the form 'Type:layout', never a type).
   const own = join(TEMPLATE, 'src/components/sections/index.ts')
@@ -4898,7 +5011,7 @@ function checkSectionsMap(chromeBlocks, areaBlocks, templateSections) {
   const body = /export const sections = \{([\s\S]*?)\n\}/.exec(source)?.[1] ?? ''
   const keys = new Set([...body.matchAll(/^\s*([A-Za-z]+)\s*(?::|,)/gm)].map((m) => m[1]))
   const unframed = ['SocialFrame']
-  const delegated = ON_KIT ? new Set() : templateSections
+  const delegated = ON_KIT ? new Set() : kitOnly
   const missing = Object.entries(blocks)
     .filter(([type, spec]) => spec.role !== 'chrome' && (ON_KIT || spec.role !== 'compliance') && !unframed.includes(type) && !delegated.has(type) && !keys.has(type))
     .map(([type]) => type)
@@ -7796,7 +7909,7 @@ async function main() {
   if (PARTY) checkFirstPartyFonts(siteDir, examples.SiteResponse.site.theme)
   const disclaimer = examples.SiteResponse.legal.disclaimer
   const kitchen = await kitchenSink()
-  checkSectionsMap(kitchen.blocks, kitchen.areaBlocks, kitchen.templateSections)
+  checkSectionsMap(kitchen.blocks, kitchen.areaBlocks, kitchen.kitOnly)
   // --serve --news (and --serve --template candidate, with the intro the seed writes, C10): the organization at /news.
   const fixture = await startFixture(examples, kitchen.sections, SERVE_NEWS ? 'news' : 'blog')
   log(`Fixture Content API: ${fixture.origin}`)
@@ -7866,6 +7979,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
   try {
     await checkConfigured(configured.origin, fixture, disclaimer)
     await checkKitchenSink(configured.origin, kitchen, disclaimer)
+    if (TEMPLATE_NAME === 'astro-starter') await checkEverySection(configured.origin)
     if (TEMPLATE_NAME === 'astro-starter') await checkPartnerVisitor(configured.origin, fixture)
     if (PARTY) await checkPartyBoards(configured.origin, fixture)
     if (PARTY) await checkPartyMap(configured.origin, fixture)

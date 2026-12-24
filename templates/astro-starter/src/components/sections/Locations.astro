@@ -1,0 +1,79 @@
+---
+// Locations: places people need to find, each with its address and directions.
+//
+// In BackGold: the Places on a map section, a list the organization types.
+// Reads: copy kicker, heading, body; rows { name, label, location (the
+//   address on one line), note, href, linkLabel, lat, lng };
+//   options.showVenue, which on a site about one event puts that event's
+//   venue first, read from the event.
+// This file draws the places as a list, with no map. `lat` and `lng` (null
+//   until the place has been found) are where the pins go if your design has
+//   one; keep the list, which is what a visitor without the map reads.
+// With no places: nothing.
+// BackGold offers no other layout.
+import type { Section } from '@backgold/content'
+import { relFor, safeHref } from '@backgold/astro/server'
+import Band from './Band.astro'
+import Intro from './Intro.astro'
+import { linkOf, rows } from '../../lib/section'
+import { text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const Name = text(section.copy.heading) ? 'h3' : 'h2'
+const bg = Astro.locals.backgold
+
+/** Directions on Google Maps: to the coordinates when the place has them, else to its address. */
+function directionsTo(lat: unknown, lng: unknown, address: string | null): string | null {
+  const to = typeof lat === 'number' && typeof lng === 'number' ? `${lat},${lng}` : address
+  return to ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(to)}` : null
+}
+
+const eventSlug = section.options?.showVenue === true && bg.setup === null ? bg.site.event?.slug : undefined
+// A page still draws its other places when the event cannot be read.
+const event = eventSlug && bg.setup === null ? (await bg.client.event(eventSlug).catch(() => null))?.event : null
+const venue = event && (event.venue ?? (event.is_virtual ? null : event.location))
+const places = [
+  ...(event && venue
+    ? [{ name: venue, label: 'Venue', address: event.venue ? event.address : null, note: null, link: null, directions: safeHref(event.directions_url) }]
+    : []),
+  ...rows(section).flatMap((row) => {
+    const address = text(row.location)
+    const name = text(row.name) ?? address
+    if (!name) return []
+    return [
+      {
+        name,
+        label: text(row.label),
+        address: name === address ? null : address,
+        note: text(row.note),
+        link: linkOf(text(row.linkLabel) ?? 'Visit website', row.href),
+        directions: directionsTo(row.lat, row.lng, address),
+      },
+    ]
+  }),
+]
+---
+{places.length > 0 && (
+  <Band section={section} class="locations">
+    <Intro section={section} />
+    <ul class="grid grid-3" role="list">
+      {places.map((place) => (
+        <li class="tile">
+          {place.label && <p class="kicker">{place.label}</p>}
+          <Name class="item-title">{place.name}</Name>
+          {place.address && <p>{place.address}</p>}
+          {place.note && <p class="fine">{place.note}</p>}
+          <p class="tile-links">
+            {place.link && <a href={place.link.href} rel={place.link.rel}>{place.link.label}<span class="visually-hidden">: {place.name}</span></a>}
+            {place.directions && <a href={place.directions} rel={relFor(place.directions)}>Get directions<span class="visually-hidden">: {place.name}</span></a>}
+          </p>
+        </li>
+      ))}
+    </ul>
+  </Band>
+)}
