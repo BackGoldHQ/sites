@@ -14,7 +14,19 @@
 //   bill and `<Embed>` has something to draw for it (embedPlan), asked for
 //   the state's legislators (`data-level`), as BackGold's own bill page asks
 //   it. Its lookup and every message stay BackGold's: never build a form
-//   here.
+//   here;
+// - Follow this bill: an email field and a Follow button, when the
+//   organization lets visitors follow its bills by email (`bill.follow`) and
+//   the site runs on BackGold hosting (`locals.backgold.firstParty`). The
+//   script at the end posts the bill's slug and the address as JSON to
+//   BackGold's follow route, `/api/public/bills/<org_id>/follow`, on the
+//   site's own host, which answers it there. That route answers no other
+//   origin, so on a host of your own there is no card. A 201 means the
+//   address is following and BackGold has sent it one note; the answer is
+//   the same whether or not the address followed already. The `website`
+//   field is a honeypot: people never see it, and a body that fills it is
+//   dropped by BackGold. The form names no action and posts, so with script
+//   off the address never lands in the page's query string.
 //
 // Every word from ComityNews and from the organization is drawn as text.
 // `position.adopted_at` is a moment with no zone to say it in: its day is
@@ -47,6 +59,9 @@ const source = safeHref(bill.source_url)
 const comity = safeHref(bill.comity_url)
 const sent = bill.advocacy_embed && embedPlan(bill.advocacy_embed) ? bill.advocacy_embed : null
 const advocacy = sent?.mount ? { ...sent, mount: { 'data-level': 'state', ...sent.mount } } : sent
+const bg = Astro.locals.backgold
+const follows = bill.follow?.open === true && bg.firstParty && !(bg.setup === null && bg.preview)
+const followPost = follows && bill.follow ? `/api/public/bills/${encodeURIComponent(bill.follow.org_id)}/follow` : null
 ---
 <article class="entry bill">
   <header class="entry-header">
@@ -115,8 +130,68 @@ const advocacy = sent?.mount ? { ...sent, mount: { 'data-level': 'state', ...sen
     </section>
   )}
 
+  {followPost && (
+    <section class="bill-follow" aria-labelledby="bill-follow" data-bill-follow data-post={followPost} data-slug={bill.slug}>
+      <h2 id="bill-follow">Follow this bill</h2>
+      <p>We email you when it moves. Unsubscribe in one click.</p>
+      <form method="post">
+        <div class="bill-follow-row">
+          <label class="visually-hidden" for="bill-follow-email">Email address</label>
+          <input id="bill-follow-email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="Email address" />
+          <button class="button" type="submit">Follow</button>
+        </div>
+        <div class="bill-follow-hp" aria-hidden="true">
+          <label for="bill-follow-website">Website</label>
+          <input id="bill-follow-website" name="website" tabindex="-1" autocomplete="off" />
+        </div>
+        <p class="fine bill-follow-msg" data-bill-follow-msg aria-live="polite"></p>
+      </form>
+      <p class="bill-follow-msg" data-bill-follow-done role="status" tabindex="-1" hidden></p>
+    </section>
+  )}
+
   <p class="more"><a href="/bills">All bills</a></p>
 </article>
+{followPost && (
+  <script is:inline>
+    for (const card of document.querySelectorAll('[data-bill-follow]')) {
+      const form = card.querySelector('form')
+      const email = form.querySelector('[name="email"]')
+      const website = form.querySelector('[name="website"]')
+      const button = form.querySelector('button')
+      const status = form.querySelector('[data-bill-follow-msg]')
+      const done = card.querySelector('[data-bill-follow-done]')
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault()
+        const address = email.value.trim()
+        if (!address) {
+          status.textContent = 'Type your email address.'
+          email.focus()
+          return
+        }
+        status.textContent = ''
+        button.disabled = true
+        const body = { slug: card.dataset.slug, email: address }
+        if (website.value) body.website = website.value
+        let answer = { status: 0, code: null }
+        try {
+          const res = await fetch(card.dataset.post, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) })
+          const read = await res.json().catch(() => null)
+          answer = { status: res.status, code: read && typeof read === 'object' ? read.code : null }
+        } catch {}
+        if (answer.status !== 201) {
+          button.disabled = false
+          status.textContent = answer.code === 'EMAIL_UNDELIVERABLE' ? 'That address does not take mail. Check it and try again.' : 'That did not go through. Try again in a moment.'
+          return
+        }
+        done.textContent = `You are following this bill. We sent a note to ${address} so you know it worked.`
+        done.hidden = false
+        form.remove()
+        done.focus()
+      })
+    }
+  </script>
+)}
 {adopted && (
   <script is:inline>
     for (const node of document.querySelectorAll('time[data-bill-adopted]')) {

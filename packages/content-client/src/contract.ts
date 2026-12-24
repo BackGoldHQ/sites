@@ -516,8 +516,11 @@ export interface BackgoldContent {
    * (`source_url`), the organization's `position` (null when it has none:
    * draw nothing in its place) and, when it has published a
    * contact-your-legislator page for the bill, that page as
-   * `advocacy_embed`. Null when the organization has published no bill with
-   * the slug.
+   * `advocacy_embed`. `follow` is `{ open, org_id }` while the organization
+   * lets visitors follow its bills by email, else null: a page on BackGold
+   * hosting posts the visitor's email and the bill's `slug` as JSON to
+   * `/api/public/bills/<org_id>/follow` on its own host. Null when the
+   * organization has published no bill with the slug.
    */
   bill(slug: string): Promise<SiteBillResponse | null>
   /**

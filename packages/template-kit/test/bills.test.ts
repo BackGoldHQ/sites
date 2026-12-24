@@ -1,8 +1,9 @@
 // lib/bills.ts: the bill reads, and a published bill's answer as the words the bill pages show.
 import { describe, expect, it } from 'vitest'
 import { BackgoldApiError, type BackgoldContent } from '@backgold/content'
+import type { BackgoldLocals } from '@backgold/astro/server'
 import { billExample, billWithoutPositionExample, billsExample } from '@backgold/contract/content-api-examples'
-import { advocacyEmbedOf, billKind, billName, billRowView, billSlugOf, citationParts, hearingWords, leadSentences, paragraphsOf, publishedBill, publishedBills, sponsorLine, stageWords, stanceWords, stepView } from '../src/lib/bills'
+import { advocacyEmbedOf, billFollowOf, billKind, billName, billRowView, billSlugOf, citationParts, hearingWords, leadSentences, paragraphsOf, publishedBill, publishedBills, sponsorLine, stageWords, stanceWords, stepView } from '../src/lib/bills'
 
 /** A client whose bill reads answer as given: a value, or an error thrown. */
 const clientOf = (answer: unknown): BackgoldContent => {
@@ -127,5 +128,31 @@ describe('advocacyEmbedOf', () => {
     const mount = { 'data-bg-advocacy': '', 'data-org': 'pine-valley', 'data-set': 'call-about-hb-41' }
     expect(advocacyEmbedOf({ advocacy_embed: { iframe: null, script: 'http://embed.example/a.js', mount } })).toBeNull()
     expect(advocacyEmbedOf({ advocacy_embed: { iframe: null, script: 'https://api.backgold.com/api/advocacy-pages/embed.js' } })).toBeNull()
+  })
+})
+
+describe('billFollowOf', () => {
+  /** `locals.backgold` as far as the Follow card reads it. */
+  const locals = (over: Partial<Pick<BackgoldLocals, 'firstParty'>> & { preview?: object }) => ({ setup: null, firstParty: true, ...over }) as unknown as BackgoldLocals
+
+  it("posts to BackGold's follow route on the site's own host, for a first-party site whose organization lets visitors follow", () => {
+    expect(billExample.bill.follow).toEqual({ open: true, org_id: '6f1c2a9e0b3d4e5f8a7b6c5d4e3f2a1b' })
+    expect(billFollowOf(billExample.bill, locals({}))).toEqual({ slug: '88-hb-41', post: '/api/public/bills/6f1c2a9e0b3d4e5f8a7b6c5d4e3f2a1b/follow' })
+    expect(billFollowOf({ slug: '88-hb-41', follow: { open: true, org_id: 'org a/b' } }, locals({}))?.post).toBe('/api/public/bills/org%20a%2Fb/follow')
+  })
+
+  it('has no card while following is off, for an answer that says nothing of it, and for an organization it cannot name', () => {
+    expect(billFollowOf(billWithoutPositionExample.bill, locals({}))).toBeNull()
+    expect(billFollowOf({ slug: '88-hb-41', follow: { open: false, org_id: 'org_1' } }, locals({}))).toBeNull()
+    expect(billFollowOf({ slug: '88-hb-41', follow: { open: true, org_id: ' ' } }, locals({}))).toBeNull()
+    expect(billFollowOf({ slug: '88-hb-41' } as unknown as Parameters<typeof billFollowOf>[0], locals({}))).toBeNull()
+  })
+
+  it('has no card on a site that reads with a key: the follow route answers the site\'s own host only', () => {
+    expect(billFollowOf(billExample.bill, locals({ firstParty: false }))).toBeNull()
+  })
+
+  it('draws the card without a form in a whole-site preview', () => {
+    expect(billFollowOf(billExample.bill, locals({ preview: { token: 't' } }))).toEqual({ slug: '88-hb-41', post: null })
   })
 })

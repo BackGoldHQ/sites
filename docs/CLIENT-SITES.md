@@ -316,10 +316,15 @@ planks of its platform it touches, who adopted it), What it does
 the bill at the legislature and on ComityNews), Where it stands (the five
 steps of its path) and Tell your legislator (BackGold's
 contact-your-legislators module, when the organization published one for the
-bill). A bill published with no position has no position block, and one with
-no module has no Tell your legislator and is one column. A template draws
-its own with `bills:list` and `bills:detail` in its `entries`. The public
-starter draws both pages plainly, without sharing.
+bill). Under Tell your legislator, Follow this bill: an email field and a
+Follow button, while the organization lets visitors follow its bills by email
+(the bill's `follow`, turned on in BackGold) and the site is on BackGold
+hosting, where its own host answers the follow route; BackGold sends the one
+confirming note and every email after it. A bill published with no position
+has no position block, and one with neither a module nor following is one
+column. A template draws its own with `bills:list` and `bills:detail` in its
+`entries`. The public starter draws both pages plainly, without sharing, and
+the same Follow form on BackGold hosting.
 
 **A convention site.** A site can be bound to one event (`site.event` on
 `GET /site`, the event's slug; null on every other site). A site on the

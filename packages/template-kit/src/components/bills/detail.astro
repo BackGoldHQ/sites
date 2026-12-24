@@ -26,17 +26,21 @@
 // contact-your-legislators module for the bill on a raised card
 // (ModuleFrame), asked for the state's legislators, when the organization
 // has published one. Its lookup, its messages and every write stay
-// BackGold's. Without one there is no column: the page is one column at a
-// reading width, centered, its head with it.
+// BackGold's. Under it, Follow this bill (./Follow.astro): an email field
+// and a Follow button, while the organization lets visitors follow its
+// bills by email and the site's own host answers BackGold's follow route
+// (lib/bills.ts billFollowOf). With neither there is no column: the page is
+// one column at a reading width, centered, its head with it.
 //
 // Every word from ComityNews and from the organization is drawn as text,
 // never as markup.
 import { relFor, safeHref } from '@backgold/astro/server'
 import ModuleFrame from '../sections/modules/ModuleFrame.astro'
+import Follow from './Follow.astro'
 import ShareMenu from '../sections/ShareKit/Menu.astro'
 import LocalTime from '../live/LocalTime.astro'
 import type { BillDetailProps } from './props'
-import { BEARING_WORDS, BILLS_PATH, advocacyEmbedOf, billKind, billName, billPath, hearingWords, paragraphsOf, sponsorLine, stageWords, stepView } from '../../lib/bills'
+import { BEARING_WORDS, BILLS_PATH, advocacyEmbedOf, billFollowOf, billKind, billName, billPath, hearingWords, paragraphsOf, sponsorLine, stageWords, stepView } from '../../lib/bills'
 import { streamTime } from '../../lib/stream-time'
 
 type Props = BillDetailProps
@@ -55,10 +59,11 @@ const comity = safeHref(bill.comity_url)
 const steps = bill.steps.map(stepView)
 const advocacy = advocacyEmbedOf(bill)
 const bg = Astro.locals.backgold
+const follow = billFollowOf(bill, bg)
 const origin = bg.setup === null ? bg.siteUrl : Astro.url.origin
 const address = new URL(billPath(bill.slug), origin).href
 ---
-<article class="bill-page" data-side={advocacy ? '' : undefined}>
+<article class="bill-page" data-side={advocacy || follow ? '' : undefined}>
   <header class="bill-top bg-band-tint">
     <div class="bill-top-inner">
       <nav class="crumbs" aria-label="Breadcrumb">
@@ -136,11 +141,14 @@ const address = new URL(billPath(bill.slug), origin).href
           </section>
         )}
       </div>
-      {advocacy && (
+      {(advocacy || follow) && (
         <div class="bill-col bill-side">
-          <ModuleFrame embed={advocacy} band="plain" type="Advocacy" layout="compact" card title={`Tell your legislator: ${bill.citation}`} height="24rem" class="bill-act">
-            <h2>Tell your legislator</h2>
-          </ModuleFrame>
+          {advocacy && (
+            <ModuleFrame embed={advocacy} band="plain" type="Advocacy" layout="compact" card title={`Tell your legislator: ${bill.citation}`} height="24rem" class="bill-act">
+              <h2>Tell your legislator</h2>
+            </ModuleFrame>
+          )}
+          {follow && <Follow follow={follow} />}
         </div>
       )}
     </div>
@@ -148,7 +156,7 @@ const address = new URL(billPath(bill.slug), origin).href
 </article>
 
 <style>
-  /* One column (no Tell your legislator beside the blocks): a reading width, centered, the head with it. */
+  /* One column (neither Tell your legislator nor Follow this bill beside the blocks): a reading width, centered, the head with it. */
   .bill-page:not([data-side]) {
     --bill-width: 47.5rem;
   }
