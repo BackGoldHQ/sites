@@ -20,7 +20,7 @@ Requires Node 22.12 or later.
 ## Eject a template
 
 A site on one of BackGold's templates (party, candidate, petition-drive,
-academy, nonprofit and the rest) can become a site whose code you own:
+academy, nonprofit, business and the rest) can become a site whose code you own:
 
 ```bash
 npx @backgold/cli eject --from party ./party-site

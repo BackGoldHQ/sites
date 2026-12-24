@@ -1,0 +1,84 @@
+---
+// The post list as this template draws it (board B8, the Journal), and the
+// list of every type the organization adds: the kit's ListFrame (the head or
+// the list's intro page, the category chips, the search beside the head, the
+// pager), named as the header menu names the list (src/lib/list-label.ts). On
+// the list's first page the newest entry leads, its picture beside its words;
+// every other entry is a card, three across. An entry's category is a tag,
+// and one with no picture draws its title large on a panel instead. A later
+// page, and a search's results, are cards alone.
+import { safeHref, safeSrc } from '@backgold/astro/server'
+import ListFrame from '@backgold/template-kit/components/entries/ListFrame.astro'
+import type { ListLayoutProps } from '@backgold/template-kit/components/entries/props.ts'
+import { basePath, rowTerm, singularOf, writers } from '@backgold/template-kit/lib/entries'
+import { formatShortDay } from '@backgold/template-kit/lib/format'
+import { listLabel } from '../../../lib/list-label.ts'
+
+type Props = ListLayoutProps
+
+const props = Astro.props
+const bg = Astro.locals.backgold
+const live = bg.setup === null
+const types = props.type === 'blog' && live ? (await bg.client.types()).types : []
+const name = props.type === 'blog' && live ? await listLabel(bg.client, basePath(props.base)) : null
+const rows = props.entries.map((entry) => {
+  const kind = entry.type !== 'post' ? singularOf(types, entry.type) : null
+  return {
+    entry,
+    href: entry.url ? safeHref(entry.url) : null,
+    image: entry.hero ? safeSrc(entry.hero.url) : null,
+    line: [kind, rowTerm(entry, props.filter?.taxonomy)?.label].filter(Boolean).join(' · ') || null,
+    by: writers(entry.authors).map((a) => a.display_name).join(', ') || null,
+    day: formatShortDay(entry.publish_at),
+  }
+})
+const lead = props.pager.newest === null && props.search?.q == null ? (rows[0] ?? null) : null
+const cards = lead ? rows.slice(1) : rows
+const noun = props.type === 'blog' ? 'posts' : props.type.plural_label.toLowerCase()
+---
+<ListFrame {...props} name={name} noun={noun} class="list-posts bz-posts">
+  {lead && (
+    <article class="bz-lead">
+      {lead.image ? (
+        <img class="bz-post-image" src={lead.image} alt="" decoding="async" fetchpriority="high" />
+      ) : (
+        <span class="bz-post-image bz-post-blank" aria-hidden="true">{lead.entry.title}</span>
+      )}
+      <div class="bz-post-words">
+        {lead.line && <p class="bz-tag">{lead.line}</p>}
+        <h2 class="bz-lead-title">{lead.href ? <a href={lead.href}>{lead.entry.title}</a> : lead.entry.title}</h2>
+        {lead.entry.summary && <p class="bz-post-summary">{lead.entry.summary}</p>}
+        {(lead.by || lead.day) && (
+          <p class="bz-post-meta">
+            {lead.by}{lead.by && lead.day && ' · '}{lead.day && lead.entry.publish_at && <time datetime={lead.entry.publish_at}>{lead.day}</time>}
+          </p>
+        )}
+      </div>
+    </article>
+  )}
+  {cards.length > 0 && (
+    <ol class="bz-cards" role="list">
+      {cards.map((row) => (
+        <li>
+          <article class="bz-post">
+            {row.image ? (
+              <img class="bz-post-image" src={row.image} alt="" loading="lazy" decoding="async" />
+            ) : (
+              <span class="bz-post-image bz-post-blank" aria-hidden="true">{row.entry.title}</span>
+            )}
+            <div class="bz-post-words">
+              {row.line && <p class="bz-tag">{row.line}</p>}
+              <h2 class="bz-post-title">{row.href ? <a href={row.href}>{row.entry.title}</a> : row.entry.title}</h2>
+              {row.entry.summary && <p class="bz-post-summary">{row.entry.summary}</p>}
+              {(row.by || row.day) && (
+                <p class="bz-post-meta">
+                  {row.by}{row.by && row.day && ' · '}{row.day && row.entry.publish_at && <time datetime={row.entry.publish_at}>{row.day}</time>}
+                </p>
+              )}
+            </div>
+          </article>
+        </li>
+      ))}
+    </ol>
+  )}
+</ListFrame>

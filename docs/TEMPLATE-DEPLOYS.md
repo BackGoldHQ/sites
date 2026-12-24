@@ -9,8 +9,8 @@ makes. The template READMEs point here.
 ## The shape
 
 BackGold runs a template as one Worker, `template-<key>` (`party`,
-`candidate`, `petition-drive`, `academy`, `nonprofit`, `unlabeled`: the
-`key` in its `template.json`), in a Workers for Platforms dispatch namespace
+`candidate`, `petition-drive`, `academy`, `nonprofit`, `business`,
+`unlabeled`: the `key` in its `template.json`), in a Workers for Platforms dispatch namespace
 in BackGold's Cloudflare account: `sites-staging` for staging,
 `sites-production` for production. The api Worker of that environment
 (`givegold-api-staging`, which answers every `*.backgold.dev` host;
@@ -103,8 +103,11 @@ redeploy what is already there.
 
 ## One-time account setup
 
-In place today, for both environments and every template. To set an
-environment up again from nothing, in BackGold's Cloudflare account, in this
+In place for both environments and every template but `business`, which needs
+steps 2 and 3 once per environment before its first deploy: the namespaces
+`backgold-business-staging-cache` and `backgold-business-production-cache`,
+and the secrets `BUSINESS_STAGING_KV_ID` and `BUSINESS_PRODUCTION_KV_ID`. To
+set an environment up again from nothing, in BackGold's Cloudflare account, in this
 order. The operator's login spans more than one Cloudflare account, so export
 `CLOUDFLARE_ACCOUNT_ID` (the id the repository secret of that name holds)
 before every command below.
