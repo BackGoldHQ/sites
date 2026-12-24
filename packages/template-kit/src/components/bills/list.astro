@@ -40,7 +40,7 @@ const count = total > 0 ? `${formatCount(total)} ${total === 1 ? 'bill' : 'bills
         <li class="bl-row">
           <p class="bl-tile" aria-hidden="true">
             <span class="bl-kind">{row.tile.kind}</span>
-            {row.tile.number && <b>{row.tile.number}</b>}
+            {row.tile.number && <b class:list={{ 'is-long': String(row.tile.number).length > 3 }}>{row.tile.number}</b>}
           </p>
           <div class="bl-body">
             <h2 class="bl-title"><a href={row.href}><span class="visually-hidden">{row.citation}: </span>{row.title}</a></h2>
@@ -113,7 +113,11 @@ const count = total > 0 ? `${formatCount(total)} ${total === 1 ? 'bill' : 'bills
     font-size: 1.375rem;
     font-weight: 800;
     letter-spacing: -0.02em;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+  }
+  /* Four digits or more ("HB 1010") in the tile's width: smaller, on one line. */
+  .bl-tile b.is-long {
+    font-size: 1.0625rem;
   }
   .bl-kind {
     color: var(--accent);
@@ -186,6 +190,9 @@ const count = total > 0 ? `${formatCount(total)} ${total === 1 ? 'bill' : 'bills
     }
     .bl-tile b {
       font-size: 1.625rem;
+    }
+    .bl-tile b.is-long {
+      font-size: 1.25rem;
     }
     .bl-facts {
       flex-direction: column;
