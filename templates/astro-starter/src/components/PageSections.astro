@@ -4,10 +4,13 @@
 // title (the site's name on the home page) is shown as the <h1> above the
 // sections. Every section, the leading Hero included, goes through
 // <Section>, which writes the preview marker the BackGold editor scrolls to.
+// On /preview a section whose type has no component here is followed by a
+// notice naming it.
 import type { PageResponse } from '@backgold/content'
 import { Section } from '@backgold/astro/components'
 import LeadingHero from './LeadingHero.astro'
-import { sections } from './sections'
+import MissingSection from './MissingSection.astro'
+import { hasComponent, sections } from './sections'
 import { text } from '../lib/format'
 
 interface Props {
@@ -19,10 +22,16 @@ const { page, siteName } = Astro.props
 const [first, ...rest] = page.sections
 const heroLeads = first?.type === 'Hero' && text(first.copy.headline) !== null
 const title = (page.page.is_home ? siteName : text(page.page.title)) ?? siteName
+const preview = /^\/preview\/?$/.test(Astro.url.pathname)
 ---
 {heroLeads && first ? <Section section={first} components={{ Hero: LeadingHero }} /> : (
   <header class="page-header">
     <h1>{title}</h1>
   </header>
 )}
-{(heroLeads ? rest : page.sections).map((section) => <Section section={section} components={sections} />)}
+{(heroLeads ? rest : page.sections).map((section) => (
+  <>
+    <Section section={section} components={sections} />
+    {preview && !hasComponent(section.type) && <MissingSection type={section.type} />}
+  </>
+))}

@@ -1,0 +1,76 @@
+---
+// Membership: what joining costs, what members get, and the way to join.
+//
+// In BackGold: the Membership section. Its rows are the offers of the
+//   organization's membership program, filled in when the page is published;
+//   the section itself holds only the words.
+// Reads: copy kicker, heading, body, benefitsHeading, joinLabel, note; the
+//   section's one link (joinLabel to the organization's join page); rows
+//   { name, model, monthly_cents, annual_cents, lifetime_cents,
+//   onetime_cents, benefits[] }. An amount is what the join page charges at
+//   that cadence, to the cent, and null where the offer is not sold so.
+//   `model` is 'free', 'single', 'tiered' or 'donation' (the amount is then
+//   the least one can give). `benefits` is the same list on every row.
+// Joining, and the payment, happen on BackGold's join page: follow the link
+//   as given and collect nothing here.
+// Not drawn: a row's `symbolic` flag (the price means something, such as
+//   $17.76, so it is never rounded; no price here is).
+// With no rows: nothing. The organization has no program to join.
+// Other layouts in BackGold: tiers, compare.
+import type { Section } from '@backgold/content'
+import Band from './Band.astro'
+import Intro from './Intro.astro'
+import { links, rows, strings } from '../../lib/section'
+import { formatPrice, text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+/** Each amount column with the words after its price. */
+const CADENCES = [
+  ['monthly_cents', 'a month'],
+  ['annual_cents', 'a year'],
+  ['lifetime_cents', 'once, for life'],
+  ['onetime_cents', 'once'],
+] as const
+
+const { section } = Astro.props
+const Name = text(section.copy.heading) ? 'h3' : 'h2'
+const all = rows(section)
+const offers = all.flatMap((row) => {
+  const from = row.model === 'donation' ? 'From ' : ''
+  const prices = CADENCES.flatMap(([key, words]) => {
+    const amount = formatPrice(row[key])
+    return amount ? [`${from}${amount} ${words}`] : []
+  })
+  if (row.model === 'free') prices.push('Free')
+  return prices.length > 0 ? [{ name: text(row.name), prices }] : []
+})
+const benefits = strings(all[0]?.benefits)
+const benefitsHeading = text(section.copy.benefitsHeading)
+const note = text(section.copy.note)
+const [join] = links(section)
+---
+{offers.length > 0 && (
+  <Band section={section} class="membership">
+    <Intro section={section} />
+    <ul class="grid grid-3" role="list">
+      {offers.map((offer) => (
+        <li class="tile">
+          {offer.name && <Name class="item-title">{offer.name}</Name>}
+          {offer.prices.map((price) => <p class="price">{price}</p>)}
+        </li>
+      ))}
+    </ul>
+    {benefits.length > 0 && (
+      <div class="section-note">
+        {benefitsHeading && <Name class="item-title">{benefitsHeading}</Name>}
+        <ul>{benefits.map((benefit) => <li>{benefit}</li>)}</ul>
+      </div>
+    )}
+    {join && <p class="actions"><a class="button" href={join.href} rel={join.rel}>{join.label}</a></p>}
+    {note && <p class="fine">{note}</p>}
+  </Band>
+)}

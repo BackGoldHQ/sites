@@ -1,0 +1,101 @@
+---
+// SampleBallot: the organization's slate, and its positions on the measures.
+//
+// In BackGold: the Sample ballot section, a list the organization types.
+// Reads: copy kicker, heading, body, printLabel, endorsedLabel,
+//   measuresHeading, note; rows of two kinds:
+//   - a race { kind: 'race', office, name, party, region, summary, href,
+//     endorsed };
+//   - a measure { kind: 'measure', office (its title), position ('yes', 'no'
+//     or 'neutral'), region, summary, href }.
+// The print button is drawn hidden and shown by the script.
+// Not drawn: a candidate's `imageUrl`, which is the cards layout's.
+// With no rows: nothing.
+// Other layouts in BackGold: cards, measures.
+import type { Section } from '@backgold/content'
+import Band from './Band.astro'
+import Intro from './Intro.astro'
+import { linkOf, rows } from '../../lib/section'
+import { text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const POSITIONS: Record<string, string> = { yes: 'Vote yes', no: 'Vote no', neutral: 'No position' }
+
+const { section } = Astro.props
+const Sub = text(section.copy.heading) ? 'h3' : 'h2'
+const endorsedLabel = text(section.copy.endorsedLabel) ?? 'Endorsed'
+const printLabel = text(section.copy.printLabel)
+const measuresHeading = text(section.copy.measuresHeading)
+const note = text(section.copy.note)
+const all = rows(section)
+const races = all
+  .filter((row) => row.kind !== 'measure' && text(row.name))
+  .map((row) => ({
+    name: text(row.name),
+    link: linkOf(row.name, row.href),
+    office: text(row.office),
+    detail: [text(row.party), text(row.region)].filter(Boolean).join(' · '),
+    summary: text(row.summary),
+    endorsed: row.endorsed === true,
+  }))
+const measures = all
+  .filter((row) => row.kind === 'measure' && text(row.office))
+  .map((row) => ({
+    title: text(row.office),
+    link: linkOf(row.office, row.href),
+    region: text(row.region),
+    summary: text(row.summary),
+    position: POSITIONS[text(row.position) ?? ''],
+  }))
+---
+{(races.length > 0 || measures.length > 0) && (
+  <Band section={section} class="sample-ballot">
+    <Intro section={section} />
+    {races.length > 0 && (
+      <ul class="staff-list" role="list">
+        {races.map((race) => (
+          <li>
+            {race.office && <p class="fine">{race.office}</p>}
+            <strong>{race.link ? <a href={race.link.href} rel={race.link.rel}>{race.name}</a> : race.name}</strong>
+            {race.detail && <span class="muted"> · {race.detail}</span>}
+            {race.endorsed && <>{' '}<span class="badge">{endorsedLabel}</span></>}
+            {race.summary && <p>{race.summary}</p>}
+          </li>
+        ))}
+      </ul>
+    )}
+    {measures.length > 0 && (
+      <div class="section-note">
+        {measuresHeading && <Sub class="item-title">{measuresHeading}</Sub>}
+        <ul class="staff-list" role="list">
+          {measures.map((measure) => (
+            <li>
+              <strong>{measure.link ? <a href={measure.link.href} rel={measure.link.rel}>{measure.title}</a> : measure.title}</strong>
+              {measure.region && <span class="muted"> · {measure.region}</span>}
+              {measure.position && <>{' '}<span class="badge">{measure.position}</span></>}
+              {measure.summary && <p>{measure.summary}</p>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+    {note && <p class="fine section-note">{note}</p>}
+    {printLabel && (
+      <>
+        <p class="actions"><button type="button" class="button button-quiet" data-print hidden>{printLabel}</button></p>
+        <script is:inline>
+          ;(function (button) {
+            button.hidden = false
+            button.addEventListener('click', function () {
+              window.print()
+            })
+          })(document.currentScript.closest('section').querySelector('[data-print]'))
+        </script>
+      </>
+    )}
+  </Band>
+)}

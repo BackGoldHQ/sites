@@ -1,0 +1,90 @@
+---
+// Financials: where the money goes, in the organization's own figures.
+//
+// In BackGold: the Financials section. `options.source` says where the
+//   figures come from, and only that source's rows are drawn:
+//   - typed (or no source): a list the organization types, rows { category,
+//     share, amount, note }. `share` is a number from 0 to 100, `amount` is
+//     words ("$412,000").
+//   - 'treasurer_report': the treasurer's reports the organization has
+//     published, rows with `group: 'report'`, newest first, drawn by
+//     ../TreasurerReport.astro. `options.reportLayout` 'figures' shows the
+//     summary lines alone; `options.showPastReports` false leaves out the
+//     list of older ones, and `options.pastReports` ('last_8', 'last_4',
+//     'last_2') shortens it.
+// Reads: copy kicker, heading, body, year, sourceNote, reportLabel; the
+//   section's one link (reportLabel to the filing or the annual report).
+// Every figure is drawn as published. Never add up, scale, round or derive one.
+// With no rows for its source: nothing.
+// Other layouts in BackGold: donut, table.
+import type { Section } from '@backgold/content'
+import Band from './Band.astro'
+import Intro from './Intro.astro'
+import TreasurerReport from '../TreasurerReport.astro'
+import { links, rows } from '../../lib/section'
+import { formatDay, text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const options = section.options ?? {}
+const all = rows(section)
+const fromReport = options.source === 'treasurer_report'
+const reports = fromReport ? all.filter((row) => row.group === 'report') : []
+const [latest, ...older] = reports
+const limit = /^last_(\d+)$/.exec(String(options.pastReports))?.[1]
+const past = options.showPastReports === false ? [] : older.slice(0, limit ? Number(limit) : undefined)
+const figures = fromReport
+  ? []
+  : all
+      .filter((row) => row.group !== 'report' && (text(row.category) || text(row.amount)))
+      .map((row) => ({
+        category: text(row.category),
+        amount: text(row.amount),
+        note: text(row.note),
+        share: typeof row.share === 'number' && row.share >= 0 && row.share <= 100 ? row.share : null,
+      }))
+const year = text(section.copy.year)
+const sourceNote = text(section.copy.sourceNote)
+const [report] = links(section)
+const Sub = text(section.copy.heading) ? 'h3' : 'h2'
+---
+{(figures.length > 0 || latest) && (
+  <Band section={section} class="financials">
+    <Intro section={section} />
+    {year && <p><span class="badge">{year}</span></p>}
+    {figures.length > 0 && (
+      <ul class="money-list" role="list">
+        {figures.map((figure) => (
+          <li>
+            <p class="money-line">
+              <strong>{figure.category}</strong>
+              <span>{[figure.share !== null && `${figure.share}%`, figure.amount].filter(Boolean).join(' · ')}</span>
+            </p>
+            {figure.share !== null && <div class="meter" aria-hidden="true"><span class="meter-fill" style={`width:${figure.share}%`}></span></div>}
+            {figure.note && <p class="fine">{figure.note}</p>}
+          </li>
+        ))}
+      </ul>
+    )}
+    {latest && <TreasurerReport report={latest} summaryOnly={options.reportLayout === 'figures'} level={Sub === 'h3' ? 3 : 2} />}
+    {past.length > 0 && (
+      <div class="section-note">
+        <Sub class="item-title">Past reports</Sub>
+        <ul>
+          {past.map((row) => (
+            <li>
+              {text(row.title)}
+              <span class="muted"> · {formatDay(row.period_from)} to {formatDay(row.period_through)}{row.amended === true && ' · Amended'}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+    {sourceNote && <p class="fine section-note">{sourceNote}</p>}
+    {report && <p class="actions"><a class="button button-quiet" href={report.href} rel={report.rel}>{report.label}</a></p>}
+  </Band>
+)}

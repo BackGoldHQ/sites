@@ -1,0 +1,60 @@
+---
+// Pathways: "Which one is for you?", a card per kind of visitor.
+//
+// In BackGold: the Pathways section, a list the organization types.
+// Reads: copy kicker, heading, body, programsLabel (the words of each card's
+//   link); rows { title, summary, outcome, programs[], href }. `outcome` is
+//   what the visitor leaves with; `programs` are lines such as
+//   "Deciding to run · 45 min".
+// Not drawn: a row's `icon` (a name from BackGold's own set) and `fits`, and
+//   the copy quizHeading, resultLabel and startLabel, which are the quiz
+//   layout's.
+// With no rows: nothing.
+// Other layouts in BackGold: tabs, quiz.
+import type { Section } from '@backgold/content'
+import Band from './Band.astro'
+import Intro from './Intro.astro'
+import { linkOf, rows, strings } from '../../lib/section'
+import { text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const Title = text(section.copy.heading) ? 'h3' : 'h2'
+const pathways = rows(section).flatMap((row) => {
+  const title = text(row.title)
+  if (!title) return []
+  const more = linkOf(section.copy.programsLabel, row.href)
+  return [
+    {
+      title,
+      more,
+      // With no words for the card's link, the title is the link.
+      link: more ? null : linkOf(title, row.href),
+      summary: text(row.summary),
+      // The label is drawn below, so one typed in front of the words is dropped.
+      outcome: text(row.outcome)?.replace(/^\s*leave with\s*[:–—-]\s*/i, '') || null,
+      programs: strings(row.programs),
+    },
+  ]
+})
+---
+{pathways.length > 0 && (
+  <Band section={section} class="pathways">
+    <Intro section={section} />
+    <ul class="grid grid-3" role="list">
+      {pathways.map((p) => (
+        <li class="tile">
+          <Title class="item-title">{p.link ? <a href={p.link.href} rel={p.link.rel}>{p.title}</a> : p.title}</Title>
+          {p.summary && <p>{p.summary}</p>}
+          {p.outcome && <p><strong>Leave with:</strong> {p.outcome}</p>}
+          {p.programs.length > 0 && <ul>{p.programs.map((program) => <li>{program}</li>)}</ul>}
+          {p.more && <p><a href={p.more.href} rel={p.more.rel}>{p.more.label}<span class="visually-hidden">: {p.title}</span></a></p>}
+        </li>
+      ))}
+    </ul>
+  </Band>
+)}

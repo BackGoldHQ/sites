@@ -1,0 +1,74 @@
+---
+// MediaKit: what a reporter or a booker takes away about one person or
+// organization: the photo, the bios, the facts and the downloads.
+//
+// In BackGold: the Media kit section, its fields and a list the organization
+//   types.
+// Reads: copy kicker, heading (the name), role (the line under it), shortBio,
+//   longBio, facts, kitLabel; media imageUrl (the headshot); the link labelled
+//   kitLabel (the whole kit as one file); rows of kind 'asset' { title,
+//   detail, href }, each a download.
+// Not drawn: rows of kind 'talk', 'appearance' and 'mention' (with outlet and
+//   date), and the copy talksHeading, bookLabel, contactHeading and
+//   contactLine. They are the speaker and press layouts': draw them in
+//   'MediaKit:speaker' and 'MediaKit:press', or here if your design has them.
+// With none of the bios, the facts, a photo or a download: nothing.
+// Other layouts in BackGold: speaker, press.
+import type { Section } from '@backgold/content'
+import Band from './Band.astro'
+import Prose from '../Prose.astro'
+import { linkOf, links, media, rows } from '../../lib/section'
+import { text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const kicker = text(section.copy.kicker)
+const name = text(section.copy.heading)
+const role = text(section.copy.role)
+const Label = name ? 'h3' : 'h2'
+const photo = media(section, 'imageUrl')
+const words = [
+  { label: 'Short bio', value: text(section.copy.shortBio) },
+  { label: 'Long bio', value: text(section.copy.longBio) },
+  { label: 'Fact sheet', value: text(section.copy.facts) },
+].filter((block) => block.value)
+const downloads = rows(section).flatMap((row) => {
+  const link = row.kind === 'asset' ? linkOf(row.title, row.href) : null
+  return link ? [{ link, detail: text(row.detail) }] : []
+})
+const kitLabel = text(section.copy.kitLabel)
+const kit = links(section).find((link) => link.label === kitLabel)
+---
+{(words.length > 0 || photo || downloads.length > 0 || kit) && (
+  <Band section={section} class="media-kit">
+    <div class:list={['feature', photo && 'feature-pictured']}>
+      {photo && <img class="feature-image" src={photo.url} alt={photo.alt || (name ?? '')} loading="lazy" decoding="async" />}
+      <div>
+        {kicker && <p class="kicker">{kicker}</p>}
+        {name && <h2>{name}</h2>}
+        {role && <p class="lede">{role}</p>}
+        {words.map((block) => (
+          <>
+            <Label class="item-title">{block.label}</Label>
+            <Prose value={block.value} />
+          </>
+        ))}
+        {downloads.length > 0 && (
+          <>
+            <Label class="item-title">Downloads</Label>
+            <ul>
+              {downloads.map(({ link, detail }) => (
+                <li><a href={link.href} rel={link.rel}>{link.label}</a>{detail && <span class="muted"> · {detail}</span>}</li>
+              ))}
+            </ul>
+          </>
+        )}
+        {kit && <p class="actions"><a class="button" href={kit.href} rel={kit.rel}>{kit.label}</a></p>}
+      </div>
+    </div>
+  </Band>
+)}

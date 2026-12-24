@@ -1,0 +1,72 @@
+---
+// Services: what the organization offers and what it costs.
+//
+// In BackGold: the Services section, a list the organization types.
+// Reads: copy kicker, heading, body, featuredLabel, note; rows { name,
+//   summary, price, term, includes[], href, buttonLabel, featured }.
+//   `price` and `term` are the organization's own words ("$4,500/mo", "15% of
+//   spend", "3-month minimum"): draw them as typed, never parse, round, add up
+//   or invent one. `featured` marks the first row that has it; `featuredLabel`
+//   is the only words that say so.
+// Not drawn: `startingLabel` (words before a price in the list layout) and a
+//   row's `icon` (a name from BackGold's own set; map it to icons of yours).
+// With no rows: nothing.
+// Other layouts in BackGold: list, compare, programs. For one of them, add
+//   'Services:<layout>' in index.ts.
+import type { Section } from '@backgold/content'
+import Band from './Band.astro'
+import Intro from './Intro.astro'
+import { linkOf, rows, strings } from '../../lib/section'
+import { text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const Name = text(section.copy.heading) ? 'h3' : 'h2'
+const featuredLabel = text(section.copy.featuredLabel)
+const note = text(section.copy.note)
+const named = rows(section).filter((row) => text(row.name))
+const featured = named.find((row) => row.featured === true)
+const services = named.map((row) => {
+  const button = linkOf(row.buttonLabel, row.href)
+  return {
+    name: text(row.name),
+    // With no words for a button, the name is the link.
+    link: button ? null : linkOf(row.name, row.href),
+    button,
+    summary: text(row.summary),
+    price: text(row.price),
+    term: text(row.term),
+    includes: strings(row.includes),
+    featured: row === featured,
+  }
+})
+---
+{services.length > 0 && (
+  <Band section={section} class="services">
+    <Intro section={section} />
+    <ul class="grid grid-3" role="list">
+      {services.map((s) => (
+        <li class:list={['tile', s.featured && 'tile-featured']}>
+          {s.featured && featuredLabel && <p><span class="badge">{featuredLabel}</span></p>}
+          <Name class="item-title">{s.link ? <a href={s.link.href} rel={s.link.rel}>{s.name}</a> : s.name}</Name>
+          {s.price && <p class="price">{s.price}</p>}
+          {s.term && <p class="fine">{s.term}</p>}
+          {s.summary && <p>{s.summary}</p>}
+          {s.includes.length > 0 && <ul>{s.includes.map((line) => <li>{line}</li>)}</ul>}
+          {s.button && (
+            <p class="actions">
+              <a class:list={['button', !s.featured && 'button-quiet']} href={s.button.href} rel={s.button.rel}>
+                {s.button.label}<span class="visually-hidden">: {s.name}</span>
+              </a>
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
+    {note && <p class="fine section-note">{note}</p>}
+  </Band>
+)}

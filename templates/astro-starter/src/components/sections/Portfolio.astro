@@ -1,0 +1,68 @@
+---
+// Portfolio: the organization's work, a card per piece.
+//
+// In BackGold: the Portfolio section, a list the organization types.
+// Reads: copy kicker, heading, body, clientLabel (the word before a client's
+//   name); rows { title, kind, client, year, summary, role, result, imageUrl,
+//   images[], href }. `imageUrl` is the piece's picture and `images` the more
+//   pictures of it, drawn here as a row of small ones.
+// With no rows: nothing.
+// Other layouts in BackGold: featured, strip.
+import type { Section } from '@backgold/content'
+import { safeSrc } from '@backgold/astro/server'
+import Band from './Band.astro'
+import Intro from './Intro.astro'
+import { linkOf, rows, strings } from '../../lib/section'
+import { text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const Title = text(section.copy.heading) ? 'h3' : 'h2'
+const clientLabel = text(section.copy.clientLabel)
+const work = rows(section).flatMap((row) => {
+  const title = text(row.title)
+  if (!title) return []
+  const client = text(row.client)
+  const pictures = [...new Set([row.imageUrl, ...strings(row.images)].map((url) => safeSrc(url)).filter((url) => url !== null))]
+  return [
+    {
+      title,
+      link: linkOf(title, row.href),
+      kind: text(row.kind),
+      credit: [client && clientLabel ? `${clientLabel}: ${client}` : client, text(row.year)].filter(Boolean).join(' · '),
+      summary: text(row.summary),
+      role: text(row.role),
+      result: text(row.result),
+      picture: pictures[0],
+      more: pictures.slice(1),
+    },
+  ]
+})
+---
+{work.length > 0 && (
+  <Band section={section} class="portfolio">
+    <Intro section={section} />
+    <ul class="grid grid-3" role="list">
+      {work.map((piece) => (
+        <li class="tile">
+          {piece.picture && <img class="tile-image" src={piece.picture} alt="" loading="lazy" decoding="async" />}
+          {piece.kind && <p class="kicker">{piece.kind}</p>}
+          <Title class="item-title">{piece.link ? <a href={piece.link.href} rel={piece.link.rel}>{piece.title}</a> : piece.title}</Title>
+          {piece.credit && <p class="fine">{piece.credit}</p>}
+          {piece.summary && <p>{piece.summary}</p>}
+          {piece.role && <p><strong>Role:</strong> {piece.role}</p>}
+          {piece.result && <p><strong>Result:</strong> {piece.result}</p>}
+          {piece.more.length > 0 && (
+            <ul class="thumbs" role="list">
+              {piece.more.map((url, i) => <li><img src={url} alt={`${piece.title}, picture ${i + 2}`} loading="lazy" decoding="async" /></li>)}
+            </ul>
+          )}
+        </li>
+      ))}
+    </ul>
+  </Band>
+)}

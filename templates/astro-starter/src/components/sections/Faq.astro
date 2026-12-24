@@ -1,0 +1,62 @@
+---
+// Faq: questions and answers, each answer opened by the visitor.
+//
+// In BackGold: the FAQ section, a list the organization types.
+// Reads: copy kicker, heading, body, contactHeading, contactLabel; the
+//   section's one link (contactLabel to contactHref); rows { question, answer };
+//   options.firstOpen (the first answer starts open).
+// A <details> opens and closes with no script and by keyboard; keep it when
+//   you restyle. The same questions go to search engines as FAQPage data.
+// Not drawn: a row's `topic`, which groups the questions in the topics layout.
+// With no rows: nothing.
+// Other layouts in BackGold: topics, cards.
+import type { Section } from '@backgold/content'
+import { serializeJsonLd } from '@backgold/astro/server'
+import Band from './Band.astro'
+import Intro from './Intro.astro'
+import Prose from '../Prose.astro'
+import { links, rows } from '../../lib/section'
+import { prose, text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const questions = rows(section).flatMap((row) => {
+  const question = text(row.question)
+  const answer = prose(row.answer)
+  if (!question || !answer) return []
+  return [{ question, answer: row.answer, forSearch: 'html' in answer ? answer.html : answer.paragraphs.join('\n\n') }]
+})
+const contactHeading = text(section.copy.contactHeading)
+const [contact] = links(section)
+const schema = serializeJsonLd([
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: questions.map((q) => ({ '@type': 'Question', name: q.question, acceptedAnswer: { '@type': 'Answer', text: q.forSearch } })),
+  },
+])
+---
+{questions.length > 0 && (
+  <Band section={section} class="faq">
+    <Intro section={section} />
+    <div class="faq-list">
+      {questions.map((q, i) => (
+        <details class="faq-item" open={section.options?.firstOpen === true && i === 0}>
+          <summary>{q.question}</summary>
+          <Prose value={q.answer} />
+        </details>
+      ))}
+    </div>
+    {contact && (
+      <div class="faq-contact">
+        {contactHeading && <p><strong>{contactHeading}</strong></p>}
+        <p><a class="button button-quiet" href={contact.href} rel={contact.rel}>{contact.label}</a></p>
+      </div>
+    )}
+    <script is:inline type="application/ld+json" set:html={schema} />
+  </Band>
+)}
