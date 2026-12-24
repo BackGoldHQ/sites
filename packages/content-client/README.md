@@ -252,6 +252,13 @@ draw nothing in its place. `summary` is ComityNews's plain-language summary
 link `comity_url`, the bill's page there, as given. `advocacy_embed` is the
 organization's contact-your-legislators module for the bill when it has
 published one: place it with `<Embed>` and build no form of your own.
+`follow` is `{ open, org_id }` while the organization lets visitors follow
+its bills by email, and `null` while it does not. A site on BackGold hosting
+draws a "Follow this bill" form for it, which posts JSON
+`{ slug, email }` to `/api/public/bills/<org_id>/follow` on the site's own
+host: a 201 means the address is following and has been sent one note, and
+the answer is the same whether or not it followed already. That route
+answers no other origin, so a site on a host of its own draws no form.
 
 ```ts
 const { bills, legislature } = await bg.bills()
@@ -259,7 +266,8 @@ const found = await bg.bill('136-hb-96')
 if (!found) return new Response(null, { status: 404 })
 const { bill } = found
 // bill.position?.heading ("We support HB 96"), bill.summary, bill.comity_url,
-// bill.steps, and bill.advocacy_embed for "Tell your legislator"
+// bill.steps, bill.advocacy_embed for "Tell your legislator", and
+// bill.follow for "Follow this bill"
 ```
 
 **`products({ department?, collection?, attr?, cursor?, limit? })`**: the store's
