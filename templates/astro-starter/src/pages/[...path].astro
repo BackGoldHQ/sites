@@ -3,7 +3,13 @@
 // BackGold (a page, a type's list, an entry, an author, a term, a feed), so
 // a content type the organization adds gets its pages with no change here.
 // Redirects were already answered by the middleware. A kind this page does
-// not draw (a course's lesson, `lesson`) is the 404, as an unknown path is.
+// not draw is the 404, as an unknown path is.
+//
+// A course's own page, `/<courses>/<course>`, is its syllabus
+// (src/components/sections/Course.astro) and `/<courses>/<course>/<lesson>`
+// one lesson (src/components/sections/Lesson.astro): the two section
+// components, given the course or lesson read here. A lesson the reader may
+// not open is still a page, with the way in on it.
 //
 // `/events/<slug>` that is no page and no entry is that event's own page
 // (src/components/EventPage.astro), read with the client's `event(slug)`:
@@ -26,9 +32,9 @@
 //
 // A page passes itself to the layout as `{ id, takes_donations }`, so the
 // menus apply each link's Shows on rule; every other route passes null. A
-// page, an entry, a list and a tag pass their areas to the layout (Top banner
-// and Above the footer); a page and an entry also draw their Sidebar beside
-// the main column when it has an item, and are one column when it has none.
+// page, an entry, a lesson, a list and a tag pass their areas to the layout
+// (Top banner and Above the footer); a page, an entry and a lesson also draw
+// their Sidebar beside the main column when it has an item, and are one column when it has none.
 // A list and a tag draw 50 entries a page: "Older" goes on to the next page,
 // and "Newest" back to the first from any later one (the api names no
 // previous page, so there is no "Newer"). The blog types' list (posts,
@@ -51,7 +57,10 @@ import EventPage from '../components/EventPage.astro'
 import NotFound from '../components/NotFound.astro'
 import PageSections from '../components/PageSections.astro'
 import { sections } from '../components/sections'
+import Course from '../components/sections/Course.astro'
+import Lesson from '../components/sections/Lesson.astro'
 import { leadSentences, paragraphsOf } from '../lib/bills'
+import { COURSE_TYPE, pageSection } from '../lib/courses'
 import { formatWhen } from '../lib/format'
 import { entryCard } from '../lib/section'
 import { signInHref, signInReady, signOutHref } from '../lib/visitor'
@@ -93,9 +102,11 @@ if (bills) {
   if (billsCursor) Astro.response.headers.set('Cache-Control', 'no-store')
 }
 const orgName = bg.orgName || siteName
+/** The course at its own address, with its lessons and this visitor's progress, which its entry does not carry. */
+const course = resolved.kind === 'entry' && resolved.type.key === COURSE_TYPE ? ((await client.course(resolved.entry.slug, bg.visitorReads))?.course ?? null) : null
 
 /** The kinds this page draws; any other is answered as not found, unless the path is an event's, a bill's or the bills list. */
-const DRAWN: readonly string[] = ['page', 'index', 'entry', 'author', 'term']
+const DRAWN: readonly string[] = ['page', 'index', 'entry', 'lesson', 'author', 'term']
 const missing = !DRAWN.includes(resolved.kind) && !found && !bill && !bills
 if (missing) Astro.response.status = 404
 
@@ -142,6 +153,16 @@ switch (resolved.kind) {
     }
     break
   }
+  case 'lesson': {
+    const { lesson, course } = resolved.lesson
+    head = {
+      title: `${lesson.title} · ${course.title}`,
+      description: lesson.summary ?? undefined,
+      image: safeSrc(lesson.hero?.url) ?? safeSrc(course.hero?.url) ?? undefined,
+      canonicalPath: lesson.url ?? pathname,
+    }
+    break
+  }
   case 'author':
     head = {
       title: `${resolved.author.display_name} · ${siteName}`,
@@ -185,19 +206,19 @@ const menuPage: MenuPage | null =
 const areas: Areas | null =
   resolved.kind === 'page'
     ? resolved.page.areas
-    : resolved.kind === 'entry' || resolved.kind === 'index' || resolved.kind === 'term'
+    : resolved.kind === 'entry' || resolved.kind === 'lesson' || resolved.kind === 'index' || resolved.kind === 'term'
       ? resolved.areas
       : (found?.areas ?? null)
-const sidebar = (resolved.kind === 'page' || resolved.kind === 'entry') && areaEntriesOf(areas, 'sidebar').length > 0
+const sidebar = (resolved.kind === 'page' || resolved.kind === 'entry' || resolved.kind === 'lesson') &&areaEntriesOf(areas, 'sidebar').length > 0
 const pager = pagerOf(resolved, pathname)
 // A gated entry's line about signing in: the way in for someone signed out, who is signed in for everyone else.
 const door =
   resolved.kind !== 'entry' || resolved.entry.access === 'public' || !signInReady(Astro.locals)
     ? null
     : bg.visitor
-      ? { name: bg.visitor.first_name ?? bg.visitor.email, signOut: signOutHref(pathname) }
+      ? { name: bg.visitor.first_name ?? bg.visitor.email, signOut: signOutHref(Astro.locals, pathname) }
       : resolved.entry.locked
-        ? { signIn: signInHref(pathname, resolved.entry.title) }
+        ? { signIn: signInHref(Astro.locals, pathname, resolved.entry.title) }
         : null
 const avatar = resolved.kind === 'author' ? safeSrc(resolved.author.avatar_url) : null
 const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_url) : null
@@ -233,7 +254,16 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
 
   {resolved.kind === 'entry' && (
     <div class:list={['layout', sidebar && 'layout-split']}>
-      <div class="layout-main"><EntryArticle entry={resolved.entry} type={resolved.type} door={door} /></div>
+      <div class="layout-main">
+        {course ? <Course section={pageSection('Course')} course={course} level={1} /> : <EntryArticle entry={resolved.entry} type={resolved.type} door={door} />}
+      </div>
+      {sidebar && <div class="layout-rail"><Area name="sidebar" areas={areas} components={sections} class="rail" /></div>}
+    </div>
+  )}
+
+  {resolved.kind === 'lesson' && (
+    <div class:list={['layout', sidebar && 'layout-split']}>
+      <div class="layout-main"><Lesson section={pageSection('Lesson')} answer={resolved.lesson} level={1} /></div>
       {sidebar && <div class="layout-rail"><Area name="sidebar" areas={areas} components={sections} class="rail" /></div>}
     </div>
   )}

@@ -1,0 +1,129 @@
+---
+// Lesson: one lesson of a course: its video, its notes and materials, and the
+// way to the next one.
+//
+// Drawn in two places: a lesson's own page at /<courses>/<course>/<lesson>
+//   (../../pages/[...path].astro passes `answer` and level 1), and the Lesson
+//   section, on any page of the organization's.
+// In BackGold: a lesson is a video entry placed in a course. The Lesson
+//   section holds no words and no rows, only which course to draw from
+//   (options.courseSlug): the visitor's next lesson in it, else its first.
+// Reads: the client's `lesson(course, lesson)`, made for whoever is reading:
+//   lesson { title, summary, hero, media_url, renditions, duration_seconds,
+//   body, locked, lock }, `materials`, `previous`, `next`, and the course with
+//   every lesson and, for a signed-in visitor, their progress.
+// The video is an uploaded file in the browser's player (the smaller copy on a
+//   phone, once BackGold has made the copies), or YouTube's or Vimeo's player.
+//   For a signed-in visitor it picks up where they stopped.
+// Locked: the picture and summary, then ../LessonDoor.astro. BackGold sends no
+//   video, notes or materials for a locked lesson, so there is nothing to hide.
+// Not drawn: the lesson's bylines, tags and custom fields.
+// With no video: the notes alone. With no lesson: nothing.
+// Other layout in BackGold: reading.
+import type { LessonResponse, Section } from '@backgold/content'
+import { renderMarkdown, safeHref, safeSrc } from '@backgold/astro/server'
+import Band from './Band.astro'
+import CourseProgress from '../CourseProgress.astro'
+import LessonDoor from '../LessonDoor.astro'
+import LessonList from '../LessonList.astro'
+import LessonProgress from '../LessonProgress.astro'
+import Materials from '../Materials.astro'
+import { clockOf, lessonFor, materialsOf } from '../../lib/courses'
+import { playerOf } from '../../lib/video'
+
+interface Props {
+  section: Section
+  variant?: string
+  /** The lesson, when the page has read it already. */
+  answer?: LessonResponse
+  /** The level of the title: 1 on the lesson's own page. */
+  level?: 1 | 2
+}
+
+const { section, level = 2 } = Astro.props
+const answer = Astro.props.answer ?? (await lessonFor(section, Astro))
+const Title = `h${level}` as const
+const sub = level === 1 ? 2 : 3
+const Sub = `h${sub}` as const
+const { visitor } = Astro.locals.backgold
+
+const lesson = answer?.lesson
+const course = answer?.course
+const at = course?.lessons.findIndex((row) => row.slug === lesson?.slug) ?? -1
+const row = course?.lessons[at]
+const locked = lesson?.locked ?? false
+const picture = safeSrc(lesson?.hero?.url)
+const courseHref = safeHref(course?.url)
+const facts = [at >= 0 && `Lesson ${at + 1} of ${course?.lessons.length}`, clockOf(lesson?.duration_seconds)].filter(Boolean).join(' · ')
+const notes = !locked && lesson?.body.markdown ? renderMarkdown(lesson.body.markdown) : ''
+
+// Where the visitor stopped, unless they finished or were at the very end.
+const saved = visitor && row && !row.completed ? (row.position_seconds ?? 0) : 0
+const resume = lesson?.duration_seconds && saved > lesson.duration_seconds - 5 ? 0 : Math.floor(saved)
+
+const media = locked ? null : safeSrc(lesson?.media_url)
+const player = media ? playerOf(media) : null
+const youtube = player?.includes('youtube') ?? false
+const file = media && !player ? media : null
+const playerSrc = player && new URL(player)
+if (playerSrc && youtube) {
+  playerSrc.searchParams.set('rel', '0')
+  if (resume > 0) playerSrc.searchParams.set('start', String(resume))
+  if (visitor) {
+    playerSrc.searchParams.set('enablejsapi', '1')
+    playerSrc.searchParams.set('origin', Astro.url.origin)
+  }
+}
+// `#t=` starts a file where the visitor stopped, with no script.
+const from = resume > 0 ? `#t=${resume}` : ''
+const phone = safeSrc(lesson?.renditions?.['720'])
+const wide = safeSrc(lesson?.renditions?.['1080'])
+
+const around = [
+  { words: 'Previous', rel: 'prev', title: answer?.previous?.title, href: safeHref(answer?.previous?.url) },
+  { words: 'Next', rel: 'next', title: answer?.next?.title, href: safeHref(answer?.next?.url) },
+].filter((link) => link.title && link.href)
+---
+{answer && lesson && course && (
+  <Band section={section} class="lesson">
+    <div class="lesson-layout">
+      <div class="lesson-main">
+        <p class="kicker">{courseHref ? <a href={courseHref}>{course.title}</a> : course.title}</p>
+        <Title class="course-title">{lesson.title}</Title>
+        {facts && <p class="fine">{facts}</p>}
+        {locked && picture && <img class="lesson-picture" src={picture} alt="" decoding="async" />}
+        {file && (
+          <div class="video-frame">
+            <video poster={picture ?? undefined} controls preload="metadata" playsinline>
+              {phone && <source src={phone + from} media="(max-width: 48rem)" />}
+              {wide && <source src={wide + from} />}
+              <source src={file + from} />
+              <a href={file}>Watch the video</a>
+            </video>
+          </div>
+        )}
+        {playerSrc && (
+          <div class="video-frame">
+            <iframe src={playerSrc.href} title={lesson.title} data-youtube={youtube ? '' : undefined} allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+          </div>
+        )}
+        {resume > 0 && (file || youtube) && <p class="fine">Picks up at {clockOf(resume)}, where you stopped.</p>}
+        {lesson.summary && <p class="lede">{lesson.summary}</p>}
+        {locked && <LessonDoor answer={answer} level={sub} />}
+        {visitor && !locked && <LessonProgress answer={answer} finished={row?.completed ?? false} follows={file !== null || youtube} />}
+        {notes && <div class="prose" set:html={notes} />}
+        {!locked && <Materials materials={materialsOf(answer)} level={sub} />}
+        {around.length > 0 && (
+          <nav class="lesson-around" aria-label="Lessons before and after">
+            {around.map((link) => <a href={link.href} rel={link.rel}><span class="fine">{link.words}</span> {link.title}</a>)}
+          </nav>
+        )}
+      </div>
+      <div class="lesson-side">
+        <Sub class="item-title">In this course</Sub>
+        <CourseProgress course={course} />
+        <LessonList course={course} current={lesson.slug} />
+      </div>
+    </div>
+  </Band>
+)}

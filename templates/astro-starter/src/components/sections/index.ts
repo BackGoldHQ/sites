@@ -11,9 +11,8 @@
 // `sections`: they render as BackGold's own embed, which keeps contribution
 // limits, receipts and consent on BackGold's side. Do not add them there.
 //
-// Course, Lesson and the Convention sections are not listed either: they need
-// pages this project does not have (docs/CUSTOM-SITE-GUIDE.md, "Every section
-// type").
+// The Convention sections are not listed either: they need pages this project
+// does not have (docs/CUSTOM-SITE-GUIDE.md, "Every section type").
 //
 // To give one layout a component of its own, add it as '<Type>:<layout>'
 // (for example 'Hero:split'); every other layout of the type keeps '<Type>'.
@@ -28,6 +27,7 @@ import Collection from './Collection.astro'
 import Comparison from './Comparison.astro'
 import ContentPost from './ContentPost.astro'
 import Countdown from './Countdown.astro'
+import Course from './Course.astro'
 import Cta from './Cta.astro'
 import EventsList from './EventsList.astro'
 import Faq from './Faq.astro'
@@ -35,6 +35,7 @@ import Financials from './Financials.astro'
 import Hero from './Hero.astro'
 import Issues from './Issues.astro'
 import Leaderboard from './Leaderboard.astro'
+import Lesson from './Lesson.astro'
 import Locations from './Locations.astro'
 import MapSection from './Map.astro'
 import MediaKit from './MediaKit.astro'
@@ -98,6 +99,8 @@ export const sections = {
   MediaKit,
   Locations,
   Classroom,
+  Course,
+  Lesson,
   Financials,
   ShareKit,
   QuickDonate,

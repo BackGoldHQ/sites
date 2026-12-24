@@ -1,0 +1,24 @@
+---
+// The files that go with a course or a lesson: worksheets, slides, handouts.
+import { relFor } from '@backgold/astro/server'
+import type { Material } from '../lib/courses'
+
+interface Props {
+  materials: Material[]
+  /** The level of its heading. */
+  level: 2 | 3
+}
+
+const { materials, level } = Astro.props
+const Heading = `h${level}` as const
+---
+{materials.length > 0 && (
+  <div class="materials">
+    <Heading class="item-title">Materials</Heading>
+    <ul>
+      {materials.map((file) => (
+        <li><a href={file.href} rel={relFor(file.href)}>{file.title}</a>{file.detail && <span class="muted"> ({file.detail})</span>}</li>
+      ))}
+    </ul>
+  </div>
+)}

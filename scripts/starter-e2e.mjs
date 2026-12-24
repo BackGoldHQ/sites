@@ -105,7 +105,9 @@
 // service binding to a stand-in api Worker, a visitor signs in through the
 // portal's return leg, and the classroom, a course, a lesson's player and
 // the locked lessons' doors are read signed out and signed in, in Chrome at
-// 1440 and 375, light and dark.
+// 1440 and 375, light and dark. The starter runs first-party too, as BackGold
+// hosts a custom site: its courses, lessons and progress are read there and
+// on site keys (checkStarterCourses), in the HTML alone.
 //   node scripts/starter-e2e.mjs --template academy --shots <dir>
 //                                         also writes a full-page PNG of each
 //                                         page it reads in Chrome to <dir>
@@ -1182,14 +1184,16 @@ async function kitchenSink() {
   if (petition) petition.data = { ...(petition.data ?? { source: 'petition', items: [] }), petition: KITCHEN_PETITION }
   // The template sections the starter draws, each once with its rows, and the
   // Financials again from the treasurer's published reports.
-  const kitOnly = new Set(['Course', 'Lesson', ...shared.CONVENTION_SECTION_TYPES])
+  const kitOnly = new Set(shared.CONVENTION_SECTION_TYPES)
+  // Drawn by the starter, from GET /courses and not from words or rows of their own (checkStarterCourses).
+  const fromCourses = ['Course', 'Lesson']
   const [report] = shared.projectDocument({ content: [TREASURER_REPORT_BLOCK] }, { ...origins, orgSlug: 'pine-valley', embedUrls: shared.contentApiEmbedUrls(origins) })
-  EVERY_SECTION = [...sections.filter((s) => shared.TEMPLATE_SECTION_TYPES.includes(s.type) && !kitOnly.has(s.type)), report]
+  EVERY_SECTION = [...sections.filter((s) => shared.TEMPLATE_SECTION_TYPES.includes(s.type) && !kitOnly.has(s.type) && !fromCourses.includes(s.type)), report]
   return {
     blocks: shared.CONTENT_API_BLOCKS,
     areaBlocks: shared.CONTENT_API_AREA_BLOCKS,
-    // Drawn by a template on the kit only: the public starter has no page for
-    // a lesson and binds no event, so these fall through to DefaultSection.
+    // Drawn by a template on the kit only: the public starter binds no event,
+    // so these fall through to DefaultSection.
     kitOnly,
     // Drawn from the event a convention site is bound to. The kitchen sink's
     // site names none, so its document holds none of them;
@@ -2312,7 +2316,7 @@ function previewDraft(page) {
         copy: { heading: 'Put every party on the ballot' }, media: {}, links: [], options: {},
       },
       // A type the starter has no component for (checkEverySection).
-      ...(TEMPLATE_NAME === 'astro-starter' ? [{ id: 'Course-draft', type: 'Course', band: 'plain', bleed: 'full', variant: null, copy: {}, media: {}, links: [], options: {} }] : []),
+      ...(TEMPLATE_NAME === 'astro-starter' ? [{ id: 'ConventionFacts-draft', type: 'ConventionFacts',band: 'plain', bleed: 'full', variant: null, copy: {}, media: {}, links: [], options: {} }] : []),
     ],
     areas,
   }
@@ -2346,7 +2350,8 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
   const plain = fixtureData(examples, kitchenSections)
   const based = blogBase === 'news' ? newsBaseData(plain, examples) : plain
   // `academy`: the organization is an academy on the academy template's starter (withAcademy).
-  const data = academy ? withAcademy(based, examples) : withNonprofit(withCandidate(based, examples), examples)
+  const data = academy ? withAcademy(based, examples) : withStarterCourses(withNonprofit(withCandidate(based, examples), examples))
+  const courses = data.courses ?? ACADEMY_COURSES
   // `progress`: what the lesson pages saved, as the api took it; `done`, the lessons it marked finished.
   // `live`: the organization's YouTube stream as GET /live answers it (liveStream), `live`, `upcoming` or `off`.
   const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25 }
@@ -2570,7 +2575,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     }
     if (parts[0] === 'courses' && parts[3] === 'progress' && parts.length === 4 && req.method === 'POST') {
       if (!visitor) return send(401, { error: 'Sign in to save your place.', code: 'VISITOR_REQUIRED' }, PRIVATE)
-      const course = ACADEMY_COURSES.find((c) => c.slug === parts[1])
+      const course = courses.find((c) => c.slug === parts[1])
       if (!course || !course.lessons.some((l) => l.slug === parts[2])) return missing()
       const saved = jsonBody()
       state.progress.push({ course: parts[1], lesson: parts[2], ...saved })
@@ -2630,6 +2635,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     }
     if (parts[0] === 'preview') {
       if (key !== SECRET_KEY) return send(403, { error: 'Preview needs a secret site key', code: 'SECRET_KEY_REQUIRED' })
+      if (parts[1] === COURSE_PREVIEW_TOKEN) return send(200, courseDraft(courses[0], data.entryAreas), { 'Cache-Control': 'private, no-store' })
       if (parts[1] !== PREVIEW_TOKEN) return send(400, { error: 'Bad preview token', code: 'BAD_PREVIEW_TOKEN' })
       const draft = previewDraft(data.page('home', 'A draft headline, not yet published'))
       return send(200, draft, { 'Cache-Control': 'private, no-store' })
@@ -2719,10 +2725,10 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         // reader reads them: the visitor's own answer (courseFor) is private.
         if (visitor) Object.assign(headers, PRIVATE)
         if (parts.length === 1) {
-          body = { courses: ACADEMY_COURSES.map((c) => courseSummary(courseFor(c, visitor, state.done))), next_cursor: null, areas: data.entryAreas }
+          body = { courses: courses.map((c) => courseSummary(courseFor(c, visitor, state.done))), next_cursor: null, areas: data.entryAreas }
           break
         }
-        const found = ACADEMY_COURSES.find((c) => c.slug === parts[1])
+        const found = courses.find((c) => c.slug === parts[1])
         if (!found || parts.length > 3) break
         const course = courseFor(found, visitor, state.done)
         if (parts.length === 2) {
@@ -2736,11 +2742,12 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         body = {
           lesson: {
             // The free lesson's copies are ready; an open signed-in lesson's are not yet, so it plays the original.
-            id: row.id, slug: row.slug, type: 'video', title: row.title, summary: null, url: row.url, hero: null, media_url: row.locked ? null : lessonMedia(row.slug),
-            renditions: !row.locked && row.access === 'public' ? lessonRenditions(row.slug) : null,
+            id: row.id, slug: row.slug, type: 'video', title: row.title, summary: null, url: row.url, hero: null, media_url: row.locked ? null : (found.imported ?? lessonMedia(row.slug)),
+            renditions: !row.locked && row.access === 'public' && !found.imported ? lessonRenditions(row.slug) : null,
             publish_at: course.publish_at, updated_at: course.updated_at, terms: [], authors: [], access: row.access, locked: row.locked,
             lock: row.lock, duration_seconds: row.duration_seconds, body: { markdown: row.locked ? '' : 'Where each dollar of the levy lands.' }, fields: {},
           },
+          ...(found.handouts ? { materials: row.locked ? [] : found.handouts } : {}),
           course,
           previous: near(course.lessons[at - 1]),
           next: near(course.lessons[at + 1]),
@@ -4076,11 +4083,11 @@ async function checkEverySection(origin) {
   const left = sectionsOf(empty).map((s) => s.type)
   check(empty.includes('<h1>Every section, empty</h1>') && left.length === 0, `with headings alone every one draws nothing${left.length ? ` (drawn: ${left.join(', ')})` : ''}`)
 
-  const notice = 'No component for Course: add src/components/sections/Course.astro'
+  const notice = 'No component for ConventionFacts: add src/components/sections/ConventionFacts.astro'
   const draft = await (await get(origin, `/preview?bg_preview=${PREVIEW_TOKEN}&path=/`)).text()
   check(draft.split(notice).length === 2 && draft.split('No component for').length === 2, '/preview names the one type the starter has no component for, and no frame')
   const published = await (await get(origin, '/kitchen-sink')).text()
-  check(!published.includes('No component for'), 'a published page with that type carries no notice')
+  check(!published.includes('No component for'), 'a published page carries no such notice')
 }
 
 // ── The party boards' data drawings ──────────────────────────────────────────
@@ -7596,6 +7603,168 @@ const COURSE_TYPE = { key: 'course', singular_label: 'Course', plural_label: 'Co
 /** The site id the first-party Worker is configured with. */
 const ACADEMY_SITE_ID = 'site_e2e_academy'
 
+/** A course's own page is its entry (GET /entries/course/:slug); the lessons are the course's. */
+const courseEntry = (c) => ({
+  id: c.id, slug: c.slug, type: 'course', title: c.title, summary: c.summary, url: c.url, hero: null, media_url: null, renditions: null,
+  publish_at: c.publish_at, updated_at: c.updated_at, terms: [], authors: [], access: c.access, locked: false, lock: null, duration_seconds: null,
+})
+
+/** `data` with the course type and `courses`' entries. */
+const withCourseEntries = (data, courses) => ({
+  ...data,
+  types: [...data.types.filter((t) => t.key !== 'course'), COURSE_TYPE],
+  entries: { ...data.entries, course: courses.map(courseEntry) },
+  entry: { ...data.entry, course: Object.fromEntries(courses.map((c) => [c.slug, { ...courseEntry(c), body: { markdown: '' }, fields: {} }])) },
+})
+
+// ── The starter's courses ────────────────────────────────────────────────────
+
+/** The preview link of a course whose title is being edited (GET /preview/:token, an entry's draft). */
+const COURSE_PREVIEW_TOKEN = 'tok_e2e_course'
+const courseDraft = (course, areas) => ({ entry: { ...courseEntry(course), title: 'Reading the Budget, Revised', body: { markdown: '' }, fields: {} }, areas })
+
+/** A handout, as the api lists a lesson's `materials`. */
+const HANDOUT = { title: 'Budget worksheet', url: 'https://api.backgold.com/api/media-files/med_worksheet.pdf', file_name: 'worksheet.pdf', content_type: 'application/pdf', size_bytes: 184320 }
+
+/**
+ * The starter's organization teaches: the fixture's courses (the budget
+ * course's lessons with a handout each), one with no lessons yet and one free
+ * lesson on YouTube, beside a page at /join. Any other template's data is
+ * returned as it is.
+ */
+function withStarterCourses(data) {
+  if (TEMPLATE_NAME !== 'astro-starter') return data
+  const open = { publish_at: '2026-09-05T12:00:00.000Z', updated_at: '2026-09-05T12:00:00.000Z', hero: null, access: 'public', locked: false, lock: null, progress: null, body: { markdown: '' } }
+  const lesson = { id: 'les_welcome', slug: 'welcome', title: 'Welcome', summary: null, url: '/courses/first-look/welcome', hero: null, duration_seconds: null, position: 1, access: 'public', locked: false, lock: null, completed: false, position_seconds: null }
+  const courses = [
+    { ...ACADEMY_COURSE, hero: { url: 'https://api.backgold.com/api/media-files/med_course-cover' }, handouts: [HANDOUT, { ...HANDOUT, title: 'Not a link', url: 'javascript:alert(1)' }] },
+    ACADEMY_MEMBERS_COURSE,
+    { ...open, id: 'crs_soon', slug: 'coming-soon', title: 'Coming Soon', summary: 'The first lesson is being filmed.', url: '/courses/coming-soon', lesson_count: 0, total_seconds: null, lessons: [] },
+    { ...open, id: 'crs_first', slug: 'first-look', title: 'A First Look', summary: null, url: '/courses/first-look', lesson_count: 1, total_seconds: null, lessons: [lesson], imported: 'https://www.youtube.com/watch?v=J54IfAUoJdQ' },
+  ]
+  const home = data.pages[0]
+  const join = { ...home, id: 'lp_join', slug: 'join', title: 'Join', url: '/join', is_home: false, takes_donations: false }
+  return {
+    ...withCourseEntries(data, courses),
+    courses,
+    pages: [...data.pages, join],
+    page: (slug, headline) => {
+      if (slug !== 'join') return data.page(slug, headline)
+      const every = data.page('every-section', headline)
+      return { ...every, page: { ...every.page, id: 'lp_join', slug, title: 'Join', url: '/join' }, sections: EVERY_SECTION.filter((s) => s.type === 'Membership') }
+    },
+  }
+}
+
+/**
+ * Courses and lessons on the starter, signed out and signed in, on either way
+ * it runs: `hosted`, as BackGold hosts a custom site (first-party, signing in
+ * through @backgold/astro's /_backgold/ routes, with no key), else on a site
+ * key (its own /auth/ routes). The same pages, with the other routes' links.
+ */
+async function checkStarterCourses(origin, fixture, { hosted }) {
+  log(`\nThe starter’s courses, ${hosted ? 'as BackGold hosts it (/_backgold/)' : 'on site keys (/auth/)'}`)
+  const base = hosted ? '/_backgold' : '/auth'
+  const back = hosted ? 'return' : 'to'
+  const signInTo = (path, title) => `${base}/sign-in?${new URLSearchParams({ [back]: path, title })}`
+  const linked = (html, href) => html.includes(`href="${href.replace(/&/g, '&amp;')}"`)
+  const read = async (path, reader = get) => {
+    const res = await reader(origin, path)
+    const html = await res.text()
+    return { status: res.status, html, words: plain(html.slice(html.indexOf('<main'), html.lastIndexOf('</main>'))), cache: res.headers.get('cache-control') ?? '' }
+  }
+  const levy = lessonAt('the-levy-line')
+  const notes = 'Where each dollar of the levy lands.'
+
+  // The other set of routes answers 404, so a page that linked to it would strand the visitor.
+  const other = await get(origin, `${hosted ? '/auth' : '/_backgold'}/sign-in`)
+  check(other.status === 404, `${hosted ? '/auth/' : '/_backgold/'} answers 404 here (${other.status})`)
+
+  let page = await read(courseAt)
+  check(page.status === 200 && /<h1[^>]*>Reading the Budget<\/h1>/.test(page.html) && tags(page.html, 'h1').length === 1, `a course's page is its syllabus, the course its one <h1> (${page.status})`)
+  const hrefs = ACADEMY_COURSE.lessons.map((l) => l.url)
+  check(hrefs.every((href) => linked(page.html, href)), 'with a link to every lesson')
+  check(['Free · 5:00', 'Sign in to open · 7:00', 'For members · 7:00', '3 lessons · 19 min'].every((w) => page.words.includes(w)), 'each with what it takes to open it and its length')
+  check(linked(page.html, signInTo(courseAt, 'Reading the Budget')) && !/<progress\b/.test(page.html), 'signed out, a way to sign in and no progress')
+  for (const href of [...hrefs, '/courses', ...ACADEMY_MEMBERS_COURSE.lessons.map((l) => l.url)]) {
+    const { status } = await read(href)
+    check(status === 200, `${href} is 200 (${status})`)
+  }
+  page = await read(lessonAt('no-such-lesson'))
+  check(page.status === 404, `a lesson the course does not have is the 404 (${page.status})`)
+
+  page = await read('/courses/coming-soon')
+  check(page.status === 200 && page.words.includes('The first lesson is being filmed.') && page.words.includes('No lessons published yet.') && page.words.includes('0 lessons'), 'a course with no lessons says so')
+  check(!/class="lesson-list"|<progress\b|class="button"/.test(sectionsOf(page.html).find((s) => s.type === 'Course').html) &&!/\b(undefined|null|NaN)\b/.test(page.words), 'and draws no empty list, no bar and no button')
+
+  page = await read(lessonAt('where-the-money-goes'))
+  const sources = tags(page.html, 'source')
+  check(page.status === 200 && /<h1[^>]*>Where the money goes<\/h1>/.test(page.html) && page.words.includes(notes) && page.words.includes('Lesson 1 of 3 · 5:00'), 'the free lesson opens for anyone, with its notes')
+  check(
+    sources.length === 3 && /size=720"/.test(sources[0]) && /media="\(max-width: 48rem\)"/.test(sources[0]) && /size=1080"/.test(sources[1]) && /goes\.mp4"/.test(sources[2]),
+    'its player has the small copy for a phone, the large one, then the original',
+  )
+  check(page.words.includes('Budget worksheet (PDF, 180 KB)') && !page.html.includes('javascript:') && !page.words.includes('Not a link'), 'its materials are listed, an unsafe address left out')
+  check(/<a [^>]*rel="next"/.test(page.html) && linked(page.html, levy) && !/<a [^>]*rel="prev"/.test(page.html), 'the first lesson has a next and no previous')
+  check(!/<form\b[^>]*data-finish/.test(page.html), 'signed out, there is nothing to mark')
+
+  page = await read(levy)
+  check(page.status === 200 && page.words.includes('Sign in to open this lesson') && linked(page.html, signInTo(levy, 'The levy line, in Reading the Budget')), 'a locked lesson is a page with its door, back to the lesson after signing in')
+  check(!/<video\b|\.mp4/.test(page.html) && !page.words.includes(notes) && !page.words.includes('Budget worksheet'), 'and not its video, notes or materials')
+  page = await read(lessonAt('asking-at-the-hearing'))
+  check(page.words.includes(`This lesson is for members of ${ACADEMY_ORG}.`) && linked(page.html, '/join') && !/<form\b|\$\d/.test(page.html.slice(page.html.indexOf('class="tile lesson-door"'), page.html.indexOf('class="lesson-side"'))), 'a members lesson leads to the page about joining, with no form or price of its own')
+
+  const door = await get(origin, signInTo(levy, 'The levy line'))
+  check(door.status === 302 && new URL(door.headers.get('location')).pathname === '/site-signin', `the door's link goes to BackGold's sign-in (${door.status})`)
+  const landed = await get(origin, `${base}/visitor?${new URLSearchParams({ code: ACADEMY_CODE, [back]: levy })}`)
+  check(landed.status === 302 && landed.headers.get('location').replace('#signed-in', '') === levy && landed.headers.getSetCookie().some((c) => c.startsWith(`bg_visitor=${ACADEMY_TOKEN};`)), `and comes back to the lesson signed in (${landed.headers.get('location')})`)
+
+  page = await read(levy, signedIn)
+  check(page.html.includes('the-levy-line.mp4#t=72"') && page.words.includes('Picks up at 1:12, where you stopped.') && page.words.includes(notes), 'signed in, the lesson opens where the visitor stopped, with no script')
+  check(/private|no-store/.test(page.cache), `and is never cached (${page.cache})`)
+  check(page.words.includes('1 of 3 lessons finished') && /<form method="post" action="[^"]*" data-finish="false" hidden/.test(page.html) && page.html.includes(`action="${base}/progress"`), 'with the visitor’s progress and Mark as finished')
+
+  // The form as the page without script sends it: every hidden field of the one on show.
+  const form = /<form\b[^>]*data-finish="true"[^>]*>([\s\S]*?)<\/form>/.exec(page.html)[1]
+  const fields = new URLSearchParams([...form.matchAll(/name="([^"]+)" value="([^"]*)"/g)].map((m) => [m[1], decode(m[2])]))
+  const post = (headers, body = fields) => get(origin, `${base}/progress`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: origin, ...headers }, body: body.toString() })
+  let res = await post({ Cookie: COOKIE })
+  check(res.status === 303 && res.headers.get('location') === levy, `Mark as finished saves without script and comes back to the lesson (${res.status}, ${res.headers.get('location')})`)
+  const saved = fixture.state.progress.at(-1)
+  check(saved.course === 'reading-the-budget' && saved.lesson === 'the-levy-line' && saved.completed === true, `BackGold was told (${JSON.stringify(saved)})`)
+  page = await read(levy, signedIn)
+  check(page.words.includes('2 of 3 lessons finished') && /data-finish="true" hidden/.test(page.html) && !page.words.includes('Picks up at'), 'and the lesson reads finished')
+  page = await read(courseAt, signedIn)
+  check(page.words.includes('2 of 3 lessons finished') && page.words.split('Finished ·').length === 3 && /<progress max="3" value="2"/.test(page.html), 'as does the syllabus, on both lessons')
+  page = await read(courseAt)
+  check(!/<progress\b/.test(page.html) && !page.words.includes('Finished'), 'and no one else sees it')
+
+  res = await post({})
+  check(res.status === 303 && res.headers.get('location').startsWith(`${base}/sign-in?`), `without the cookie the form leads to the sign-in door (${res.headers.get('location')})`)
+  res = await post({ Cookie: COOKIE, Origin: 'https://evil.example' })
+  check(res.status === 403, `and one from another site is refused (${res.status})`)
+  res = await post({ Cookie: COOKIE }, new URLSearchParams({ ...Object.fromEntries(fields), return: '//evil.example/' }))
+  check(res.status === 303 && res.headers.get('location') === '/', `its way back never leaves the site (${res.headers.get('location')})`)
+  res = await signedIn(origin, `${base}/progress`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify({ course: 'reading-the-budget', lesson: 'the-levy-line', completed: false }) })
+  const undone = await res.json()
+  check(res.status === 200 && undone.course.completed === 1, `the script's JSON undoes it and is answered with the course's progress (${JSON.stringify(undone.course)})`)
+
+  page = await read('/courses/first-look/welcome', signedIn)
+  const frame = tags(page.html, 'iframe').find((t) => t.includes('youtube')) ?? ''
+  check(/youtube-nocookie\.com\/embed\/J54IfAUoJdQ\?[^"]*enablejsapi=1/.test(frame) && /\bdata-youtube\b/.test(frame), `a lesson on YouTube plays in its player, which says where it stopped (${frame})`)
+
+  if (!hosted) {
+    page = await read(`/preview?bg_preview=${COURSE_PREVIEW_TOKEN}&path=${courseAt}`)
+    check(page.status === 200 && /<h1[^>]*>Reading the Budget, Revised<\/h1>/.test(page.html) && hrefs.every((href) => linked(page.html, href)), 'a course’s draft previews as its syllabus: the draft’s title over the published lessons')
+  }
+
+  page = await read(`/blog/${GATED_SLUG}`)
+  check(linked(page.html, signInTo(`/blog/${GATED_SLUG}`, 'The members briefing')), 'a gated entry’s sign-in link works here too')
+  const kitchen = sectionsOf((await read('/kitchen-sink')).html)
+  const pinned = (type) => kitchen.find((s) => s.type === type)?.html ?? ''
+  check(/<h2[^>]*>Reading the Budget<\/h2>/.test(pinned('Course')) && /<h2[^>]*>Where the money goes<\/h2>/.test(pinned('Lesson')), 'on a page, the Course and Lesson sections draw the course they were given, under an <h2>')
+}
+
 /** `data` as an academy on the academy template's starter (the first-party run's fixture). */
 function withAcademy(data, ex) {
   const manifest = JSON.parse(readFileSync(join(TEMPLATE, 'template.json'), 'utf8'))
@@ -7625,7 +7794,8 @@ function withAcademy(data, ex) {
     }
   })
   const bySlug = new Map(pages.map((p) => [p.summary.slug, p.response]))
-  const types = [...data.types.filter((t) => t.key !== 'course'), COURSE_TYPE]
+  const withCourses = withCourseEntries(data, ACADEMY_COURSES)
+  const { types } = withCourses
   let n = 0
   const menuItem = (item) => ({
     id: `nav_a${++n}`,
@@ -7643,19 +7813,11 @@ function withAcademy(data, ex) {
     shows_on: item.shows_on,
     children: item.children.map(menuItem),
   })
-  // A course's own page is its entry (GET /entries/course/:slug); the lessons are the course's.
-  const courseEntry = (c) => ({
-    id: c.id, slug: c.slug, type: 'course', title: c.title, summary: c.summary, url: c.url, hero: null, media_url: null, renditions: null,
-    publish_at: c.publish_at, updated_at: c.updated_at, terms: [], authors: [], access: c.access, locked: false, lock: null, duration_seconds: null,
-  })
   return {
-    ...data,
+    ...withCourses,
     site: { ...data.site, name: 'Your Academy', chrome: { header: { layout: 'bar' }, footer: { ...data.site.chrome.footer, layout: 'columns', blurb: 'Short video courses for people who want to lead where they live.' } } },
     pages: pages.map((p) => p.summary),
     page: (slug) => bySlug.get(slug),
-    types,
-    entries: { ...data.entries, course: ACADEMY_COURSES.map(courseEntry) },
-    entry: { ...data.entry, course: Object.fromEntries(ACADEMY_COURSES.map((c) => [c.slug, { ...courseEntry(c), body: { markdown: '' }, fields: {} }])) },
     entryAreas: areas,
     menus: {
       ...data.menus,
@@ -7666,7 +7828,7 @@ function withAcademy(data, ex) {
 }
 
 /**
- * The built academy on `wrangler dev`, first-party: a copy of the build's
+ * The built academy (or starter) on `wrangler dev`, first-party: a copy of the build's
  * deploy config with the BACKGOLD_API service binding to a stand-in api
  * Worker in the same session, which forwards each request to the fixture
  * with the site key. BACKGOLD_SITE_ID names the site; no site key is set.
@@ -7981,6 +8143,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     await checkKitchenSink(configured.origin, kitchen, disclaimer)
     if (TEMPLATE_NAME === 'astro-starter') await checkEverySection(configured.origin)
     if (TEMPLATE_NAME === 'astro-starter') await checkPartnerVisitor(configured.origin, fixture)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterCourses(configured.origin, fixture, { hosted: false })
     if (PARTY) await checkPartyBoards(configured.origin, fixture)
     if (PARTY) await checkPartyMap(configured.origin, fixture)
     if (PARTY) await checkPartyUnwired(configured.origin)
@@ -8014,6 +8177,17 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
       await checkAcademyLook(firstParty.origin, chrome)
     } finally {
       await killTree(firstParty.child)
+    }
+  }
+
+  // The starter as a custom site on BackGold hosting: first-party, with no key.
+  if (TEMPLATE_NAME === 'astro-starter') {
+    const hostedFixture = await startFixture(examples, kitchen.sections)
+    const hosted = await startFirstPartyWorker(siteDir, hostedFixture)
+    try {
+      await checkStarterCourses(hosted.origin, hostedFixture, { hosted: true })
+    } finally {
+      await killTree(hosted.child)
     }
   }
 
@@ -8069,7 +8243,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     await killTree(redeployed.child)
   }
 
-  const workerLog = ['configured', 'news', 'setup', 'redeployed', ...(ACADEMY ? ['first-party'] : [])].map((name) => readFileSync(join(work, `wrangler-${name}.log`), 'utf8')).join('')
+  const workerLog = ['configured', 'news', 'setup', 'redeployed', ...(ACADEMY || TEMPLATE_NAME === 'astro-starter' ? ['first-party'] : [])].map((name) => readFileSync(join(work, `wrangler-${name}.log`), 'utf8')).join('')
   check(!workerLog.includes(SECRET_KEY) && !workerLog.includes(WEBHOOK_SECRET), 'no secret reached the Worker log')
   log('\nAll checks passed.')
 }

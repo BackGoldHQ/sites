@@ -1,0 +1,64 @@
+---
+// What a locked lesson shows in place of its video and notes: why it is
+// locked, as BackGold says (`lock.reason`), and the way in.
+//   signed_in  a link to BackGold's sign-in, which brings the visitor back here.
+//   members    a link to the site's own page at /join, where a Membership
+//              section leads to BackGold's join page. The Content API does not
+//              send the join page's address with a lock, so a site with no page
+//              there shows the words alone.
+//   tag        only the organization can add someone; a link to the page at
+//              /contact when the site has one.
+// Never a form, a price or a payment here: joining and paying are BackGold's.
+import type { LessonResponse } from '@backgold/content'
+import { CONTACT_PAGE, JOIN_PAGE, pageAt } from '../lib/courses'
+import { signInHref, signInReady, signOutHref } from '../lib/visitor'
+
+interface Props {
+  answer: LessonResponse
+  /** The level of its heading. */
+  level: 2 | 3
+}
+
+const { answer, level } = Astro.props
+const { lesson, course } = answer
+const Heading = `h${level}` as const
+const { visitor } = Astro.locals.backgold
+const reason = lesson.lock?.reason ?? 'members'
+const org = lesson.lock?.org_name || Astro.locals.backgold.orgName || 'the organization'
+const group = lesson.lock?.tag_label
+// Null where the site does not sign visitors in.
+const signIn = signInReady(Astro.locals) ? signInHref(Astro.locals, lesson.url ?? course.url, `${lesson.title}, in ${course.title}`) : null
+const page = reason === 'members' ? await pageAt(Astro.locals, JOIN_PAGE) : reason === 'tag' ? await pageAt(Astro.locals, CONTACT_PAGE) : null
+---
+<div class="tile lesson-door">
+  {reason === 'signed_in' && (
+    <>
+      <Heading class="item-title">Sign in to open this lesson</Heading>
+      <p>It is free. {signIn ? 'Sign in with your email and you come straight back here.' : `It is for people signed in with ${org}.`}</p>
+      {signIn && <p class="actions"><a class="button" href={signIn}>Sign in with your email</a></p>}
+    </>
+  )}
+  {reason === 'members' && (
+    <>
+      <Heading class="item-title">Join to open this lesson</Heading>
+      <p>This lesson is for members of {org}.</p>
+      {page && <p class="actions"><a class="button" href={page}>See how to join</a></p>}
+    </>
+  )}
+  {reason === 'tag' && (
+    <>
+      <Heading class="item-title">This lesson is by invitation</Heading>
+      <p>{group ? `It is for ${group}. ` : ''}If you think you should have it, ask {org}.</p>
+      {page && <p class="actions"><a class="button" href={page}>Contact us</a></p>}
+    </>
+  )}
+  {reason !== 'signed_in' && signIn && (
+    <p class="fine">
+      {visitor ? (
+        <>You are signed in as {visitor.first_name ?? visitor.email}. Known here under another email? <a href={signOutHref(Astro.locals, lesson.url ?? course.url)}>Sign out</a> and use that one.</>
+      ) : (
+        <>Already have access? <a href={signIn}>Sign in</a>.</>
+      )}
+    </p>
+  )}
+</div>

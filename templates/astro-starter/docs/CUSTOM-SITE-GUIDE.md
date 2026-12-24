@@ -201,7 +201,7 @@ it from the starter repository if you want them there.
 | Who draws a section | Your components in `src/components/sections/`: one plain file per section type, made to be restyled ([the list](#every-section-type)) | The kit's, until you register your own in `src/template.ts` |
 | Layout choices in BackGold's composer | Each section type with its default layout only, unless you add a `template.json` ([section 6](#layouts-and-templatejson)) | The layouts `template.json` lists |
 | Fonts | The system stack in `src/styles/site.css` until you set your own | The site's theme in BackGold, else the faces in `src/template.ts` |
-| Store, convention, course, bills, volunteer pages | Bills and an event's page; the store as BackGold's frame; a course as an entry, with no lesson pages | The kit draws them all |
+| Store, convention, course, bills, volunteer pages | Bills and an event's page; courses and lessons; the store as BackGold's frame | The kit draws them all |
 | Picking up fixes | `npm update` the packages; your `src/` is yours | Change the pinned `@backgold/*` versions together |
 
 ## 4. The project, file by file
@@ -215,11 +215,11 @@ This is the starter. An ejected template's files are in the list above.
 | `wrangler.jsonc` | The Worker's config. On BackGold hosting it serves `npm run dev` and `npm run preview`, and the build's copy of it tells `backgold deploy` what to upload. |
 | `package.json` | The scripts: `dev`, `build`, `preview`, `deploy:backgold`, `types`, `check`. (`deploy` is the own-Cloudflare path.) |
 | `src/layouts/Site.astro` | Every page's frame: the head (`<Seo>`), the header with the primary menu and its button, the Top banner area, the page, the Above the footer area, the footer menu, social links and the legal line. |
-| `src/pages/[...path].astro` | Every address. It asks `resolveRoute` what the path is in BackGold (a page, a list, an entry, an author, a term, a feed) and draws it. Also an event's page at `/events/<slug>`, the bills list at `/bills` and a bill at `/bills/<slug>`. |
+| `src/pages/[...path].astro` | Every address. It asks `resolveRoute` what the path is in BackGold (a page, a list, an entry, a course, a lesson, an author, a term, a feed) and draws it. Also an event's page at `/events/<slug>`, the bills list at `/bills` and a bill at `/bills/<slug>`. |
 | `src/pages/preview.astro` | Drafts, for BackGold's editor. |
 | `src/pages/404.astro` | The not-found page. |
 | `src/pages/backgold-setup.astro` | Shown while the site is not connected (locally: no `BACKGOLD_SITE_KEY`). |
-| `src/pages/auth/` | Visitors signing in with a secret site key. These routes are for the own-Cloudflare path and answer 404 on BackGold hosting ([section 5](#visitors-signing-in)). |
+| `src/pages/auth/` | Visitors signing in on a Cloudflare account of your own, with a secret site key. On BackGold hosting the package's own routes do this and these answer 404; the starter links to the right ones by itself ([section 5](#visitors-signing-in)). |
 | `src/components/PageSections.astro` | A page's sections in BackGold's order, each through `<Section>`. Decides which heading is the page's one `<h1>`. |
 | `src/components/sections/index.ts` | The map from a section type to the component that draws it. |
 | `src/components/sections/*.astro` | One component per section type, `Band.astro`, the wrapper every section sits in, and `Intro.astro`, the kicker, heading and body most of them open with. |
@@ -227,9 +227,12 @@ This is the starter. An ejected template's files are in the list above.
 | `src/components/TreasurerReport.astro` | One published treasurer's report, for the Financials section. |
 | `src/components/EntryArticle.astro`, `EntryCard.astro`, `FieldValue.astro` | One entry, an entry in a list, and a custom field by its kind. |
 | `src/components/EventPage.astro`, `BillsList.astro`, `BillPage.astro` | The record pages the starter draws. |
+| `src/components/LessonList.astro`, `LessonDoor.astro`, `LessonProgress.astro`, `CourseProgress.astro`, `Materials.astro` | The parts of a course and a lesson: the syllabus, a locked lesson's way in, marking one finished, how far the visitor is, and the files ([section 5](#courses-and-lessons)). |
 | `src/lib/section.ts` | Reading a section safely: `rows`, `nested`, `strings`, `media`, `links`, `linkOf`, `entryCard`. |
 | `src/lib/brand.ts` | The brand colors from BackGold as CSS custom properties, with contrast checked. |
-| `src/lib/format.ts`, `bills.ts`, `visitor.ts` | Text and date helpers, a bill in words, the `/auth/` routes' helpers. |
+| `src/lib/format.ts`, `bills.ts`, `video.ts` | Text and date helpers, a bill in words, a YouTube or Vimeo address as its player. |
+| `src/lib/courses.ts` | Which course or lesson a section draws, and the words the course components share. |
+| `src/lib/visitor.ts` | Where a visitor signs in, signs out and saves their place, on either kind of hosting. |
 | `src/styles/site.css` | The whole look. |
 
 ### What BackGold hosting changes
@@ -511,21 +514,98 @@ always BackGold's. An ejected template draws the store's pages with the kit.
 
 ### Visitors signing in
 
-An entry kept for people the organization knows comes back as its teaser
-until the visitor signs in through BackGold's giving portal. On BackGold
-hosting the integration serves the routes that do this, under `/_backgold/`
-(sign-in, the return leg, sign-out and lesson progress), and
-`Astro.locals.backgold.visitor` and `visitorReads` say who is signed in and
-what to pass to a read made for them. `signInHref(path, title?)` and
-`signOutHref(path)` from `@backgold/astro/server` build the two links.
+An entry or a lesson kept for people the organization knows comes back as its
+teaser until the visitor signs in with their email through BackGold's giving
+portal. `Astro.locals.backgold.visitor` says who is signed in, and
+`visitorReads` is what to pass to a read made for them.
 
-The starter's own `/auth/` routes and `src/lib/visitor.ts` are the
-own-Cloudflare version of the same thing: they need the secret site key
-`BACKGOLD_SECRET_KEY`, a name BackGold hosting reserves, so on BackGold
-hosting they answer 404 and a locked entry shows no way in. If the site has
-gated entries, point the entry's sign-in and sign-out links at the package's
-`signInHref` and `signOutHref` when `Astro.locals.backgold.firstParty` is
-true.
+Signing in, coming back, signing out and saving a place in a lesson are
+server routes, and there are two sets of them:
+
+| Where the site runs | The routes | How they reach BackGold |
+| --- | --- | --- |
+| BackGold hosting | `/_backgold/…`, served by `@backgold/astro` | BackGold's own connection. Nothing to set up |
+| Your own Cloudflare account | `/auth/…`, in `src/pages/auth/` | The secret site key `BACKGOLD_SECRET_KEY` |
+
+Each set answers 404 where the other one works: BackGold hosting never has a
+`BACKGOLD_SECRET_KEY` (the name is reserved), and the package's routes need
+BackGold's connection. So never write either address in a component. Ask
+`src/lib/visitor.ts`, which picks by `Astro.locals.backgold.firstParty`:
+
+```ts
+signInReady(Astro.locals)                      // does this site sign visitors in?
+signInHref(Astro.locals, path, title)          // a Sign in link, back to `path` afterwards
+signOutHref(Astro.locals, path)                // a Sign out link
+progressPath(Astro.locals)                     // where a lesson saves the visitor's place
+```
+
+A page drawn for a signed-in visitor is never cached.
+
+For a site on BackGold hosting, the portal sends a visitor back to the site's
+own address, its connected domain. It never sends one back to a deploy's preview address or to
+`localhost`, so signing in can be tried all the way through only on the
+site's domain, once your deploy is live there.
+
+### Courses and lessons
+
+A course is an entry of BackGold's Course type; its lessons are video
+entries, put in order in the course. The starter draws both, at the
+addresses BackGold gives them:
+
+| Address | What it is | Drawn by |
+| --- | --- | --- |
+| `/courses` | Every course (a page of your own with a Classroom section can replace it) | The entry list, `EntryCard.astro` |
+| `/courses/<course>` | The syllabus: the course, every lesson, how far the visitor is | `sections/Course.astro` |
+| `/courses/<course>/<lesson>` | One lesson: video, notes, materials, previous and next | `sections/Lesson.astro` |
+
+`courses` is the Course type's address in BackGold; the code reads it and
+never assumes it. The same two components draw the Course and Lesson
+sections, which put a course, or the visitor's next lesson in it, on any
+page.
+
+**Who may open a lesson** is set in BackGold, on the course or on one lesson:
+anyone, anyone who signs in with their email, members, or people with a
+certain tag. BackGold decides for each visitor and answers `locked` and, in
+`lock.reason`, why. A locked lesson arrives with no video, notes or
+materials, so a component cannot leak them. It still has its page, where
+`LessonDoor.astro` shows the way in:
+
+- `signed_in`: a link to BackGold's sign-in, and back to the lesson.
+- `members`: a link to the site's page at `/join`. Make that page in BackGold
+  with a Membership section, whose button leads to BackGold's join page.
+  With no page there the door has no button, because BackGold does not send
+  the join page's address with a lesson.
+- `tag`: says to ask the organization, with a link to the page at `/contact`
+  when there is one.
+
+The two addresses are at the top of `src/lib/courses.ts`. Do not put a
+price, a payment or a sign-up form of your own in the door.
+
+**Progress** is saved for a signed-in visitor, in BackGold, so it follows
+them to another device. **Mark as finished** is a form that works without
+script. With script, an uploaded video or a YouTube one also saves where the
+visitor stopped and marks the lesson finished at its end; a Vimeo one is
+finished with the button. The syllabus and the lesson show what is finished,
+what is next and how much is left. No one else's page carries any of it.
+
+**What to restyle:** the markup of the two section files and of the parts
+they share (`LessonList`, `LessonDoor`, `CourseProgress`, `Materials`), and
+the Courses block of `site.css`. In `LessonProgress.astro` keep the two
+forms, their hidden fields and the `data-` attributes its comment names; the
+script finds everything by them. Keep locked lessons in the syllabus as
+links.
+
+**How to test it:**
+
+- Locally with a site key, and on a preview deploy
+  (`npx backgold deploy --preview <name>`): the syllabus, a lesson open to
+  anyone, each kind of door, a course with no lessons, a lesson with no
+  video. Follow the door's sign-in link as far as BackGold's sign-in page.
+- On the site's own domain, once the deploy is live: sign in from a locked
+  lesson, see it open, stop a video partway and reload, mark the lesson
+  finished, see it on the syllabus, and sign out. Do it again with an email
+  that is not a member's.
+- With script turned off: the video plays and Mark as finished still saves.
 
 ### The legal line
 
@@ -561,6 +641,7 @@ footer, anything that repeats on every page.
 | The newest posts | A Blog section (rows from the posts) | `sections/Blog.astro` |
 | Entries of one content type | A Collection section | `sections/Collection.astro` |
 | Upcoming events | An EventsList section | `sections/EventsList.astro` |
+| A list of courses; a course's page; a lesson | A Classroom section; the course and its lessons | `sections/Classroom.astro`, `Course.astro`, `Lesson.astro` |
 | People | A TeamGrid section, or CandidateRoster | their components |
 | What you offer, with prices | A Services section | `sections/Services.astro` |
 | "Book a call", appointment types | A Booking section (rows from the organization's booking links) | `sections/Booking.astro` |
@@ -745,7 +826,9 @@ another layout, the same file draws it unless you register one under
 | VideoEmbed (Video) | A video | `VideoEmbed.astro` | copy caption; media url or videoUrl, videoPosterUrl | The section | The frame |
 | PdfEmbed (PDF) | A document in the page | `PdfEmbed.astro` | copy title, caption; media pdfUrl | The section | The frame |
 | Countdown (Countdown) | Time left | `Countdown.astro` | copy heading; one row deadline | The section, or a campaign's date | The numerals |
-| Classroom (Classroom) | The courses | `Classroom.astro` | copy kicker, heading; rows title, summary, url, hero_url, lesson_count, total_seconds, access | The published courses | The cards |
+| Classroom (Classroom) | The courses | `Classroom.astro` | copy kicker, heading; rows title, summary, url, hero_url, lesson_count, total_seconds, access | The published courses | The cards. Each links to its syllabus |
+| Course (Course) | One course and its syllabus | `Course.astro`, `../LessonList.astro`, `../CourseProgress.astro` | options.courseSlug; then the course itself with `course(slug)`: title, summary, hero, body, materials, lessons, progress | Which course, in the section; the rest is the course and its lessons. Also a course's own page ([section 5](#courses-and-lessons)) | The head, the list of lessons, the bar |
+| Lesson (Lesson) | A lesson to watch: the visitor's next one in a course | `Lesson.astro`, `../LessonDoor.astro`, `../LessonProgress.astro` | options.courseSlug; then the lesson with `lesson(course, lesson)`: title, summary, media_url, renditions, body, materials, lock, previous, next | Which course, in the section; the rest is the lesson. Also a lesson's own page | The player's frame, the door, previous and next; keep the forms and their `data-` attributes |
 | Financials (Financials) | Where the money goes | `Financials.astro`, `../TreasurerReport.astro` | the intro, year, sourceNote; one link; rows category, share, amount, note; or, when options.source is `treasurer_report`, the published reports | The section, or the treasurer's reports | The bars, the statement |
 | Progress (Fundraising progress) | Raised toward a goal | `Progress.astro` | one row raised_cents, goal_cents | The campaign | The meter |
 | QuickDonate (Quick donate) | Amounts that open the donate page | `QuickDonate.astro` | the intro, monthlyLabel, note; one link; options.amounts, defaultAmount, monthly | The section | The amounts. The gift is on BackGold's page |
@@ -762,23 +845,14 @@ another layout, the same file draws it unless you register one under
 | Donate, FormBlock, PollBlock, Petition, SignupCapture, Store, Event, Calendar, Advocacy (Donation form, Form, Opinion poll, Petition, Email signup, Store, One event, Calendar, Contact your legislators) | Money, consent and sign-ups | BackGold's frame | copy heading; `embed` | The form, petition, store or event itself | The space around the frame only |
 | SocialFrame (Profile frame) | A picture frame for supporters | BackGold's own pages only | copy heading; no frame is sent | BackGold | Leave it out of the design |
 
-**Two groups the starter does not draw.** On the published site they go
-through `DefaultSection`, which has little or nothing to show for them, so
-keep them off the site's pages until you have built what they need:
-
-- **Course and Lesson.** They need a page for each lesson at
-  `/<courses>/<course>/<lesson>`, with the way in for a lesson kept for
-  people the organization knows and a player that saves each visitor's
-  place. The starter has no lesson page: its catch-all answers 404 for one,
-  so every link in a syllabus would lead nowhere. Classroom still lists the courses, and a course's own page is drawn
-  as an entry.
-- **The convention sections** (ConventionHero, ConventionFacts,
-  ConventionPackages, ConventionProgram, ConventionSpeakers,
-  ConventionSponsors, ConventionRegister, ConventionPages). They draw the one
-  event a convention site is bound to and link to its register, packages,
-  program, speakers and sponsors pages, which the starter does not have.
-
-For either, start from a template with `eject`
+**What the starter does not draw: the convention sections** (ConventionHero,
+ConventionFacts, ConventionPackages, ConventionProgram, ConventionSpeakers,
+ConventionSponsors, ConventionRegister, ConventionPages). They draw the one
+event a convention site is bound to and link to its register, packages,
+program, speakers and sponsors pages, which the starter does not have. On the
+published site they go through `DefaultSection`, which has little or nothing
+to show for them, so keep them off the site's pages until you have built what
+they need, or start from a template with `eject`
 ([section 3](#from-a-template-with-eject)): the kit draws them and has their
 pages.
 
@@ -812,12 +886,17 @@ route uses:
   <div class:list={['layout', sidebar && 'layout-split']}>
     <div class="layout-main">
       {'page' in draft && <PageSections page={draft} siteName={siteName} />}
-      {'entry' in draft && <EntryArticle entry={draft.entry} type={type} />}
+      {course && <Course section={pageSection('Course')} course={course} level={1} />}
+      {'entry' in draft && !course && <EntryArticle entry={draft.entry} type={type} />}
     </div>
     {sidebar && <div class="layout-rail"><Area name="sidebar" areas={areas} components={sections} class="rail" /></div>}
   </div>
 </Site>
 ```
+
+A course's draft is drawn as its syllabus, with the published lessons under
+the draft's words. A lesson's draft is a video entry with no course, so it is
+drawn as an entry; look at the lesson itself on the published site.
 
 On BackGold hosting `loadPreview` reads the draft through BackGold's own
 connection; there is no key to set. The link is
@@ -911,8 +990,10 @@ BACKGOLD_SECRET_KEY=bg_site_sk_…
 
 Local runs differ from BackGold hosting in the ways
 [section 4](#what-backgold-hosting-changes) lists. The ones that bite: the
-starter's `/auth/` routes work locally with a secret key and not on BackGold
-hosting; `astro dev` has no edge cache; and no path is taken by BackGold
+site signs visitors in through its own `/auth/` routes locally, so a locked
+entry or lesson shows a sign-in link only once `.dev.vars` holds the secret
+key, and signing in does not come back to `localhost`
+([section 5](#visitors-signing-in)); `astro dev` has no edge cache; and no path is taken by BackGold
 locally, so a route of yours under `/api` works on your machine and never
 on the site.
 
@@ -1155,6 +1236,10 @@ Hosting
       binding.
 - [ ] `/events/<slug>` draws an event, and the 404 answers for an address
       that does not exist.
+- [ ] If the organization has courses: every lesson in a syllabus opens or
+      shows its door, the members door leads somewhere (a page at `/join`),
+      and signing in, finishing a lesson and signing out have been tried on
+      the site's own domain ([section 5](#courses-and-lessons)).
 - [ ] No token, secret key or `.dev.vars` is in the repository or its
       history.
 
@@ -1220,7 +1305,9 @@ Going live
 | The editor shows the published page, not the draft | `/preview` ignores `loadPreview`'s result and draws the live read. | Draw `result.preview`. |
 | A route of yours under `/api/…` answers BackGold's 404 | `/api` is BackGold's on every site. | Move the route. |
 | A cookie you set never comes back | Only `bg_visitor` passes. | Do not use cookies of your own. |
-| `/auth/sign-in` answers 404 on the site | The starter's `/auth/` routes need a secret site key, which BackGold hosting does not allow. | Use `/_backgold/` through `signInHref` and `signOutHref` ([section 5](#visitors-signing-in)). |
+| `/auth/sign-in` answers 404 on the site | The `/auth/` routes need a secret site key, which BackGold hosting does not allow; there the routes are under `/_backgold/`. | Something links to `/auth/` by name. Use `signInHref`, `signOutHref` and `progressPath` from `src/lib/visitor.ts` ([section 5](#visitors-signing-in)). |
+| Signing in on a preview address ends up on the live site | The portal sends a visitor back to the site's connected domain only. | Expected. Test signing in on the domain ([section 5](#courses-and-lessons)). |
+| A members lesson's door has no button | The site has no published page at `/join`. | Make one in BackGold with a Membership section, or change `JOIN_PAGE` in `src/lib/courses.ts`. |
 | A locked entry shows only its teaser | The visitor is not signed in, or is not someone the entry is kept for. | Pass `visitorReads` to the read, as the catch-all does. |
 | A read throws `BackgoldApiError` with `BAD_CURSOR` or `BAD_QUERY` | A list's `?cursor=` or search term the API will not take. | Let `resolveRoute` handle paging; trim a search to 2–80 characters. |
 

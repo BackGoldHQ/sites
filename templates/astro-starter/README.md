@@ -231,10 +231,11 @@ Everything you see is in `src/`, and none of it is generated:
 src/
   layouts/Site.astro           the head, header, menus and header button, Top banner,
                                Above the footer, footer and legal line
-  pages/[...path].astro        every address: pages, lists, entries, authors, tags, feeds,
-                               an event's page at /events/<slug>, the published bills at
-                               /bills and a bill's page at /bills/<slug>; the Sidebar
-                               beside a page or an entry
+  pages/[...path].astro        every address: pages, lists, entries, courses and lessons,
+                               authors, tags, feeds, an event's page at /events/<slug>, the
+                               published bills at /bills and a bill's page at /bills/<slug>;
+                               the Sidebar beside a page, an entry or a lesson
+  pages/auth/                  visitors signing in (see below)
   pages/preview.astro          drafts, opened from BackGold's "Preview on your site"
   pages/404.astro              the not-found page
   pages/backgold-setup.astro   shown until the site key is set
@@ -242,9 +243,13 @@ src/
   components/EntryArticle.astro, EntryCard.astro, EventPage.astro, BillsList.astro,
              BillPage.astro, FieldValue.astro, PageSections.astro, LeadingHero.astro,
              TreasurerReport.astro, MissingSection.astro
+  components/LessonList.astro, LessonDoor.astro, LessonProgress.astro, CourseProgress.astro,
+             Materials.astro   the parts of a course and a lesson
   styles/site.css              the whole look
   lib/brand.ts                 the brand colours and the five band grounds
   lib/bills.ts                 a published bill's stage, sponsors and steps in words
+  lib/courses.ts               which course or lesson to draw, and the words they share
+  lib/visitor.ts               where a visitor signs in, signs out and saves their place
 ```
 
 - **Sections.** A page in BackGold is an ordered list of sections, each with a
@@ -256,7 +261,7 @@ src/
   - a business or a practice: Services, Booking, Faq, Portfolio, CaseStudies,
     Stories, Resources, Pathways, Comparison, Membership, MediaKit, Locations;
   - posts, events, people and courses: Blog, Collection, ContentPost,
-    EventsList, TeamGrid, Classroom;
+    EventsList, TeamGrid, Classroom, Course, Lesson;
   - money and campaigns: Financials, Progress, QuickDonate, ShareKit,
     PlatformPlanks, CandidateRoster, Scorecard, VoterTools, SampleBallot, Map,
     MovementMap, MovementTicker, Leaderboard, SocialFeed.
@@ -266,8 +271,9 @@ src/
   [The guide](docs/CUSTOM-SITE-GUIDE.md#every-section-type) has the whole
   table. A type you do not list (including one BackGold adds later) renders
   through the package's `DefaultSection`, and `/preview` names the file to
-  add for it. Course, Lesson and the convention sections are such types: they
-  need pages this starter does not have.
+  add for it. The convention sections are such types: they need pages this
+  starter does not have. A course's own page and its lessons' pages are drawn
+  too ([the guide](docs/CUSTOM-SITE-GUIDE.md#courses-and-lessons)).
 - **Layouts.** A section's `variant` is the Layout chosen for it in BackGold.
   `<Section>` looks it up as `'<Type>:<layout>'` first, then `'<Type>'`, so
   you can give one layout a component of its own (`'Hero:split'` in
@@ -414,17 +420,20 @@ Nothing here runs an A/B test, but the three things one needs are in place:
 
 ## Visitors signing in
 
-An entry the organization keeps for people it knows (its access is
+An entry or a lesson the organization keeps for people it knows (its access is
 `signed_in`, `members` or a tag) reads as its teaser: the title and summary,
 no body and no media. A visitor signs in with their email through BackGold's
-giving portal, and the site then reads that entry for them. This starter does
-it with four server routes under `src/pages/auth/` and the site's secret key:
+giving portal, and the site then reads it for them and keeps their place in
+its courses. On a Cloudflare account of your own this starter does it with
+four server routes under `src/pages/auth/` and the site's secret key. (On
+BackGold hosting `@backgold/astro` serves the same four under `/_backgold/`
+with nothing to set up, and `src/lib/visitor.ts` links to those instead.)
 
 | Route | |
 | --- | --- |
 | `GET /auth/sign-in?to=<path>&title=<text>` | `302` to the portal's door for this site, which sends the visitor back to `<SITE_URL>/auth/visitor?to=<path>`. A locked entry links here ("Sign in with your email"). |
 | `GET /auth/visitor?code=<code>&to=<path>` | The way back: redeems the portal's one-minute code with the secret key, keeps the visitor's token in the `bg_visitor` cookie (`HttpOnly`, `Secure`, `SameSite=Lax`, thirty days), and `302`s to the path. A used or expired code: a short "That sign-in link has expired" page. |
-| `POST /auth/progress` | JSON `{ course, lesson, completed?, position_seconds? }` from the site's own pages: saves where the visitor is in a lesson and answers BackGold's JSON. `401` without the cookie. |
+| `POST /auth/progress` | JSON `{ course, lesson, completed?, position_seconds? }` from the site's own pages: saves where the visitor is in a lesson and answers BackGold's JSON. `401` without the cookie. A lesson without its script posts the same fields as a form with a `return` path, and goes back to that path (`303`), or to the sign-in door without the cookie. |
 | `GET /auth/sign-out?to=<path>` | Clears the cookie and `302`s to the path. |
 
 To turn it on:
