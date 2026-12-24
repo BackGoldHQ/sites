@@ -20,7 +20,7 @@
 // page, nothing is sent and nothing is stored. The card is drawn hidden and
 // shown by the script, which hides the doors in its place, so with scripts
 // off (or with no round that offers two statements) the section is the
-// Doors layout. With no pathways and no heading it draws nothing.
+// Doors layout. With no pathways it draws nothing.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
@@ -44,7 +44,7 @@ const headingId = idFor(section, 'quiz-heading')
 // One round has no "Question 1 of 1" and no bar.
 const steps = rounds.length > 1
 ---
-{(pathways.length > 0 || heading) && (
+{pathways.length > 0 && (
   <Band section={section} class="pathways pathways-quiz">
     <Head kicker={text(section.copy.kicker)} heading={heading} body={section.copy.body} />
     <div class="quiz-frame" data-quiz-frame>

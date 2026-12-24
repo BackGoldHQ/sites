@@ -11,8 +11,7 @@
 // fills is not drawn; one only a side fills keeps its line in the other
 // panel, the issue over a dash ("No position listed" to a screen reader),
 // so the lines still pair. A panel with no label or no position is left out
-// and the other spans the row. Nothing is drawn with neither a heading nor
-// an issue.
+// and the other spans the row. Nothing is drawn without an issue.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
@@ -31,7 +30,7 @@ const all = linesOf(section)
 const panels = sidesOf(section).filter((side) => side.key !== 'them2' && all.some((line) => line.says[side.key]))
 const lines = all.filter((line) => panels.some((side) => line.says[side.key]))
 ---
-{(heading || lines.length > 0) && (
+{lines.length > 0 && (
   <Band section={section} class="comparison comparison-cards">
     <SectionHead kicker={kicker} heading={heading} more={[]} />
     <Prose value={section.copy.body} class="lede" />

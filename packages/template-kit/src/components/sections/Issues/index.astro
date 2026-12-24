@@ -6,13 +6,15 @@
 // counted in a disc when `numbered` is set (the candidate template's
 // Issues · cards, C1's "Three things she will fix first"; the party's A8
 // draws the same cards uncounted), and a section with more than one link
-// draws them under the cards as buttons, the first the main call. `variant`
+// draws them under the cards as buttons, the first the main call. With
+// no issue, lead or link it draws nothing. `variant`
 // is the card style chosen in BackGold, kept as `data-variant` on the
 // section for your CSS.
 import type { Section } from '@backgold/content'
 import Band from '../Band.astro'
 import Prose from '../../Prose.astro'
 import SectionHead from '../SectionHead.astro'
+import { drawsIssues } from './issues'
 import { links, rows } from '../../../lib/section'
 import { text } from '../../../lib/format'
 
@@ -28,26 +30,28 @@ const issues = rows(section).filter((row) => text(row.title) || text(row.body))
 const ctas = links(section)
 const headLink = ctas.length === 1
 ---
-<Band section={section} class="issues">
-  <SectionHead kicker={text(section.copy.kicker)} heading={text(section.copy.heading)} more={headLink ? ctas : []} />
-  <Prose value={section.copy.lead} class="lede" />
-  {issues.length > 0 && (
-    <ul class="issue-cards" role="list">
-      {issues.map((issue, i) => (
-        <li class="issue-card">
-          {numbered && <span class="issue-num" aria-hidden="true">{i + 1}</span>}
-          {text(issue.title) && <h3 class="issue-title">{text(issue.title)}</h3>}
-          <Prose value={issue.body} class="issue-body" />
-        </li>
-      ))}
-    </ul>
-  )}
-  {!headLink && ctas.length > 0 && (
-    <p class="actions">
-      {ctas.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
-    </p>
-  )}
-</Band>
+{drawsIssues(section) && (
+  <Band section={section} class="issues">
+    <SectionHead kicker={text(section.copy.kicker)} heading={text(section.copy.heading)} more={headLink ? ctas : []} />
+    <Prose value={section.copy.lead} class="lede" />
+    {issues.length > 0 && (
+      <ul class="issue-cards" role="list">
+        {issues.map((issue, i) => (
+          <li class="issue-card">
+            {numbered && <span class="issue-num" aria-hidden="true">{i + 1}</span>}
+            {text(issue.title) && <h3 class="issue-title">{text(issue.title)}</h3>}
+            <Prose value={issue.body} class="issue-body" />
+          </li>
+        ))}
+      </ul>
+    )}
+    {!headLink && ctas.length > 0 && (
+      <p class="actions">
+        {ctas.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
+      </p>
+    )}
+  </Band>
+)}
 
 <style>
   .issue-cards {

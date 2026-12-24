@@ -10,14 +10,14 @@
 // Without a link the right column is left out and the lead sits under the
 // heading. On a phone the call follows the steps, behind a rule above it.
 // With no step the lead and the links follow the heading as on the 'cards'
-// layout; nothing is drawn with no heading, lead or step.
+// layout; nothing is drawn with no step, lead or link.
 import type { ComponentProps } from 'astro/types'
 import Band from '../Band.astro'
 import Prose from '../../Prose.astro'
 import type Default from './index.astro'
-import { issuesOf } from './issues'
+import { drawsIssues, issuesOf } from './issues'
 import { links } from '../../../lib/section'
-import { prose, text } from '../../../lib/format'
+import { text } from '../../../lib/format'
 
 type Props = ComponentProps<typeof Default>
 
@@ -27,9 +27,8 @@ const kicker = text(section.copy.kicker)
 const steps = issuesOf(section)
 const [cta, ...more] = links(section)
 const side = steps.length > 0 && cta ? cta : null
-const drawn = heading || kicker || prose(section.copy.lead) || steps.length > 0
 ---
-{drawn && (
+{drawsIssues(section) && (
   <Band section={section} class="issues">
     {kicker && <p class="kicker">{kicker}</p>}
     {heading && <h2>{heading}</h2>}

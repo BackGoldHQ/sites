@@ -10,13 +10,12 @@
 // works with scripts off. An issue with nothing past its first paragraph and
 // nothing it includes has no "Read the plan". While a card is open the cards
 // in its row keep their own height. The section's links follow as buttons,
-// the first the main one. With no issue, heading, kicker or lead nothing is
-// drawn.
+// the first the main one. With no issue, lead or link nothing is drawn.
 import type { ComponentProps } from 'astro/types'
 import Band from '../Band.astro'
 import Prose from '../../Prose.astro'
 import type Default from './index.astro'
-import { issuesOf, numeral } from './issues'
+import { drawsIssues, issuesOf, numeral } from './issues'
 import { links } from '../../../lib/section'
 import { prose, text, type Prose as ProseValue } from '../../../lib/format'
 
@@ -27,7 +26,6 @@ const heading = text(section.copy.heading)
 const kicker = text(section.copy.kicker)
 const issues = issuesOf(section)
 const ctas = links(section)
-const drawn = heading || kicker || prose(section.copy.lead) || issues.length > 0
 
 // A line's first paragraph, which the card shows, and the rest, which the
 // drawer opens. Rich text that opens with words outside a paragraph is all
@@ -46,7 +44,7 @@ const split = (value: unknown): { lead: ProseValue | null; rest: ProseValue | nu
 }
 const cards = issues.map((issue, i) => ({ ...issue, ...split(issue.body), name: issue.title ?? numeral(i) }))
 ---
-{drawn && (
+{drawsIssues(section) && (
   <Band section={section} class="issues issues-drawer">
     {kicker && <p class="kicker">{kicker}</p>}
     {heading && <h2>{heading}</h2>}

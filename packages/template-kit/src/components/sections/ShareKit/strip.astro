@@ -10,7 +10,7 @@
 // scroll bar. Copy and Share are drawn hidden and shown by the section's
 // island; without script each post is its words and its link. No counts.
 // The section's own links follow the row as its buttons. Nothing is drawn
-// with no post and no heading.
+// with neither a post nor a button under a heading.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
@@ -31,7 +31,7 @@ const posts = postsOf(section)
 const labels = labelsOf(section)
 const ctas = links(section)
 ---
-{(heading || posts.length > 0) && (
+{(posts.length > 0 || (heading && ctas.length > 0)) && (
   <Band section={section} class="sharekit sharekit-strip">
     <div data-share-kit>
       <SectionHead kicker={kicker} heading={heading} more={[]} />

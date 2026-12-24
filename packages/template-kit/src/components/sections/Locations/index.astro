@@ -26,8 +26,7 @@
 // stays in view as the list scrolls; a phone shows the map first, then the
 // list. A place with no coordinates is in the list only, unnumbered. With no
 // place that has coordinates the list is drawn alone: no empty map. With no
-// places the head stands alone; with neither places nor a heading nothing is
-// drawn.
+// places nothing is drawn.
 import type { Section } from '@backgold/content'
 import Band from '../Band.astro'
 import SectionHead from '../SectionHead.astro'
@@ -54,7 +53,7 @@ const label = only ? `Map: ${only.name}` : `Map: ${heading ?? 'the places'}`
 const osm = openStreetMapHref(placed)
 const rowId = (i: number) => idFor(section, `place-${i + 1}`)
 ---
-{(heading || places.length > 0) && (
+{places.length > 0 && (
   <Band section={section} class="locations">
     <SectionHead kicker={text(section.copy.kicker)} heading={heading} more={[]} lede={text(section.copy.body)} />
     {places.length > 0 && (

@@ -14,8 +14,8 @@
 // The other resources follow as a compact list: the title (linked as the
 // library's cards are: a gated one to `buttonHref`, an open one to its own
 // address), the kind and the detail (the detail alone when it repeats the
-// kind), and the `openLabel` or `gatedLabel` chip at the right. No email field is drawn here. With no resource and no
-// heading it draws nothing.
+// kind), and the `openLabel` or `gatedLabel` chip at the right. No email field is drawn here. With no resource it
+// draws nothing.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
@@ -31,7 +31,7 @@ const [first, ...rest] = found.resources
 const button = buttonFor(found, first)
 const listed = rest.map((r) => ({ ...r, meta: metaOf(r) }))
 ---
-{(first || found.heading) && (
+{first && (
   <Band section={section} class="resources resources-featured">
     <div class="res-intro">
       <SectionHead kicker={found.kicker} heading={found.heading} more={[]} />

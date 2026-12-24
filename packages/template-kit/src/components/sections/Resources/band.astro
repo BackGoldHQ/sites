@@ -7,8 +7,9 @@
 // the one small button at the right. The button is the
 // section's link (`buttonLabel` → `buttonHref`, where BackGold's sign-up
 // is), else the resource's own address under the same words. With no
-// resource the heading takes the title's place. On a phone the button
-// wraps under the words. With no resource and no heading it draws nothing.
+// resource the heading takes the title's place beside the section's link.
+// On a phone the button wraps under the words. With no resource and no
+// button it draws nothing.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
@@ -23,7 +24,7 @@ const title = first?.title ?? found.heading
 const line = first?.points[0] ?? null
 const button = buttonFor(found, first)
 ---
-{title && (
+{title && (first || button) && (
   <Band section={section} class="resources resources-band">
     <div class="res-offer">
       <span class="res-offer-dot" aria-hidden="true"></span>

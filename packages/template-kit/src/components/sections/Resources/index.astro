@@ -14,8 +14,7 @@
 // then each kind in row order) narrows the cards to that kind, with
 // "Showing N of M." for a screen reader. The chips are drawn hidden and shown
 // by the section's script, so with scripts off every card shows and nothing
-// is offered that cannot work. With no resource and no heading it draws
-// nothing.
+// is offered that cannot work. With no resource it draws nothing.
 import type { Section } from '@backgold/content'
 import Band from '../Band.astro'
 import SectionHead from '../SectionHead.astro'
@@ -35,7 +34,7 @@ const kinds = kindsOf(resources)
 const filter = kinds.length > 1
 const cardsId = idFor(section, 'resources')
 ---
-{(resources.length > 0 || found.heading) && (
+{resources.length > 0 && (
   <Band section={section} class="resources resources-library">
     <div class="res-intro">
       <SectionHead kicker={found.kicker} heading={found.heading} more={[]} />

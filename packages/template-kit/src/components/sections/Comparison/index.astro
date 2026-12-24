@@ -11,7 +11,7 @@
 //
 // On a phone each issue is a block of its own: the issue as its heading,
 // then each side's label over its position, ours on the tint. Nothing is
-// drawn with neither a heading nor an issue.
+// drawn without an issue.
 import type { Section } from '@backgold/content'
 import Band from '../Band.astro'
 import SectionHead from '../SectionHead.astro'
@@ -32,7 +32,7 @@ const all = linesOf(section)
 const sides = sidesOf(section).filter((side) => all.some((line) => line.says[side.key]))
 const lines = all.filter((line) => sides.some((side) => line.says[side.key]))
 ---
-{(heading || lines.length > 0) && (
+{lines.length > 0 && (
   <Band section={section} class="comparison comparison-table">
     <SectionHead kicker={kicker} heading={heading} more={[]} />
     <Prose value={section.copy.body} class="lede" />

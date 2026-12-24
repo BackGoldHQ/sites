@@ -7,14 +7,14 @@
 // every row is the picture over the words. A row without a picture shows its
 // number large in the display face on the band's surface in the picture's
 // place. The section's links follow as buttons. Nothing is drawn with no
-// heading, lead or issue.
+// issue, lead or link.
 import type { ComponentProps } from 'astro/types'
 import Band from '../Band.astro'
 import Prose from '../../Prose.astro'
 import type Default from './index.astro'
-import { issuesOf, numeral } from './issues'
+import { drawsIssues, issuesOf, numeral } from './issues'
 import { links } from '../../../lib/section'
-import { prose, text } from '../../../lib/format'
+import { text } from '../../../lib/format'
 
 type Props = ComponentProps<typeof Default>
 
@@ -23,9 +23,8 @@ const heading = text(section.copy.heading)
 const kicker = text(section.copy.kicker)
 const issues = issuesOf(section)
 const ctas = links(section)
-const drawn = heading || kicker || prose(section.copy.lead) || issues.length > 0
 ---
-{drawn && (
+{drawsIssues(section) && (
   <Band section={section} class="issues">
     {kicker && <p class="kicker">{kicker}</p>}
     {heading && <h2>{heading}</h2>}

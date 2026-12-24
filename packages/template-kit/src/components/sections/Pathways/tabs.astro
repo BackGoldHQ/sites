@@ -16,7 +16,7 @@
 // go to the first and last). With scripts off every pathway shows, one
 // under another, each under its own heading. Under 48rem the tabs are a
 // wrapped row of chips. With one pathway there are no tabs. With no
-// pathways and no heading it draws nothing.
+// pathways it draws nothing.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
@@ -34,7 +34,7 @@ const programsLabel = text(section.copy.programsLabel)
 const pathways = pathwaysOf(section)
 const tabbed = pathways.length > 1
 ---
-{(pathways.length > 0 || heading) && (
+{pathways.length > 0 && (
   <Band section={section} class="pathways pathways-tabs">
     <div class="paths-intro">
       <SectionHead kicker={kicker} heading={heading} more={[]} />

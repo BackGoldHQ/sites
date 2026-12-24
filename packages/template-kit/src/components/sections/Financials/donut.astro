@@ -15,10 +15,12 @@
 // ground. The donut is a picture (aria-hidden); the legend carries every
 // number: a swatch in the slice's colour, the category, the share ("62%"),
 // the amount and the note. A figure with no share, or whose slice did not
-// fit, has no swatch. Nothing is drawn with neither a heading nor a figure.
+// fit, has no swatch. Nothing is drawn with neither a figure nor a
+// report link under a heading.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
+import { links } from '../../../lib/section'
 import { text } from '../../../lib/format'
 import Head from './Head.astro'
 import Foot from './Foot.astro'
@@ -54,7 +56,7 @@ const legend = figures.map((figure) => {
 if (stops.length > 0 && drawn < 100) stops.push(`var(--financials-open) ${stop(drawn)} 100%`)
 const ring = stops.length > 0 ? `--ring: conic-gradient(${stops.join(', ')})` : null
 ---
-{(heading || figures.length > 0) && (
+{(figures.length > 0 || (heading && links(section).length > 0)) && (
   <Band section={section} class="financials financials-donut">
     <Head section={section} />
     {figures.length > 0 && (

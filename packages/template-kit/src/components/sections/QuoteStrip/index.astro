@@ -6,7 +6,7 @@
 // quotes added unless the operator typed their own, over who said it: their
 // mark (the logo from a safe address, else the initials of the name in a
 // disc in the primary colour), the name and, muted, the role. Nothing is
-// drawn with no heading and no quote.
+// drawn with no quote.
 import type { Section } from '@backgold/content'
 import Band from '../Band.astro'
 import SectionHead from '../SectionHead.astro'
@@ -24,7 +24,7 @@ const { section } = Astro.props
 const heading = text(section.copy.heading)
 const quotes = quotesOf(section)
 ---
-{(heading || quotes.length > 0) && (
+{quotes.length > 0 && (
   <Band section={section} class="quotes">
     <SectionHead kicker={text(section.copy.kicker)} heading={heading} more={links(section)} />
     {quotes.length > 0 && (

@@ -4,8 +4,8 @@
 // on a wide screen and one on a phone: the picture (or the label large on a
 // soft panel), the status word as its tone sets it, the title, linked when
 // the row has an address, and the body. The featured story in the copy
-// belongs to the Spotlight and is not drawn here. With no story and no
-// heading it draws nothing.
+// belongs to the Spotlight and is not drawn here. With no story it
+// draws nothing.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
@@ -22,7 +22,7 @@ const kicker = text(section.copy.kicker)
 const heading = text(section.copy.heading)
 const stories = storiesOf(section)
 ---
-{(heading || stories.length > 0) && (
+{stories.length > 0 && (
   <Band section={section} class="stories stories-cards">
     <div class="stories-intro">
       <SectionHead kicker={kicker} heading={heading} more={[]} />

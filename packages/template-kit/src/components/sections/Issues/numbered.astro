@@ -4,11 +4,13 @@
 // links), the lead paragraph, then the issues as a numbered list: each a
 // large two-digit numeral in the accent under a heavy rule, its title and
 // its line. Three to a row on a wide screen, one to a row on a phone.
+// With no issue, lead or link it draws nothing.
 import type { ComponentProps } from 'astro/types'
 import Band from '../Band.astro'
 import Prose from '../../Prose.astro'
 import SectionHead from '../SectionHead.astro'
 import type Default from './index.astro'
+import { drawsIssues } from './issues'
 import { links, rows } from '../../../lib/section'
 import { text } from '../../../lib/format'
 
@@ -18,21 +20,23 @@ const { section } = Astro.props
 const issues = rows(section).filter((row) => text(row.title) || text(row.body))
 const numeral = (i: number) => String(i + 1).padStart(2, '0')
 ---
-<Band section={section} class="issues">
-  <SectionHead kicker={text(section.copy.kicker)} heading={text(section.copy.heading)} more={links(section)} />
-  <Prose value={section.copy.lead} class="lede" />
-  {issues.length > 0 && (
-    <ol class="numbered" role="list">
-      {issues.map((issue, i) => (
-        <li class="numbered-item">
-          <p class="numbered-numeral" aria-hidden="true">{numeral(i)}</p>
-          {text(issue.title) && <h3>{text(issue.title)}</h3>}
-          <Prose value={issue.body} class="numbered-body" />
-        </li>
-      ))}
-    </ol>
-  )}
-</Band>
+{drawsIssues(section) && (
+  <Band section={section} class="issues">
+    <SectionHead kicker={text(section.copy.kicker)} heading={text(section.copy.heading)} more={links(section)} />
+    <Prose value={section.copy.lead} class="lede" />
+    {issues.length > 0 && (
+      <ol class="numbered" role="list">
+        {issues.map((issue, i) => (
+          <li class="numbered-item">
+            <p class="numbered-numeral" aria-hidden="true">{numeral(i)}</p>
+            {text(issue.title) && <h3>{text(issue.title)}</h3>}
+            <Prose value={issue.body} class="numbered-body" />
+          </li>
+        ))}
+      </ol>
+    )}
+  </Band>
+)}
 
 <style>
   .numbered {

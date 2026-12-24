@@ -11,7 +11,7 @@
 // (Lookup.astro), then the registration link as the main call and the
 // polling-place link as an outline (the polling link is the main call when
 // there is no registration link). Nothing is drawn when the section has
-// neither a heading, a link, a lookup nor a date.
+// neither a link, a lookup nor a date.
 import type { ComponentProps } from 'astro/types'
 import Band from '../Band.astro'
 import SectionHead from '../SectionHead.astro'
@@ -27,7 +27,7 @@ const vt = voterTools(section)
 const heading = vt.datesHeading ?? vt.heading
 const buttons = [vt.register, vt.polling].filter((link) => link !== null)
 const lookup = !!section.embed
-const shown = !!(vt.heading || buttons.length > 0 || vt.dates.length > 0 || lookup)
+const shown = buttons.length > 0 || vt.dates.length > 0 || lookup
 const across = Math.min(vt.dates.length, 4)
 ---
 {shown && (

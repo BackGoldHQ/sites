@@ -11,9 +11,11 @@
 // Every number is the organization's own, drawn as given: a bar is as long
 // as its share says, the bars are never scaled to one another, and nothing
 // is summed or derived. On a phone the category and the numbers share a line
-// over the bar. Nothing is drawn with neither a heading nor a figure.
+// over the bar. Nothing is drawn with neither a figure nor a
+// report link under a heading.
 import type { Section } from '@backgold/content'
 import Band from '../Band.astro'
+import { links } from '../../../lib/section'
 import { text } from '../../../lib/format'
 import Head from './Head.astro'
 import Foot from './Foot.astro'
@@ -28,7 +30,7 @@ const { section } = Astro.props
 const heading = text(section.copy.heading)
 const figures = rowsOf(section)
 ---
-{(heading || figures.length > 0) && (
+{(figures.length > 0 || (heading && links(section).length > 0)) && (
   <Band section={section} class="financials financials-bars">
     <Head section={section} />
     {figures.length > 0 && (

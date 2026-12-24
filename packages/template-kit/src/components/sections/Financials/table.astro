@@ -10,10 +10,11 @@
 //
 // On a phone each figure is a block: the category with the share and the
 // amount at its right, the note under them. Nothing is drawn with neither a
-// heading nor a figure.
+// figure nor a report link under a heading.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
+import { links } from '../../../lib/section'
 import { text } from '../../../lib/format'
 import Head from './Head.astro'
 import Foot from './Foot.astro'
@@ -33,7 +34,7 @@ const has = {
 }
 const caption = [heading, year].filter(Boolean).join(', ')
 ---
-{(heading || figures.length > 0) && (
+{(figures.length > 0 || (heading && links(section).length > 0)) && (
   <Band section={section} class="financials financials-table">
     <Head section={section} />
     {figures.length > 0 && (

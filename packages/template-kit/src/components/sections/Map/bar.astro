@@ -23,7 +23,7 @@
 // buttons, quiet when the charter button leads.
 //
 // Without rows there is nothing to be a share of: the kicker, the heading
-// and the links only.
+// and the links only, or nothing at all without a link.
 //
 // Rows: `region`, `status` 'lit', 'starting' or anything else (dark), an
 // optional `url`.
@@ -53,42 +53,44 @@ const charterText = text(section.copy.charterCtaText)
 const charter = unnamed > 0 ? (charterText && actions.find((link) => link.label === charterText)) || null : null
 const below = charter ? actions.filter((link) => link !== charter) : actions
 ---
-<Band section={section} class="regions regions-bar">
-  {kicker && <p class="kicker">{kicker}</p>}
-  {heading && <h2>{heading}</h2>}
-  {places.length > 0 && (
-    <>
-      <CoverageLine coverage={line} />
-      <div class="coverage-bar" role="img" aria-label={`${line.count} · ${line.label} · ${dark} ${nounFor(section, dark)} · ${labels.dark}`}>
-        <span class="coverage-bar-fill" style={`width:${share}%`}></span>
-      </div>
-      <p class="coverage-ends" aria-hidden="true">
-        <span><span class="coverage-end-count">{lit} {nounFor(section, lit)}</span> · {labels.lit}</span>
-        <span class="coverage-end-dark"><span class="coverage-end-count">{dark} {nounFor(section, dark)}</span> · {labels.dark}</span>
+{(places.length > 0 || actions.length > 0) && (
+  <Band section={section} class="regions regions-bar">
+    {kicker && <p class="kicker">{kicker}</p>}
+    {heading && <h2>{heading}</h2>}
+    {places.length > 0 && (
+      <>
+        <CoverageLine coverage={line} />
+        <div class="coverage-bar" role="img" aria-label={`${line.count} · ${line.label} · ${dark} ${nounFor(section, dark)} · ${labels.dark}`}>
+          <span class="coverage-bar-fill" style={`width:${share}%`}></span>
+        </div>
+        <p class="coverage-ends" aria-hidden="true">
+          <span><span class="coverage-end-count">{lit} {nounFor(section, lit)}</span> · {labels.lit}</span>
+          <span class="coverage-end-dark"><span class="coverage-end-count">{dark} {nounFor(section, dark)}</span> · {labels.dark}</span>
+        </p>
+        <ul class="directory" role="list">
+          {places.map((p) => (
+            <li class:list={['place', p.status !== 'lit' && 'place-open']}>
+              <span class="place-name">{p.link ? <a href={p.link.href} rel={p.link.rel}>{p.name}</a> : p.name}</span>
+              <span class="place-status">{labels[p.status]}</span>
+            </li>
+          ))}
+          {unnamed > 0 && (
+            <li class="place place-open place-invite">
+              <span class="place-name">{unnamed} {nounFor(section, unnamed)}</span>
+              <span class="place-status">{labels.dark}</span>
+              {charter && <a class="button button-small" href={charter.href} rel={charter.rel}>{charter.label}</a>}
+            </li>
+          )}
+        </ul>
+      </>
+    )}
+    {below.length > 0 && (
+      <p class="actions">
+        {below.map((link, i) => <a class:list={['button', (charter || i > 0) && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
       </p>
-      <ul class="directory" role="list">
-        {places.map((p) => (
-          <li class:list={['place', p.status !== 'lit' && 'place-open']}>
-            <span class="place-name">{p.link ? <a href={p.link.href} rel={p.link.rel}>{p.name}</a> : p.name}</span>
-            <span class="place-status">{labels[p.status]}</span>
-          </li>
-        ))}
-        {unnamed > 0 && (
-          <li class="place place-open place-invite">
-            <span class="place-name">{unnamed} {nounFor(section, unnamed)}</span>
-            <span class="place-status">{labels.dark}</span>
-            {charter && <a class="button button-small" href={charter.href} rel={charter.rel}>{charter.label}</a>}
-          </li>
-        )}
-      </ul>
-    </>
-  )}
-  {below.length > 0 && (
-    <p class="actions">
-      {below.map((link, i) => <a class:list={['button', (charter || i > 0) && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
-    </p>
-  )}
-</Band>
+    )}
+  </Band>
+)}
 
 <style>
   .coverage-bar {

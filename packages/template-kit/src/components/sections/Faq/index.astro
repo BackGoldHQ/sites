@@ -4,8 +4,7 @@
 // the visitor opens (the first open when `firstOpen` is on), and under them
 // the contact heading with its button in a slim row when the section has
 // the contact link. Every Faq layout writes the questions and answers as
-// FAQPage JSON-LD for search. With no questions and no heading it draws
-// nothing.
+// FAQPage JSON-LD for search. With no questions it draws nothing.
 import type { Section } from '@backgold/content'
 import Band from '../Band.astro'
 import SectionHead from '../SectionHead.astro'
@@ -26,7 +25,7 @@ const heading = text(section.copy.heading)
 const questions = questionsOf(section)
 const schema = faqSchema(questions)
 ---
-{(questions.length > 0 || heading) && (
+{questions.length > 0 && (
   <Band section={section} class="faq faq-accordion">
     <div class="faq-column">
       <SectionHead kicker={kicker} heading={heading} more={[]} />

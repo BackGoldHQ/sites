@@ -18,14 +18,14 @@
 // to the first and last), choosing a tab writes its panel's address into the
 // page's address without adding a step to the history, an address that names
 // a panel opens that tab when the page loads or the address changes. With no
-// issue, heading, kicker or lead nothing is drawn.
+// issue, lead or link nothing is drawn.
 import type { ComponentProps } from 'astro/types'
 import Band from '../Band.astro'
 import Prose from '../../Prose.astro'
 import type Default from './index.astro'
-import { issuesOf, numeral } from './issues'
+import { drawsIssues, issuesOf, numeral } from './issues'
 import { links } from '../../../lib/section'
-import { prose, text } from '../../../lib/format'
+import { text } from '../../../lib/format'
 
 type Props = ComponentProps<typeof Default>
 
@@ -34,7 +34,6 @@ const heading = text(section.copy.heading)
 const kicker = text(section.copy.kicker)
 const issues = issuesOf(section)
 const ctas = links(section)
-const drawn = heading || kicker || prose(section.copy.lead) || issues.length > 0
 
 // The renderer's rule for an anchor id; a block id is made safe the way the
 // other islands make theirs.
@@ -58,7 +57,7 @@ const panelId = (title: string | null, i: number) => {
 }
 const panels = issues.map((issue, i) => ({ ...issue, id: panelId(issue.title, i), name: issue.title ?? numeral(i) }))
 ---
-{drawn && (
+{drawsIssues(section) && (
   <Band section={section} class="issues issues-tabs">
     {kicker && <p class="kicker">{kicker}</p>}
     {heading && <h2>{heading}</h2>}

@@ -17,7 +17,7 @@
 // returns to the card. The chips and the lightbox are the section's
 // script: without it the chips stay hidden and each card is a plain link
 // to the piece's page, or to its picture when it has none. Nothing is
-// drawn with no work and no heading.
+// drawn with no work.
 import type { Section } from '@backgold/content'
 import Band from '../Band.astro'
 import SectionHead from '../SectionHead.astro'
@@ -40,7 +40,7 @@ const filter = kinds.length > 1
 const gridId = idFor(section, 'work')
 const boxId = idFor(section, 'lightbox')
 ---
-{(heading || work.length > 0) && (
+{work.length > 0 && (
   <Band section={section} class="portfolio portfolio-grid">
     <SectionHead kicker={kicker} heading={heading} more={[]} />
     <Prose value={section.copy.body} class="lede" />

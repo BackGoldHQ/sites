@@ -3,8 +3,9 @@
 // section names a data source — the map a visitor zooms and explores, with its
 // own legend, count badge, stat tiles and source line. A section with no data
 // source sends no frame: then the figures the organization wrote and where
-// the data comes from draw alone, as before. A figure BackGold fills in live
-// is left out of that list (see literalStat).
+// the data comes from draw alone. A figure BackGold fills in live is left out
+// of that list (see literalStat). With neither a frame nor a figure it draws
+// nothing.
 import type { Section } from '@backgold/content'
 import Band from '../Band.astro'
 import ModuleFrame from '../modules/ModuleFrame.astro'
@@ -27,7 +28,7 @@ const stats = framed
       .filter((stat) => stat.value !== null)
 const [source] = links(section)
 ---
-{(framed || heading || stats.length > 0) && (
+{(framed || stats.length > 0) && (
   <Band section={section} class="stats">
     {kicker && <p class="kicker">{kicker}</p>}
     {heading && <h2>{heading}</h2>}

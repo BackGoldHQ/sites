@@ -17,6 +17,7 @@
 // coloured lit or not with a key under it, then a card per row, every place
 // not lit dashed as open. The strip repeats what the cards say, so it is
 // hidden from screen readers. The section's links follow as buttons.
+// With neither a geometry, a row nor a link it draws nothing.
 //
 // Rows: `region`, `status` 'lit', 'starting' or anything else (dark), an
 // optional `url`. 'map' is its own file beside this one.
@@ -74,7 +75,7 @@ const below = invite?.charter ? actions.filter((link) => link !== invite.charter
       </p>
     )}
   </Band>
-) : (
+) : (places.length > 0 || actions.length > 0) && (
   <Band section={section} class="regions">
     {kicker && <p class="kicker">{kicker}</p>}
     {heading && <h2>{heading}</h2>}

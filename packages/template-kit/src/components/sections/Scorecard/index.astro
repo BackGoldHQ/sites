@@ -14,8 +14,8 @@
 // off every vote shows and nothing is offered that cannot work.
 //
 // On a phone each vote is a block of its own: the bill over its cells, each
-// cell labelled with its column's header. Nothing is drawn with neither a
-// heading nor a vote.
+// cell labelled with its column's header. Nothing is drawn without a
+// vote.
 import type { Section } from '@backgold/content'
 import Band from '../Band.astro'
 import SectionHead from '../SectionHead.astro'
@@ -42,7 +42,7 @@ const columns = {
   date: votes.some((v) => v.day),
 }
 ---
-{(heading || votes.length > 0) && (
+{votes.length > 0 && (
   <Band section={section} class="scorecard scorecard-table">
     <SectionHead kicker={kicker} heading={heading} more={[]} />
     <Prose value={section.copy.body} class="lede" />

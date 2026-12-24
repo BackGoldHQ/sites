@@ -5,11 +5,13 @@
 // primary): "Step 1" small in the display face and the accent, the step's
 // title and its line. Up to four steps run across a wide screen and one to a
 // row on a phone; more wrap. The section's links follow as buttons.
+// With no step, lead or link it draws nothing.
 import type { ComponentProps } from 'astro/types'
 import Band from '../Band.astro'
 import Prose from '../../Prose.astro'
 import SectionHead from '../SectionHead.astro'
 import type Default from './index.astro'
+import { drawsIssues } from './issues'
 import { links, rows } from '../../../lib/section'
 import { text } from '../../../lib/format'
 
@@ -19,26 +21,28 @@ const { section } = Astro.props
 const steps = rows(section).filter((row) => text(row.title) || text(row.body))
 const ctas = links(section)
 ---
-<Band section={section} class="issues">
-  <SectionHead kicker={text(section.copy.kicker)} heading={text(section.copy.heading)} more={[]} />
-  <Prose value={section.copy.lead} class="lede" />
-  {steps.length > 0 && (
-    <ol class="steps" role="list">
-      {steps.map((step, i) => (
-        <li class="step">
-          <p class="step-label">Step {i + 1}</p>
-          {text(step.title) && <h3 class="step-title">{text(step.title)}</h3>}
-          <Prose value={step.body} class="step-body" />
-        </li>
-      ))}
-    </ol>
-  )}
-  {ctas.length > 0 && (
-    <p class="actions">
-      {ctas.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
-    </p>
-  )}
-</Band>
+{drawsIssues(section) && (
+  <Band section={section} class="issues">
+    <SectionHead kicker={text(section.copy.kicker)} heading={text(section.copy.heading)} more={[]} />
+    <Prose value={section.copy.lead} class="lede" />
+    {steps.length > 0 && (
+      <ol class="steps" role="list">
+        {steps.map((step, i) => (
+          <li class="step">
+            <p class="step-label">Step {i + 1}</p>
+            {text(step.title) && <h3 class="step-title">{text(step.title)}</h3>}
+            <Prose value={step.body} class="step-body" />
+          </li>
+        ))}
+      </ol>
+    )}
+    {ctas.length > 0 && (
+      <p class="actions">
+        {ctas.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
+      </p>
+    )}
+  </Band>
+)}
 
 <style>
   .steps {

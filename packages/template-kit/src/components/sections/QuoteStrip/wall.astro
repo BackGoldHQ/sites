@@ -8,7 +8,7 @@
 // the quote, curly quotes added (hanging into the margin) unless the
 // operator typed their own, then "— attribution, role" in the muted ink,
 // either part left out when the row has none. Nothing is drawn with no
-// heading and no quote.
+// quote.
 import type { ComponentProps } from 'astro/types'
 import Band from '../Band.astro'
 import SectionHead from '../SectionHead.astro'
@@ -25,7 +25,7 @@ const quotes = quotesOf(section)
 // third empty: three columns from five quotes, two up to four, one for one.
 const cols = quotes.length >= 5 ? 3 : Math.min(quotes.length, 2)
 ---
-{(heading || quotes.length > 0) && (
+{quotes.length > 0 && (
   <Band section={section} class="quotes quotes-wall">
     <SectionHead kicker={null} heading={heading} more={[]} />
     {quotes.length > 0 && (
