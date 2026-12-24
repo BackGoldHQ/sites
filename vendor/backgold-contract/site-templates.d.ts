@@ -89,15 +89,15 @@ declare const siteTemplateManifestSchema: z.ZodObject<{
         unknown: z.ZodLiteral<"after_page">;
     }, z.core.$catchall<z.ZodString>>;
     entryLayouts: z.ZodRecord<z.ZodEnum<{
-        video: "video";
-        collection: "collection";
         post: "post";
-        course: "course";
         podcast: "podcast";
+        video: "video";
         plank: "plank";
         team_member: "team_member";
         open_role: "open_role";
         newsletter: "newsletter";
+        course: "course";
+        collection: "collection";
     }> & z.core.$partial, z.ZodObject<{
         entry: z.ZodString;
         list: z.ZodString;
@@ -160,28 +160,28 @@ declare const siteTemplateManifestSchema: z.ZodObject<{
                 options: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
                 data: z.ZodOptional<z.ZodObject<{
                     source: z.ZodEnum<{
-                        ladder: "ladder";
-                        dates: "dates";
-                        ballot: "ballot";
-                        petition: "petition";
-                        words: "words";
-                        credentials: "credentials";
                         issues: "issues";
                         stats: "stats";
                         quotes: "quotes";
+                        platform: "platform";
+                        dates: "dates";
+                        ballot: "ballot";
                         votes: "votes";
                         faq: "faq";
                         comparison: "comparison";
                         stories: "stories";
-                        share: "share";
-                        financials: "financials";
                         services: "services";
                         cases: "cases";
                         resources: "resources";
                         pathways: "pathways";
                         work: "work";
                         mediakit: "mediakit";
-                        platform: "platform";
+                        credentials: "credentials";
+                        words: "words";
+                        ladder: "ladder";
+                        share: "share";
+                        financials: "financials";
+                        petition: "petition";
                     }>;
                     items: z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
                 }, z.core.$strip>>;
@@ -240,28 +240,28 @@ declare const siteTemplateManifestSchema: z.ZodObject<{
                 options: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
                 data: z.ZodOptional<z.ZodObject<{
                     source: z.ZodEnum<{
-                        ladder: "ladder";
-                        dates: "dates";
-                        ballot: "ballot";
-                        petition: "petition";
-                        words: "words";
-                        credentials: "credentials";
                         issues: "issues";
                         stats: "stats";
                         quotes: "quotes";
+                        platform: "platform";
+                        dates: "dates";
+                        ballot: "ballot";
                         votes: "votes";
                         faq: "faq";
                         comparison: "comparison";
                         stories: "stories";
-                        share: "share";
-                        financials: "financials";
                         services: "services";
                         cases: "cases";
                         resources: "resources";
                         pathways: "pathways";
                         work: "work";
                         mediakit: "mediakit";
-                        platform: "platform";
+                        credentials: "credentials";
+                        words: "words";
+                        ladder: "ladder";
+                        share: "share";
+                        financials: "financials";
+                        petition: "petition";
                     }>;
                     items: z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
                 }, z.core.$strip>>;
@@ -269,12 +269,12 @@ declare const siteTemplateManifestSchema: z.ZodObject<{
             rules: z.ZodArray<z.ZodObject<{
                 area_key: z.ZodString;
                 shows_on: z.ZodEnum<{
+                    every_page: "every_page";
+                    pages: "pages";
                     events: "events";
                     store: "store";
-                    every_page: "every_page";
                     entries: "entries";
                     every_page_except: "every_page_except";
-                    pages: "pages";
                     pages_holding: "pages_holding";
                     entry_types: "entry_types";
                     type_lists: "type_lists";
@@ -283,13 +283,13 @@ declare const siteTemplateManifestSchema: z.ZodObject<{
                 content_types: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 modules: z.ZodOptional<z.ZodArray<z.ZodObject<{
                     kind: z.ZodEnum<{
-                        store: "store";
-                        form: "form";
                         petition: "petition";
+                        store: "store";
+                        donation_form: "donation_form";
+                        form: "form";
+                        signup: "signup";
                         poll: "poll";
                         event: "event";
-                        signup: "signup";
-                        donation_form: "donation_form";
                         advocacy: "advocacy";
                     }>;
                 }, z.core.$strip>>>;
@@ -304,6 +304,27 @@ type SiteTemplateManifest = z.infer<typeof siteTemplateManifestSchema>;
  * with its audience ignored, since a deploy is never offered in the gallery.
  */
 declare const deployTemplateManifestSchema: z.ZodObject<{
+    key: z.ZodString;
+    name: z.ZodString;
+    version: z.ZodNumber;
+    variants: z.ZodRecord<z.ZodString, z.ZodArray<z.ZodString>>;
+    areas: z.ZodObject<{
+        unknown: z.ZodLiteral<"after_page">;
+    }, z.core.$catchall<z.ZodString>>;
+    entryLayouts: z.ZodRecord<z.ZodEnum<{
+        post: "post";
+        podcast: "podcast";
+        video: "video";
+        plank: "plank";
+        team_member: "team_member";
+        open_role: "open_role";
+        newsletter: "newsletter";
+        course: "course";
+        collection: "collection";
+    }> & z.core.$partial, z.ZodObject<{
+        entry: z.ZodString;
+        list: z.ZodString;
+    }, z.core.$strip>>;
     chrome: z.ZodObject<{
         header: z.ZodArray<z.ZodEnum<{
             bar: "bar";
@@ -318,9 +339,6 @@ declare const deployTemplateManifestSchema: z.ZodObject<{
         takeoverBanner: z.ZodBoolean;
         legalLine: z.ZodBoolean;
     }, z.core.$strip>;
-    name: z.ZodString;
-    version: z.ZodNumber;
-    key: z.ZodString;
     starter: z.ZodObject<{
         pages: z.ZodArray<z.ZodObject<{
             slug: z.ZodString;
@@ -365,28 +383,28 @@ declare const deployTemplateManifestSchema: z.ZodObject<{
                 options: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
                 data: z.ZodOptional<z.ZodObject<{
                     source: z.ZodEnum<{
-                        ladder: "ladder";
-                        dates: "dates";
-                        ballot: "ballot";
-                        petition: "petition";
-                        words: "words";
-                        credentials: "credentials";
                         issues: "issues";
                         stats: "stats";
                         quotes: "quotes";
+                        platform: "platform";
+                        dates: "dates";
+                        ballot: "ballot";
                         votes: "votes";
                         faq: "faq";
                         comparison: "comparison";
                         stories: "stories";
-                        share: "share";
-                        financials: "financials";
                         services: "services";
                         cases: "cases";
                         resources: "resources";
                         pathways: "pathways";
                         work: "work";
                         mediakit: "mediakit";
-                        platform: "platform";
+                        credentials: "credentials";
+                        words: "words";
+                        ladder: "ladder";
+                        share: "share";
+                        financials: "financials";
+                        petition: "petition";
                     }>;
                     items: z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
                 }, z.core.$strip>>;
@@ -445,28 +463,28 @@ declare const deployTemplateManifestSchema: z.ZodObject<{
                 options: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
                 data: z.ZodOptional<z.ZodObject<{
                     source: z.ZodEnum<{
-                        ladder: "ladder";
-                        dates: "dates";
-                        ballot: "ballot";
-                        petition: "petition";
-                        words: "words";
-                        credentials: "credentials";
                         issues: "issues";
                         stats: "stats";
                         quotes: "quotes";
+                        platform: "platform";
+                        dates: "dates";
+                        ballot: "ballot";
                         votes: "votes";
                         faq: "faq";
                         comparison: "comparison";
                         stories: "stories";
-                        share: "share";
-                        financials: "financials";
                         services: "services";
                         cases: "cases";
                         resources: "resources";
                         pathways: "pathways";
                         work: "work";
                         mediakit: "mediakit";
-                        platform: "platform";
+                        credentials: "credentials";
+                        words: "words";
+                        ladder: "ladder";
+                        share: "share";
+                        financials: "financials";
+                        petition: "petition";
                     }>;
                     items: z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
                 }, z.core.$strip>>;
@@ -474,12 +492,12 @@ declare const deployTemplateManifestSchema: z.ZodObject<{
             rules: z.ZodArray<z.ZodObject<{
                 area_key: z.ZodString;
                 shows_on: z.ZodEnum<{
+                    every_page: "every_page";
+                    pages: "pages";
                     events: "events";
                     store: "store";
-                    every_page: "every_page";
                     entries: "entries";
                     every_page_except: "every_page_except";
-                    pages: "pages";
                     pages_holding: "pages_holding";
                     entry_types: "entry_types";
                     type_lists: "type_lists";
@@ -488,37 +506,19 @@ declare const deployTemplateManifestSchema: z.ZodObject<{
                 content_types: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 modules: z.ZodOptional<z.ZodArray<z.ZodObject<{
                     kind: z.ZodEnum<{
-                        store: "store";
-                        form: "form";
                         petition: "petition";
+                        store: "store";
+                        donation_form: "donation_form";
+                        form: "form";
+                        signup: "signup";
                         poll: "poll";
                         event: "event";
-                        signup: "signup";
-                        donation_form: "donation_form";
                         advocacy: "advocacy";
                     }>;
                 }, z.core.$strip>>>;
             }, z.core.$strip>>;
         }, z.core.$strip>>;
     }, z.core.$strip>;
-    variants: z.ZodRecord<z.ZodString, z.ZodArray<z.ZodString>>;
-    areas: z.ZodObject<{
-        unknown: z.ZodLiteral<"after_page">;
-    }, z.core.$catchall<z.ZodString>>;
-    entryLayouts: z.ZodRecord<z.ZodEnum<{
-        video: "video";
-        collection: "collection";
-        post: "post";
-        course: "course";
-        podcast: "podcast";
-        plank: "plank";
-        team_member: "team_member";
-        open_role: "open_role";
-        newsletter: "newsletter";
-    }> & z.core.$partial, z.ZodObject<{
-        entry: z.ZodString;
-        list: z.ZodString;
-    }, z.core.$strip>>;
 }, z.core.$strip>;
 /**
  * The layouts a site's composer offers (GET /api/orgs/domains/:id/layouts):

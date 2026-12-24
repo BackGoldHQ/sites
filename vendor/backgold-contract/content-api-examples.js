@@ -990,7 +990,11 @@ var billExample = {
       script: "https://api.backgold.com/api/advocacy-pages/embed.js",
       mount: { "data-bg-advocacy": "", "data-org": "pine-valley", "data-set": "call-about-hb-41" }
     },
-    follow: { open: true, org_id: "6f1c2a9e0b3d4e5f8a7b6c5d4e3f2a1b" },
+    follow: {
+      open: true,
+      org_id: "6f1c2a9e0b3d4e5f8a7b6c5d4e3f2a1b",
+      turnstile: { site_key: "1x00000000000000000000AA", challenge_url: "https://api.backgold.com/embed/challenge" }
+    },
     published_at: "2026-10-03T15:05:00.000Z"
   },
   legislature: "Lakeland General Assembly",
