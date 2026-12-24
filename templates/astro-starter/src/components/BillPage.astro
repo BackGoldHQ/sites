@@ -27,6 +27,13 @@
 //   field is a honeypot: people never see it, and a body that fills it is
 //   dropped by BackGold. The form names no action and posts, so with script
 //   off the address never lands in the page's query string.
+//   Where BackGold runs a bot check on a follow, `bill.follow.turnstile`
+//   names its check page (`challenge_url`). The script frames that page in
+//   the slot under the field (`mountTurnstile`, from
+//   `@backgold/astro/turnstile`), waits for its token on submit and sends it
+//   as `turnstile_token`; after a refused follow it asks for a fresh one,
+//   since one request spends a token. With no `turnstile` it frames nothing
+//   and sends no token.
 //
 // Every word from ComityNews and from the organization is drawn as text.
 // `position.adopted_at` is a moment with no zone to say it in: its day is
@@ -62,6 +69,7 @@ const advocacy = sent?.mount ? { ...sent, mount: { 'data-level': 'state', ...sen
 const bg = Astro.locals.backgold
 const follows = bill.follow?.open === true && bg.firstParty && !(bg.setup === null && bg.preview)
 const followPost = follows && bill.follow ? `/api/public/bills/${encodeURIComponent(bill.follow.org_id)}/follow` : null
+const followChallenge = bill.follow?.turnstile?.challenge_url
 ---
 <article class="entry bill">
   <header class="entry-header">
@@ -131,7 +139,7 @@ const followPost = follows && bill.follow ? `/api/public/bills/${encodeURICompon
   )}
 
   {followPost && (
-    <section class="bill-follow" aria-labelledby="bill-follow" data-bill-follow data-post={followPost} data-slug={bill.slug}>
+    <section class="bill-follow" aria-labelledby="bill-follow" data-bill-follow data-post={followPost} data-slug={bill.slug} data-challenge={followChallenge || undefined}>
       <h2 id="bill-follow">Follow this bill</h2>
       <p>We email you when it moves. Unsubscribe in one click.</p>
       <form method="post">
@@ -144,6 +152,7 @@ const followPost = follows && bill.follow ? `/api/public/bills/${encodeURICompon
           <label for="bill-follow-website">Website</label>
           <input id="bill-follow-website" name="website" tabindex="-1" autocomplete="off" />
         </div>
+        <div class="bill-follow-gate" data-bill-follow-gate></div>
         <p class="fine bill-follow-msg" data-bill-follow-msg aria-live="polite"></p>
       </form>
       <p class="bill-follow-msg" data-bill-follow-done role="status" tabindex="-1" hidden></p>
@@ -152,15 +161,28 @@ const followPost = follows && bill.follow ? `/api/public/bills/${encodeURICompon
 
   <p class="more"><a href="/bills">All bills</a></p>
 </article>
-{followPost && (
+{adopted && (
   <script is:inline>
-    for (const card of document.querySelectorAll('[data-bill-follow]')) {
-      const form = card.querySelector('form')
-      const email = form.querySelector('[name="email"]')
-      const website = form.querySelector('[name="website"]')
-      const button = form.querySelector('button')
-      const status = form.querySelector('[data-bill-follow-msg]')
-      const done = card.querySelector('[data-bill-follow-done]')
+    for (const node of document.querySelectorAll('time[data-bill-adopted]')) {
+      const at = new Date(node.dateTime)
+      if (!Number.isNaN(at.getTime())) node.textContent = at.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+    }
+  </script>
+)}
+{followPost && (
+  <script>
+    // Follow this bill (the card above, when the page has one).
+    import { mountTurnstile } from '@backgold/astro/turnstile'
+
+    for (const card of document.querySelectorAll<HTMLElement>('[data-bill-follow]')) {
+      const form = card.querySelector('form')!
+      const email = form.querySelector<HTMLInputElement>('[name="email"]')!
+      const website = form.querySelector<HTMLInputElement>('[name="website"]')!
+      const button = form.querySelector('button')!
+      const status = form.querySelector<HTMLElement>('[data-bill-follow-msg]')!
+      const done = card.querySelector<HTMLElement>('[data-bill-follow-done]')!
+      // The bot check: null, with nothing framed, when the card names no check page.
+      const gate = mountTurnstile(form.querySelector<HTMLElement>('[data-bill-follow-gate]')!, { challengeUrl: card.dataset.challenge, action: 'bill_follow' })
       form.addEventListener('submit', async (event) => {
         event.preventDefault()
         const address = email.value.trim()
@@ -171,32 +193,28 @@ const followPost = follows && bill.follow ? `/api/public/bills/${encodeURICompon
         }
         status.textContent = ''
         button.disabled = true
-        const body = { slug: card.dataset.slug, email: address }
-        if (website.value) body.website = website.value
-        let answer = { status: 0, code: null }
+        // Waits for the check's token, eight seconds at most; '' sends without one.
+        const token = gate ? await gate.token() : ''
+        const body = { slug: card.dataset.slug, email: address, ...(website.value ? { website: website.value } : {}), ...(token ? { turnstile_token: token } : {}) }
+        let answer: { status: number; code: unknown } = { status: 0, code: null }
         try {
-          const res = await fetch(card.dataset.post, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) })
-          const read = await res.json().catch(() => null)
-          answer = { status: res.status, code: read && typeof read === 'object' ? read.code : null }
+          const res = await fetch(card.dataset.post!, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) })
+          const read: unknown = await res.json().catch(() => null)
+          answer = { status: res.status, code: read !== null && typeof read === 'object' ? (read as { code?: unknown }).code : null }
         } catch {}
         if (answer.status !== 201) {
+          // That request spent the token: ask for another before the next try.
+          gate?.reset()
           button.disabled = false
           status.textContent = answer.code === 'EMAIL_UNDELIVERABLE' ? 'That address does not take mail. Check it and try again.' : 'That did not go through. Try again in a moment.'
           return
         }
+        gate?.destroy()
         done.textContent = `You are following this bill. We sent a note to ${address} so you know it worked.`
         done.hidden = false
         form.remove()
         done.focus()
       })
-    }
-  </script>
-)}
-{adopted && (
-  <script is:inline>
-    for (const node of document.querySelectorAll('time[data-bill-adopted]')) {
-      const at = new Date(node.dateTime)
-      if (!Number.isNaN(at.getTime())) node.textContent = at.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
     }
   </script>
 )}

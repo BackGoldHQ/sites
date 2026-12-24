@@ -136,15 +136,15 @@ describe('billFollowOf', () => {
   const locals = (over: Partial<Pick<BackgoldLocals, 'firstParty'>> & { preview?: object }) => ({ setup: null, firstParty: true, ...over }) as unknown as BackgoldLocals
 
   it("posts to BackGold's follow route on the site's own host, for a first-party site whose organization lets visitors follow", () => {
-    expect(billExample.bill.follow).toEqual({ open: true, org_id: '6f1c2a9e0b3d4e5f8a7b6c5d4e3f2a1b' })
-    expect(billFollowOf(billExample.bill, locals({}))).toEqual({ slug: '88-hb-41', post: '/api/public/bills/6f1c2a9e0b3d4e5f8a7b6c5d4e3f2a1b/follow' })
-    expect(billFollowOf({ slug: '88-hb-41', follow: { open: true, org_id: 'org a/b' } }, locals({}))?.post).toBe('/api/public/bills/org%20a%2Fb/follow')
+    expect(billExample.bill.follow).toMatchObject({ open: true, org_id: '6f1c2a9e0b3d4e5f8a7b6c5d4e3f2a1b' })
+    expect(billFollowOf(billExample.bill, locals({}))).toEqual({ slug: '88-hb-41', post: '/api/public/bills/6f1c2a9e0b3d4e5f8a7b6c5d4e3f2a1b/follow', challenge: 'https://api.backgold.com/embed/challenge' })
+    expect(billFollowOf({ slug: '88-hb-41', follow: { open: true, org_id: 'org a/b', turnstile: null } }, locals({}))?.post).toBe('/api/public/bills/org%20a%2Fb/follow')
   })
 
   it('has no card while following is off, for an answer that says nothing of it, and for an organization it cannot name', () => {
     expect(billFollowOf(billWithoutPositionExample.bill, locals({}))).toBeNull()
-    expect(billFollowOf({ slug: '88-hb-41', follow: { open: false, org_id: 'org_1' } }, locals({}))).toBeNull()
-    expect(billFollowOf({ slug: '88-hb-41', follow: { open: true, org_id: ' ' } }, locals({}))).toBeNull()
+    expect(billFollowOf({ slug: '88-hb-41', follow: { open: false, org_id: 'org_1', turnstile: null } }, locals({}))).toBeNull()
+    expect(billFollowOf({ slug: '88-hb-41', follow: { open: true, org_id: ' ', turnstile: null } }, locals({}))).toBeNull()
     expect(billFollowOf({ slug: '88-hb-41' } as unknown as Parameters<typeof billFollowOf>[0], locals({}))).toBeNull()
   })
 
@@ -153,6 +153,15 @@ describe('billFollowOf', () => {
   })
 
   it('draws the card without a form in a whole-site preview', () => {
-    expect(billFollowOf(billExample.bill, locals({ preview: { token: 't' } }))).toEqual({ slug: '88-hb-41', post: null })
+    expect(billFollowOf(billExample.bill, locals({ preview: { token: 't' } }))).toEqual({ slug: '88-hb-41', post: null, challenge: null })
+  })
+
+  it("names the bot check's page where the api runs a check, and none where it runs none or says nothing of one", () => {
+    const followed = (turnstile?: unknown) => ({ slug: '88-hb-41', follow: { open: true, org_id: 'org_1', ...(turnstile === undefined ? {} : { turnstile }) } }) as Parameters<typeof billFollowOf>[0]
+    expect(billFollowOf(followed({ site_key: '1x00000000000000000000AA', challenge_url: ' https://api.backgold.com/embed/challenge ' }), locals({}))?.challenge).toBe('https://api.backgold.com/embed/challenge')
+    expect(billFollowOf(followed(null), locals({}))?.challenge).toBeNull()
+    expect(billFollowOf(followed(), locals({}))?.challenge).toBeNull()
+    expect(billFollowOf(followed({ site_key: '1x00000000000000000000AA', challenge_url: '' }), locals({}))?.challenge).toBeNull()
+    expect(billFollowOf(followed({ site_key: '1x00000000000000000000AA' }), locals({}))?.challenge).toBeNull()
   })
 })

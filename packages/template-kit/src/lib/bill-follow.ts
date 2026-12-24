@@ -2,15 +2,24 @@
 // (components/bills/Follow.astro) does with the form. On submit it posts one
 // JSON body to the card's `data-post` address, BackGold's public follow route
 // on the site's own host (lib/bills.ts billFollowOf): the bill's slug, the
-// address typed, and the honeypot field when something filled it. A 201
-// takes the form away and says the address is following; an address whose
-// domain takes no mail says so; any other answer, or none, asks to try again
-// and gives the button back. The route answers every accepted follow the
-// same way, so the card never says whether the address was already
-// following.
+// address typed, the honeypot field when something filled it, and the bot
+// check's token when the card has a check. A 201 takes the form away and
+// says the address is following; an address whose domain takes no mail says
+// so; any other answer, or none, asks to try again and gives the button
+// back. The route answers every accepted follow the same way, so the card
+// never says whether the address was already following.
+//
+// The bot check: a card with `data-challenge` frames that page in its
+// `[data-bill-follow-gate]` slot (@backgold/astro/turnstile), a submit waits
+// for its token (eight seconds at most, then goes without one) and sends it
+// as `turnstile_token`. One follow spends a token, so a refused submit asks
+// the frame for another. A card without `data-challenge` frames nothing and
+// sends no token.
 //
 // Which line answers which response is a pure function, so the tests pin it
 // without a document.
+
+import { mountTurnstile } from '@backgold/astro/turnstile'
 
 /** What the card does with the follow route's answer. */
 export type BillFollowOutcome = { kind: 'following' } | { kind: 'error'; message: string }
@@ -28,9 +37,17 @@ export function billFollowOutcome(status: number, body: unknown): BillFollowOutc
   return { kind: 'error', message: 'That did not go through. Try again in a moment.' }
 }
 
-/** The body the follow route takes: the honeypot only when something filled it. */
-export function billFollowBody(slug: string, email: string, website: string): { slug: string; email: string; website?: string } {
-  return website ? { slug, email, website } : { slug, email }
+/** What the follow route takes. */
+export interface BillFollowBody {
+  slug: string
+  email: string
+  website?: string
+  turnstile_token?: string
+}
+
+/** The body the follow route takes: the honeypot only when something filled it, the bot check's token only when there is one. */
+export function billFollowBody(slug: string, email: string, website: string, token: string): BillFollowBody {
+  return { slug, email, ...(website ? { website } : {}), ...(token ? { turnstile_token: token } : {}) }
 }
 
 /** Wires one card: its form's submit, its status line and the line that replaces the form. */
@@ -43,7 +60,9 @@ export function initBillFollow(card: Element): void {
   const submit = form?.querySelector<HTMLButtonElement>('[data-bill-follow-submit]')
   const status = form?.querySelector<HTMLElement>('[data-bill-follow-msg]')
   const done = card.querySelector<HTMLElement>('[data-bill-follow-done]')
+  const slot = form?.querySelector<HTMLElement>('[data-bill-follow-gate]')
   if (!form || !email || !post || !slug) return
+  const gate = slot ? mountTurnstile(slot, { challengeUrl: card.getAttribute('data-challenge'), action: 'bill_follow' }) : null
 
   const say = (text: string, error: boolean): void => {
     if (!status) return
@@ -64,19 +83,25 @@ export function initBillFollow(card: Element): void {
     email.removeAttribute('aria-invalid')
     say('', false)
     if (submit) submit.disabled = true
-    fetch(post, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(billFollowBody(slug, address, website?.value ?? '')),
-    })
+    const token = gate ? gate.token() : Promise.resolve('')
+    token
+      .then((held) =>
+        fetch(post, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(billFollowBody(slug, address, website?.value ?? '', held)),
+        }),
+      )
       .then((res) => res.json().then((body: unknown) => billFollowOutcome(res.status, body), () => billFollowOutcome(res.status, null)))
       .catch(() => billFollowOutcome(0, null))
       .then((outcome) => {
         if (outcome.kind === 'error') {
+          gate?.reset()
           if (submit) submit.disabled = false
           say(outcome.message, true)
           return
         }
+        gate?.destroy()
         if (!done) {
           say(billFollowingLine(address), false)
           return

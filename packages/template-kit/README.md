@@ -49,9 +49,12 @@ came of it: that the address is following and has been sent a note, that the
 address takes no mail, or to try again. BackGold's api answers that route in
 front of a site it hosts and for no other origin, so a site that reads with
 a key draws no card, and a whole-site preview draws the card without its
-form. The kit mounts no Turnstile challenge, and the bill's answer carries
-no key for one: an api that requires a token for a follow refuses this
-form's posts.
+form. Where the api runs a bot check on a follow, the bill's answer names its
+check page (`follow.turnstile.challenge_url`): the script frames it under the
+field (`@backgold/astro/turnstile`), waits up to eight seconds for its token
+on submit, sends it as `turnstile_token`, and asks for a fresh one after a
+refused follow. Where the api runs none (`turnstile` is null) it frames
+nothing and sends no token.
 
 Both are drawn by `src/routes/catch-all.astro`, after everything the
 organization published. A read the api fails (anything but its 404) is an

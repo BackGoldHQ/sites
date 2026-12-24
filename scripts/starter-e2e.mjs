@@ -85,8 +85,12 @@
 //                                         visitor follow SB 12 too, the bill
 //                                         with no module, and `published`
 //                                         only the one the contract's example
-//                                         does), then the content version's
-//                                         bump and revalidate
+//                                         does; `check=on` makes a follow ask
+//                                         for the bot check, whose stand-in
+//                                         page POST <fixture>/__challenge?mode=
+//                                         sets to `pass`, `click` or `error`),
+//                                         then the content version's bump and
+//                                         revalidate
 //   node scripts/starter-e2e.mjs --lighthouse
 //                                         also score home and an entry page with
 //                                         Lighthouse (performance, accessibility,
@@ -114,8 +118,9 @@
 // Follow this bill (checkBillFollow): the card is drawn only where the
 // site's own host answers BackGold's follow route. --template party drives
 // it in Chrome too, and so does the starter's run when $CHROME_BIN names a
-// Chrome; with --shots <dir>, the bill's page is saved there at 1280 and
-// 375, light and dark.
+// Chrome (the starter's script runs nowhere else), the bot check against
+// the fixture's stand-in for BackGold's check page; with --shots <dir>, the
+// bill's page is saved there at 1280 and 375, light and dark.
 //   node scripts/starter-e2e.mjs --template academy --shots <dir>
 //                                         also writes a full-page PNG of each
 //                                         page it reads in Chrome to <dir>
@@ -2359,7 +2364,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
   const data = academy ? withAcademy(based, examples) : withNonprofit(withCandidate(based, examples), examples)
   // `progress`: what the lesson pages saved, as the api took it; `done`, the lessons it marked finished.
   // `live`: the organization's YouTube stream as GET /live answers it (liveStream), `live`, `upcoming` or `off`.
-  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25, billsFollow: 'published' }
+  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25, billsFollow: 'published', billsCheck: 'off', challenge: 'pass', challenges: [] }
   // The candidate forum's convention as the contract's example draws it, for /__convention?shape=full.
   state.conventionExample = structuredClone(data.events?.conventions?.['candidate-forum']?.convention ?? null)
   const MOUNT = '/api/content/v1'
@@ -2412,16 +2417,29 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     // pages the two), and `follow=every` (every published bill's answer
     // carries the follow form of the one the contract's example has it on,
     // so SB 12 can be followed with no module beside it) or `published` (as
-    // the examples have it). The reads are versioned, so bump and revalidate
-    // after.
+    // the examples have it), and `check=on` (a follow form's answer names
+    // the bot check, its page the stand-in at /embed/challenge here) or
+    // `off` (the api runs no check: `turnstile` is null). The reads are
+    // versioned, so bump and revalidate after.
     if (url.pathname === '/__bills' && req.method === 'POST') {
       const published = url.searchParams.get('published')
       const follow = url.searchParams.get('follow')
+      const checked = url.searchParams.get('check')
       const page = Number(url.searchParams.get('page') ?? state.billsPage)
-      if ((published && !['none', 'off', 'all'].includes(published)) || (follow && !['every', 'published'].includes(follow)) || !Number.isInteger(page) || page < 1) return send(400, { error: 'Unknown published, follow or page', code: 'BAD_CONTROL' })
+      if ((published && !['none', 'off', 'all'].includes(published)) || (follow && !['every', 'published'].includes(follow)) || (checked && !['on', 'off'].includes(checked)) || !Number.isInteger(page) || page < 1) return send(400, { error: 'Unknown published, follow, check or page', code: 'BAD_CONTROL' })
       if (published) state.billsPublished = published
       if (follow) state.billsFollow = follow
+      if (checked) state.billsCheck = checked
       state.billsPage = page
+      res.writeHead(204)
+      return res.end()
+    }
+    // What the stand-in check page does when it is framed: `pass` (a token at
+    // once, with no height), `click` (it shows, 65px tall, and gives no
+    // token: a visitor who has not answered it) or `error` (the check failed).
+    // The page is never stored, so the next page load frames it anew.
+    if (url.pathname === '/__challenge' && req.method === 'POST' && ['pass', 'click', 'error'].includes(url.searchParams.get('mode'))) {
+      state.challenge = url.searchParams.get('mode')
       res.writeHead(204)
       return res.end()
     }
@@ -2522,6 +2540,21 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     if (url.pathname.startsWith('/embed/shift/')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
       return res.end(shiftStubFrame(url.search))
+    }
+    // The bot check's page (GET /embed/challenge): as the api's, it takes an
+    // action it knows, a theme and the framing page's exact origin, and
+    // refuses anything else. Each ask is kept in `state.challenges`.
+    if (url.pathname === '/embed/challenge' && req.method === 'GET') {
+      const embedder = url.searchParams.get('origin') ?? ''
+      let ok = url.searchParams.get('action') === 'bill_follow' && ['light', 'dark'].includes(url.searchParams.get('theme'))
+      try {
+        ok = ok && new URL(embedder).origin === embedder
+      } catch {
+        ok = false
+      }
+      state.challenges.push({ search: url.search, ok })
+      res.writeHead(ok ? 200 : 400, { 'Content-Type': ok ? 'text/html; charset=utf-8' : 'text/plain', 'Cache-Control': 'no-store' })
+      return res.end(ok ? challengeStubFrame(embedder, state.challenge) : 'Invalid challenge parameters')
     }
     // ── petition-drive (begin) ──
     if ((PETITION_DRIVE || UNLABELED) && url.pathname.startsWith('/embed/petition/')) {
@@ -2776,7 +2809,10 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
           const found = state.billsPublished === 'all' ? data.bills.bySlug[parts[1]] : undefined
           if (!found) return missing()
           const open = Object.values(data.bills.bySlug).map((b) => b.bill.follow).find(Boolean) ?? null
-          body = state.billsFollow === 'every' ? { ...found, bill: { ...found.bill, follow: open } } : found
+          const follow = state.billsFollow === 'every' ? open : found.bill.follow
+          // The bot check a follow asks for: the stand-in page here while it is on, null (the api runs none) while off.
+          const turnstile = state.billsCheck === 'on' ? { site_key: '1x00000000000000000000AA', challenge_url: `${state.origin}/embed/challenge` } : null
+          body = { ...found, bill: { ...found.bill, follow: follow && { ...follow, turnstile } } }
           break
         }
         if (parts.length !== 1) return missing()
@@ -5372,6 +5408,23 @@ async function driveLook() {
 // page at that slug, else the 404.
 
 /**
+ * A stand-in for BackGold's bot check page (`/embed/challenge`), which a form
+ * frames for a token: it speaks the page's messages to the page that framed
+ * it, addressed to `embedder` alone. `pass` reports no height and a token
+ * (`fixture-token-<n>`, a new one each time the framing page asks it to
+ * reset); `click` reports 65px and no token; `error` reports that the check
+ * failed.
+ */
+function challengeStubFrame(embedder, mode) {
+  const script =
+    `const to=${JSON.stringify(embedder)},mode=${JSON.stringify(mode)};let n=0;` +
+    "const say=(m)=>parent.postMessage(m,to);" +
+    "const mint=()=>{if(mode==='pass'){say({type:'gg:turnstile:size',height:0});say({type:'gg:turnstile:token',token:'fixture-token-'+(++n)})}else if(mode==='click')say({type:'gg:turnstile:size',height:65});else say({type:'gg:turnstile:error'})};" +
+    "addEventListener('message',(e)=>{if(e.origin===to&&e.data&&e.data.type==='gg:turnstile:reset')mint()});mint()"
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Verification (fixture stand-in)</title><style>html,body{margin:0;background:transparent}</style></head><body><script>${script}</script></body></html>`
+}
+
+/**
  * A stand-in for BackGold's shift sign-up frame (`/embed/shift/<org>/<slug>`):
  * the frame-skin contract's parts for a shift (the count, the spots meter,
  * the fields, the legal line, the main call) under `data-bg-fr="shift"`,
@@ -5712,51 +5765,21 @@ async function checkBills(origin, fixture, chrome) {
 }
 
 /**
- * Runs the starter's Follow script (the page's inline script that reads
- * `[data-bill-follow]`) against a stand-in for the card, as a browser would
- * on a submit: the address and the honeypot typed, `fetch` answering
- * `status` and `body` (a rejected request when `status` is 0). Returns what
- * was asked and how the card was left.
- */
-async function runStarterFollow(html, { address, website = '', status, body }) {
-  const script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((text) => text.includes('[data-bill-follow]'))
-  const card = /<section[^>]*data-bill-follow[^>]*>/.exec(html)?.[0] ?? ''
-  if (!script || !card) throw new CheckFailed('the page has no Follow card with its script')
-  const part = (parts = {}) => ({ value: '', textContent: '', disabled: false, hidden: false, removed: false, focused: false, querySelector: (selector) => parts[selector] ?? null, focus() { this.focused = true }, remove() { this.removed = true } })
-  const email = { ...part(), value: address }
-  const hp = { ...part(), value: website }
-  const button = part()
-  const line = part()
-  const done = { ...part(), hidden: true }
-  let submit = null
-  const form = { ...part({ '[name="email"]': email, '[name="website"]': hp, button, '[data-bill-follow-msg]': line }), addEventListener: (type, listener) => type === 'submit' && (submit = listener) }
-  const root = { ...part({ form, '[data-bill-follow-done]': done }), dataset: { post: decode(/\bdata-post="([^"]*)"/.exec(card)?.[1] ?? ''), slug: decode(/\bdata-slug="([^"]*)"/.exec(card)?.[1] ?? '') } }
-  const asked = []
-  runInNewContext(script, {
-    document: { querySelectorAll: () => [root] },
-    fetch: (url, init) => {
-      asked.push({ url, method: init.method, type: init.headers['Content-Type'], body: JSON.parse(init.body) })
-      return status === 0 ? Promise.reject(new TypeError('offline')) : Promise.resolve({ status, json: () => Promise.resolve(body) })
-    },
-    JSON,
-  })
-  if (!submit) throw new CheckFailed("the Follow script took no hold of the form's submit")
-  let prevented = false
-  await submit({ preventDefault: () => (prevented = true) })
-  return { asked, prevented, line: line.textContent, disabled: button.disabled, formGone: form.removed, done: done.hidden ? null : done.textContent, focusOnDone: done.focused }
-}
-
-/**
  * Follow this bill, on the site run first-party (startFirstPartyWorker, its
  * Worker reading the fixture through the stand-in api): the card is on the
  * page of a bill that can be followed, under Tell your legislator, with its
  * words, its form and its honeypot, and on no other bill's page; a bill that
- * can be followed with no module has the card alone. The starter's script
- * is run against a stand-in card (runStarterFollow). In Chrome (`chrome`),
+ * can be followed with no module has the card alone; the card names the
+ * bot check's page only while the api runs a check. In Chrome (`chrome`),
  * the card's place and sizes at 1280 and 375, and what it says for each
  * answer: the site's own Worker has no follow route (BackGold's api answers
  * it in front of a hosted site), so a real post gets the try-again line, and
- * the 400 and the 201 are answered in the page's `fetch`.
+ * the 400 and the 201 are answered in the page's `fetch`. Then the bot
+ * check, against the fixture's stand-in for BackGold's check page
+ * (challengeStubFrame): the frame's address and height, the token sent with
+ * the follow, a fresh one after a refused follow, a message from anywhere
+ * but the frame ignored, and a follow that goes without a token once the
+ * wait is over or the check has failed.
  */
 async function checkBillFollow(siteDir, fixture, chrome) {
   log('\nFollow this bill (first-party): the card on a bill that can be followed, its form, and what it says for each answer')
@@ -5821,27 +5844,19 @@ async function checkBillFollow(siteDir, fixture, chrome) {
     const posted = await res.text()
     check(res.status < 500 && !posted.includes('pat@example.com') && !(res.headers.get('location') ?? '').includes('pat'), `posted without script, the page answers ${res.status} and repeats the address nowhere`)
 
-    if (TEMPLATE_NAME === 'astro-starter') {
-      res = await get(origin, `/bills/${supported.slug}`)
-      html = await res.text()
-      let ran = await runStarterFollow(html, { address: '  pat@example.com ', status: 201, body: { ok: true } })
-      check(
-        ran.prevented && ran.asked.length === 1 && ran.asked[0].url === post && ran.asked[0].method === 'POST' && ran.asked[0].type === 'application/json' && JSON.stringify(ran.asked[0].body) === JSON.stringify({ slug: supported.slug, email: 'pat@example.com' }),
-        `the starter's script posts the bill's slug and the trimmed address as JSON to ${post} (${JSON.stringify(ran.asked)})`,
-      )
-      check(ran.formGone && ran.done === 'You are following this bill. We sent a note to pat@example.com so you know it worked.' && ran.focusOnDone, `a 201 takes the form away and says the address is following, with focus on that line ("${ran.done}")`)
-      ran = await runStarterFollow(html, { address: 'pat@no-mail.example', status: 400, body: { error: 'That address cannot receive mail', code: 'EMAIL_UNDELIVERABLE' } })
-      check(ran.line === 'That address does not take mail. Check it and try again.' && !ran.formGone && !ran.disabled && ran.done === null, `an address that takes no mail says so, keeps the form and gives the button back ("${ran.line}")`)
-      for (const [status, body] of [[404, { code: 'NOT_FOUND' }], [403, { code: 'TURNSTILE_FAILED' }], [0, null]]) {
-        ran = await runStarterFollow(html, { address: 'pat@example.com', status, body })
-        check(ran.line === 'That did not go through. Try again in a moment.' && !ran.formGone && !ran.disabled, `${status === 0 ? 'a request that fails' : `a ${status}`} says "That did not go through. Try again in a moment." ("${ran.line}")`)
-      }
-      ran = await runStarterFollow(html, { address: 'bot@example.com', website: 'https://spam.example', status: 201, body: { ok: true } })
-      check(ran.asked[0]?.body.website === 'https://spam.example', 'a filled honeypot is sent as `website`, for BackGold to drop')
-      ran = await runStarterFollow(html, { address: '   ', status: 201, body: { ok: true } })
-      check(ran.asked.length === 0 && ran.line === 'Type your email address.', 'a blank field sends nothing and asks for an address')
-      if (!chrome) log('  (no Chrome at $CHROME_BIN: the card is not measured or driven in a browser)')
-    }
+    // The bot check, in the page: none named while the api runs none, its page's address while it runs one.
+    res = await get(origin, `/bills/${supported.slug}`)
+    card = cardOf(await read(res))
+    check(!/\bdata-challenge=/.test(card) && /<div[^>]*data-bill-follow-gate[^>]*>\s*<\/div>/.test(card), 'while the api runs no bot check the card names no check page, and its slot is empty')
+    await control('/__bills?check=on')
+    await republish()
+    res = await get(origin, `/bills/${supported.slug}`)
+    card = cardOf(await read(res))
+    check(card.includes(`data-challenge="${fixture.origin}/embed/challenge"`), "while the api runs one the card names the check page's address, as the bill's answer gives it")
+    await control('/__bills?check=off')
+    await republish()
+
+    if (!chrome) log('  (no Chrome: the card is not measured, and its script and the bot check are not run in a browser)')
 
     if (chrome) {
       if (SHOTS) mkdirSync(SHOTS, { recursive: true })
@@ -5860,13 +5875,15 @@ async function checkBillFollow(siteDir, fixture, chrome) {
         }
       })()`
       /** Types an address (and the honeypot), submits, and reads the card once the answer has landed. */
-      const follow = (address, website = '') => `(async () => {
+      const follow = (address, website = '', wait = 600) => `(async () => {
         const card = document.querySelector('[data-bill-follow]')
         const form = card.querySelector('form')
         form.querySelector('[name="email"]').value = ${JSON.stringify(address)}
         form.querySelector('[name="website"]').value = ${JSON.stringify(website)}
+        window.__asked = null
+        window.__submitted = performance.now()
         form.requestSubmit()
-        await new Promise((r) => setTimeout(r, 600))
+        await new Promise((r) => setTimeout(r, ${wait}))
         const status = card.querySelector('[aria-live]')
         const done = card.querySelector('[role="status"]')
         const button = card.querySelector('button[type="submit"]')
@@ -5880,9 +5897,9 @@ async function checkBillFollow(siteDir, fixture, chrome) {
           search: location.search,
         }
       })()`
-      /** Answers the page's next posts itself, and keeps what was asked. */
+      /** Answers the page's next posts itself, and keeps what was asked and how long after the submit. */
       const answer = (status, body) => `window.fetch = (url, init) => {
-        window.__asked = { url: String(url), method: init.method, type: init.headers['Content-Type'], body: JSON.parse(init.body) }
+        window.__asked = { url: String(url), method: init.method, type: init.headers['Content-Type'], body: JSON.parse(init.body), after: Math.round(performance.now() - (window.__submitted ?? 0)) }
         return Promise.resolve(new Response(${JSON.stringify(JSON.stringify(body))}, { status: ${status}, headers: { 'Content-Type': 'application/json' } }))
       }`
       try {
@@ -5912,7 +5929,7 @@ async function checkBillFollow(siteDir, fixture, chrome) {
         at = await browser.evaluate(follow('  pat@example.com '))
         check(
           at.asked?.url === post && at.asked.method === 'POST' && at.asked.type === 'application/json' && JSON.stringify(at.asked.body) === JSON.stringify({ slug: supported.slug, email: 'pat@example.com' }),
-          `Follow posts the bill's slug and the trimmed address as JSON to ${post} (${JSON.stringify(at.asked)})`,
+          `Follow posts the bill's slug and the trimmed address as JSON to ${post}, with no token where the api runs no check (${JSON.stringify(at.asked)})`,
         )
         check(
           !at.form && at.done === 'You are following this bill. We sent a note to pat@example.com so you know it worked.' && at.focusOnDone && at.search === '',
@@ -5923,6 +5940,76 @@ async function checkBillFollow(siteDir, fixture, chrome) {
         await browser.evaluate(answer(201, { ok: true }))
         at = await browser.evaluate(follow('bot@example.com', 'https://spam.example'))
         check(at.asked?.body.website === 'https://spam.example', 'a filled honeypot is sent as `website`, for BackGold to drop')
+        const gate = `(() => {
+          const card = document.querySelector('[data-bill-follow]')
+          const slot = card.querySelector('[data-bill-follow-gate]')
+          const frame = slot ? slot.querySelector('iframe') : null
+          return {
+            frames: document.querySelectorAll('[data-bill-follow] iframe').length,
+            src: frame ? frame.src : null,
+            title: frame ? frame.title : null,
+            height: frame ? Math.round(frame.getBoundingClientRect().height) : null,
+            shown: slot ? slot.hasAttribute('data-turnstile-shown') : null,
+            page: document.documentElement.scrollWidth,
+          }
+        })()`
+        const settle = () => new Promise((r) => setTimeout(r, 300))
+        let seen = await browser.evaluate(gate)
+        check(seen.frames === 0 && fixture.state.challenges.length === 0, 'where the api runs no bot check the card frames nothing')
+
+        // The bot check on: the fixture's stand-in page gives a token at once.
+        await control('/__bills?check=on')
+        await republish()
+        const framed = (theme) => `${fixture.origin}/embed/challenge?action=bill_follow&theme=${theme}&origin=${encodeURIComponent(origin)}`
+        await browser.open(`${origin}/bills/${supported.slug}`, 'light')
+        await settle()
+        seen = await browser.evaluate(gate)
+        check(
+          seen.frames === 1 && seen.src === framed('light') && seen.title === 'Verification' && seen.height === 0 && seen.shown === false && fixture.state.challenges.at(-1)?.ok === true,
+          `where it runs one the card frames the check page with the route's action, the theme and the page's own origin, titled, at no height (${seen.src}, ${seen.height}px)`,
+        )
+        if (ON_KIT) {
+          await browser.open(`${origin}/bills/${supported.slug}`, 'dark')
+          await settle()
+          seen = await browser.evaluate(gate)
+          check(seen.src === framed('dark'), `on a dark page the check is asked for in its dark theme (${seen.src})`)
+          await browser.open(`${origin}/bills/${supported.slug}`, 'light')
+          await settle()
+        }
+        await browser.evaluate(answer(403, { error: 'Bot verification failed', code: 'TURNSTILE_FAILED' }))
+        at = await browser.evaluate(follow('pat@example.com'))
+        check(
+          at.asked?.body.turnstile_token === 'fixture-token-1' && JSON.stringify(Object.keys(at.asked.body)) === JSON.stringify(['slug', 'email', 'turnstile_token']) && at.status === 'That did not go through. Try again in a moment.' && at.form && at.disabled === false,
+          `a follow sends the check's token as turnstile_token, and a refused one says to try again (${JSON.stringify(at.asked?.body)})`,
+        )
+        await browser.evaluate(answer(201, { ok: true }))
+        at = await browser.evaluate(follow('pat@example.com'))
+        seen = await browser.evaluate(gate)
+        check(at.asked?.body.turnstile_token === 'fixture-token-2' && !at.form && seen.frames === 0, `the next try sends a fresh token, not the one the refused follow spent, and the frame goes with the form (${JSON.stringify(at.asked?.body)})`)
+
+        // A check that shows and is not answered: room for it, and a follow that goes without a token once the wait is over.
+        await control('/__challenge?mode=click')
+        await browser.open(`${origin}/bills/${supported.slug}`, 'light')
+        await settle()
+        seen = await browser.evaluate(gate)
+        check(seen.height === 65 && seen.shown === true && seen.page <= 375, `a check that needs a click gets the height its page reports, and the page stays as wide as the screen (${seen.height}px, page ${seen.page})`)
+        if (SHOTS) await browser.shot(join(SHOTS, `bill-follow-${TEMPLATE_NAME}-375-light-check-shown.png`))
+        await browser.evaluate(answer(403, { error: 'Bot verification required', code: 'TURNSTILE_FAILED' }))
+        await browser.evaluate(`window.postMessage({ type: 'gg:turnstile:token', token: 'forged-by-the-page' }, '*')`)
+        at = await browser.evaluate(follow('pat@example.com', '', 8800))
+        check(
+          at.asked !== null && !('turnstile_token' in at.asked.body) && at.asked.after >= 7900 && at.asked.after < 8700 && at.status === 'That did not go through. Try again in a moment.',
+          `with no token from the check (and one posted by the page itself ignored), the follow waits eight seconds and goes without one (sent after ${at.asked?.after} ms: ${JSON.stringify(at.asked?.body)})`,
+        )
+
+        // A check that failed: no wait.
+        await control('/__challenge?mode=error')
+        await browser.open(`${origin}/bills/${supported.slug}`, 'light')
+        await settle()
+        await browser.evaluate(answer(403, { error: 'Bot verification required', code: 'TURNSTILE_FAILED' }))
+        at = await browser.evaluate(follow('pat@example.com'))
+        check(at.asked !== null && !('turnstile_token' in at.asked.body) && at.asked.after < 500, `after a check that failed the follow goes at once, without a token (sent after ${at.asked?.after} ms)`)
+        await control('/__challenge?mode=pass')
       } finally {
         await browser.close()
       }
@@ -8260,7 +8347,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
   if (followRun) {
     const followFixture = await startFixture(examples, kitchen.sections, 'blog')
     log(`Fixture Content API for Follow this bill: ${followFixture.origin}`)
-    // The party run has Chrome; the starter's run needs none, and uses one when $CHROME_BIN names it.
+    // The party run has Chrome; the starter's run uses one when $CHROME_BIN names it (its script and the bot check run only there).
     const starterChrome = TEMPLATE_NAME === 'astro-starter' && process.env.CHROME_BIN && existsSync(process.env.CHROME_BIN) ? process.env.CHROME_BIN : null
     await checkBillFollow(siteDir, followFixture, PARTY ? chrome : starterChrome)
   }

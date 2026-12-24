@@ -221,6 +221,8 @@ export interface BillFollowView {
   slug: string
   /** Where the form's script posts; null in a whole-site preview, where the card says following is not available. */
   post: string | null
+  /** The address of BackGold's bot check page, which the form frames for a token to send with the follow; null where the api runs no check, and in a preview. */
+  challenge: string | null
 }
 
 /**
@@ -230,13 +232,18 @@ export interface BillFollowView {
  * and the browser posts the follow there, same origin. The follow route
  * answers no other origin, so a site that reads with a key, on a host of its
  * own, draws no card. A whole-site preview draws the card without its form:
- * the preview's host answers no path of the api.
+ * the preview's host answers no path of the api. Where the api runs a bot
+ * check on the follow route (`follow.turnstile`), the card carries the
+ * check page's address (`challenge_url`): the key travels with it, and the
+ * check page holds it, so the form needs the address alone.
  */
 export function billFollowOf(bill: Pick<SiteBill, 'follow' | 'slug'>, bg: BackgoldLocals): BillFollowView | null {
   const follow = bill.follow
   if (!follow || follow.open !== true || typeof follow.org_id !== 'string' || !follow.org_id.trim() || !bg.firstParty) return null
-  const previewing = bg.setup === null && !!bg.preview
-  return { slug: bill.slug, post: previewing ? null : billFollowPath(follow.org_id.trim()) }
+  if (bg.setup === null && !!bg.preview) return { slug: bill.slug, post: null, challenge: null }
+  // An api older than the bot check on a follow sends no `turnstile` at all: no check, as for null.
+  const challenge = (follow.turnstile?.challenge_url ?? '').trim()
+  return { slug: bill.slug, post: billFollowPath(follow.org_id.trim()), challenge: challenge || null }
 }
 
 /** A bill's name in full: "HB 41: Open county budget hearings". */

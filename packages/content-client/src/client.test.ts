@@ -212,7 +212,7 @@ describe('createClient: every named method', () => {
     const supported = await client.bill(billExample.bill.slug)
     assert.equal(supported?.bill.position?.heading, 'We support HB 41')
     assert.equal(supported?.bill.advocacy_embed?.mount?.['data-set'], 'call-about-hb-41')
-    assert.deepEqual(supported?.bill.follow, { open: true, org_id: '6f1c2a9e0b3d4e5f8a7b6c5d4e3f2a1b' })
+    assert.deepEqual(supported?.bill.follow, { open: true, org_id: '6f1c2a9e0b3d4e5f8a7b6c5d4e3f2a1b', turnstile: { site_key: '1x00000000000000000000AA', challenge_url: 'https://api.backgold.com/embed/challenge' } })
     const published = await client.bill(billWithoutPositionExample.bill.slug)
     assert.equal(published?.bill.position, null)
     assert.equal(published?.bill.advocacy_embed, null)
