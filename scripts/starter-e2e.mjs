@@ -1012,6 +1012,8 @@ function kitchenSinkDocument() {
         body: 'Pick the conversation you need. Times are on the next page.',
         pickLabel: 'Pick a time',
         layout: 'cards',
+        // Show open times on the page, for the first type (none is named): the projection's data.open_times_type.
+        inlineSlots: true,
         types: [
           { name: 'Intro call', slug: 'intro-call', description: 'Fifteen minutes on your race and whether we fit.', duration_minutes: 15, location_kind: 'video_link', price_cents: 0, url: 'https://app.backgold.com/book/pine-valley/intro-call' },
           { name: 'Strategy session', slug: 'strategy-session', description: 'An hour with a strategist and your district map.', duration_minutes: 60, location_kind: 'in_person', price_cents: 25000, url: 'https://app.backgold.com/book/pine-valley/strategy-session' },
@@ -2350,7 +2352,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
   const plain = fixtureData(examples, kitchenSections)
   const based = blogBase === 'news' ? newsBaseData(plain, examples) : plain
   // `academy`: the organization is an academy on the academy template's starter (withAcademy).
-  const data = academy ? withAcademy(based, examples) : withStarterCourses(withNonprofit(withCandidate(based, examples), examples))
+  const data = withBooking(academy ? withAcademy(based, examples) : withStarterCourses(withNonprofit(withCandidate(based, examples), examples)), kitchenSections)
   const courses = data.courses ?? ACADEMY_COURSES
   // `progress`: what the lesson pages saved, as the api took it; `done`, the lessons it marked finished.
   // `live`: the organization's YouTube stream as GET /live answers it (liveStream), `live`, `upcoming` or `off`.
@@ -2627,6 +2629,15 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
       const shifts = data.shifts.filter((x) => ids.includes(x.id)).map(({ id, signed_up, waitlisted, state }) => ({ id, signed_up, waitlisted, state }))
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=30', ...CORS })
       return res.end(JSON.stringify({ shifts }))
+    }
+
+    // GET /booking/live?types=: the meeting types' next open times, outside the content version; a 404 while `data.booking` is null, as an api without the read answers.
+    if (parts[0] === 'booking' && parts[1] === 'live' && parts.length === 2) {
+      if (!data.booking) return missing()
+      const slugs = (url.searchParams.get('types') ?? '').split(',').filter(Boolean)
+      if (slugs.length === 0 || slugs.length > 4) return send(400, { error: 'types must list 1 to 4 meeting type slugs, separated by commas', code: 'BAD_TYPES' })
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=30, s-maxage=30', ...CORS })
+      return res.end(JSON.stringify({ types: slugs.flatMap((slug) => data.booking[slug] ?? []) }))
     }
 
     if (parts[0] === 'preview' && parts[1] === SITE_PREVIEW_TOKEN) {
@@ -4203,6 +4214,229 @@ async function checkFirstPartyLive(siteDir) {
   check(
     asked.length === 1 && asked[0].url === '/api/content/v1/events/live?ids=evt_w1' && !Object.keys(asked[0].headers).some((h) => h.toLowerCase() === 'authorization') && slot.textContent === '3 going',
     `run as a browser would, it asks /api/content/v1/events/live?ids=evt_w1 with no Authorization header and fills the slot (${JSON.stringify(asked)}, "${slot.textContent}")`,
+  )
+}
+
+// ── A Booking section's open times (the starter and every template on the kit) ──
+
+/**
+ * GET /booking/live's answers, by slug: the intro call's six days of times in
+ * Chicago's, the first day's last one at 11:30 at night there; the strategy
+ * session's, locked to Denver's zone; and the check-in with nothing open.
+ */
+const BOOKING_LIVE = (() => {
+  const type = (slug, duration_minutes, timezone, timezone_locked, days) => {
+    const url = `https://app.backgold.com/book/pine-valley/${slug}?src=site`
+    const times = (starts) => starts.map((at) => ({ starts_at: new Date(at).toISOString(), url: `${url}&start=${encodeURIComponent(new Date(at).toISOString())}` }))
+    return { slug, duration_minutes, timezone, timezone_locked, url, days: days.map(([date, starts]) => ({ date, times: times(starts) })) }
+  }
+  const day = (date, ...hours) => [date, hours.map((hour) => `${date}T${hour}:00Z`)]
+  const full = ['15:00', '15:30', '16:00', '16:30', '19:00', '19:30', '20:00', '20:30']
+  const [first, starts] = day('2027-01-12', ...full.slice(0, 7))
+  return {
+    'intro-call': type('intro-call', 15, 'America/Chicago', false, [
+      [first, [...starts, '2027-01-13T05:30:00Z']],
+      day('2027-01-13', ...full),
+      ...['2027-01-14', '2027-01-19', '2027-01-20', '2027-01-21'].map((date) => day(date, ...full)),
+    ]),
+    'strategy-session': type('strategy-session', 60, 'America/Denver', true, [day('2027-01-14', '17:00', '21:00'), day('2027-01-15', '17:00')]),
+    'check-in': type('check-in', 30, 'America/Chicago', false, []),
+  }
+})()
+
+/**
+ * `data` with those answers and two pages made of the kitchen sink's Booking
+ * section: /booking-times (the list layout showing the strategy session's
+ * times, then the cards showing the check-in's, which has none) and
+ * /booking-off (showing none, and an answer from before the field).
+ */
+function withBooking(data, kitchenSections) {
+  const booking = kitchenSections.find((s) => s.type === 'Booking')
+  const section = (id, variant, open_times_type) => ({ ...booking, id, variant, data: { ...booking.data, open_times_type } })
+  const pages = {
+    'booking-times': { title: 'Booking', sections: [section('Booking-list', 'list', 'strategy-session'), section('Booking-none-open', 'cards', 'check-in')] },
+    'booking-off': { title: 'Booking, no times', sections: [section('Booking-off', 'cards', null), section('Booking-older', 'list', undefined)] },
+  }
+  const summary = (slug) => ({ id: `lp_${slug}`, slug, title: pages[slug].title, url: `/${slug}`, is_home: false, published_at: '2026-10-13T14:00:00.000Z', updated_at: '2026-10-13T14:00:00.000Z', takes_donations: false })
+  return {
+    ...data,
+    booking: BOOKING_LIVE,
+    pages: [...data.pages, ...Object.keys(pages).map(summary)],
+    page: (slug, headline) => {
+      if (!Object.hasOwn(pages, slug)) return data.page(slug, headline)
+      const { published_at, ...page } = summary(slug)
+      return { page: { ...page, meta: { title: null, description: null, image_url: null } }, sections: pages[slug].sections, areas: { top_banner: [], sidebar: [], above_footer: [] }, legal: data.legal }
+    },
+  }
+}
+
+/** The zone the open times' scripts are run in, so what they draw is the same on every machine. */
+const VISITOR_ZONE = 'America/New_York'
+
+/** As much of a DOM element as the open times' scripts touch. */
+class StandInNode {
+  constructor(tag, attributes = {}) {
+    Object.assign(this, { tag, attributes, children: [], text: '', hidden: 'hidden' in attributes, listeners: {}, className: attributes.class ?? '' })
+  }
+  getAttribute(name) {
+    return this.attributes[name] ?? null
+  }
+  setAttribute(name, value) {
+    this.attributes[name] = value
+  }
+  appendChild(node) {
+    this.children.push(node)
+  }
+  addEventListener(name, listener) {
+    this.listeners[name] = listener
+  }
+  set textContent(text) {
+    this.children = []
+    this.text = text
+  }
+  get textContent() {
+    return this.text + this.children.map((c) => c.textContent).join('')
+  }
+  /** Every element under this one with the tag. */
+  all(tag) {
+    return this.children.flatMap((c) => [...(c.tag === tag ? [c] : []), ...c.all(tag)])
+  }
+}
+
+/**
+ * Runs a page's open times script(s) as a browser in VISITOR_ZONE would,
+ * against stand-ins for the regions the server drew, with the real fetch (or
+ * `answer`, for a site with no fixture on its own origin). Returns the
+ * regions after it, by meeting type, and what was asked.
+ */
+async function runOpenTimes(html, answer = fetch) {
+  const name = ON_KIT ? 'data-bg-booking' : 'data-open-times'
+  const regions = [...html.matchAll(new RegExp(`<div\\b[^>]*\\s${name}="[^"]*"[^>]*>`, 'g'))].map(([tag]) => {
+    const region = new StandInNode('div', Object.fromEntries([...tag.matchAll(/\s([\w-]+)(?:="([^"]*)")?/g)].map((m) => [m[1], decode(m[2] ?? '')])))
+    const place = new StandInNode('div')
+    region.children = [place]
+    region.querySelector = () => place
+    return region
+  })
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].filter((m) => (ON_KIT ? m[1].includes('data-bg-booking-api=') : m[2].includes("'data-open-times'")))
+  const asked = []
+  scripts.forEach(([, tag, body], i) => {
+    const script = new StandInNode('script', Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], decode(m[2])])))
+    script.parentElement = regions[i]
+    runInNewContext(body, {
+      document: { readyState: 'complete', currentScript: script, createElement: (made) => new StandInNode(made), querySelectorAll: () => regions },
+      fetch: (url, init) => {
+        const read = answer(url, init)
+        asked.push({ url, headers: init?.headers ?? {}, read })
+        return read
+      },
+      Intl: { DateTimeFormat: function (locale, options) { return new Intl.DateTimeFormat(locale, { ...options, timeZone: options.timeZone ?? VISITOR_ZONE }) } },
+    })
+  })
+  await Promise.allSettled(asked.map((a) => a.read))
+  await new Promise((r) => setTimeout(r, 100))
+  return { regions: Object.fromEntries(regions.map((r) => [r.attributes[name], r])), asked, scripts: scripts.length }
+}
+
+/** The open times a Booking section shows, on the server's page and once its script has run. */
+async function checkBooking(origin, fixture, chrome) {
+  log('\nA Booking section’s open times (GET /booking/live)')
+  const live = `${fixture.origin}/api/content/v1/booking/live?types=`
+  const types = BOOKING_LIVE
+  const read = async (path) => {
+    const res = await get(origin, path)
+    const html = await res.text()
+    check(res.status === 200, `${path} is 200 (got ${res.status})`)
+    return html
+  }
+  const booked = (html) => sectionsOf(html).filter((s) => s.type === 'Booking').map((s) => decode(s.html))
+  const pagesLinked = (markup) => Object.keys(types).every((slug) => markup.includes(`href="https://app.backgold.com/book/pine-valley/${slug}"`))
+  /** A region's time links as [words, address]. */
+  const timesIn = (region) => region.all('a').filter((a) => a.className.includes('open-time')).map((a) => [a.textContent, a.attributes.href])
+
+  const reads = () => fixture.state.seen.filter((s) => s.path === '/booking/live').length
+  const before = reads()
+  const kitchen = await read('/kitchen-sink')
+  const [section] = booked(kitchen)
+  check(/<div\b[^>]*role="region"[^>]*aria-label="Open times: Intro call"[^>]*\shidden/.test(section) && pagesLinked(section) && !section.includes('&start='), 'the server draws every meeting’s own link and a labeled region, hidden, with no time in it')
+  check(reads() === before, 'and does not ask for the times itself')
+
+  let { regions, asked } = await runOpenTimes(kitchen)
+  check(asked.length === 1 && asked[0].url === `${live}intro-call` && asked[0].headers.Authorization === `Bearer ${SITE_KEY}`, `the page's script asks once, for the section's type, with the publishable key (${asked.map((a) => a.url).join(' ')})`)
+  let region = regions['intro-call']
+  const buttons = region.all('button')
+  check(!region.hidden && buttons.map((b) => b.textContent).join() === 'Tue Jan 12,Wed Jan 13,Thu Jan 14,Tue Jan 19,Wed Jan 20,Thu Jan 21' && buttons[0].attributes['aria-pressed'] === 'true', `it shows the region with a button per day (${buttons.map((b) => b.textContent).join()})`)
+  const sent = types['intro-call'].days
+  let shown = timesIn(region)
+  check(JSON.stringify(shown.map(([, href]) => href)) === JSON.stringify(sent[0].times.slice(0, 7).map((t) => t.url)), 'the first day’s times are links to their own addresses')
+  check(shown.map(([words]) => words.replace(/\s/g, ' ')).join() === '10:00 AM,10:30 AM,11:00 AM,11:30 AM,2:00 PM,2:30 PM,3:00 PM', `in the visitor's zone (${shown.map(([words]) => words).join()})`)
+  buttons[1].listeners.click()
+  shown = timesIn(region)
+  check(shown.length === 8 && shown[0][0].replace(/\s/g, ' ') === '12:30 AM' && shown[0][1] === sent[0].times[7].url && buttons[1].attributes['aria-pressed'] === 'true' && buttons[0].attributes['aria-pressed'] === 'false', 'another day’s button shows its times, a late one on the visitor’s next day, 8 at most')
+  check(region.textContent.includes('Times in your time zone, EST') && region.all('a').some((a) => a.textContent === 'More times' && a.attributes.href === types['intro-call'].url), 'with the zone named and More times to the booking page')
+
+  const pair = await read('/booking-times')
+  check(booked(pair).length === 2 && booked(pair).every(pagesLinked), 'each layout keeps every meeting’s own link')
+  ;({ regions, asked } = await runOpenTimes(pair))
+  const wanted = ON_KIT ? [`${live}strategy-session,check-in`] : [`${live}strategy-session`, `${live}check-in`]
+  check(asked.map((a) => a.url).join(' ') === wanted.join(' '), `two sections ask for their own types (${asked.map((a) => a.url.slice(live.length)).join(' ')})`)
+  region = regions['strategy-session']
+  check(!region.hidden && region.textContent.includes('Times in MST') && !region.textContent.includes('your time zone') && timesIn(region).map(([words]) => words.replace(/\s/g, ' ')).join() === '10:00 AM,2:00 PM', `a type locked to its zone is shown in it (${timesIn(region).map(([words]) => words).join()})`)
+  check(regions['check-in'].hidden && timesIn(regions['check-in']).length === 0, 'a type with nothing open shows no region')
+
+  const off = await read('/booking-off')
+  const none = await runOpenTimes(off)
+  check(booked(off).length === 2 && booked(off).every(pagesLinked) && Object.keys(none.regions).length === 0 && none.scripts === 0 && none.asked.length === 0 && !off.includes('/booking/live'), 'open_times_type null, or absent, draws no region, no script and asks nothing')
+
+  fixture.data.booking = null
+  const failed = await runOpenTimes(kitchen)
+  check((await failed.asked[0].read).status === 404 && failed.regions['intro-call'].hidden && timesIn(failed.regions['intro-call']).length === 0, 'an api without the read (a 404) leaves the region hidden, and the links as they are')
+  fixture.data.booking = types
+  const dropped = await runOpenTimes(kitchen, () => Promise.reject(new TypeError('Failed to fetch')))
+  check(dropped.regions['intro-call'].hidden, 'as does no answer at all')
+
+  if (!chrome) return
+  const browser = await headlessChrome(chrome)
+  try {
+    for (const width of [1440, 375]) {
+      await browser.width(width)
+      for (const [path, slug, days] of [['/kitchen-sink', 'intro-call', 6], ['/booking-times', 'strategy-session', 2]]) {
+        await browser.open(`${origin}${path}`, 'light')
+        await new Promise((r) => setTimeout(r, 500))
+        const look = await browser.evaluate(`(() => {
+          const region = document.querySelector('[data-bg-booking="${slug}"]')
+          const box = region.getBoundingClientRect()
+          const before = region.querySelectorAll('.bk-open-time')[0].href
+          const last = [...region.querySelectorAll('button')].at(-1)
+          last.focus()
+          last.click()
+          const parts = [...region.querySelectorAll('button, a')]
+          return {
+            shown: box.height > 0,
+            days: region.querySelectorAll('button').length,
+            inside: parts.every((p) => { const b = p.getBoundingClientRect(); return b.width > 0 && b.left >= box.left && b.right <= box.right + 0.5 && p.scrollWidth <= p.clientWidth + 1 }),
+            moved: region.querySelectorAll('.bk-open-time')[0].href !== before && document.activeElement === last && last.getAttribute('aria-pressed') === 'true',
+            tabbable: parts.every((p) => p.tabIndex === 0),
+          }
+        })()`)
+        check(look.shown && look.days === days && look.inside && look.moved && look.tabbable, `in Chrome at ${width}, ${path} shows the times inside the region, and a day's button keeps the focus (${JSON.stringify(look)})`)
+      }
+    }
+  } finally {
+    await browser.close()
+  }
+}
+
+/**
+ * A custom site on BackGold hosting asks for the times on its own host, with
+ * no key (the fixture api cannot answer there, so the stand-in fetch does).
+ */
+async function checkHostedBooking(origin) {
+  const html = await (await get(origin, '/kitchen-sink')).text()
+  const { regions, asked } = await runOpenTimes(html, () => Promise.resolve({ ok: true, json: () => Promise.resolve({ types: [BOOKING_LIVE['intro-call']] }) }))
+  check(
+    asked.length === 1 && asked[0].url === '/api/content/v1/booking/live?types=intro-call' && !('Authorization' in asked[0].headers) && !regions['intro-call'].hidden && !html.includes('bg_site_pk_'),
+    `on BackGold hosting the open times are asked for on the site's own host, with no key (${asked.map((a) => a.url).join(' ')})`,
   )
 }
 
@@ -6588,9 +6822,9 @@ async function checkSitePreview(origin, fixture, chrome) {
     html = await (await get(origin, link('/register?package=ett_7c2'))).text()
     check(!html.includes('Your package') && html.includes('Registration is not available in a preview'), 'and a chosen package forwards nothing in a preview')
   }
-  // What a live page loads from its own host, absent in a preview: the live counts' same-origin api read, and a frame's skin.
+  // What a live page loads from its own host, absent in a preview: the live counts' and the open times' same-origin api reads, and a frame's skin.
   html = await (await get(origin, link('/kitchen-sink'))).text()
-  check(!/data-bg-live-api=/.test(html) && !/<iframe[^>]*[?&](amp;)?skin=/.test(html), 'a preview asks for no live counts and no frame skin from its own host')
+  check(!/data-bg-live-api=|\/booking\/live/.test(html) && !/<iframe[^>]*[?&](amp;)?skin=/.test(html), 'a preview asks for no live counts, no open times and no frame skin from its own host')
   const draftReads = () => fixture.state.seen.filter((read) => read.path === '/pages/draft-notes').length
   const first = draftReads()
   await (await get(origin, link('/draft-notes'))).text()
@@ -8142,6 +8376,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     await checkConfigured(configured.origin, fixture, disclaimer)
     await checkKitchenSink(configured.origin, kitchen, disclaimer)
     if (TEMPLATE_NAME === 'astro-starter') await checkEverySection(configured.origin)
+    if (TEMPLATE_NAME === 'astro-starter' || ON_KIT) await checkBooking(configured.origin, fixture, PARTY ? chrome : null)
     if (TEMPLATE_NAME === 'astro-starter') await checkPartnerVisitor(configured.origin, fixture)
     if (TEMPLATE_NAME === 'astro-starter') await checkStarterCourses(configured.origin, fixture, { hosted: false })
     if (PARTY) await checkPartyBoards(configured.origin, fixture)
@@ -8186,6 +8421,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     const hosted = await startFirstPartyWorker(siteDir, hostedFixture)
     try {
       await checkStarterCourses(hosted.origin, hostedFixture, { hosted: true })
+      await checkHostedBooking(hosted.origin)
     } finally {
       await killTree(hosted.child)
     }

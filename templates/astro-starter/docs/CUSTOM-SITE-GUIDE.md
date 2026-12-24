@@ -225,6 +225,7 @@ This is the starter. An ejected template's files are in the list above.
 | `src/components/sections/*.astro` | One component per section type, `Band.astro`, the wrapper every section sits in, and `Intro.astro`, the kicker, heading and body most of them open with. |
 | `src/components/MissingSection.astro` | The notice `/preview` shows for a section type with no component. |
 | `src/components/TreasurerReport.astro` | One published treasurer's report, for the Financials section. |
+| `src/components/OpenTimes.astro` | A meeting's next open times, for the Booking section ([section 5](#open-times-to-book)). |
 | `src/components/EntryArticle.astro`, `EntryCard.astro`, `FieldValue.astro` | One entry, an entry in a list, and a custom field by its kind. |
 | `src/components/EventPage.astro`, `BillsList.astro`, `BillPage.astro` | The record pages the starter draws. |
 | `src/components/LessonList.astro`, `LessonDoor.astro`, `LessonProgress.astro`, `CourseProgress.astro`, `Materials.astro` | The parts of a course and a lesson: the syllabus, a locked lesson's way in, marking one finished, how far the visitor is, and the files ([section 5](#courses-and-lessons)). |
@@ -232,6 +233,7 @@ This is the starter. An ejected template's files are in the list above.
 | `src/lib/brand.ts` | The brand colors from BackGold as CSS custom properties, with contrast checked. |
 | `src/lib/format.ts`, `bills.ts`, `video.ts` | Text and date helpers, a bill in words, a YouTube or Vimeo address as its player. |
 | `src/lib/courses.ts` | Which course or lesson a section draws, and the words the course components share. |
+| `src/lib/live.ts` | Where the browser asks for open times, on either kind of hosting. |
 | `src/lib/visitor.ts` | Where a visitor signs in, signs out and saves their place, on either kind of hosting. |
 | `src/styles/site.css` | The whole look. |
 
@@ -310,6 +312,7 @@ API's `code`.
 | `entries(type, …)`, `allEntries(type, …)`, `entry(type, slug)` | Posts, podcasts, videos and every other type's entries. |
 | `events(…)`, `event(slug)`, `eventConvention(slug)` | Upcoming public events, one event for its page, a convention's packages and program. |
 | `shifts(…)` | Open volunteer shifts. |
+| `bookingLive([slug, …])` | The next open times of up to four meeting types. Never cached. |
 | `bills(…)`, `bill(slug)` | The bills the organization has published. |
 | `products(…)`, `product(slug)`, `productsLive({ ids })`, `collections()`, `collection(slug)` | The store's catalog. |
 | `courses(…)`, `course(slug)`, `lesson(course, lesson)` | Courses and lessons. |
@@ -511,6 +514,35 @@ prices and availability on view with `productsLive({ ids })` (they move
 without a publish, so never cache them), show availability as the word the
 API gives, and send the buyer to the listing's `buy_url`. The checkout is
 always BackGold's. An ejected template draws the store's pages with the kit.
+
+### Open times to book
+
+A Booking section lists the organization's meeting types, each with a link to
+its booking page. When the organization turns on **Show open times on the
+page**, the section also names one of them in `data.open_times_type`, and
+`OpenTimes.astro` shows that meeting's next open days and times under the
+cards. It is `null` when the switch is off.
+
+The times change as people book, so they are not in the page's content and
+the site must not cache them. The server draws an empty, hidden box; when the
+page is open, a small script reads `GET /booking/live?types=<slug>` and fills
+it in. `src/lib/live.ts` says where the script asks: a path on the site's own
+host on BackGold hosting, or BackGold's API with your publishable key on a
+Cloudflare account of your own.
+
+- Each time is a link to BackGold's booking page at that time. Do not build a
+  calendar or a booking form: the booking is made there.
+- Times are in the visitor's own zone, unless the organization locked the
+  meeting to its zone. Keep the zone named beside them.
+- The box stays hidden when nothing is open, when the read fails and with
+  scripts off. Keep each meeting's own link, which always works.
+- The times show locally with a site key, and on a deploy's preview address.
+  In BackGold's preview of the whole site ("Copy preview link") the box stays
+  hidden.
+
+To restyle it, change the Open times block of `site.css`; to change the
+markup, edit what the script in `OpenTimes.astro` makes. In server code,
+`client.bookingLive(['<slug>'])` reads the same answer.
 
 ### Visitors signing in
 
@@ -807,7 +839,7 @@ another layout, the same file draws it unless you register one under
 | Cta (Call to action) | One ask | `Cta.astro` | copy eyebrow, heading, body; two links | The section | The band and the buttons |
 | QuoteStrip (Press quotes) | Testimonials | `QuoteStrip.astro` | copy heading; rows quote, attribution (also sent: role, logoUrl) | The section | The quote, a logo row |
 | Services (Services) | What you offer and what it costs | `Services.astro` | the intro, featuredLabel, note; rows name, summary, price, term, includes[], href, buttonLabel, featured | The section. Prices are words the organization types | The cards, the featured one |
-| Booking (Booking) | Meetings people can book | `Booking.astro` | the intro, pickLabel; rows name, description, duration_minutes, durations[], host_first_name, location_kind, price_cents, url | Words in the section; rows from the organization's booking links | The cards. The time is picked on BackGold's booking page, `url` |
+| Booking (Booking) | Meetings people can book | `Booking.astro`, `../OpenTimes.astro` | the intro, pickLabel; rows name, description, duration_minutes, durations[], host_first_name, location_kind, price_cents, url, slug; data.open_times_type, the slug of the meeting whose open times to show, or null | Words in the section, and its "Show open times on the page"; rows from the organization's booking links | The cards, and the days and times. The booking is made on BackGold's booking page: a card leads to its `url`, a time to its own ([section 5](#open-times-to-book)) |
 | Faq (FAQ) | Questions and answers | `Faq.astro` | the intro, contactHeading; one link; rows question, answer; options.firstOpen | The section | The `<details>`; keep it a `<details>` |
 | Portfolio (Portfolio) | Work, with pictures | `Portfolio.astro` | the intro, clientLabel; rows title, kind, client, year, summary, role, result, imageUrl, images[], href | The section | The grid, how more pictures show |
 | CaseStudies (Case studies) | Results, case by case | `CaseStudies.astro` | the intro, readLabel, note; one link; media imageUrl; rows title, tag, challenge, approach, result, metric to metric3 with labels, href, imageUrl | The section | The article, the figures |
@@ -856,11 +888,9 @@ they need, or start from a template with `eject`
 ([section 3](#from-a-template-with-eject)): the kit draws them and has their
 pages.
 
-What else the starter leaves out: the open times a Booking section can show
-on BackGold's own pages (the Content API does not send them, so each meeting
-links to the page that has them), and a section's anchor id
-(`options.anchorId`), which you can put on the `<section>` in `Band.astro`
-when a menu links to a part of a page.
+What else the starter leaves out: a section's anchor id (`options.anchorId`),
+which you can put on the `<section>` in `Band.astro` when a menu links to a
+part of a page.
 
 ## 7. The /preview route
 

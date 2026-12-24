@@ -16,6 +16,7 @@ import type {
   AreasResponse,
   AuthorResponse,
   AuthorsResponse,
+  BookingTypeLive,
   CollectionResponse,
   CollectionsResponse,
   ContentTypeSummary,
@@ -59,6 +60,10 @@ export type {
   Author,
   AuthorResponse,
   AuthorsResponse,
+  BookingLiveResponse,
+  BookingOpenDay,
+  BookingOpenTime,
+  BookingTypeLive,
   CollectionDetail,
   CollectionResponse,
   CollectionsResponse,
@@ -497,6 +502,18 @@ export interface BackgoldContent {
    * version, so not through `raw`), as for events.
    */
   shifts(opts?: ShiftsOptions): Promise<ShiftsResponse>
+  /**
+   * `GET /booking/live?types=`: the next open times of the meeting types
+   * named by slug (a Booking section's `data.open_times_type`), in the order
+   * asked: up to 6 days with a time, 8 times a day, each with the booking
+   * page's address at that time. `days` are days in the type's `timezone`;
+   * convert `starts_at` to a visitor's own zone only when `timezone_locked`
+   * is false. A slug that names no bookable type is left out. Never keyed on
+   * the content version and never written to the store (the api caches it 30
+   * seconds). Throws a TypeError, before any request, for no slugs, more
+   * than 4, or an empty slug.
+   */
+  bookingLive(slugs: string[]): Promise<BookingTypeLive[]>
   /**
    * `GET /bills`: the bills the organization has published, of its
    * legislature's current session, newest action first, one page at a time:

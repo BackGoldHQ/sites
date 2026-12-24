@@ -10,6 +10,9 @@
 // the type's booking page in BackGold, where the time is picked and the
 // booking made. The first card's button is solid and the rest are outlined, so
 // the section has one dominant action. A single type draws one card, centred.
+// Under the cards, as wide as they are, the open times of the one type the
+// organization shows them for, filled in on view (OpenTimes.astro): below the
+// grid, so no card moves when they arrive.
 //
 // Nothing is drawn when the organization offers no meeting types, heading or
 // not: the words would promise a booking that does not exist.
@@ -17,7 +20,8 @@ import type { Section } from '@backgold/content'
 import Band from '../Band.astro'
 import SectionHead from '../SectionHead.astro'
 import Prose from '../../Prose.astro'
-import { meetingTypesOf } from './types'
+import OpenTimes from './OpenTimes.astro'
+import { meetingTypesOf, openTimesOf } from './types'
 import { text } from '../../../lib/format'
 
 interface Props {
@@ -27,6 +31,7 @@ interface Props {
 
 const { section } = Astro.props
 const types = meetingTypesOf(section)
+const shown = openTimesOf(section, types)
 ---
 {types.length > 0 && (
   <Band section={section} class="booking booking-cards">
@@ -49,6 +54,11 @@ const types = meetingTypesOf(section)
         </li>
       ))}
     </ul>
+    {shown && (
+      <div class="bk-times" data-count={Math.min(types.length, 3)}>
+        <OpenTimes type={shown} titled class="bk-panel" />
+      </div>
+    )}
   </Band>
 )}
 
@@ -114,6 +124,13 @@ const types = meetingTypesOf(section)
   }
   .bk-arrow {
     margin-left: -0.125rem;
+  }
+  .bk-times :global(.bk-panel) {
+    margin-top: clamp(1rem, 2vw, 1.5rem);
+    padding: clamp(1.25rem, 1rem + 0.8vw, 1.625rem);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
   }
   [data-count='1'] {
     max-width: 26rem;

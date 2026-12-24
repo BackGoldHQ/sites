@@ -593,6 +593,58 @@ keyed on the content version.
 curl -s "$BG/products?department=apparel&limit=12" -H "Authorization: Bearer $BG_SITE_KEY"
 ```
 
+### `GET /booking/live`: open times for a Booking section
+
+The times a visitor can book now. A `Booking` section says which meeting type
+to ask for in `data.open_times_type`: it is `null` when the organization left
+**Show open times on the page** off, so draw no times then. A page read from a
+cache filled before this field existed has no `open_times_type` at all; treat
+that as `null`.
+
+```bash
+curl -H "Authorization: Bearer $BG_SITE_KEY" "$BG/booking/live?types=intro-call"
+```
+
+```json
+{
+  "types": [
+    {
+      "slug": "intro-call",
+      "duration_minutes": 30,
+      "timezone": "America/Chicago",
+      "timezone_locked": false,
+      "url": "https://backgold.com/book/pine-valley/intro-call?src=site",
+      "days": [
+        {
+          "date": "2026-10-13",
+          "times": [
+            {
+              "starts_at": "2026-10-13T14:00:00.000Z",
+              "url": "https://backgold.com/book/pine-valley/intro-call?src=site&start=2026-10-13T14%3A00%3A00.000Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- `types` takes 1 to 4 slugs separated by commas (`400 BAD_TYPES` otherwise)
+  and answers in that order. A slug that names no active meeting type of the
+  organization, or names a group session, is left out.
+- `days` holds the next days with an open time, at most 6, each with its first
+  8 times, looking 28 days ahead. When it is empty, link to `url`.
+- **Link each time to its `url`.** It opens BackGold's booking page at that
+  time, where the booking is made. Do not build a booking form.
+- `date` is a day in `timezone`. Name the zone beside the times. To show the
+  visitor's own zone instead, convert `starts_at` and regroup the days; do not
+  when `timezone_locked` is `true`.
+- It is cached for 30 seconds and never keyed on the content version: read it
+  in the browser when the page is viewed, with the publishable key, and never
+  at build. On a site BackGold serves, the site's own pages may ask
+  `/api/content/v1/booking/live` on their own host with no key.
+
 ### `GET /preview/{token}`
 
 Covered in section 7. It needs a secret key.
@@ -624,6 +676,7 @@ order; how it looks is up to you. Here is what each type carries:
 | `Issues` (`issues`), `StatCards` (`stats`), `QuoteStrip` (`quotes`), `Map` (`regions`), `MovementMap` (`movement_map`) | Content with a list | `copy`, `links`, and `data.source` as shown |
 | `Progress` (`progress`), `Countdown` (`countdown`), `MovementTicker` (`movement`), `Collection` (`entries/<type>`), `ContentPost` (`entry`), `PlatformPlanks` (`platform`), `CandidateRoster` (`candidates`), `TeamGrid` (`team`) | Data | `copy.heading` and `data.items` |
 | `EventsList` (`events`) | Data, with an embed | `data.items` (each row links to the event's own page, where the RSVP happens) **and** an `embed` of the events list, if you would rather place that |
+| `Booking` (`booking`) | Data | `copy` (kicker, heading, body, `pickLabel`), `data.items` (the meeting types, each with the `url` of its booking page) and `data.open_times_type`, the type whose open times to show from `GET /booking/live`, or `null` for none. Build no booking form. |
 | `Leaderboard`, `SocialFeed` | Data | `data.items` is always `[]`. Their live rows are not exposed. |
 | `Blog` | Data | `data.items` is always `[]`. Read `GET /entries/post` instead. |
 | `Donate`, `FormBlock`, `PollBlock`, `SignupCapture`, `Petition`, `Event`, `Store`, `Calendar` | Money and consent | `copy.heading` and an `embed` with an `iframe`. A `SignupCapture` also carries `copy.kicker` and `copy.lede` when the organization wrote them, and its frame repeats none of its words: show the kicker, the heading and the lede beside or above it. A success address set on the section is not followed inside the frame; its thanks message shows in place. |
@@ -1063,6 +1116,7 @@ The [TypeScript client](#12-the-typescript-client) (section 12) does this for yo
 | `304` | (none) | Not modified. Your `If-None-Match` matches the current version. |
 | `400` | `BAD_LIMIT` | `limit` is not a whole number from 1 to 50. |
 | `400` | `BAD_CURSOR` | `cursor` is not one this API returned. |
+| `400` | `BAD_TYPES` | `types` does not list 1 to 4 meeting type slugs (`GET /booking/live`). |
 | `400` | `BAD_PREVIEW_TOKEN` | The preview token is malformed, tampered with or expired. |
 | `401` | `INVALID_KEY` | The key is missing, unknown, revoked or not a site key. |
 | `403` | `SECRET_KEY_REQUIRED` | A preview or draft read made with a publishable key. |
@@ -1272,6 +1326,7 @@ site (`site`, `pages`, `types`, `events`, `authors`, `redirects`, `sitemap`,
 | `event(slug)` | `GET /events/{slug}`, one public event for its page at `/events/<slug>` (unlisted and ended ones included) | `null` |
 | `eventConvention(slug)` | `GET /events/{slug}/convention`, one event's packages, program, sponsors and phase as they stand now (never stored) | `null` |
 | `shifts({ cursor?, limit? })` | `GET /shifts`, the open volunteer shifts, one page | throws |
+| `bookingLive([slug, …])` | `GET /booking/live?types=…`, the next open times of 1 to 4 meeting types as they stand now (never stored) | throws |
 | `bills({ q?, cursor?, limit? })` | `GET /bills`, the bills the organization has published, newest action first, one page | throws |
 | `bill(slug)` | `GET /bills/{slug}`, one published bill for its page at `/bills/<slug>`: its steps, sponsors, ComityNews's summary, the organization's position (or `null`) and its contact-your-legislators embed | `null` |
 | `terms(taxonomy)` | `GET /terms/{taxonomy}` | `null` |

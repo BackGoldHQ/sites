@@ -930,6 +930,32 @@ var shiftsLiveExample = {
     { id: "shf_9d4", signed_up: 6, waitlisted: 2, state: "waitlist" }
   ]
 };
+var bookingLiveExample = {
+  types: [
+    {
+      slug: "intro-call",
+      duration_minutes: 30,
+      timezone: "America/Chicago",
+      timezone_locked: false,
+      url: "https://backgold.com/book/pine-valley/intro-call?src=site",
+      days: [
+        {
+          date: "2026-10-13",
+          times: [
+            { starts_at: "2026-10-13T14:00:00.000Z", url: "https://backgold.com/book/pine-valley/intro-call?src=site&start=2026-10-13T14%3A00%3A00.000Z" },
+            { starts_at: "2026-10-13T14:30:00.000Z", url: "https://backgold.com/book/pine-valley/intro-call?src=site&start=2026-10-13T14%3A30%3A00.000Z" }
+          ]
+        },
+        {
+          date: "2026-10-15",
+          times: [
+            { starts_at: "2026-10-15T19:00:00.000Z", url: "https://backgold.com/book/pine-valley/intro-call?src=site&start=2026-10-15T19%3A00%3A00.000Z" }
+          ]
+        }
+      ]
+    }
+  ]
+};
 var hb41Row = {
   slug: "88-hb-41",
   citation: "HB 41",
@@ -1096,9 +1122,18 @@ var course = {
       completed_at: null,
       position_seconds: null
     }
+  ],
+  materials: [
+    {
+      title: "Course workbook",
+      url: "https://api.backgold.com/api/media-files/med_4c1",
+      file_name: "foundations-workbook.pdf",
+      content_type: "application/pdf",
+      size_bytes: 842113
+    }
   ]
 };
-var { body: _courseBody, lessons: _courseLessons, ...courseSummary } = course;
+var { body: _courseBody, lessons: _courseLessons, materials: _courseMaterials, ...courseSummary } = course;
 var coursesExample = { courses: [courseSummary], next_cursor: null, areas: areasExample };
 var courseExample = { course, areas: areasExample };
 var lessonExample = {
@@ -1123,6 +1158,15 @@ var lessonExample = {
     body: { markdown: "Three questions before the next lesson." },
     fields: {}
   },
+  materials: [
+    {
+      title: "The three questions",
+      url: "https://api.backgold.com/api/media-files/med_7d8",
+      file_name: "three-questions-worksheet.pdf",
+      content_type: "application/pdf",
+      size_bytes: 96240
+    }
+  ],
   course,
   previous: { slug: "start-here", title: "Start here", url: "/courses/foundations/start-here" },
   next: { slug: "run-the-meeting", title: "Run the meeting", url: "/courses/foundations/run-the-meeting" },
@@ -1160,6 +1204,7 @@ var CONTENT_API_EXAMPLES = {
   EventsLiveResponse: eventsLiveExample,
   ShiftsResponse: shiftsExample,
   ShiftsLiveResponse: shiftsLiveExample,
+  BookingLiveResponse: bookingLiveExample,
   PublicBillsResponse: billsExample,
   SiteBillResponse: billExample,
   LiveResponse: liveExample,
@@ -1176,4 +1221,4 @@ var CONTENT_API_EXAMPLES = {
   CollectionResponse: collectionExample
 };
 
-export { CONTENT_API_EXAMPLES, areasExample, areasResponseExample, authorExample, authorsExample, billExample, billWithoutPositionExample, billsExample, collectionExample, collectionsExample, courseExample, coursesExample, entriesExample, entryExample, eventConventionExample, eventExample, eventsExample, eventsLiveExample, legalExample, lessonExample, lessonProgressExample, liveExample, menuExample, pageExample, pagesExample, productExample, productsExample, productsLiveExample, redirectsExample, sectionsExample, shiftsExample, shiftsLiveExample, siteExample, sitemapExample, termsExample, typesExample, visitorExample, visitorExchangeExample };
+export { CONTENT_API_EXAMPLES, areasExample, areasResponseExample, authorExample, authorsExample, billExample, billWithoutPositionExample, billsExample, bookingLiveExample, collectionExample, collectionsExample, courseExample, coursesExample, entriesExample, entryExample, eventConventionExample, eventExample, eventsExample, eventsLiveExample, legalExample, lessonExample, lessonProgressExample, liveExample, menuExample, pageExample, pagesExample, productExample, productsExample, productsLiveExample, redirectsExample, sectionsExample, shiftsExample, shiftsLiveExample, siteExample, sitemapExample, termsExample, typesExample, visitorExample, visitorExchangeExample };

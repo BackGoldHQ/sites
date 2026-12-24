@@ -531,6 +531,10 @@ interface SectionData {
     /** A Petition section's petition (ProjectDocumentContext `petitions`); null
      *  when it names none that is public. On no other section. */
     petition?: SectionPetition | null;
+    /** On a Booking section alone: the slug of the row whose open times it
+     *  shows, to ask GET /booking/live for; null when it shows none (its
+     *  `inlineSlots` is off, or it has no row to show them for). */
+    open_times_type?: string | null;
 }
 /**
  * The petition a Petition section frames, so a template can draw its words
@@ -829,11 +833,28 @@ interface CourseLesson {
     /** Where this visitor stopped, in seconds; null without a visitor or a saved place. */
     position_seconds: number | null;
 }
+/**
+ * A file a course or a lesson hands its students (a handout, a worksheet, the
+ * slides): a file of the organization's library, in the order the
+ * organization set.
+ */
+interface Material {
+    /** The name to show: the one the organization gave it, else the file's own name. */
+    title: string;
+    /** The file itself. */
+    url: string;
+    file_name: string;
+    /** The file's type, e.g. application/pdf. */
+    content_type: string;
+    size_bytes: number;
+}
 interface CourseDetail extends CourseSummary {
     body: {
         markdown: string;
     };
     lessons: CourseLesson[];
+    /** The course's own materials; empty when the course is locked for this reader. */
+    materials: Material[];
 }
 interface CoursesResponse {
     courses: CourseSummary[];
@@ -848,6 +869,8 @@ interface CourseResponse {
 interface LessonResponse {
     /** The video entry: the teaser when locked (empty body, no media_url, `lock` set), else whole. */
     lesson: EntryDetail;
+    /** The lesson's own materials; empty when the lesson is locked for this reader. */
+    materials: Material[];
     course: CourseDetail;
     previous: Pick<CourseLesson, 'slug' | 'title' | 'url'> | null;
     next: Pick<CourseLesson, 'slug' | 'title' | 'url'> | null;
@@ -1227,6 +1250,44 @@ interface ShiftLiveCounts {
 /** GET /shifts/live?ids= — live counts for the named shifts; an id the site cannot read is omitted. Never versioned. */
 interface ShiftsLiveResponse {
     shifts: ShiftLiveCounts[];
+}
+/** The most meeting types one GET /booking/live names. */
+declare const BOOKING_LIVE_TYPES_MAX = 4;
+/** The days GET /booking/live looks through, today first. */
+declare const BOOKING_LIVE_WINDOW_DAYS = 28;
+/** The most days with a time it answers for one type. */
+declare const BOOKING_LIVE_DAYS_MAX = 6;
+/** The most times it answers for one day. */
+declare const BOOKING_LIVE_TIMES_MAX = 8;
+/** One open time: its start (ISO UTC) and the booking page opened at it. */
+interface BookingOpenTime {
+    starts_at: string;
+    url: string;
+}
+/** One day with open times: its date (YYYY-MM-DD) in the type's `timezone`, and its first times in order. */
+interface BookingOpenDay {
+    date: string;
+    times: BookingOpenTime[];
+}
+/**
+ * One meeting type's next open times. `timezone` is the IANA zone its hours
+ * are set in and `days` are days of; `timezone_locked` is true when the
+ * organization shows its times in that zone to everyone. The times are for a
+ * meeting of `duration_minutes`; a type that offers other lengths offers them
+ * on its page. `url` is that page, with every time. `days` is empty when
+ * nothing is open within BOOKING_LIVE_WINDOW_DAYS.
+ */
+interface BookingTypeLive {
+    slug: string;
+    duration_minutes: number;
+    timezone: string;
+    timezone_locked: boolean;
+    url: string;
+    days: BookingOpenDay[];
+}
+/** GET /booking/live?types= — the named meeting types' next open times, in the order asked; a slug that names no bookable type is omitted. Never versioned. */
+interface BookingLiveResponse {
+    types: BookingTypeLive[];
 }
 /**
  * One bill the organization put on its site, as GET /bills lists it. Bill
@@ -3275,4 +3336,4 @@ declare function projectedBlockProps(block: {
     props: Props;
 }, ctx: ProjectDocumentContext): Props | null;
 
-export { type AreaItem, type Areas, type AreasResponse, type Author, type AuthorResponse, type AuthorsResponse, BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, type CollectionDetail, type CollectionResponse, type CollectionSummary, type CollectionsResponse, ContentAccessLevel, type ContentApiBlockRole, type ContentApiBlockSpec, type ContentApiBlockType, type ContentApiDataSpec, type ContentApiEmbedUrls, type ContentApiError, type ContentApiLegal, type ContentApiLinkSpec, type ContentApiRowField, type ContentApiRowFields, type ContentApiRowList, ContentFieldKind, type ContentTypeField, type ContentTypeSummary, type ConventionAddon, type ConventionDay, type ConventionEntitlement, type ConventionOffer, type ConventionPackage, type ConventionPackageWindow, type ConventionProgram, type ConventionRoom, type ConventionSession, type ConventionSpeaker, type ConventionSponsor, type ConventionSponsors, type ConventionSponsorship, type ConventionTrack, type ConventionWindow, type CourseDetail, type CourseLesson, type CourseProgress, type CourseResponse, type CourseSummary, type CoursesResponse, EVENTS_WINDOW_MAX_DAYS, type EntriesResponse, type Entry, type EntryAuthor, type EntryCursor, type EntryDetail, type EntryLock, type EntryRenditions, type EntryResponse, type EntryTerm, type EventConvention, type EventConventionResponse, type EventDetail, type EventLiveCounts, EventPackageSaleState, EventPhase, type EventResponse, type EventTypeSummary, type EventsListRow, type EventsLiveResponse, type EventsResponse, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, type LessonProgressRequest, type LessonProgressResponse, type LessonResponse, type LiveResponse, type LiveStream, LiveStreamStatus, type MenuItem, type MenuResponse, type MenuShowsOn, type MenuShowsOnPage, type MenuTarget, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, type PageResponse, type PageSummary, type PagesResponse, type ProductAttribute, type ProductCollectionRef, type ProductDepartment, type ProductDepartmentTerm, type ProductDetail, type ProductFacet, type ProductFacetValue, type ProductItem, type ProductLive, type ProductPhoto, type ProductQuestion, type ProductResponse, type ProductSeo, type ProductSummary, type ProductTerm, type ProductsLiveResponse, type ProductsResponse, type ProjectDocumentContext, type PublicBill, type PublicBillPlank, type PublicBillPosition, type PublicBillResponse, type PublicBillRow, type PublicBillSponsor, type PublicBillStep, type PublicBillsResponse, type RedirectsResponse, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_RETURN_PATH_RE, type Section, type SectionBand, type SectionBleed, type SectionData, type SectionEmbed, type SectionLayout, type SectionLayoutType, type SectionLink, type SectionLinkTarget, type SectionMedia, type SectionOption, type SectionPetition, type SectionsResponse, type ShiftLiveCounts, type ShiftSubject, type ShiftsListRow, type ShiftsLiveResponse, type ShiftsResponse, type SiteAnalytics, type SiteArea, type SiteBill, type SiteBillResponse, type SiteChromeClosing, type SiteChromeLink, type SiteChromeResponse, type SiteFooterLayout, type SiteHeaderLayout, SiteMenuKey, type SitePreviewResponse, type SiteResponse, type SiteTheme, type SiteThemeColors, type SiteThemeFont, type SiteThemeTokens, type SitemapResponse, SitemapUrlKind, TEMPLATE_SECTION_TYPES, type TemplateSectionType, type TermsResponse, type TypesResponse, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, type Visitor, type VisitorExchangeRequest, type VisitorExchangeResponse, type VisitorResponse, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, maskSiteKey, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };
+export { type AreaItem, type Areas, type AreasResponse, type Author, type AuthorResponse, type AuthorsResponse, BLOCK_BAND_INTRINSICS, BOOKING_LIVE_DAYS_MAX, BOOKING_LIVE_TIMES_MAX, BOOKING_LIVE_TYPES_MAX, BOOKING_LIVE_WINDOW_DAYS, type BookingLiveResponse, type BookingOpenDay, type BookingOpenTime, type BookingTypeLive, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, type CollectionDetail, type CollectionResponse, type CollectionSummary, type CollectionsResponse, ContentAccessLevel, type ContentApiBlockRole, type ContentApiBlockSpec, type ContentApiBlockType, type ContentApiDataSpec, type ContentApiEmbedUrls, type ContentApiError, type ContentApiLegal, type ContentApiLinkSpec, type ContentApiRowField, type ContentApiRowFields, type ContentApiRowList, ContentFieldKind, type ContentTypeField, type ContentTypeSummary, type ConventionAddon, type ConventionDay, type ConventionEntitlement, type ConventionOffer, type ConventionPackage, type ConventionPackageWindow, type ConventionProgram, type ConventionRoom, type ConventionSession, type ConventionSpeaker, type ConventionSponsor, type ConventionSponsors, type ConventionSponsorship, type ConventionTrack, type ConventionWindow, type CourseDetail, type CourseLesson, type CourseProgress, type CourseResponse, type CourseSummary, type CoursesResponse, EVENTS_WINDOW_MAX_DAYS, type EntriesResponse, type Entry, type EntryAuthor, type EntryCursor, type EntryDetail, type EntryLock, type EntryRenditions, type EntryResponse, type EntryTerm, type EventConvention, type EventConventionResponse, type EventDetail, type EventLiveCounts, EventPackageSaleState, EventPhase, type EventResponse, type EventTypeSummary, type EventsListRow, type EventsLiveResponse, type EventsResponse, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, type LessonProgressRequest, type LessonProgressResponse, type LessonResponse, type LiveResponse, type LiveStream, LiveStreamStatus, type Material, type MenuItem, type MenuResponse, type MenuShowsOn, type MenuShowsOnPage, type MenuTarget, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, type PageResponse, type PageSummary, type PagesResponse, type ProductAttribute, type ProductCollectionRef, type ProductDepartment, type ProductDepartmentTerm, type ProductDetail, type ProductFacet, type ProductFacetValue, type ProductItem, type ProductLive, type ProductPhoto, type ProductQuestion, type ProductResponse, type ProductSeo, type ProductSummary, type ProductTerm, type ProductsLiveResponse, type ProductsResponse, type ProjectDocumentContext, type PublicBill, type PublicBillPlank, type PublicBillPosition, type PublicBillResponse, type PublicBillRow, type PublicBillSponsor, type PublicBillStep, type PublicBillsResponse, type RedirectsResponse, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_RETURN_PATH_RE, type Section, type SectionBand, type SectionBleed, type SectionData, type SectionEmbed, type SectionLayout, type SectionLayoutType, type SectionLink, type SectionLinkTarget, type SectionMedia, type SectionOption, type SectionPetition, type SectionsResponse, type ShiftLiveCounts, type ShiftSubject, type ShiftsListRow, type ShiftsLiveResponse, type ShiftsResponse, type SiteAnalytics, type SiteArea, type SiteBill, type SiteBillResponse, type SiteChromeClosing, type SiteChromeLink, type SiteChromeResponse, type SiteFooterLayout, type SiteHeaderLayout, SiteMenuKey, type SitePreviewResponse, type SiteResponse, type SiteTheme, type SiteThemeColors, type SiteThemeFont, type SiteThemeTokens, type SitemapResponse, SitemapUrlKind, TEMPLATE_SECTION_TYPES, type TemplateSectionType, type TermsResponse, type TypesResponse, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, type Visitor, type VisitorExchangeRequest, type VisitorExchangeResponse, type VisitorResponse, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, maskSiteKey, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };

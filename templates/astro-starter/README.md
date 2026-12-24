@@ -242,13 +242,14 @@ src/
   components/sections/         one component per section type, and index.ts
   components/EntryArticle.astro, EntryCard.astro, EventPage.astro, BillsList.astro,
              BillPage.astro, FieldValue.astro, PageSections.astro, LeadingHero.astro,
-             TreasurerReport.astro, MissingSection.astro
+             TreasurerReport.astro, OpenTimes.astro, MissingSection.astro
   components/LessonList.astro, LessonDoor.astro, LessonProgress.astro, CourseProgress.astro,
              Materials.astro   the parts of a course and a lesson
   styles/site.css              the whole look
   lib/brand.ts                 the brand colours and the five band grounds
   lib/bills.ts                 a published bill's stage, sponsors and steps in words
   lib/courses.ts               which course or lesson to draw, and the words they share
+  lib/live.ts                  where the browser asks for a meeting's open times
   lib/visitor.ts               where a visitor signs in, signs out and saves their place
 ```
 
@@ -267,7 +268,10 @@ src/
     MovementMap, MovementTicker, Leaderboard, SocialFeed.
 
   The list sections (Services, Booking and the like) draw nothing until they
-  have rows, and each file opens with the fields it reads.
+  have rows, and each file opens with the fields it reads. Booking also shows
+  one meeting's next open times when the organization turns that on, read in
+  the browser when the page is open
+  ([the guide](docs/CUSTOM-SITE-GUIDE.md#open-times-to-book)).
   [The guide](docs/CUSTOM-SITE-GUIDE.md#every-section-type) has the whole
   table. A type you do not list (including one BackGold adds later) renders
   through the package's `DefaultSection`, and `/preview` names the file to

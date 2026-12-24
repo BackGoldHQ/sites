@@ -22,7 +22,8 @@
 //     hands a renewed token (X-BackGold-Visitor-Renew) to onVisitorRenew.
 //   - `live()` (GET /live, the organization's YouTube stream) is outside the
 //     content version: never stored, its answer held in memory for 60 s.
-//     `productsLive()` (GET /products/live) and `eventConvention(slug)`
+//     `productsLive()` (GET /products/live), `bookingLive(slugs)`
+//     (GET /booking/live) and `eventConvention(slug)`
 //     (GET /events/:slug/convention) are outside it too: never stored and
 //     never held, every call one request.
 //   - Reads carry only Authorization, Accept and If-None-Match (the api's
@@ -33,12 +34,13 @@
 //     X-BackGold-Visitor, and the two writes (progress, the code exchange)
 //     Content-Type: they are server-side calls.
 
-import { PREVIEW_HEADER, type SITE_KEY_PREFIXES, VISITOR_HEADER, VISITOR_RENEW_HEADER, siteKeyKind } from '@backgold/contract/content-api'
+import { BOOKING_LIVE_TYPES_MAX, PREVIEW_HEADER, type SITE_KEY_PREFIXES, VISITOR_HEADER, VISITOR_RENEW_HEADER, siteKeyKind } from '@backgold/contract/content-api'
 import type {
   AreasResponse,
   AuthorResponse,
   AuthorsResponse,
   BackgoldContent,
+  BookingLiveResponse,
   CachedRead,
   CollectionResponse,
   CollectionsResponse,
@@ -126,6 +128,17 @@ function liveIdsQuery(ids: unknown): string {
     if (typeof id !== 'string' || id.trim() === '' || id.includes(',')) throw new TypeError('A listing id is a non-empty string with no comma')
   }
   return (ids as string[]).map((id) => id.trim()).join(',')
+}
+
+/** `?types=` for `bookingLive`, else a TypeError before any request. */
+function liveTypesQuery(slugs: unknown): string {
+  if (!Array.isArray(slugs) || slugs.length === 0 || slugs.length > BOOKING_LIVE_TYPES_MAX) {
+    throw new TypeError(`bookingLive takes 1 to ${BOOKING_LIVE_TYPES_MAX} meeting type slugs`)
+  }
+  for (const slug of slugs) {
+    if (typeof slug !== 'string' || slug.trim() === '' || slug.includes(',')) throw new TypeError('A meeting type slug is a non-empty string with no comma')
+  }
+  return (slugs as string[]).map((slug) => slug.trim()).join(',')
 }
 
 /** The api's answer to a preview read with a publishable key (lib/content-api/cache.ts SECRET_KEY_REQUIRED). */
@@ -663,6 +676,14 @@ export const createClient: CreateClient = (opts) => {
         undefined,
         'throw',
       ))!,
+    async bookingLive(slugs) {
+      const types = liveTypesQuery(slugs)
+      const res = await send('/booking/live', new URLSearchParams({ types }).toString())
+      const answered = answeredVersion(res)
+      if (answered !== null) await learn(answered, false)
+      if (!res.ok) throw await apiError(res)
+      return (JSON.parse(await res.text()) as BookingLiveResponse).types
+    },
     bills: async (billsOpts = {}) =>
       (await read<PublicBillsResponse>(
         '/bills',

@@ -234,7 +234,7 @@ out. The guide's "Every section type" has the fields side by side.
 | One ask with a button or two | Cta | `Cta.astro` |
 | Testimonials, press quotes | QuoteStrip | `QuoteStrip.astro` |
 | Services, packages, a price list | Services | `Services.astro` |
-| "Book a call", appointment types | Booking | `Booking.astro` |
+| "Book a call", appointment types, a few open times | Booking | `Booking.astro`, `../OpenTimes.astro` |
 | Questions and answers, an accordion | Faq | `Faq.astro` |
 | A gallery of work, projects | Portfolio | `Portfolio.astro` |
 | Results: challenge, approach, outcome | CaseStudies | `CaseStudies.astro` |
@@ -269,6 +269,12 @@ out. The guide's "Every section type" has the fields side by side.
 - **Where the visitor goes to act.** Booking links to BackGold's booking
   page, Membership to its join page, QuickDonate to its donate page, a gated
   resource to a page with BackGold's sign-up. Follow those links as given.
+- **Open times.** When the organization turns on "Show open times on the
+  page", the Booking section names one meeting in `data.open_times_type` and
+  `OpenTimes.astro` fills in its next days and times in the browser. Each time
+  is a link to the booking page: restyle it, never build a booking form, never
+  read the times at build or cache them, and keep each meeting's own link and
+  the named time zone. The box is hidden when there is nothing to show.
 - **Prices.** Services prices are the organization's words: draw them as
   typed. Booking and Membership prices are cents: use `formatPrice`, which
   never rounds. Never work out or invent one.
@@ -294,7 +300,7 @@ A design studio's one-page mock has six regions. The plan:
 | Full-width photo, headline, "Book a call" | Hero | headline, subheadline, button, picture | `Hero.astro` restyled, headline over the picture |
 | "What we do", four cards with prices | Services | each card's name, summary, price, term, list, button | `Services.astro`: four across, price first |
 | "Recent work", a picture grid | Portfolio | each piece's title, client, year, pictures | `Portfolio.astro`: large pictures, words on focus and hover, and always shown on a phone |
-| "Book a time", two meeting types | Booking | the heading and button words; the rows are the booking links | `Booking.astro`: two wide rows |
+| "Book a time", two meeting types and a date picker | Booking, with "Show open times on the page" on | the heading and button words; the rows are the booking links, the times their calendars' | `Booking.astro`: two wide rows; the Open times block of `site.css` |
 | "Good to know", an accordion | Faq | the questions and answers | CSS only |
 | "Tell us about your project", a form | FormBlock | the heading; the form is built in BackGold | nothing but the space around the frame |
 
@@ -324,12 +330,14 @@ A design studio's one-page mock has six regions. The plan:
    the organization fills those in, they vanish, so keep them in the markup
    unless the person agrees to drop them, and say so in the file's comment.
 3. **Do not type "From $1,200" because the mock says it.** It is the row's
-   `price`. Do not build the mock's date picker: `Booking.astro` links to the
-   page that has the real times. Do not build the mock's form fields: place
-   the FormBlock and leave its frame alone.
+   `price`. Do not build the mock's date picker: `OpenTimes.astro` draws the
+   real days and times, each a link to the booking page, so restyle those. Do
+   not build the mock's form fields: place the FormBlock and leave its frame
+   alone.
 4. **Check it** with one service and with nine, a piece of work with no
-   picture, no booking links (the section disappears), a long answer, and
-   the page in BackGold's editor beside the live one.
+   picture, no booking links (the section disappears), open times off and a
+   meeting with none open (the box stays hidden), a long answer, and the page
+   in BackGold's editor beside the live one.
 
 ### Worked example: a business that teaches a course
 

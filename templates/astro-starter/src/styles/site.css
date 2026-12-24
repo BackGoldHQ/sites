@@ -907,6 +907,50 @@ button.button {
   display: block;
 }
 
+/* Open times (OpenTimes.astro): a button per day, then that day's times as links. */
+.open-times {
+  margin-top: clamp(1rem, 2vw, 1.75rem);
+}
+.open-times .item-title {
+  font-weight: 700;
+}
+.open-days,
+.open-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.open-day,
+.open-time {
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-decoration: none;
+  cursor: pointer;
+}
+.open-day[aria-pressed='true'] {
+  border-color: var(--button);
+  background: var(--button);
+  color: var(--button-ink);
+}
+.open-time {
+  font-weight: 700;
+}
+.open-time:hover {
+  text-decoration: underline;
+}
+.open-times .fine {
+  margin-bottom: 0;
+}
+
 .feature {
   margin-top: 2rem;
 }

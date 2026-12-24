@@ -1,0 +1,136 @@
+---
+// The next open times of one meeting type, for the Booking section: a button
+// per day that has a time, that day's times, the time zone they are in and a
+// way to the rest. Each time links to BackGold's booking page at that time,
+// where the booking is made: never build a booking form here.
+//
+// The server draws only the hidden box. The script asks BackGold when the
+// page is open (../lib/live.ts says where) and fills it in. The box stays
+// hidden when nothing is open, when the read fails and with scripts off, so
+// keep the meeting's own link to its booking page beside it.
+//
+// Times are shown in the visitor's own zone, unless the organization locked
+// the meeting to its zone (`timezone_locked`).
+//
+// Restyle the markup freely: the classes are in the Open times block of
+// site.css, and the script makes everything inside `data-times`.
+import { openTimesSource } from '../lib/live'
+
+interface Props {
+  /** The meeting type's slug: the section's `data.open_times_type`. */
+  type: string
+  /** The meeting type's name. */
+  name: string
+}
+
+const { type, name } = Astro.props
+const source = openTimesSource(Astro.locals)
+---
+{source && (
+  <div class="tile open-times" role="region" aria-label={`Open times: ${name}`} data-open-times={type} data-api={source.url} data-key={source.key} hidden>
+    <p class="item-title">Open times: {name}</p>
+    <div data-times></div>
+    <script is:inline>
+      ;(function (root) {
+        var type = root.getAttribute('data-open-times')
+        var key = root.getAttribute('data-key')
+        var make = function (tag, className, text) {
+          var node = document.createElement(tag)
+          node.className = className
+          node.textContent = text
+          return node
+        }
+        var link = function (className, text, url) {
+          var a = make('a', className, text)
+          a.setAttribute('href', url)
+          a.setAttribute('rel', 'noopener')
+          return a
+        }
+        var safe = function (url) {
+          return typeof url === 'string' && /^https?:\/\//i.test(url)
+        }
+        var draw = function (live) {
+          var zone = live.timezone_locked ? live.timezone : undefined
+          var words = function (at, options) {
+            options.timeZone = zone
+            return new Intl.DateTimeFormat('en-US', options).format(at)
+          }
+          // BackGold sends days in the meeting's zone; in the visitor's, a late time can fall on the next day.
+          var days = []
+          live.days.forEach(function (sent) {
+            sent.times.forEach(function (time) {
+              var at = new Date(time.starts_at)
+              if (isNaN(at.getTime()) || !safe(time.url)) return
+              var date = words(at, { dateStyle: 'short' })
+              var day = days[days.length - 1]
+              if (!day || day.date !== date) {
+                day = { date: date, label: words(at, { weekday: 'short' }) + ' ' + words(at, { month: 'short', day: 'numeric' }), times: [] }
+                days.push(day)
+              }
+              day.times.push({ at: at, url: time.url })
+            })
+          })
+          days = days.slice(0, 6)
+          if (days.length === 0) return
+
+          var choices = make('div', 'open-days', '')
+          choices.setAttribute('role', 'group')
+          choices.setAttribute('aria-label', 'Days with open times')
+          var times = make('div', 'open-list', '')
+          times.setAttribute('role', 'group')
+          var foot = make('p', 'fine', '')
+          var note = make('span', '', '')
+          foot.appendChild(note)
+          if (safe(live.url)) {
+            foot.appendChild(make('span', '', ' · '))
+            foot.appendChild(link('', 'More times', live.url))
+          }
+          var buttons = days.map(function (day) {
+            var button = make('button', 'open-day', day.label)
+            button.setAttribute('type', 'button')
+            button.addEventListener('click', function () {
+              show(day)
+            })
+            choices.appendChild(button)
+            return button
+          })
+          var show = function (day) {
+            buttons.forEach(function (button, i) {
+              button.setAttribute('aria-pressed', String(days[i] === day))
+            })
+            times.textContent = ''
+            times.setAttribute('aria-label', 'Open times on ' + day.label)
+            day.times.slice(0, 8).forEach(function (time) {
+              times.appendChild(link('open-time', words(time.at, { hour: 'numeric', minute: '2-digit' }), time.url))
+            })
+            // Named for the day shown: the days can run across a clock change.
+            var parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'short' }).formatToParts(day.times[0].at)
+            var named = parts.filter(function (part) {
+              return part.type === 'timeZoneName'
+            })[0].value
+            note.textContent = zone ? 'Times in ' + named : 'Times in your time zone, ' + named
+          }
+          show(days[0])
+          var place = root.querySelector('[data-times]')
+          place.appendChild(choices)
+          place.appendChild(times)
+          place.appendChild(foot)
+          root.hidden = false
+        }
+        fetch(root.getAttribute('data-api') + '?types=' + encodeURIComponent(type), {
+          headers: key ? { Accept: 'application/json', Authorization: 'Bearer ' + key } : { Accept: 'application/json' },
+        })
+          .then(function (res) {
+            return res.ok ? res.json() : { types: [] }
+          })
+          .then(function (body) {
+            body.types.forEach(function (live) {
+              if (live.slug === type) draw(live)
+            })
+          })
+          // No answer, or one this browser cannot read: the box stays hidden.
+          .catch(function () {})
+      })(document.currentScript.parentElement)
+    </script>
+  </div>
+)}

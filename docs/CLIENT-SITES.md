@@ -275,6 +275,8 @@ brand, social links, SEO defaults, the legal line and the content version),
 `event(slug)` (one event, for its page at `/events/<slug>`),
 `eventConvention(slug)` (an event's packages, add-ons, program, sponsors and
 phase, read live and never stored),
+`bookingLive([slug])` (a meeting type's next open times, read live and never
+stored),
 `bills()` and `bill(slug)` (the bills the organization has published, and one
 of them for its page at `/bills/<slug>`),
 `products()`, `product(slug)`, `productsLive({ ids })`, `collections()` and

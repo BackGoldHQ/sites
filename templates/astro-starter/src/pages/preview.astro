@@ -36,6 +36,7 @@ const course = courseDraft && {
   ...courseDraft,
   url: courseDraft.url ?? published?.url ?? result.path,
   lessons: published?.lessons ?? [],
+  materials: published?.materials ?? [],
   lesson_count: published?.lesson_count ?? 0,
   total_seconds: published?.total_seconds ?? null,
   progress: null,

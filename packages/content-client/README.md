@@ -231,6 +231,27 @@ seconds, never by version).
 const { shifts } = await bg.shifts({ limit: 10 })
 ```
 
+**`bookingLive(slugs)`**: the next open times of 1 to 4 meeting types, by
+slug, in the order asked (`GET /booking/live?types=`; a TypeError before any
+request otherwise). A Booking section names the type whose times it shows in
+`data.open_times_type`; `null` means show none. Each type has its `url` (the
+booking page, with every time), its `timezone`, `timezone_locked`, and `days`:
+up to 6 days with an open time in the next 28, each with its first 8 `times`
+(`starts_at` and the `url` that opens the booking page at that time: link
+there). A `date` is a day in `timezone`. To show the visitor's own zone,
+convert `starts_at` and group the days again, but not when `timezone_locked`
+is `true`. A slug that names no meeting type someone can book is left out.
+Times go as they are booked, so this read is never stored and never keyed on
+the content version: read it when the page is viewed, never at build. From a
+browser, ask the address yourself with the publishable key, as for events'
+live counts. An api that does not serve the read yet answers a `404`, which
+throws.
+
+```ts
+const [intro] = await bg.bookingLive(['intro-call'])
+for (const day of intro?.days ?? []) console.log(day.date, day.times.map((t) => t.url))
+```
+
 **`bills({ q?, cursor?, limit? })`**: the bills the organization has published
 (BackGold's Bills), of its legislature's current session, newest action first,
 one page at a time (1 to 100, default 25), with `next_cursor`. Each row has
