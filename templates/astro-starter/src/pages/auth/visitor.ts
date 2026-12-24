@@ -12,9 +12,9 @@ export const prerender = false
 
 const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-function expiredLink(to: string): Response {
+function expiredLink(locals: App.Locals, to: string): Response {
   return new Response(
-    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>That sign-in link has expired</title><p>That sign-in link has expired. <a href="${escapeHtml(signInHref(to))}">Sign in again.</a></p></html>`,
+    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>That sign-in link has expired</title><p>That sign-in link has expired. <a href="${escapeHtml(signInHref(locals, to))}">Sign in again.</a></p></html>`,
     { status: 400, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } },
   )
 }
@@ -24,12 +24,12 @@ export const GET: APIRoute = async ({ locals, url, cookies }) => {
   if (!signIn) return notFound()
   const to = safeReturnPath(url.searchParams.get('to'))
   const code = url.searchParams.get('code')
-  if (!code) return expiredLink(to)
+  if (!code) return expiredLink(locals, to)
   let token: string
   try {
     token = (await signIn.client.exchangeVisitor(code)).token
   } catch (error) {
-    if (error instanceof BackgoldApiError || error instanceof TypeError) return expiredLink(to)
+    if (error instanceof BackgoldApiError || error instanceof TypeError) return expiredLink(locals, to)
     throw error
   }
   keepVisitorToken(cookies, url, token)

@@ -234,7 +234,7 @@ out. The guide's "Every section type" has the fields side by side.
 | One ask with a button or two | Cta | `Cta.astro` |
 | Testimonials, press quotes | QuoteStrip | `QuoteStrip.astro` |
 | Services, packages, a price list | Services | `Services.astro` |
-| "Book a call", appointment types | Booking | `Booking.astro` |
+| "Book a call", appointment types, a few open times | Booking | `Booking.astro`, `../OpenTimes.astro` |
 | Questions and answers, an accordion | Faq | `Faq.astro` |
 | A gallery of work, projects | Portfolio | `Portfolio.astro` |
 | Results: challenge, approach, outcome | CaseStudies | `CaseStudies.astro` |
@@ -250,6 +250,8 @@ out. The guide's "Every section type" has the fields side by side.
 | Upcoming events | EventsList | `EventsList.astro` |
 | A video; a PDF; a countdown | VideoEmbed; PdfEmbed; Countdown | the same names |
 | A course list | Classroom | `Classroom.astro` |
+| A course's page: what it covers, its lessons, a progress bar | The course itself, at `/courses/<course>`; Course, on another page | `Course.astro`, `../LessonList.astro` |
+| A lesson: a video, notes, downloads, "next lesson" | The lesson itself, at `/courses/<course>/<lesson>`; Lesson, on another page | `Lesson.astro`, `../LessonDoor.astro`, `../LessonProgress.astro` |
 | Where the money goes | Financials | `Financials.astro` |
 | Raised toward a goal; amounts to give | Progress; QuickDonate | the same names |
 | Posts to share | ShareKit | `ShareKit.astro` |
@@ -267,11 +269,25 @@ out. The guide's "Every section type" has the fields side by side.
 - **Where the visitor goes to act.** Booking links to BackGold's booking
   page, Membership to its join page, QuickDonate to its donate page, a gated
   resource to a page with BackGold's sign-up. Follow those links as given.
+- **Open times.** When the organization turns on "Show open times on the
+  page", the Booking section names one meeting in `data.open_times_type` and
+  `OpenTimes.astro` fills in its next days and times in the browser. Each time
+  is a link to the booking page: restyle it, never build a booking form, never
+  read the times at build or cache them, and keep each meeting's own link and
+  the named time zone. The box is hidden when there is nothing to show.
 - **Prices.** Services prices are the organization's words: draw them as
   typed. Booking and Membership prices are cents: use `formatPrice`, which
   never rounds. Never work out or invent one.
-- **No starter component:** Course, Lesson and the Convention sections need
-  pages this project does not have. Leaderboard and SocialFeed draw nothing,
+- **Courses.** BackGold decides who may open a lesson and sends a locked one
+  with no video or notes. Draw what arrives: never hide content with CSS,
+  never decide access in a component, and keep locked lessons in the list as
+  links. In `LessonProgress.astro` keep both forms, their hidden fields and
+  the `data-` attributes.
+- **Signing in.** Never write `/auth/…` or `/_backgold/…` in a component. Use
+  `signInReady`, `signInHref`, `signOutHref` and `progressPath` from
+  `src/lib/visitor.ts`: which routes work depends on where the site runs.
+- **No starter component:** the Convention sections need pages this project
+  does not have. Leaderboard and SocialFeed draw nothing,
   because BackGold sends no rows for them. Tell the person if the design
   needs one of these; do not fake it.
 
@@ -284,7 +300,7 @@ A design studio's one-page mock has six regions. The plan:
 | Full-width photo, headline, "Book a call" | Hero | headline, subheadline, button, picture | `Hero.astro` restyled, headline over the picture |
 | "What we do", four cards with prices | Services | each card's name, summary, price, term, list, button | `Services.astro`: four across, price first |
 | "Recent work", a picture grid | Portfolio | each piece's title, client, year, pictures | `Portfolio.astro`: large pictures, words on focus and hover, and always shown on a phone |
-| "Book a time", two meeting types | Booking | the heading and button words; the rows are the booking links | `Booking.astro`: two wide rows |
+| "Book a time", two meeting types and a date picker | Booking, with "Show open times on the page" on | the heading and button words; the rows are the booking links, the times their calendars' | `Booking.astro`: two wide rows; the Open times block of `site.css` |
 | "Good to know", an accordion | Faq | the questions and answers | CSS only |
 | "Tell us about your project", a form | FormBlock | the heading; the form is built in BackGold | nothing but the space around the frame |
 
@@ -314,12 +330,52 @@ A design studio's one-page mock has six regions. The plan:
    the organization fills those in, they vanish, so keep them in the markup
    unless the person agrees to drop them, and say so in the file's comment.
 3. **Do not type "From $1,200" because the mock says it.** It is the row's
-   `price`. Do not build the mock's date picker: `Booking.astro` links to the
-   page that has the real times. Do not build the mock's form fields: place
-   the FormBlock and leave its frame alone.
+   `price`. Do not build the mock's date picker: `OpenTimes.astro` draws the
+   real days and times, each a link to the booking page, so restyle those. Do
+   not build the mock's form fields: place the FormBlock and leave its frame
+   alone.
 4. **Check it** with one service and with nine, a piece of work with no
-   picture, no booking links (the section disappears), a long answer, and
-   the page in BackGold's editor beside the live one.
+   picture, no booking links (the section disappears), open times off and a
+   meeting with none open (the box stays hidden), a long answer, and the page
+   in BackGold's editor beside the live one.
+
+### Worked example: a business that teaches a course
+
+A pottery studio's mock has a landing page, a course page with a "Watch the
+first lesson free" button, and a lesson page with a video and a list of
+lessons beside it. The other lessons are for paying members.
+
+| Region in the mock | In BackGold | What you write |
+| --- | --- | --- |
+| Landing page: headline, picture, button | A page with a Hero; the button links to the course | `Hero.astro` restyled |
+| "What you will learn", "Questions" | Issues and Faq on the same page | CSS |
+| The course page: picture, summary, numbered lessons with lengths | The course: its title, summary, picture and body | `Course.astro` and `LessonList.astro` restyled |
+| "Watch the first lesson free" | Lesson 1's access is anyone | Nothing: signed out, the course's button is "Start" and opens lesson 1 |
+| A padlock on lessons 2 to 6 | The course's access is members | The mark in `LessonList.astro` |
+| The lesson page: video, notes, worksheet, next | The lesson: its video, body and materials | `Lesson.astro` restyled |
+| "Join for $29 a month" on a locked lesson | A page at `/join` with a Membership section | `LessonDoor.astro` restyled; the price is on the page it links to |
+
+1. **In BackGold** (the person, or you if they ask): the membership program,
+   the course and its lessons in order, who may open the course and lesson 1,
+   the landing page, and the page at `/join`. Without that page the members
+   door has no button.
+2. **Draw the padlock** where the row already knows. Keep the words: a mark
+   alone tells a screen reader nothing. In `LessonList.astro`, add
+   `locked: lesson.locked` to each row, then:
+
+   ```astro
+   <span class="lesson-number" aria-hidden="true">{row.finished ? '✓' : row.locked ? '🔒' : row.number}</span>
+   ```
+3. **Leave the price out of the door.** The mock's "$29 a month" is the
+   membership program's price. It is drawn by the Membership section from
+   BackGold, and paid on BackGold's join page. Do not type it in the door and
+   do not build a checkout.
+4. **Check it** signed out: lesson 1 plays, lesson 2 shows the door and no
+   video in the page's source, the door's button opens `/join`. Check a
+   course with no lessons and a lesson with no video or notes. Signing in
+   comes back to the site's own domain, never to a preview address, so check
+   progress there after the promote: sign in as a member, stop a video
+   partway and reload, finish a lesson, see it on the course page, sign out.
 
 ## Finished-site checklist
 

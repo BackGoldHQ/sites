@@ -9,6 +9,7 @@ import {
   billExample,
   billWithoutPositionExample,
   billsExample,
+  bookingLiveExample,
   collectionExample,
   collectionsExample,
   entriesExample,
@@ -78,6 +79,8 @@ const ROUTES: Record<string, Handler> = {
   [`/events/${eventConventionExample.convention.slug}/convention`]: () => ok(eventConventionExample),
   '/events/live': () => ({ status: 400, body: { error: 'ids must list 1 to 50 event ids, separated by commas', code: 'BAD_IDS' } }),
   '/shifts': () => ok(shiftsExample),
+  '/booking/live': (url) =>
+    url.searchParams.has('types') ? ok(bookingLiveExample) : { status: 400, body: { error: 'types must list 1 to 4 meeting type slugs', code: 'BAD_TYPES' } },
   '/bills': () => ok(billsExample),
   [`/bills/${billExample.bill.slug}`]: () => ok(billExample),
   [`/bills/${billWithoutPositionExample.bill.slug}`]: () => ok(billWithoutPositionExample),
@@ -1150,6 +1153,33 @@ describe('createClient: the store (products, productsLive, product, collections,
     const { api, client } = setup()
     api.routes['/products/live'] = () => ({ status: 503, body: { error: 'Try again', code: 'UNAVAILABLE' } })
     await assert.rejects(client.productsLive({ ids: ['prd_1'] }), { name: 'BackgoldApiError', status: 503, code: 'UNAVAILABLE' })
+  })
+})
+
+describe('createClient: bookingLive', () => {
+  it('reads the named types on every call, never from or into the store', async () => {
+    const { api, rec, client } = setup()
+    assert.deepEqual(await client.bookingLive(['intro-call', 'strategy-session']), bookingLiveExample.types)
+    await client.bookingLive(['intro-call'])
+    const calls = api.callsTo('/booking/live')
+    assert.equal(calls.length, 2)
+    assert.equal(calls[0]!.url.searchParams.get('types'), 'intro-call,strategy-session')
+    assert.equal(calls[0]!.headers.get('Authorization'), `Bearer ${PK}`)
+    assert.ok(!rec.ops.some((op) => op.key?.includes('/booking/live')))
+  })
+
+  it('refuses no slugs, more than 4, or an empty slug, before any request', async () => {
+    const { api, client } = setup()
+    for (const slugs of [[], ['a', 'b', 'c', 'd', 'e'], [' '], ['a,b']]) {
+      await assert.rejects(client.bookingLive(slugs), TypeError, JSON.stringify(slugs))
+    }
+    assert.equal(api.calls.length, 0)
+  })
+
+  it('throws the api error a failed read answers, a 404 included', async () => {
+    const { api, client } = setup()
+    api.routes['/booking/live'] = () => ({ status: 404, body: { error: 'Not found', code: 'NOT_FOUND' } })
+    await assert.rejects(client.bookingLive(['intro-call']), { name: 'BackgoldApiError', status: 404, code: 'NOT_FOUND' })
   })
 })
 

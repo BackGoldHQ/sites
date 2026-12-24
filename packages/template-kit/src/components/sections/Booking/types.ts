@@ -2,8 +2,10 @@
 // from the organization's booking module: one per active meeting type, in the
 // order the operator's list of meeting types shows them, each with its public
 // booking page (`url`), where the time is picked and the booking made. The
-// section draws no calendar, no times and no form; every row's one action is a
-// link to its booking page.
+// section draws no calendar and no form; every row's one action is a link to
+// its booking page. When the organization shows open times on the page,
+// `data.open_times_type` names one row by its slug, and OpenTimes.astro draws
+// that type's next times, each a link to its booking page at that time.
 //
 // A meeting type is worded the way the operator app words it: its length in
 // minutes ("30 min") and where it happens ("Video call", "Phone call",
@@ -27,6 +29,8 @@ const PLACES: Record<string, string> = {
 }
 
 export interface MeetingType {
+  /** The type's slug, which `data.open_times_type` and the live read name it by; null on a row without one. */
+  slug: string | null
   name: string
   description: string | null
   /** "30 min · Video call": the length and the place, whichever the row has. */
@@ -55,6 +59,12 @@ export function meetingTypesOf(section: Section): MeetingType[] {
     const minutes = typeof row.duration_minutes === 'number' && Number.isInteger(row.duration_minutes) && row.duration_minutes > 0 ? row.duration_minutes : null
     const place = PLACES[text(row.location_kind)?.trim() ?? ''] ?? null
     const meta = [minutes !== null ? `${minutes} min` : null, place].filter((part): part is string => part !== null).join(' · ')
-    return [{ name, description: text(row.description)?.trim() ?? null, meta: meta || null, price: priceOf(row.price_cents), book }]
+    return [{ slug: text(row.slug)?.trim() ?? null, name, description: text(row.description)?.trim() ?? null, meta: meta || null, price: priceOf(row.price_cents), book }]
   })
+}
+
+/** The drawn meeting type whose open times the section shows (`data.open_times_type`), or null when it shows none. */
+export function openTimesOf(section: Section, types: MeetingType[]): MeetingType | null {
+  const slug = text(section.data?.open_times_type)?.trim()
+  return (slug && types.find((type) => type.slug === slug)) || null
 }

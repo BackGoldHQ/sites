@@ -2,7 +2,8 @@
 // `GET /events/live?ids=`, which answers `{ events: [{ id, going, seats_left }] }`
 // (and a volunteer shift's, `GET /shifts/live?ids=`, `{ shifts: [{ id,
 // signed_up, waitlisted, state }] }`, and a store listing's price,
-// availability and questions, `GET /products/live?ids=`, the same way)
+// availability and questions, `GET /products/live?ids=`, and a meeting type's
+// open times, `GET /booking/live?types=`, the same way)
 // outside the content version (`Cache-Control: public, max-age=30`). The page
 // around the counts is cached under the content version, so the counts are
 // never part of it: a few lines of script fetch them after the page loads.
@@ -29,17 +30,22 @@ import type { BackgoldLocals } from '@backgold/astro/server'
 import { apiOrigin, trimmed, workerVars } from './env'
 
 const PUBLISHABLE_KEY = /^bg_site_pk_[A-Za-z0-9]+$/
-/** The live routes: an event's going and seats left, a volunteer shift's signed up and state, a store listing's price and availability. */
-const LIVE_PATHS = { events: '/api/content/v1/events/live', shifts: '/api/content/v1/shifts/live', products: '/api/content/v1/products/live' } as const
+/** The live routes: an event's going and seats left, a volunteer shift's signed up and state, a store listing's price and availability, a meeting type's open times. */
+const LIVE_PATHS = {
+  events: '/api/content/v1/events/live',
+  shifts: '/api/content/v1/shifts/live',
+  products: '/api/content/v1/products/live',
+  booking: '/api/content/v1/booking/live',
+} as const
 
 export interface LiveSource {
-  /** The same-origin path (first-party), else `<api origin>/api/content/v1/events/live` (or `/shifts/live`, `/products/live`). */
+  /** The same-origin path (first-party), else `<api origin>/api/content/v1/events/live` (or `/shifts/live`, `/products/live`, `/booking/live`). */
   url: string
   /** The publishable key the browser sends; null first-party, where none is sent. */
   key: string | null
 }
 
-/** The live route for this site (see above), events', shifts' or products'; null in a site preview, and when a key-mode site has nothing to ask with. */
+/** The live route for this site (see above), events', shifts', products' or booking's; null in a site preview, and when a key-mode site has nothing to ask with. */
 export async function liveSource(bg: BackgoldLocals, feed: keyof typeof LIVE_PATHS = 'events'): Promise<LiveSource | null> {
   if (bg.setup !== null || bg.preview) return null
   const path = LIVE_PATHS[feed]
@@ -57,5 +63,14 @@ const emitted = new WeakSet<Request>()
 export function firstLiveScript(request: Request): boolean {
   if (emitted.has(request)) return false
   emitted.add(request)
+  return true
+}
+
+const bookingEmitted = new WeakSet<Request>()
+
+/** The same, for the script that draws a Booking section's open times. */
+export function firstBookingScript(request: Request): boolean {
+  if (bookingEmitted.has(request)) return false
+  bookingEmitted.add(request)
   return true
 }

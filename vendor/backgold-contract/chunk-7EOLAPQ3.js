@@ -198,6 +198,10 @@ var PRODUCT_ATTR_KEY_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
 var PRODUCT_ATTR_VALUE_MAX = 200;
 var PRODUCT_ATTR_FILTERS_MAX = 20;
 var PRODUCT_FACET_VALUES_MAX = 50;
+var BOOKING_LIVE_TYPES_MAX = 4;
+var BOOKING_LIVE_WINDOW_DAYS = 28;
+var BOOKING_LIVE_DAYS_MAX = 6;
+var BOOKING_LIVE_TIMES_MAX = 8;
 var LIVE_STREAM_CACHE_CONTROL = "public, max-age=60";
 function siteKeyKind(key) {
   if (key.startsWith(SITE_KEY_PREFIXES.publishable)) return "publishable";
@@ -1299,7 +1303,8 @@ var CONTENT_API_BLOCKS = {
   // page, where the time is picked. No rows when the org offers none. With
   // `inlineSlots` on, the hosted section also draws one link's open times
   // (each a link to that time on the booking page); `slotsLink` names that
-  // link by slug, blank for the first. The booking itself is always made on the booking
+  // link by slug, blank for the first. `data.open_times_type` is that choice
+  // made: the slug a site asks GET /booking/live for. The booking itself is always made on the booking
   // page; the section draws no form.
   Booking: {
     role: "data",
@@ -1772,6 +1777,12 @@ function dataProps(spec, data) {
   }
   return props;
 }
+function openTimesType(props, rows) {
+  if (props.inlineSlots !== true) return null;
+  const bookable = rows.filter((row) => str(row.slug) && str(row.url));
+  const named = str(props.slotsLink);
+  return str((bookable.find((row) => row.slug === named) ?? bookable[0])?.slug);
+}
 function projectDocument(doc, ctx) {
   const content = Array.isArray(doc.content) ? doc.content : [];
   const refByBlock = /* @__PURE__ */ new Map();
@@ -1826,6 +1837,7 @@ function projectDocument(doc, ctx) {
         const slug = str(props.petitionSlug);
         section.data.petition = slug && ctx.petitions && Object.hasOwn(ctx.petitions, slug) ? ctx.petitions[slug] : null;
       }
+      if (type === "Booking") section.data.open_times_type = openTimesType(props, list(data.items));
     }
     if (spec.embed) {
       const embed = spec.embed(props, ctx);
@@ -1887,4 +1899,4 @@ function projectedBlockProps(block, ctx) {
   return props;
 }
 
-export { BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, EVENTS_WINDOW_MAX_DAYS, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_RETURN_PATH_RE, TEMPLATE_SECTION_TYPES, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, maskSiteKey, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };
+export { BLOCK_BAND_INTRINSICS, BOOKING_LIVE_DAYS_MAX, BOOKING_LIVE_TIMES_MAX, BOOKING_LIVE_TYPES_MAX, BOOKING_LIVE_WINDOW_DAYS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, EVENTS_WINDOW_MAX_DAYS, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_RETURN_PATH_RE, TEMPLATE_SECTION_TYPES, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, maskSiteKey, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };

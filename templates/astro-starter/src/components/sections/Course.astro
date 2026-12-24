@@ -1,0 +1,85 @@
+---
+// Course: one course and its syllabus.
+//
+// Drawn in two places: a course's own page at /<courses>/<course>
+//   (../../pages/[...path].astro passes `course` and level 1), and the Course
+//   section, on any page of the organization's.
+// In BackGold: the course is an entry of the Course type, with its lessons in
+//   order. The Course section holds no words and no rows, only which course to
+//   draw (options.courseSlug); with none chosen it draws the address's.
+// Reads: the client's `course(slug)`, made for whoever is reading: title,
+//   summary, hero, body, access, total_seconds, materials; lessons { slug,
+//   title, url, duration_seconds, access, locked, lock, completed }; and for a
+//   signed-in visitor `progress` { completed, total, seconds_left,
+//   next_lesson_slug }.
+// Not drawn: a lesson's own summary and picture, when each was finished
+//   (completed_at), and the course's date.
+// A locked course still shows its syllabus, with what it takes to open each
+//   lesson; its body and materials are not sent.
+// With no lessons: the course's words, and a line that says so. With no
+//   course: nothing.
+// Other layout in BackGold: outline.
+import type { CourseDetail, Section } from '@backgold/content'
+import { renderMarkdown, safeHref, safeSrc } from '@backgold/astro/server'
+import Band from './Band.astro'
+import CourseProgress from '../CourseProgress.astro'
+import LessonList from '../LessonList.astro'
+import Materials from '../Materials.astro'
+import { accessWord, courseFor, lengthOf, lessonCount, materialsOf } from '../../lib/courses'
+import { signInHref, signInReady, signOutHref } from '../../lib/visitor'
+
+interface Props {
+  section: Section
+  variant?: string
+  /** The course, when the page has read it already. */
+  course?: CourseDetail
+  /** The level of the title: 1 on the course's own page. */
+  level?: 1 | 2
+}
+
+const { section, level = 2 } = Astro.props
+const course = Astro.props.course ?? (await courseFor(section, Astro))
+const Title = `h${level}` as const
+const Sub = level === 1 ? 'h2' : 'h3'
+const { visitor } = Astro.locals.backgold
+
+const picture = safeSrc(course?.hero?.url)
+const list = safeHref(course?.url.replace(/\/[^/]+\/?$/, ''))
+const facts = course ? [lessonCount(course.lessons.length), lengthOf(course.total_seconds)].filter(Boolean).join(' · ') : null
+const access = accessWord(course?.access)
+const body = course?.body.markdown ? renderMarkdown(course.body.markdown) : ''
+// Where to go on: the visitor's next lesson, the first one for anyone else, nothing once they are through.
+const next = course?.progress ? course.lessons.find((lesson) => lesson.slug === course.progress?.next_lesson_slug) : course?.lessons[0]
+const nextHref = safeHref(next?.url)
+const started = (course?.progress?.completed ?? 0) > 0
+---
+{course && (
+  <Band section={section} class="course">
+    <div class:list={[picture && 'course-pictured']}>
+      {picture && <img class="course-image" src={picture} alt="" decoding="async" />}
+      <div>
+        {list && <p class="kicker"><a href={list}>Courses</a></p>}
+        <Title class="course-title">{course.title}</Title>
+        {course.summary && <p class="lede">{course.summary}</p>}
+        <p class="fine">{facts}{access && <> <span class="badge">{access}</span></>}</p>
+        <CourseProgress course={course} />
+        {next && nextHref && <p class="actions"><a class="button" href={nextHref}>{started ? 'Continue' : 'Start'}: {next.title}</a></p>}
+        {signInReady(Astro.locals) && course.lessons.length > 0 && (
+          <p class="fine">
+            {visitor ? (
+              <>Signed in as {visitor.first_name ?? visitor.email}. <a href={signOutHref(Astro.locals, course.url)}>Sign out</a></>
+            ) : (
+              <><a href={signInHref(Astro.locals, course.url, course.title)}>Sign in with your email</a> to keep your place.</>
+            )}
+          </p>
+        )}
+      </div>
+    </div>
+    {body && <div class="prose course-body" set:html={body} />}
+    <div class="course-lessons">
+      <Sub class="item-title">Lessons</Sub>
+      <LessonList course={course} />
+    </div>
+    <Materials materials={materialsOf(course)} level={level === 1 ? 2 : 3} />
+  </Band>
+)}

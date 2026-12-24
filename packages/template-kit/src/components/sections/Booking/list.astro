@@ -8,7 +8,9 @@
 // to the type's booking page in BackGold, where the time is picked and the
 // booking made. The first row's button is solid and the rest are outlined, so
 // the section has one dominant action. On a phone each row stacks: the words,
-// the length, place and price, then the button full width.
+// the length, place and price, then the button full width. The row of the one
+// type the organization shows open times for has them under it, filled in on
+// view (OpenTimes.astro).
 //
 // Nothing is drawn when the organization offers no meeting types, heading or
 // not: the words would promise a booking that does not exist.
@@ -17,13 +19,15 @@ import type Default from './index.astro'
 import Band from '../Band.astro'
 import SectionHead from '../SectionHead.astro'
 import Prose from '../../Prose.astro'
-import { meetingTypesOf } from './types'
+import OpenTimes from './OpenTimes.astro'
+import { meetingTypesOf, openTimesOf } from './types'
 import { text } from '../../../lib/format'
 
 type Props = ComponentProps<typeof Default>
 
 const { section } = Astro.props
 const types = meetingTypesOf(section)
+const shown = openTimesOf(section, types)
 ---
 {types.length > 0 && (
   <Band section={section} class="booking booking-list">
@@ -47,6 +51,7 @@ const types = meetingTypesOf(section)
               {type.book.label}<span class="visually-hidden">: {type.name}</span><span class="bk-arrow" aria-hidden="true">→</span>
             </a>
           </p>
+          {type === shown && <OpenTimes type={type} class="bk-row-open" />}
         </li>
       ))}
     </ul>
@@ -121,12 +126,20 @@ const types = meetingTypesOf(section)
   .bk-arrow {
     margin-left: -0.125rem;
   }
+  .bk-row > :global(.bk-row-open) {
+    grid-column: 1 / -1;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
   /* Wider: one line per type, the facts in a middle column, the button at the right. */
   @media (min-width: 48rem) {
     .bk-row {
       grid-template-columns: minmax(0, 1fr) minmax(9rem, 13rem) auto;
       gap: 0 1.5rem;
       padding: 1.125rem 1.5rem;
+    }
+    .bk-row > :global(.bk-row-open) {
+      margin-top: 1rem;
     }
     .bk-row-facts {
       grid-column: 2;

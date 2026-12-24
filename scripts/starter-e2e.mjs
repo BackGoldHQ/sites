@@ -105,7 +105,9 @@
 // service binding to a stand-in api Worker, a visitor signs in through the
 // portal's return leg, and the classroom, a course, a lesson's player and
 // the locked lessons' doors are read signed out and signed in, in Chrome at
-// 1440 and 375, light and dark.
+// 1440 and 375, light and dark. The starter runs first-party too, as BackGold
+// hosts a custom site: its courses, lessons and progress are read there and
+// on site keys (checkStarterCourses), in the HTML alone.
 //   node scripts/starter-e2e.mjs --template academy --shots <dir>
 //                                         also writes a full-page PNG of each
 //                                         page it reads in Chrome to <dir>
@@ -1010,6 +1012,8 @@ function kitchenSinkDocument() {
         body: 'Pick the conversation you need. Times are on the next page.',
         pickLabel: 'Pick a time',
         layout: 'cards',
+        // Show open times on the page, for the first type (none is named): the projection's data.open_times_type.
+        inlineSlots: true,
         types: [
           { name: 'Intro call', slug: 'intro-call', description: 'Fifteen minutes on your race and whether we fit.', duration_minutes: 15, location_kind: 'video_link', price_cents: 0, url: 'https://app.backgold.com/book/pine-valley/intro-call' },
           { name: 'Strategy session', slug: 'strategy-session', description: 'An hour with a strategist and your district map.', duration_minutes: 60, location_kind: 'in_person', price_cents: 25000, url: 'https://app.backgold.com/book/pine-valley/strategy-session' },
@@ -1182,14 +1186,16 @@ async function kitchenSink() {
   if (petition) petition.data = { ...(petition.data ?? { source: 'petition', items: [] }), petition: KITCHEN_PETITION }
   // The template sections the starter draws, each once with its rows, and the
   // Financials again from the treasurer's published reports.
-  const kitOnly = new Set(['Course', 'Lesson', ...shared.CONVENTION_SECTION_TYPES])
+  const kitOnly = new Set(shared.CONVENTION_SECTION_TYPES)
+  // Drawn by the starter, from GET /courses and not from words or rows of their own (checkStarterCourses).
+  const fromCourses = ['Course', 'Lesson']
   const [report] = shared.projectDocument({ content: [TREASURER_REPORT_BLOCK] }, { ...origins, orgSlug: 'pine-valley', embedUrls: shared.contentApiEmbedUrls(origins) })
-  EVERY_SECTION = [...sections.filter((s) => shared.TEMPLATE_SECTION_TYPES.includes(s.type) && !kitOnly.has(s.type)), report]
+  EVERY_SECTION = [...sections.filter((s) => shared.TEMPLATE_SECTION_TYPES.includes(s.type) && !kitOnly.has(s.type) && !fromCourses.includes(s.type)), report]
   return {
     blocks: shared.CONTENT_API_BLOCKS,
     areaBlocks: shared.CONTENT_API_AREA_BLOCKS,
-    // Drawn by a template on the kit only: the public starter has no page for
-    // a lesson and binds no event, so these fall through to DefaultSection.
+    // Drawn by a template on the kit only: the public starter binds no event,
+    // so these fall through to DefaultSection.
     kitOnly,
     // Drawn from the event a convention site is bound to. The kitchen sink's
     // site names none, so its document holds none of them;
@@ -2312,7 +2318,7 @@ function previewDraft(page) {
         copy: { heading: 'Put every party on the ballot' }, media: {}, links: [], options: {},
       },
       // A type the starter has no component for (checkEverySection).
-      ...(TEMPLATE_NAME === 'astro-starter' ? [{ id: 'Course-draft', type: 'Course', band: 'plain', bleed: 'full', variant: null, copy: {}, media: {}, links: [], options: {} }] : []),
+      ...(TEMPLATE_NAME === 'astro-starter' ? [{ id: 'ConventionFacts-draft', type: 'ConventionFacts',band: 'plain', bleed: 'full', variant: null, copy: {}, media: {}, links: [], options: {} }] : []),
     ],
     areas,
   }
@@ -2346,7 +2352,8 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
   const plain = fixtureData(examples, kitchenSections)
   const based = blogBase === 'news' ? newsBaseData(plain, examples) : plain
   // `academy`: the organization is an academy on the academy template's starter (withAcademy).
-  const data = academy ? withAcademy(based, examples) : withNonprofit(withCandidate(based, examples), examples)
+  const data = withBooking(academy ? withAcademy(based, examples) : withStarterCourses(withNonprofit(withCandidate(based, examples), examples)), kitchenSections)
+  const courses = data.courses ?? ACADEMY_COURSES
   // `progress`: what the lesson pages saved, as the api took it; `done`, the lessons it marked finished.
   // `live`: the organization's YouTube stream as GET /live answers it (liveStream), `live`, `upcoming` or `off`.
   const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25 }
@@ -2570,7 +2577,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     }
     if (parts[0] === 'courses' && parts[3] === 'progress' && parts.length === 4 && req.method === 'POST') {
       if (!visitor) return send(401, { error: 'Sign in to save your place.', code: 'VISITOR_REQUIRED' }, PRIVATE)
-      const course = ACADEMY_COURSES.find((c) => c.slug === parts[1])
+      const course = courses.find((c) => c.slug === parts[1])
       if (!course || !course.lessons.some((l) => l.slug === parts[2])) return missing()
       const saved = jsonBody()
       state.progress.push({ course: parts[1], lesson: parts[2], ...saved })
@@ -2624,12 +2631,22 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
       return res.end(JSON.stringify({ shifts }))
     }
 
+    // GET /booking/live?types=: the meeting types' next open times, outside the content version; a 404 while `data.booking` is null, as an api without the read answers.
+    if (parts[0] === 'booking' && parts[1] === 'live' && parts.length === 2) {
+      if (!data.booking) return missing()
+      const slugs = (url.searchParams.get('types') ?? '').split(',').filter(Boolean)
+      if (slugs.length === 0 || slugs.length > 4) return send(400, { error: 'types must list 1 to 4 meeting type slugs, separated by commas', code: 'BAD_TYPES' })
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=30, s-maxage=30', ...CORS })
+      return res.end(JSON.stringify({ types: slugs.flatMap((slug) => data.booking[slug] ?? []) }))
+    }
+
     if (parts[0] === 'preview' && parts[1] === SITE_PREVIEW_TOKEN) {
       if (key !== SECRET_KEY) return send(403, { error: 'Preview needs a secret site key', code: 'SECRET_KEY_REQUIRED' })
       return send(200, { kind: 'site', site: sitePreviewAnswer(data, state, ['site'], url) }, { 'Cache-Control': 'private, no-store' })
     }
     if (parts[0] === 'preview') {
       if (key !== SECRET_KEY) return send(403, { error: 'Preview needs a secret site key', code: 'SECRET_KEY_REQUIRED' })
+      if (parts[1] === COURSE_PREVIEW_TOKEN) return send(200, courseDraft(courses[0], data.entryAreas), { 'Cache-Control': 'private, no-store' })
       if (parts[1] !== PREVIEW_TOKEN) return send(400, { error: 'Bad preview token', code: 'BAD_PREVIEW_TOKEN' })
       const draft = previewDraft(data.page('home', 'A draft headline, not yet published'))
       return send(200, draft, { 'Cache-Control': 'private, no-store' })
@@ -2719,10 +2736,10 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         // reader reads them: the visitor's own answer (courseFor) is private.
         if (visitor) Object.assign(headers, PRIVATE)
         if (parts.length === 1) {
-          body = { courses: ACADEMY_COURSES.map((c) => courseSummary(courseFor(c, visitor, state.done))), next_cursor: null, areas: data.entryAreas }
+          body = { courses: courses.map((c) => courseSummary(courseFor(c, visitor, state.done))), next_cursor: null, areas: data.entryAreas }
           break
         }
-        const found = ACADEMY_COURSES.find((c) => c.slug === parts[1])
+        const found = courses.find((c) => c.slug === parts[1])
         if (!found || parts.length > 3) break
         const course = courseFor(found, visitor, state.done)
         if (parts.length === 2) {
@@ -2736,11 +2753,12 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         body = {
           lesson: {
             // The free lesson's copies are ready; an open signed-in lesson's are not yet, so it plays the original.
-            id: row.id, slug: row.slug, type: 'video', title: row.title, summary: null, url: row.url, hero: null, media_url: row.locked ? null : lessonMedia(row.slug),
-            renditions: !row.locked && row.access === 'public' ? lessonRenditions(row.slug) : null,
+            id: row.id, slug: row.slug, type: 'video', title: row.title, summary: null, url: row.url, hero: null, media_url: row.locked ? null : (found.imported ?? lessonMedia(row.slug)),
+            renditions: !row.locked && row.access === 'public' && !found.imported ? lessonRenditions(row.slug) : null,
             publish_at: course.publish_at, updated_at: course.updated_at, terms: [], authors: [], access: row.access, locked: row.locked,
             lock: row.lock, duration_seconds: row.duration_seconds, body: { markdown: row.locked ? '' : 'Where each dollar of the levy lands.' }, fields: {},
           },
+          ...(found.handouts ? { materials: row.locked ? [] : found.handouts } : {}),
           course,
           previous: near(course.lessons[at - 1]),
           next: near(course.lessons[at + 1]),
@@ -4076,11 +4094,11 @@ async function checkEverySection(origin) {
   const left = sectionsOf(empty).map((s) => s.type)
   check(empty.includes('<h1>Every section, empty</h1>') && left.length === 0, `with headings alone every one draws nothing${left.length ? ` (drawn: ${left.join(', ')})` : ''}`)
 
-  const notice = 'No component for Course: add src/components/sections/Course.astro'
+  const notice = 'No component for ConventionFacts: add src/components/sections/ConventionFacts.astro'
   const draft = await (await get(origin, `/preview?bg_preview=${PREVIEW_TOKEN}&path=/`)).text()
   check(draft.split(notice).length === 2 && draft.split('No component for').length === 2, '/preview names the one type the starter has no component for, and no frame')
   const published = await (await get(origin, '/kitchen-sink')).text()
-  check(!published.includes('No component for'), 'a published page with that type carries no notice')
+  check(!published.includes('No component for'), 'a published page carries no such notice')
 }
 
 // ── The party boards' data drawings ──────────────────────────────────────────
@@ -4196,6 +4214,229 @@ async function checkFirstPartyLive(siteDir) {
   check(
     asked.length === 1 && asked[0].url === '/api/content/v1/events/live?ids=evt_w1' && !Object.keys(asked[0].headers).some((h) => h.toLowerCase() === 'authorization') && slot.textContent === '3 going',
     `run as a browser would, it asks /api/content/v1/events/live?ids=evt_w1 with no Authorization header and fills the slot (${JSON.stringify(asked)}, "${slot.textContent}")`,
+  )
+}
+
+// ── A Booking section's open times (the starter and every template on the kit) ──
+
+/**
+ * GET /booking/live's answers, by slug: the intro call's six days of times in
+ * Chicago's, the first day's last one at 11:30 at night there; the strategy
+ * session's, locked to Denver's zone; and the check-in with nothing open.
+ */
+const BOOKING_LIVE = (() => {
+  const type = (slug, duration_minutes, timezone, timezone_locked, days) => {
+    const url = `https://app.backgold.com/book/pine-valley/${slug}?src=site`
+    const times = (starts) => starts.map((at) => ({ starts_at: new Date(at).toISOString(), url: `${url}&start=${encodeURIComponent(new Date(at).toISOString())}` }))
+    return { slug, duration_minutes, timezone, timezone_locked, url, days: days.map(([date, starts]) => ({ date, times: times(starts) })) }
+  }
+  const day = (date, ...hours) => [date, hours.map((hour) => `${date}T${hour}:00Z`)]
+  const full = ['15:00', '15:30', '16:00', '16:30', '19:00', '19:30', '20:00', '20:30']
+  const [first, starts] = day('2027-01-12', ...full.slice(0, 7))
+  return {
+    'intro-call': type('intro-call', 15, 'America/Chicago', false, [
+      [first, [...starts, '2027-01-13T05:30:00Z']],
+      day('2027-01-13', ...full),
+      ...['2027-01-14', '2027-01-19', '2027-01-20', '2027-01-21'].map((date) => day(date, ...full)),
+    ]),
+    'strategy-session': type('strategy-session', 60, 'America/Denver', true, [day('2027-01-14', '17:00', '21:00'), day('2027-01-15', '17:00')]),
+    'check-in': type('check-in', 30, 'America/Chicago', false, []),
+  }
+})()
+
+/**
+ * `data` with those answers and two pages made of the kitchen sink's Booking
+ * section: /booking-times (the list layout showing the strategy session's
+ * times, then the cards showing the check-in's, which has none) and
+ * /booking-off (showing none, and an answer from before the field).
+ */
+function withBooking(data, kitchenSections) {
+  const booking = kitchenSections.find((s) => s.type === 'Booking')
+  const section = (id, variant, open_times_type) => ({ ...booking, id, variant, data: { ...booking.data, open_times_type } })
+  const pages = {
+    'booking-times': { title: 'Booking', sections: [section('Booking-list', 'list', 'strategy-session'), section('Booking-none-open', 'cards', 'check-in')] },
+    'booking-off': { title: 'Booking, no times', sections: [section('Booking-off', 'cards', null), section('Booking-older', 'list', undefined)] },
+  }
+  const summary = (slug) => ({ id: `lp_${slug}`, slug, title: pages[slug].title, url: `/${slug}`, is_home: false, published_at: '2026-10-13T14:00:00.000Z', updated_at: '2026-10-13T14:00:00.000Z', takes_donations: false })
+  return {
+    ...data,
+    booking: BOOKING_LIVE,
+    pages: [...data.pages, ...Object.keys(pages).map(summary)],
+    page: (slug, headline) => {
+      if (!Object.hasOwn(pages, slug)) return data.page(slug, headline)
+      const { published_at, ...page } = summary(slug)
+      return { page: { ...page, meta: { title: null, description: null, image_url: null } }, sections: pages[slug].sections, areas: { top_banner: [], sidebar: [], above_footer: [] }, legal: data.legal }
+    },
+  }
+}
+
+/** The zone the open times' scripts are run in, so what they draw is the same on every machine. */
+const VISITOR_ZONE = 'America/New_York'
+
+/** As much of a DOM element as the open times' scripts touch. */
+class StandInNode {
+  constructor(tag, attributes = {}) {
+    Object.assign(this, { tag, attributes, children: [], text: '', hidden: 'hidden' in attributes, listeners: {}, className: attributes.class ?? '' })
+  }
+  getAttribute(name) {
+    return this.attributes[name] ?? null
+  }
+  setAttribute(name, value) {
+    this.attributes[name] = value
+  }
+  appendChild(node) {
+    this.children.push(node)
+  }
+  addEventListener(name, listener) {
+    this.listeners[name] = listener
+  }
+  set textContent(text) {
+    this.children = []
+    this.text = text
+  }
+  get textContent() {
+    return this.text + this.children.map((c) => c.textContent).join('')
+  }
+  /** Every element under this one with the tag. */
+  all(tag) {
+    return this.children.flatMap((c) => [...(c.tag === tag ? [c] : []), ...c.all(tag)])
+  }
+}
+
+/**
+ * Runs a page's open times script(s) as a browser in VISITOR_ZONE would,
+ * against stand-ins for the regions the server drew, with the real fetch (or
+ * `answer`, for a site with no fixture on its own origin). Returns the
+ * regions after it, by meeting type, and what was asked.
+ */
+async function runOpenTimes(html, answer = fetch) {
+  const name = ON_KIT ? 'data-bg-booking' : 'data-open-times'
+  const regions = [...html.matchAll(new RegExp(`<div\\b[^>]*\\s${name}="[^"]*"[^>]*>`, 'g'))].map(([tag]) => {
+    const region = new StandInNode('div', Object.fromEntries([...tag.matchAll(/\s([\w-]+)(?:="([^"]*)")?/g)].map((m) => [m[1], decode(m[2] ?? '')])))
+    const place = new StandInNode('div')
+    region.children = [place]
+    region.querySelector = () => place
+    return region
+  })
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].filter((m) => (ON_KIT ? m[1].includes('data-bg-booking-api=') : m[2].includes("'data-open-times'")))
+  const asked = []
+  scripts.forEach(([, tag, body], i) => {
+    const script = new StandInNode('script', Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], decode(m[2])])))
+    script.parentElement = regions[i]
+    runInNewContext(body, {
+      document: { readyState: 'complete', currentScript: script, createElement: (made) => new StandInNode(made), querySelectorAll: () => regions },
+      fetch: (url, init) => {
+        const read = answer(url, init)
+        asked.push({ url, headers: init?.headers ?? {}, read })
+        return read
+      },
+      Intl: { DateTimeFormat: function (locale, options) { return new Intl.DateTimeFormat(locale, { ...options, timeZone: options.timeZone ?? VISITOR_ZONE }) } },
+    })
+  })
+  await Promise.allSettled(asked.map((a) => a.read))
+  await new Promise((r) => setTimeout(r, 100))
+  return { regions: Object.fromEntries(regions.map((r) => [r.attributes[name], r])), asked, scripts: scripts.length }
+}
+
+/** The open times a Booking section shows, on the server's page and once its script has run. */
+async function checkBooking(origin, fixture, chrome) {
+  log('\nA Booking section’s open times (GET /booking/live)')
+  const live = `${fixture.origin}/api/content/v1/booking/live?types=`
+  const types = BOOKING_LIVE
+  const read = async (path) => {
+    const res = await get(origin, path)
+    const html = await res.text()
+    check(res.status === 200, `${path} is 200 (got ${res.status})`)
+    return html
+  }
+  const booked = (html) => sectionsOf(html).filter((s) => s.type === 'Booking').map((s) => decode(s.html))
+  const pagesLinked = (markup) => Object.keys(types).every((slug) => markup.includes(`href="https://app.backgold.com/book/pine-valley/${slug}"`))
+  /** A region's time links as [words, address]. */
+  const timesIn = (region) => region.all('a').filter((a) => a.className.includes('open-time')).map((a) => [a.textContent, a.attributes.href])
+
+  const reads = () => fixture.state.seen.filter((s) => s.path === '/booking/live').length
+  const before = reads()
+  const kitchen = await read('/kitchen-sink')
+  const [section] = booked(kitchen)
+  check(/<div\b[^>]*role="region"[^>]*aria-label="Open times: Intro call"[^>]*\shidden/.test(section) && pagesLinked(section) && !section.includes('&start='), 'the server draws every meeting’s own link and a labeled region, hidden, with no time in it')
+  check(reads() === before, 'and does not ask for the times itself')
+
+  let { regions, asked } = await runOpenTimes(kitchen)
+  check(asked.length === 1 && asked[0].url === `${live}intro-call` && asked[0].headers.Authorization === `Bearer ${SITE_KEY}`, `the page's script asks once, for the section's type, with the publishable key (${asked.map((a) => a.url).join(' ')})`)
+  let region = regions['intro-call']
+  const buttons = region.all('button')
+  check(!region.hidden && buttons.map((b) => b.textContent).join() === 'Tue Jan 12,Wed Jan 13,Thu Jan 14,Tue Jan 19,Wed Jan 20,Thu Jan 21' && buttons[0].attributes['aria-pressed'] === 'true', `it shows the region with a button per day (${buttons.map((b) => b.textContent).join()})`)
+  const sent = types['intro-call'].days
+  let shown = timesIn(region)
+  check(JSON.stringify(shown.map(([, href]) => href)) === JSON.stringify(sent[0].times.slice(0, 7).map((t) => t.url)), 'the first day’s times are links to their own addresses')
+  check(shown.map(([words]) => words.replace(/\s/g, ' ')).join() === '10:00 AM,10:30 AM,11:00 AM,11:30 AM,2:00 PM,2:30 PM,3:00 PM', `in the visitor's zone (${shown.map(([words]) => words).join()})`)
+  buttons[1].listeners.click()
+  shown = timesIn(region)
+  check(shown.length === 8 && shown[0][0].replace(/\s/g, ' ') === '12:30 AM' && shown[0][1] === sent[0].times[7].url && buttons[1].attributes['aria-pressed'] === 'true' && buttons[0].attributes['aria-pressed'] === 'false', 'another day’s button shows its times, a late one on the visitor’s next day, 8 at most')
+  check(region.textContent.includes('Times in your time zone, EST') && region.all('a').some((a) => a.textContent === 'More times' && a.attributes.href === types['intro-call'].url), 'with the zone named and More times to the booking page')
+
+  const pair = await read('/booking-times')
+  check(booked(pair).length === 2 && booked(pair).every(pagesLinked), 'each layout keeps every meeting’s own link')
+  ;({ regions, asked } = await runOpenTimes(pair))
+  const wanted = ON_KIT ? [`${live}strategy-session,check-in`] : [`${live}strategy-session`, `${live}check-in`]
+  check(asked.map((a) => a.url).join(' ') === wanted.join(' '), `two sections ask for their own types (${asked.map((a) => a.url.slice(live.length)).join(' ')})`)
+  region = regions['strategy-session']
+  check(!region.hidden && region.textContent.includes('Times in MST') && !region.textContent.includes('your time zone') && timesIn(region).map(([words]) => words.replace(/\s/g, ' ')).join() === '10:00 AM,2:00 PM', `a type locked to its zone is shown in it (${timesIn(region).map(([words]) => words).join()})`)
+  check(regions['check-in'].hidden && timesIn(regions['check-in']).length === 0, 'a type with nothing open shows no region')
+
+  const off = await read('/booking-off')
+  const none = await runOpenTimes(off)
+  check(booked(off).length === 2 && booked(off).every(pagesLinked) && Object.keys(none.regions).length === 0 && none.scripts === 0 && none.asked.length === 0 && !off.includes('/booking/live'), 'open_times_type null, or absent, draws no region, no script and asks nothing')
+
+  fixture.data.booking = null
+  const failed = await runOpenTimes(kitchen)
+  check((await failed.asked[0].read).status === 404 && failed.regions['intro-call'].hidden && timesIn(failed.regions['intro-call']).length === 0, 'an api without the read (a 404) leaves the region hidden, and the links as they are')
+  fixture.data.booking = types
+  const dropped = await runOpenTimes(kitchen, () => Promise.reject(new TypeError('Failed to fetch')))
+  check(dropped.regions['intro-call'].hidden, 'as does no answer at all')
+
+  if (!chrome) return
+  const browser = await headlessChrome(chrome)
+  try {
+    for (const width of [1440, 375]) {
+      await browser.width(width)
+      for (const [path, slug, days] of [['/kitchen-sink', 'intro-call', 6], ['/booking-times', 'strategy-session', 2]]) {
+        await browser.open(`${origin}${path}`, 'light')
+        await new Promise((r) => setTimeout(r, 500))
+        const look = await browser.evaluate(`(() => {
+          const region = document.querySelector('[data-bg-booking="${slug}"]')
+          const box = region.getBoundingClientRect()
+          const before = region.querySelectorAll('.bk-open-time')[0].href
+          const last = [...region.querySelectorAll('button')].at(-1)
+          last.focus()
+          last.click()
+          const parts = [...region.querySelectorAll('button, a')]
+          return {
+            shown: box.height > 0,
+            days: region.querySelectorAll('button').length,
+            inside: parts.every((p) => { const b = p.getBoundingClientRect(); return b.width > 0 && b.left >= box.left && b.right <= box.right + 0.5 && p.scrollWidth <= p.clientWidth + 1 }),
+            moved: region.querySelectorAll('.bk-open-time')[0].href !== before && document.activeElement === last && last.getAttribute('aria-pressed') === 'true',
+            tabbable: parts.every((p) => p.tabIndex === 0),
+          }
+        })()`)
+        check(look.shown && look.days === days && look.inside && look.moved && look.tabbable, `in Chrome at ${width}, ${path} shows the times inside the region, and a day's button keeps the focus (${JSON.stringify(look)})`)
+      }
+    }
+  } finally {
+    await browser.close()
+  }
+}
+
+/**
+ * A custom site on BackGold hosting asks for the times on its own host, with
+ * no key (the fixture api cannot answer there, so the stand-in fetch does).
+ */
+async function checkHostedBooking(origin) {
+  const html = await (await get(origin, '/kitchen-sink')).text()
+  const { regions, asked } = await runOpenTimes(html, () => Promise.resolve({ ok: true, json: () => Promise.resolve({ types: [BOOKING_LIVE['intro-call']] }) }))
+  check(
+    asked.length === 1 && asked[0].url === '/api/content/v1/booking/live?types=intro-call' && !('Authorization' in asked[0].headers) && !regions['intro-call'].hidden && !html.includes('bg_site_pk_'),
+    `on BackGold hosting the open times are asked for on the site's own host, with no key (${asked.map((a) => a.url).join(' ')})`,
   )
 }
 
@@ -6581,9 +6822,9 @@ async function checkSitePreview(origin, fixture, chrome) {
     html = await (await get(origin, link('/register?package=ett_7c2'))).text()
     check(!html.includes('Your package') && html.includes('Registration is not available in a preview'), 'and a chosen package forwards nothing in a preview')
   }
-  // What a live page loads from its own host, absent in a preview: the live counts' same-origin api read, and a frame's skin.
+  // What a live page loads from its own host, absent in a preview: the live counts' and the open times' same-origin api reads, and a frame's skin.
   html = await (await get(origin, link('/kitchen-sink'))).text()
-  check(!/data-bg-live-api=/.test(html) && !/<iframe[^>]*[?&](amp;)?skin=/.test(html), 'a preview asks for no live counts and no frame skin from its own host')
+  check(!/data-bg-live-api=|\/booking\/live/.test(html) && !/<iframe[^>]*[?&](amp;)?skin=/.test(html), 'a preview asks for no live counts, no open times and no frame skin from its own host')
   const draftReads = () => fixture.state.seen.filter((read) => read.path === '/pages/draft-notes').length
   const first = draftReads()
   await (await get(origin, link('/draft-notes'))).text()
@@ -7596,6 +7837,168 @@ const COURSE_TYPE = { key: 'course', singular_label: 'Course', plural_label: 'Co
 /** The site id the first-party Worker is configured with. */
 const ACADEMY_SITE_ID = 'site_e2e_academy'
 
+/** A course's own page is its entry (GET /entries/course/:slug); the lessons are the course's. */
+const courseEntry = (c) => ({
+  id: c.id, slug: c.slug, type: 'course', title: c.title, summary: c.summary, url: c.url, hero: null, media_url: null, renditions: null,
+  publish_at: c.publish_at, updated_at: c.updated_at, terms: [], authors: [], access: c.access, locked: false, lock: null, duration_seconds: null,
+})
+
+/** `data` with the course type and `courses`' entries. */
+const withCourseEntries = (data, courses) => ({
+  ...data,
+  types: [...data.types.filter((t) => t.key !== 'course'), COURSE_TYPE],
+  entries: { ...data.entries, course: courses.map(courseEntry) },
+  entry: { ...data.entry, course: Object.fromEntries(courses.map((c) => [c.slug, { ...courseEntry(c), body: { markdown: '' }, fields: {} }])) },
+})
+
+// ── The starter's courses ────────────────────────────────────────────────────
+
+/** The preview link of a course whose title is being edited (GET /preview/:token, an entry's draft). */
+const COURSE_PREVIEW_TOKEN = 'tok_e2e_course'
+const courseDraft = (course, areas) => ({ entry: { ...courseEntry(course), title: 'Reading the Budget, Revised', body: { markdown: '' }, fields: {} }, areas })
+
+/** A handout, as the api lists a lesson's `materials`. */
+const HANDOUT = { title: 'Budget worksheet', url: 'https://api.backgold.com/api/media-files/med_worksheet.pdf', file_name: 'worksheet.pdf', content_type: 'application/pdf', size_bytes: 184320 }
+
+/**
+ * The starter's organization teaches: the fixture's courses (the budget
+ * course's lessons with a handout each), one with no lessons yet and one free
+ * lesson on YouTube, beside a page at /join. Any other template's data is
+ * returned as it is.
+ */
+function withStarterCourses(data) {
+  if (TEMPLATE_NAME !== 'astro-starter') return data
+  const open = { publish_at: '2026-09-05T12:00:00.000Z', updated_at: '2026-09-05T12:00:00.000Z', hero: null, access: 'public', locked: false, lock: null, progress: null, body: { markdown: '' } }
+  const lesson = { id: 'les_welcome', slug: 'welcome', title: 'Welcome', summary: null, url: '/courses/first-look/welcome', hero: null, duration_seconds: null, position: 1, access: 'public', locked: false, lock: null, completed: false, position_seconds: null }
+  const courses = [
+    { ...ACADEMY_COURSE, hero: { url: 'https://api.backgold.com/api/media-files/med_course-cover' }, handouts: [HANDOUT, { ...HANDOUT, title: 'Not a link', url: 'javascript:alert(1)' }] },
+    ACADEMY_MEMBERS_COURSE,
+    { ...open, id: 'crs_soon', slug: 'coming-soon', title: 'Coming Soon', summary: 'The first lesson is being filmed.', url: '/courses/coming-soon', lesson_count: 0, total_seconds: null, lessons: [] },
+    { ...open, id: 'crs_first', slug: 'first-look', title: 'A First Look', summary: null, url: '/courses/first-look', lesson_count: 1, total_seconds: null, lessons: [lesson], imported: 'https://www.youtube.com/watch?v=J54IfAUoJdQ' },
+  ]
+  const home = data.pages[0]
+  const join = { ...home, id: 'lp_join', slug: 'join', title: 'Join', url: '/join', is_home: false, takes_donations: false }
+  return {
+    ...withCourseEntries(data, courses),
+    courses,
+    pages: [...data.pages, join],
+    page: (slug, headline) => {
+      if (slug !== 'join') return data.page(slug, headline)
+      const every = data.page('every-section', headline)
+      return { ...every, page: { ...every.page, id: 'lp_join', slug, title: 'Join', url: '/join' }, sections: EVERY_SECTION.filter((s) => s.type === 'Membership') }
+    },
+  }
+}
+
+/**
+ * Courses and lessons on the starter, signed out and signed in, on either way
+ * it runs: `hosted`, as BackGold hosts a custom site (first-party, signing in
+ * through @backgold/astro's /_backgold/ routes, with no key), else on a site
+ * key (its own /auth/ routes). The same pages, with the other routes' links.
+ */
+async function checkStarterCourses(origin, fixture, { hosted }) {
+  log(`\nThe starter’s courses, ${hosted ? 'as BackGold hosts it (/_backgold/)' : 'on site keys (/auth/)'}`)
+  const base = hosted ? '/_backgold' : '/auth'
+  const back = hosted ? 'return' : 'to'
+  const signInTo = (path, title) => `${base}/sign-in?${new URLSearchParams({ [back]: path, title })}`
+  const linked = (html, href) => html.includes(`href="${href.replace(/&/g, '&amp;')}"`)
+  const read = async (path, reader = get) => {
+    const res = await reader(origin, path)
+    const html = await res.text()
+    return { status: res.status, html, words: plain(html.slice(html.indexOf('<main'), html.lastIndexOf('</main>'))), cache: res.headers.get('cache-control') ?? '' }
+  }
+  const levy = lessonAt('the-levy-line')
+  const notes = 'Where each dollar of the levy lands.'
+
+  // The other set of routes answers 404, so a page that linked to it would strand the visitor.
+  const other = await get(origin, `${hosted ? '/auth' : '/_backgold'}/sign-in`)
+  check(other.status === 404, `${hosted ? '/auth/' : '/_backgold/'} answers 404 here (${other.status})`)
+
+  let page = await read(courseAt)
+  check(page.status === 200 && /<h1[^>]*>Reading the Budget<\/h1>/.test(page.html) && tags(page.html, 'h1').length === 1, `a course's page is its syllabus, the course its one <h1> (${page.status})`)
+  const hrefs = ACADEMY_COURSE.lessons.map((l) => l.url)
+  check(hrefs.every((href) => linked(page.html, href)), 'with a link to every lesson')
+  check(['Free · 5:00', 'Sign in to open · 7:00', 'For members · 7:00', '3 lessons · 19 min'].every((w) => page.words.includes(w)), 'each with what it takes to open it and its length')
+  check(linked(page.html, signInTo(courseAt, 'Reading the Budget')) && !/<progress\b/.test(page.html), 'signed out, a way to sign in and no progress')
+  for (const href of [...hrefs, '/courses', ...ACADEMY_MEMBERS_COURSE.lessons.map((l) => l.url)]) {
+    const { status } = await read(href)
+    check(status === 200, `${href} is 200 (${status})`)
+  }
+  page = await read(lessonAt('no-such-lesson'))
+  check(page.status === 404, `a lesson the course does not have is the 404 (${page.status})`)
+
+  page = await read('/courses/coming-soon')
+  check(page.status === 200 && page.words.includes('The first lesson is being filmed.') && page.words.includes('No lessons published yet.') && page.words.includes('0 lessons'), 'a course with no lessons says so')
+  check(!/class="lesson-list"|<progress\b|class="button"/.test(sectionsOf(page.html).find((s) => s.type === 'Course').html) &&!/\b(undefined|null|NaN)\b/.test(page.words), 'and draws no empty list, no bar and no button')
+
+  page = await read(lessonAt('where-the-money-goes'))
+  const sources = tags(page.html, 'source')
+  check(page.status === 200 && /<h1[^>]*>Where the money goes<\/h1>/.test(page.html) && page.words.includes(notes) && page.words.includes('Lesson 1 of 3 · 5:00'), 'the free lesson opens for anyone, with its notes')
+  check(
+    sources.length === 3 && /size=720"/.test(sources[0]) && /media="\(max-width: 48rem\)"/.test(sources[0]) && /size=1080"/.test(sources[1]) && /goes\.mp4"/.test(sources[2]),
+    'its player has the small copy for a phone, the large one, then the original',
+  )
+  check(page.words.includes('Budget worksheet (PDF, 180 KB)') && !page.html.includes('javascript:') && !page.words.includes('Not a link'), 'its materials are listed, an unsafe address left out')
+  check(/<a [^>]*rel="next"/.test(page.html) && linked(page.html, levy) && !/<a [^>]*rel="prev"/.test(page.html), 'the first lesson has a next and no previous')
+  check(!/<form\b[^>]*data-finish/.test(page.html), 'signed out, there is nothing to mark')
+
+  page = await read(levy)
+  check(page.status === 200 && page.words.includes('Sign in to open this lesson') && linked(page.html, signInTo(levy, 'The levy line, in Reading the Budget')), 'a locked lesson is a page with its door, back to the lesson after signing in')
+  check(!/<video\b|\.mp4/.test(page.html) && !page.words.includes(notes) && !page.words.includes('Budget worksheet'), 'and not its video, notes or materials')
+  page = await read(lessonAt('asking-at-the-hearing'))
+  check(page.words.includes(`This lesson is for members of ${ACADEMY_ORG}.`) && linked(page.html, '/join') && !/<form\b|\$\d/.test(page.html.slice(page.html.indexOf('class="tile lesson-door"'), page.html.indexOf('class="lesson-side"'))), 'a members lesson leads to the page about joining, with no form or price of its own')
+
+  const door = await get(origin, signInTo(levy, 'The levy line'))
+  check(door.status === 302 && new URL(door.headers.get('location')).pathname === '/site-signin', `the door's link goes to BackGold's sign-in (${door.status})`)
+  const landed = await get(origin, `${base}/visitor?${new URLSearchParams({ code: ACADEMY_CODE, [back]: levy })}`)
+  check(landed.status === 302 && landed.headers.get('location').replace('#signed-in', '') === levy && landed.headers.getSetCookie().some((c) => c.startsWith(`bg_visitor=${ACADEMY_TOKEN};`)), `and comes back to the lesson signed in (${landed.headers.get('location')})`)
+
+  page = await read(levy, signedIn)
+  check(page.html.includes('the-levy-line.mp4#t=72"') && page.words.includes('Picks up at 1:12, where you stopped.') && page.words.includes(notes), 'signed in, the lesson opens where the visitor stopped, with no script')
+  check(/private|no-store/.test(page.cache), `and is never cached (${page.cache})`)
+  check(page.words.includes('1 of 3 lessons finished') && /<form method="post" action="[^"]*" data-finish="false" hidden/.test(page.html) && page.html.includes(`action="${base}/progress"`), 'with the visitor’s progress and Mark as finished')
+
+  // The form as the page without script sends it: every hidden field of the one on show.
+  const form = /<form\b[^>]*data-finish="true"[^>]*>([\s\S]*?)<\/form>/.exec(page.html)[1]
+  const fields = new URLSearchParams([...form.matchAll(/name="([^"]+)" value="([^"]*)"/g)].map((m) => [m[1], decode(m[2])]))
+  const post = (headers, body = fields) => get(origin, `${base}/progress`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: origin, ...headers }, body: body.toString() })
+  let res = await post({ Cookie: COOKIE })
+  check(res.status === 303 && res.headers.get('location') === levy, `Mark as finished saves without script and comes back to the lesson (${res.status}, ${res.headers.get('location')})`)
+  const saved = fixture.state.progress.at(-1)
+  check(saved.course === 'reading-the-budget' && saved.lesson === 'the-levy-line' && saved.completed === true, `BackGold was told (${JSON.stringify(saved)})`)
+  page = await read(levy, signedIn)
+  check(page.words.includes('2 of 3 lessons finished') && /data-finish="true" hidden/.test(page.html) && !page.words.includes('Picks up at'), 'and the lesson reads finished')
+  page = await read(courseAt, signedIn)
+  check(page.words.includes('2 of 3 lessons finished') && page.words.split('Finished ·').length === 3 && /<progress max="3" value="2"/.test(page.html), 'as does the syllabus, on both lessons')
+  page = await read(courseAt)
+  check(!/<progress\b/.test(page.html) && !page.words.includes('Finished'), 'and no one else sees it')
+
+  res = await post({})
+  check(res.status === 303 && res.headers.get('location').startsWith(`${base}/sign-in?`), `without the cookie the form leads to the sign-in door (${res.headers.get('location')})`)
+  res = await post({ Cookie: COOKIE, Origin: 'https://evil.example' })
+  check(res.status === 403, `and one from another site is refused (${res.status})`)
+  res = await post({ Cookie: COOKIE }, new URLSearchParams({ ...Object.fromEntries(fields), return: '//evil.example/' }))
+  check(res.status === 303 && res.headers.get('location') === '/', `its way back never leaves the site (${res.headers.get('location')})`)
+  res = await signedIn(origin, `${base}/progress`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify({ course: 'reading-the-budget', lesson: 'the-levy-line', completed: false }) })
+  const undone = await res.json()
+  check(res.status === 200 && undone.course.completed === 1, `the script's JSON undoes it and is answered with the course's progress (${JSON.stringify(undone.course)})`)
+
+  page = await read('/courses/first-look/welcome', signedIn)
+  const frame = tags(page.html, 'iframe').find((t) => t.includes('youtube')) ?? ''
+  check(/youtube-nocookie\.com\/embed\/J54IfAUoJdQ\?[^"]*enablejsapi=1/.test(frame) && /\bdata-youtube\b/.test(frame), `a lesson on YouTube plays in its player, which says where it stopped (${frame})`)
+
+  if (!hosted) {
+    page = await read(`/preview?bg_preview=${COURSE_PREVIEW_TOKEN}&path=${courseAt}`)
+    check(page.status === 200 && /<h1[^>]*>Reading the Budget, Revised<\/h1>/.test(page.html) && hrefs.every((href) => linked(page.html, href)), 'a course’s draft previews as its syllabus: the draft’s title over the published lessons')
+  }
+
+  page = await read(`/blog/${GATED_SLUG}`)
+  check(linked(page.html, signInTo(`/blog/${GATED_SLUG}`, 'The members briefing')), 'a gated entry’s sign-in link works here too')
+  const kitchen = sectionsOf((await read('/kitchen-sink')).html)
+  const pinned = (type) => kitchen.find((s) => s.type === type)?.html ?? ''
+  check(/<h2[^>]*>Reading the Budget<\/h2>/.test(pinned('Course')) && /<h2[^>]*>Where the money goes<\/h2>/.test(pinned('Lesson')), 'on a page, the Course and Lesson sections draw the course they were given, under an <h2>')
+}
+
 /** `data` as an academy on the academy template's starter (the first-party run's fixture). */
 function withAcademy(data, ex) {
   const manifest = JSON.parse(readFileSync(join(TEMPLATE, 'template.json'), 'utf8'))
@@ -7625,7 +8028,8 @@ function withAcademy(data, ex) {
     }
   })
   const bySlug = new Map(pages.map((p) => [p.summary.slug, p.response]))
-  const types = [...data.types.filter((t) => t.key !== 'course'), COURSE_TYPE]
+  const withCourses = withCourseEntries(data, ACADEMY_COURSES)
+  const { types } = withCourses
   let n = 0
   const menuItem = (item) => ({
     id: `nav_a${++n}`,
@@ -7643,19 +8047,11 @@ function withAcademy(data, ex) {
     shows_on: item.shows_on,
     children: item.children.map(menuItem),
   })
-  // A course's own page is its entry (GET /entries/course/:slug); the lessons are the course's.
-  const courseEntry = (c) => ({
-    id: c.id, slug: c.slug, type: 'course', title: c.title, summary: c.summary, url: c.url, hero: null, media_url: null, renditions: null,
-    publish_at: c.publish_at, updated_at: c.updated_at, terms: [], authors: [], access: c.access, locked: false, lock: null, duration_seconds: null,
-  })
   return {
-    ...data,
+    ...withCourses,
     site: { ...data.site, name: 'Your Academy', chrome: { header: { layout: 'bar' }, footer: { ...data.site.chrome.footer, layout: 'columns', blurb: 'Short video courses for people who want to lead where they live.' } } },
     pages: pages.map((p) => p.summary),
     page: (slug) => bySlug.get(slug),
-    types,
-    entries: { ...data.entries, course: ACADEMY_COURSES.map(courseEntry) },
-    entry: { ...data.entry, course: Object.fromEntries(ACADEMY_COURSES.map((c) => [c.slug, { ...courseEntry(c), body: { markdown: '' }, fields: {} }])) },
     entryAreas: areas,
     menus: {
       ...data.menus,
@@ -7666,7 +8062,7 @@ function withAcademy(data, ex) {
 }
 
 /**
- * The built academy on `wrangler dev`, first-party: a copy of the build's
+ * The built academy (or starter) on `wrangler dev`, first-party: a copy of the build's
  * deploy config with the BACKGOLD_API service binding to a stand-in api
  * Worker in the same session, which forwards each request to the fixture
  * with the site key. BACKGOLD_SITE_ID names the site; no site key is set.
@@ -7980,7 +8376,9 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     await checkConfigured(configured.origin, fixture, disclaimer)
     await checkKitchenSink(configured.origin, kitchen, disclaimer)
     if (TEMPLATE_NAME === 'astro-starter') await checkEverySection(configured.origin)
+    if (TEMPLATE_NAME === 'astro-starter' || ON_KIT) await checkBooking(configured.origin, fixture, PARTY ? chrome : null)
     if (TEMPLATE_NAME === 'astro-starter') await checkPartnerVisitor(configured.origin, fixture)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterCourses(configured.origin, fixture, { hosted: false })
     if (PARTY) await checkPartyBoards(configured.origin, fixture)
     if (PARTY) await checkPartyMap(configured.origin, fixture)
     if (PARTY) await checkPartyUnwired(configured.origin)
@@ -8014,6 +8412,18 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
       await checkAcademyLook(firstParty.origin, chrome)
     } finally {
       await killTree(firstParty.child)
+    }
+  }
+
+  // The starter as a custom site on BackGold hosting: first-party, with no key.
+  if (TEMPLATE_NAME === 'astro-starter') {
+    const hostedFixture = await startFixture(examples, kitchen.sections)
+    const hosted = await startFirstPartyWorker(siteDir, hostedFixture)
+    try {
+      await checkStarterCourses(hosted.origin, hostedFixture, { hosted: true })
+      await checkHostedBooking(hosted.origin)
+    } finally {
+      await killTree(hosted.child)
     }
   }
 
@@ -8069,7 +8479,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     await killTree(redeployed.child)
   }
 
-  const workerLog = ['configured', 'news', 'setup', 'redeployed', ...(ACADEMY ? ['first-party'] : [])].map((name) => readFileSync(join(work, `wrangler-${name}.log`), 'utf8')).join('')
+  const workerLog = ['configured', 'news', 'setup', 'redeployed', ...(ACADEMY || TEMPLATE_NAME === 'astro-starter' ? ['first-party'] : [])].map((name) => readFileSync(join(work, `wrangler-${name}.log`), 'utf8')).join('')
   check(!workerLog.includes(SECRET_KEY) && !workerLog.includes(WEBHOOK_SECRET), 'no secret reached the Worker log')
   log('\nAll checks passed.')
 }

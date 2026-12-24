@@ -1,4 +1,4 @@
-import { Areas, AreasResponse, AuthorResponse, AuthorsResponse, SiteBillResponse, PublicBillsResponse, CollectionResponse, CollectionsResponse, CourseResponse, CoursesResponse, EntriesResponse, EntryResponse, EventConventionResponse, EventResponse, EventsResponse, EventsLiveResponse, LessonResponse, LessonProgressResponse, LiveResponse, MenuResponse, PageResponse, PagesResponse, ProductResponse, ProductsResponse, ProductsLiveResponse, RedirectsResponse, SectionsResponse, ShiftsResponse, ShiftsLiveResponse, SiteResponse, SitemapResponse, TermsResponse, TypesResponse, VisitorResponse, VisitorExchangeResponse } from './content-api.js';
+import { Areas, AreasResponse, AuthorResponse, AuthorsResponse, SiteBillResponse, PublicBillsResponse, BookingLiveResponse, CollectionResponse, CollectionsResponse, CourseResponse, CoursesResponse, EntriesResponse, EntryResponse, EventConventionResponse, EventResponse, EventsResponse, EventsLiveResponse, LessonResponse, LessonProgressResponse, LiveResponse, MenuResponse, PageResponse, PagesResponse, ProductResponse, ProductsResponse, ProductsLiveResponse, RedirectsResponse, SectionsResponse, ShiftsResponse, ShiftsLiveResponse, SiteResponse, SitemapResponse, TermsResponse, TypesResponse, VisitorResponse, VisitorExchangeResponse } from './content-api.js';
 import './constants-DstQ1Pt8.js';
 
 /**
@@ -59,6 +59,8 @@ declare const collectionExample: CollectionResponse;
 /** Two open public shifts: one of the town hall's with room, one standalone that is full. */
 declare const shiftsExample: ShiftsResponse;
 declare const shiftsLiveExample: ShiftsLiveResponse;
+/** One meeting type with two open days, in the zone its hours are set in. */
+declare const bookingLiveExample: BookingLiveResponse;
 declare const billsExample: PublicBillsResponse;
 /** HB 41's page: its stage line, summary, sponsor, the organization's position and its contact-your-legislator embed. */
 declare const billExample: SiteBillResponse;
@@ -75,4 +77,4 @@ declare const visitorExchangeExample: VisitorExchangeResponse;
 /** Each response's example, by its OpenAPI schema name (the api's openapi-content.test.ts holds each against its schema). */
 declare const CONTENT_API_EXAMPLES: Record<string, unknown>;
 
-export { CONTENT_API_EXAMPLES, areasExample, areasResponseExample, authorExample, authorsExample, billExample, billWithoutPositionExample, billsExample, collectionExample, collectionsExample, courseExample, coursesExample, entriesExample, entryExample, eventConventionExample, eventExample, eventsExample, eventsLiveExample, legalExample, lessonExample, lessonProgressExample, liveExample, menuExample, pageExample, pagesExample, productExample, productsExample, productsLiveExample, redirectsExample, sectionsExample, shiftsExample, shiftsLiveExample, siteExample, sitemapExample, termsExample, typesExample, visitorExample, visitorExchangeExample };
+export { CONTENT_API_EXAMPLES, areasExample, areasResponseExample, authorExample, authorsExample, billExample, billWithoutPositionExample, billsExample, bookingLiveExample, collectionExample, collectionsExample, courseExample, coursesExample, entriesExample, entryExample, eventConventionExample, eventExample, eventsExample, eventsLiveExample, legalExample, lessonExample, lessonProgressExample, liveExample, menuExample, pageExample, pagesExample, productExample, productsExample, productsLiveExample, redirectsExample, sectionsExample, shiftsExample, shiftsLiveExample, siteExample, sitemapExample, termsExample, typesExample, visitorExample, visitorExchangeExample };

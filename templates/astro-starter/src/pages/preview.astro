@@ -6,12 +6,19 @@
 // carries the marker the BackGold editor scrolls to. Never cached, never
 // indexed. Without a secret key this answers 503; with a bad or expired
 // link, 400.
+//
+// A course's draft is its syllabus: the draft's own words and picture over
+// the published course's lessons (none yet for a course never published). A
+// lesson's draft is a video entry's, which names no course, so it is drawn as
+// that entry.
 import { PREVIEW_HEADERS, areaEntriesOf, loadPreview, type MenuPage } from '@backgold/astro/server'
 import { Area, PreviewBar } from '@backgold/astro/components'
 import Site from '../layouts/Site.astro'
 import { sections } from '../components/sections'
 import EntryArticle from '../components/EntryArticle.astro'
 import PageSections from '../components/PageSections.astro'
+import Course from '../components/sections/Course.astro'
+import { COURSE_TYPE, pageSection } from '../lib/courses'
 
 const result = await loadPreview(Astro.request)
 if (!result.ok) return result.response
@@ -22,6 +29,18 @@ if (bg.setup !== null) return new Response(null, { status: 503, headers: PREVIEW
 const draft = result.preview
 const siteName = bg.site.name ?? bg.site.domain
 const type = 'entry' in draft ? (await bg.client.types()).types.find((t) => t.key === draft.entry.type) : undefined
+const courseDraft = 'entry' in draft && draft.entry.type === COURSE_TYPE ? draft.entry : null
+const published = courseDraft ? (await bg.client.course(courseDraft.slug))?.course : undefined
+const course = courseDraft && {
+  ...published,
+  ...courseDraft,
+  url: courseDraft.url ?? published?.url ?? result.path,
+  lessons: published?.lessons ?? [],
+  materials: published?.materials ?? [],
+  lesson_count: published?.lesson_count ?? 0,
+  total_seconds: published?.total_seconds ?? null,
+  progress: null,
+}
 const title = 'page' in draft ? (draft.page.title ?? siteName) : draft.entry.title
 const menuPage: MenuPage | null = 'page' in draft ? { id: draft.page.id, takes_donations: draft.page.takes_donations } : null
 const areas = draft.areas ?? null
@@ -32,7 +51,8 @@ const sidebar = areaEntriesOf(areas, 'sidebar').length > 0
   <div class:list={['layout', sidebar && 'layout-split']}>
     <div class="layout-main">
       {'page' in draft && <PageSections page={draft} siteName={siteName} />}
-      {'entry' in draft && <EntryArticle entry={draft.entry} type={type} />}
+      {course && <Course section={pageSection('Course')} course={course} level={1} />}
+      {'entry' in draft && !course && <EntryArticle entry={draft.entry} type={type} />}
     </div>
     {sidebar && <div class="layout-rail"><Area name="sidebar" areas={areas} components={sections} class="rail" /></div>}
   </div>

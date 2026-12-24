@@ -6,16 +6,19 @@
 //   holds only the words.
 // Reads: copy kicker, heading, body, pickLabel; rows { name, description,
 //   duration_minutes, durations[], host_first_name, location_kind,
-//   price_cents, url }. `price_cents` is 0 for a free meeting and null when
-//   the link names no price (draw no price then).
-// The time is picked and the booking made on BackGold's booking page, `url`.
-//   Follow it as given; never build a calendar or a booking form here.
-// Not drawn: open times. The section's "Show open times on the page" switch
-//   (`options.inlineSlots`, `options.slotsLink`) works on pages BackGold draws;
-//   the Content API sends no times, so every row links to where they are.
+//   price_cents, url, slug }. `price_cents` is 0 for a free meeting and null
+//   when the link names no price (draw no price then).
+// The booking is made on BackGold's booking page, `url`. Follow it as given;
+//   never build a calendar or a booking form here.
+// Open times: with the section's "Show open times on the page" on,
+//   `data.open_times_type` is the slug of the row whose times it shows, and
+//   ../OpenTimes.astro draws them under the cards once the page is open, each
+//   a link to the booking page at that time. It is null with the switch off,
+//   and no times are asked for.
 // With no rows: nothing, heading or not. There is nothing to book.
 // Other layout in BackGold: list.
 import type { Section } from '@backgold/content'
+import OpenTimes from '../OpenTimes.astro'
 import Band from './Band.astro'
 import Intro from './Intro.astro'
 import { linkOf, rows, type Row } from '../../lib/section'
@@ -44,12 +47,12 @@ function lengthOf(row: Row): string | null {
 const { section } = Astro.props
 const Name = text(section.copy.heading) ? 'h3' : 'h2'
 const meetings = rows(section).flatMap((row) => {
-  const name = text(row.name)
-  const page = linkOf(name, row.url)
+  const page = linkOf(row.name, row.url)
   if (!page) return []
   return [
     {
-      name,
+      slug: text(row.slug),
+      name: page.label,
       page,
       button: linkOf(section.copy.pickLabel, row.url),
       description: text(row.description),
@@ -58,6 +61,8 @@ const meetings = rows(section).flatMap((row) => {
     },
   ]
 })
+const shown = text(section.data?.open_times_type)
+const open = shown ? meetings.find((m) => m.slug === shown) : undefined
 ---
 {meetings.length > 0 && (
   <Band section={section} class="booking">
@@ -77,5 +82,6 @@ const meetings = rows(section).flatMap((row) => {
         </li>
       ))}
     </ul>
+    {shown && open && <OpenTimes type={shown} name={open.name} />}
   </Band>
 )}

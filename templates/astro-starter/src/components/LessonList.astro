@@ -1,0 +1,50 @@
+---
+// A course's lessons in order, on its syllabus and beside a lesson: the
+// number (a check once the visitor finished it), the title, a word for where
+// it stands and its length. Every lesson is a link, a locked one too: its
+// page says how to open it.
+import type { CourseDetail } from '@backgold/content'
+import { safeHref } from '@backgold/astro/server'
+import { clockOf, lockWord } from '../lib/courses'
+
+interface Props {
+  course: CourseDetail
+  /** The slug of the lesson being read. */
+  current?: string
+}
+
+const { course, current } = Astro.props
+const rows = course.lessons.map((lesson, i) => ({
+  number: i + 1,
+  title: lesson.title,
+  href: safeHref(lesson.url),
+  length: clockOf(lesson.duration_seconds),
+  here: lesson.slug === current,
+  finished: lesson.completed,
+  word:
+    lesson.slug === current
+      ? 'This lesson'
+      : lesson.locked
+        ? lockWord(lesson.lock)
+        : lesson.completed
+          ? 'Finished'
+          : lesson.slug === course.progress?.next_lesson_slug
+            ? 'Up next'
+            : lesson.access === 'public' && course.access !== 'public'
+              ? 'Free'
+              : null,
+}))
+---
+{rows.length > 0 ? (
+  <ol class="lesson-list" role="list">
+    {rows.map((row) => (
+      <li class:list={['lesson-row', row.here && 'lesson-here', row.finished && 'lesson-finished']}>
+        <span class="lesson-number" aria-hidden="true">{row.finished ? '✓' : row.number}</span>
+        <span class="lesson-name">{row.href ? <a href={row.href} aria-current={row.here ? 'page' : undefined}>{row.title}</a> : row.title}</span>
+        <span class="lesson-facts">{[row.word, row.length].filter(Boolean).join(' · ')}</span>
+      </li>
+    ))}
+  </ol>
+) : (
+  <p class="empty">No lessons published yet.</p>
+)}

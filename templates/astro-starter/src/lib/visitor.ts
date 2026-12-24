@@ -1,18 +1,32 @@
 // Visitors signing in on this site through BackGold's giving portal, to open
-// the entries the organization keeps for people it knows. The portal runs the
-// sign-in and hands it back to /auth/visitor with a one-minute code; this
-// Worker redeems the code with the site's secret key and keeps the visitor's
-// token in its own HttpOnly cookie, `bg_visitor`. @backgold/astro's
+// the entries and lessons the organization keeps for people it knows, and to
+// keep their place in a course. The portal runs the sign-in and hands it back
+// to the site with a one-minute code; the site redeems the code and keeps the
+// visitor's token in its own HttpOnly cookie, `bg_visitor`. @backgold/astro's
 // middleware reads who that is on every page (`locals.backgold.visitor`) and
 // what to pass to a read made for them (`locals.backgold.visitorReads`).
 //
-// The secret key is the Worker secret BACKGOLD_SECRET_KEY, the one the
-// /preview page reads too. Without it,
-// and while the site is still being set up, every /auth/ route answers 404.
+// Two sets of routes do this, and a page never names either: it asks
+// `signInHref`, `signOutHref` and `progressPath` below.
+//   On BackGold hosting (`locals.backgold.firstParty`), @backgold/astro's own
+//   routes under /_backgold/, which redeem the code over BackGold's
+//   connection, with no key.
+//   On a Cloudflare account of your own, this project's /auth/ routes, which
+//   redeem it with the Worker secret BACKGOLD_SECRET_KEY, the one the /preview
+//   page reads too. Without that secret (BackGold hosting never has it), and
+//   while the site is still being set up, every /auth/ route answers 404.
 
 import type { AstroCookies } from 'astro'
-import { createClient, VISITOR_COOKIE, type BackgoldContent } from '@backgold/content'
-import { VISITOR_TOKEN_DELETE_OPTIONS, portalOrigin, readVisitorToken, safeReturnPath, visitorTokenCookieOptions } from '@backgold/astro/server'
+import { createClient, VISITOR_COOKIE, VISITOR_PROGRESS_PATH, type BackgoldContent } from '@backgold/content'
+import {
+  VISITOR_TOKEN_DELETE_OPTIONS,
+  portalOrigin,
+  readVisitorToken,
+  safeReturnPath,
+  signInHref as hostedSignInHref,
+  signOutHref as hostedSignOutHref,
+  visitorTokenCookieOptions,
+} from '@backgold/astro/server'
 import { env } from 'cloudflare:workers'
 
 const SECRET_KEY = /^bg_site_sk_[A-Za-z0-9]+$/
@@ -26,9 +40,9 @@ function secretKey(): string | null {
   return SECRET_KEY.test(key) ? key : null
 }
 
-/** True when this site signs visitors in: configured, with a secret key. */
+/** True when this site signs visitors in: configured, and on BackGold hosting or with a secret key. */
 export function signInReady(locals: App.Locals): boolean {
-  return locals.backgold.setup === null && secretKey() !== null
+  return locals.backgold.setup === null && (locals.backgold.firstParty || secretKey() !== null)
 }
 
 interface VisitorSignIn {
@@ -42,7 +56,7 @@ interface VisitorSignIn {
   portal: string
 }
 
-/** What the /auth/ routes work with; null when the site does not sign visitors in. */
+/** What the /auth/ routes work with; null without a secret key. */
 export function visitorSignIn(locals: App.Locals): VisitorSignIn | null {
   const bg = locals.backgold
   const key = secretKey()
@@ -51,16 +65,27 @@ export function visitorSignIn(locals: App.Locals): VisitorSignIn | null {
   return { client: createClient({ key, apiOrigin }), siteId: bg.siteId, siteUrl: bg.siteUrl, portal: portalOrigin(apiOrigin) }
 }
 
-/** `/auth/sign-in?to=<path>&title=<text>`: what a Sign in link points at. */
-export function signInHref(to: string, title?: string | null): string {
+/** What a Sign in link points at: back to the path `to` afterwards, `title` (an entry, a lesson) named at the door. */
+export function signInHref(locals: App.Locals, to: string, title?: string | null): string {
+  if (locals.backgold.firstParty) return hostedSignInHref(to, title)
   const params = new URLSearchParams({ to: safeReturnPath(to) })
   if (title) params.set('title', title)
   return `/auth/sign-in?${params}`
 }
 
-/** `/auth/sign-out?to=<path>`: what a Sign out link points at. */
-export function signOutHref(to: string): string {
+/** What a Sign out link points at: on to the path `to` afterwards. */
+export function signOutHref(locals: App.Locals, to: string): string {
+  if (locals.backgold.firstParty) return hostedSignOutHref(to)
   return `/auth/sign-out?${new URLSearchParams({ to: safeReturnPath(to) })}`
+}
+
+/**
+ * Where a lesson posts the visitor's place. Both routes take the same fields:
+ * `course`, `lesson`, `completed` or `position_seconds`, as JSON or as a form
+ * with a `return` path.
+ */
+export function progressPath(locals: App.Locals): string {
+  return locals.backgold.firstParty ? VISITOR_PROGRESS_PATH : '/auth/progress'
 }
 
 /** The visitor's token from the cookie, when it holds one the api could read. */

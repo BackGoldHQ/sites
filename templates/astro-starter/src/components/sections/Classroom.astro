@@ -6,8 +6,9 @@
 // Reads: copy kicker, heading; rows { slug, title, summary, url, hero_url,
 //   lesson_count, total_seconds, access }. `access` is who can watch:
 //   'public', 'signed_in', 'members' or 'tag'.
-// The rows are the same for every visitor, so they carry no one's progress; a
-//   course's own page is an entry, drawn by ../EntryArticle.astro.
+// The rows are the same for every visitor, so they carry no one's progress.
+//   Each card links to the course's own page, drawn by ./Course.astro, which
+//   shows it.
 // Not drawn: `locked`, which says the same as `access` for a visitor who has
 //   not signed in.
 // With no rows: nothing.
@@ -16,6 +17,7 @@ import type { Section } from '@backgold/content'
 import { safeSrc } from '@backgold/astro/server'
 import Band from './Band.astro'
 import Intro from './Intro.astro'
+import { accessWord, lengthOf, lessonCount } from '../../lib/courses'
 import { linkOf, rows } from '../../lib/section'
 import { text } from '../../lib/format'
 
@@ -24,22 +26,12 @@ interface Props {
   variant?: string
 }
 
-const ACCESS: Record<string, string> = { signed_in: 'Free with your email', members: 'For members', tag: 'By invitation' }
-
-/** "1 h 5 min", or null when no lesson has a length. */
-function lengthOf(seconds: unknown): string | null {
-  if (typeof seconds !== 'number' || seconds <= 0) return null
-  const minutes = Math.max(1, Math.round(seconds / 60))
-  const hours = Math.floor(minutes / 60)
-  return [hours > 0 && `${hours} h`, minutes % 60 > 0 && `${minutes % 60} min`].filter(Boolean).join(' ')
-}
-
 const { section } = Astro.props
 const Title = text(section.copy.heading) ? 'h3' : 'h2'
 const courses = rows(section).flatMap((row) => {
   const title = text(row.title)
   if (!title) return []
-  const lessons = typeof row.lesson_count === 'number' ? `${row.lesson_count} ${row.lesson_count === 1 ? 'lesson' : 'lessons'}` : null
+  const lessons = typeof row.lesson_count === 'number' ? lessonCount(row.lesson_count) : null
   return [
     {
       title,
@@ -47,7 +39,7 @@ const courses = rows(section).flatMap((row) => {
       summary: text(row.summary),
       picture: safeSrc(row.hero_url),
       facts: [lessons, lengthOf(row.total_seconds)].filter(Boolean).join(' · '),
-      access: ACCESS[text(row.access) ?? ''],
+      access: accessWord(row.access),
     },
   ]
 })
