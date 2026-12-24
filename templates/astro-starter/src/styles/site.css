@@ -1244,6 +1244,10 @@ button.button {
   overflow: hidden;
   opacity: 0;
 }
+/* The bot check's frame: room over it only while the check shows. */
+.bill-follow-gate[data-turnstile-shown] {
+  margin-top: 0.5rem;
+}
 .bill-follow-msg {
   margin: 0.5rem 0 0;
 }

@@ -685,6 +685,66 @@ section on the preview page, and keep `<Seo>` (or write the meta yourself),
 so the editor can still scroll to a section. Without them the preview works,
 it just opens at the top.
 
+## The bot check on a form of your own
+
+Where BackGold's api runs a bot check, some of its public write routes ask
+for a Cloudflare Turnstile token. The read that offers the form says so: a
+bill's `follow.turnstile` is `{ site_key, challenge_url }` there and `null`
+where the api runs none. The widget is never drawn on your site. It lives on
+one page of the api's origin, `challenge_url`, which your page frames and
+which posts the token back to the page that framed it.
+`@backgold/astro/turnstile` is that frame, for a `<script>` in a component:
+
+```astro
+---
+const { follow, slug } = Astro.props.bill
+---
+<form data-follow data-post={`/api/public/bills/${follow.org_id}/follow`} data-slug={slug} data-challenge={follow.turnstile?.challenge_url}>
+  <input name="email" type="email" required />
+  <button>Follow</button>
+  <div data-gate></div>
+</form>
+<script>
+  import { mountTurnstile } from '@backgold/astro/turnstile'
+
+  const form = document.querySelector<HTMLFormElement>('[data-follow]')!
+  const gate = mountTurnstile(form.querySelector<HTMLElement>('[data-gate]')!, { challengeUrl: form.dataset.challenge, action: 'bill_follow' })
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const token = gate ? await gate.token() : ''
+    const email = new FormData(form).get('email')
+    const res = await fetch(form.dataset.post!, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug: form.dataset.slug, email, ...(token ? { turnstile_token: token } : {}) }),
+    })
+    if (res.status === 201) gate?.destroy()
+    else gate?.reset()
+  })
+</script>
+```
+
+`mountTurnstile` returns `null` and adds nothing when there is no
+`challengeUrl`: send without a token. Otherwise it frames
+`challenge_url?action=…&theme=light|dark&origin=<your page's origin>` with no
+height (the frame grows only for a check that needs a click) and returns the
+gate:
+
+- `token()` resolves the token to send as `turnstile_token`. It waits up to
+  eight seconds for the check, then resolves `''`: send without one, and show
+  the api's refusal.
+- `reset()` after a refused submit. One request spends a token, so the next
+  try needs a fresh one.
+- `destroy()` once the form is done with.
+
+While the frame has a height, the slot carries `data-turnstile-shown`, for
+the form's own spacing.
+
+`action` is the route's name for its token (`bill_follow` for a bill's follow
+route): the api signs it into the token and the route takes no other. A
+message from the frame counts only when it comes from the challenge page's
+origin and from that frame's own window.
+
 ## Entry points
 
 | Import | |
@@ -693,6 +753,7 @@ it just opens at the top.
 | `@backgold/astro/server` | `getBackgold(context)`, `menuOf`, `headerButtonOf` and their `MenuPage` and `MenuNode` types, `pagerOf` and its `Pager` type, `isBlogType`, `blogBaseOf`, `areaEntriesOf(areas, name)` (the items `<Area>` would draw, each with `needsWindow`, so a layout can tell whether an area has anything to draw) and its `AreaEntry` type, `embedPlan(embed)` (what `<Embed>` would draw for an embed, a frame or a container and its script, or null when it would draw nothing, so a page can leave out a heading over nothing) and its `EmbedPlan` type, `visibleNow` (from `@backgold/content`), the route handlers (`handleWebhook`, `handleRevalidate`, `handlePreview`), `loadPreview` and `PREVIEW_HEADERS`, `resolveRoute`, `renderMarkdown`, `sanitizeRichText`, the link rule (`safeHref(value, { anchors? })` for a link: http(s), `mailto:`, `tel:` or a site path, `#anchor` only with `anchors: true`; `safeSrc(value)` for an image or file: http(s) or a site path; each null for anything else; `relFor(href)`, `noopener` for an absolute link), `sitemapXml`, `robotsTxt`, `llmsTxt`, `llmsFullTxt`, `atomFeed`, `jsonLdFor`, `seoHead`, `serializeJsonLd`, `SETUP_PATH`. |
 | `@backgold/astro/components` | `Section`, `DefaultSection`, `Embed`, `Menu`, `MenuButton`, `Area`, `Disclaimer`, `Seo`, `Analytics`, `PreviewBar` (Astro source). |
 | `@backgold/astro/middleware` | `onRequest`. |
+| `@backgold/astro/turnstile` | For a page's own script, in the browser: `mountTurnstile(slot, { challengeUrl, action })`, BackGold's bot check for a form the site draws itself (see below), with `parseTurnstileMessage`, `turnstileFrameSrc`, `turnstileTokens` and `TURNSTILE_WAIT_MS`. |
 
 ## License
 

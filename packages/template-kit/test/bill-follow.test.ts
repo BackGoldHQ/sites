@@ -2,6 +2,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { billFollowBody, billFollowOutcome, billFollowingLine, initBillFollow } from '../src/lib/bill-follow'
 
+/** The bot check's gate as the card's script uses it: `held` is the token the next submit gets. */
+const gate = vi.hoisted(() => ({ held: 'tok_1', mounted: [] as { challengeUrl: unknown; action: string }[], resets: 0, destroyed: 0 }))
+vi.mock('@backgold/astro/turnstile', () => ({
+  mountTurnstile: (_slot: unknown, options: { challengeUrl: unknown; action: string }) => {
+    if (!options.challengeUrl) return null
+    gate.mounted.push(options)
+    return { token: () => Promise.resolve(gate.held), reset: () => void gate.resets++, destroy: () => void gate.destroyed++ }
+  },
+}))
+
 describe('billFollowOutcome', () => {
   it('reads a 201 as following, whatever the body', () => {
     expect(billFollowOutcome(201, { ok: true })).toEqual({ kind: 'following' })
@@ -26,8 +36,13 @@ describe('billFollowOutcome', () => {
 
 describe('billFollowBody', () => {
   it('carries the slug and the address, and the honeypot only when something filled it', () => {
-    expect(billFollowBody('88-hb-41', 'pat@example.com', '')).toEqual({ slug: '88-hb-41', email: 'pat@example.com' })
-    expect(billFollowBody('88-hb-41', 'pat@example.com', 'https://spam.example')).toEqual({ slug: '88-hb-41', email: 'pat@example.com', website: 'https://spam.example' })
+    expect(billFollowBody('88-hb-41', 'pat@example.com', '', '')).toEqual({ slug: '88-hb-41', email: 'pat@example.com' })
+    expect(billFollowBody('88-hb-41', 'pat@example.com', 'https://spam.example', '')).toEqual({ slug: '88-hb-41', email: 'pat@example.com', website: 'https://spam.example' })
+  })
+
+  it("carries the bot check's token as turnstile_token only when there is one", () => {
+    expect(billFollowBody('88-hb-41', 'pat@example.com', '', 'tok_1')).toEqual({ slug: '88-hb-41', email: 'pat@example.com', turnstile_token: 'tok_1' })
+    expect(Object.keys(billFollowBody('88-hb-41', 'pat@example.com', '', ''))).toEqual(['slug', 'email'])
   })
 })
 
@@ -55,17 +70,17 @@ function part(attributes: Record<string, string> = {}) {
   return self
 }
 
-/** The Follow card as its script finds it. */
-function card() {
+/** The Follow card as its script finds it; `challenge` is the bot check page it names, when the api runs a check. */
+function card(challenge?: string) {
   const email = part()
   const website = part()
   const submit = part()
   const status = part()
   const form = part()
-  form.parts = { '[name="email"]': email, '[name="website"]': website, '[data-bill-follow-submit]': submit, '[data-bill-follow-msg]': status }
+  form.parts = { '[name="email"]': email, '[name="website"]': website, '[data-bill-follow-submit]': submit, '[data-bill-follow-msg]': status, '[data-bill-follow-gate]': part() }
   const done = part()
   done.hidden = true
-  const root = part({ 'data-post': '/api/public/bills/org_1/follow', 'data-slug': '88-hb-41' })
+  const root = part({ 'data-post': '/api/public/bills/org_1/follow', 'data-slug': '88-hb-41', ...(challenge ? { 'data-challenge': challenge } : {}) })
   root.parts = { '[data-bill-follow-form]': form, '[data-bill-follow-done]': done }
   initBillFollow(root as unknown as Element)
   return { email, website, submit, status, form, done }
@@ -150,5 +165,62 @@ describe('initBillFollow', () => {
     expect(at.status.textContent).toBe('Type your email address.')
     expect(at.email.attributes['aria-invalid']).toBe('true')
     expect(at.email.focused).toBe(1)
+  })
+})
+
+describe('initBillFollow with a bot check', () => {
+  const CHALLENGE = 'https://api.backgold.com/embed/challenge'
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    Object.assign(gate, { held: 'tok_1', mounted: [], resets: 0, destroyed: 0 })
+  })
+
+  it("frames the card's check page for the follow route's action, and frames nothing for a card that names none", () => {
+    card(CHALLENGE)
+    expect(gate.mounted).toEqual([{ challengeUrl: CHALLENGE, action: 'bill_follow' }])
+    gate.mounted = []
+    card()
+    expect(gate.mounted).toEqual([])
+  })
+
+  it('sends the token with the follow, and is done with the check once the address is following', async () => {
+    const calls = answering(201, { ok: true })
+    const at = card(CHALLENGE)
+    at.email.value = 'pat@example.com'
+    at.form.submit()
+    await settled()
+    expect(JSON.parse(calls[0]!.init.body as string)).toEqual({ slug: '88-hb-41', email: 'pat@example.com', turnstile_token: 'tok_1' })
+    expect(at.form.removed).toBe(true)
+    expect(gate.destroyed).toBe(1)
+    expect(gate.resets).toBe(0)
+  })
+
+  it('asks for a fresh token after a refused follow, and sends that one on the next try', async () => {
+    let calls = answering(403, { error: 'Bot verification failed', code: 'TURNSTILE_FAILED' })
+    const at = card(CHALLENGE)
+    at.email.value = 'pat@example.com'
+    at.form.submit()
+    await settled()
+    expect(JSON.parse(calls[0]!.init.body as string).turnstile_token).toBe('tok_1')
+    expect(at.status.textContent).toBe('That did not go through. Try again in a moment.')
+    expect(gate.resets).toBe(1)
+    expect(at.submit.disabled).toBe(false)
+    gate.held = 'tok_2'
+    calls = answering(201, { ok: true })
+    at.form.submit()
+    await settled()
+    expect(JSON.parse(calls[0]!.init.body as string).turnstile_token).toBe('tok_2')
+    expect(at.form.removed).toBe(true)
+  })
+
+  it('sends without a token when the check gives none', async () => {
+    gate.held = ''
+    const calls = answering(403, { error: 'Bot verification required', code: 'TURNSTILE_FAILED' })
+    const at = card(CHALLENGE)
+    at.email.value = 'pat@example.com'
+    at.form.submit()
+    await settled()
+    expect(JSON.parse(calls[0]!.init.body as string)).toEqual({ slug: '88-hb-41', email: 'pat@example.com' })
+    expect(at.status.textContent).toBe('That did not go through. Try again in a moment.')
   })
 })

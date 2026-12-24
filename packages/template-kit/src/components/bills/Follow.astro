@@ -14,6 +14,11 @@
 // so with script off it sends the page nothing it reads and the address
 // never lands in the page's query string.
 //
+// Where the api runs a bot check on a follow (`follow.challenge`), the
+// script frames BackGold's check page in the slot under the field and sends
+// its token with the follow. The frame has no height unless the check needs
+// a click.
+//
 // In a whole-site preview (`follow.post` is null) the card has no form and
 // says following is not available there.
 import type { BillFollowView } from '../../lib/bills'
@@ -25,7 +30,7 @@ interface Props {
 
 const { follow, class: className } = Astro.props
 ---
-<section class:list={['bill-follow', className]} aria-labelledby="bill-follow-heading" data-bill-follow data-post={follow.post ?? undefined} data-slug={follow.slug}>
+<section class:list={['bill-follow', className]} aria-labelledby="bill-follow-heading" data-bill-follow data-post={follow.post ?? undefined} data-slug={follow.slug} data-challenge={follow.challenge ?? undefined}>
   <h2 id="bill-follow-heading">Follow this bill</h2>
   <p>We email you when it moves. Unsubscribe in one click.</p>
   {follow.post ? (
@@ -41,6 +46,7 @@ const { follow, class: className } = Astro.props
           <label for="bill-follow-website">Website</label>
           <input id="bill-follow-website" name="website" tabindex="-1" autocomplete="off" />
         </div>
+        <div class="bill-follow-gate" data-bill-follow-gate></div>
         <p class="bill-follow-msg" data-bill-follow-msg aria-live="polite"></p>
       </form>
       <p class="bill-follow-msg" data-bill-follow-done role="status" tabindex="-1" hidden></p>
@@ -119,6 +125,13 @@ const { follow, class: className } = Astro.props
     height: 1px;
     overflow: hidden;
     opacity: 0;
+  }
+  /* The bot check's frame: room over it only while the check shows. */
+  .bill-follow-gate[data-turnstile-shown] {
+    margin-top: 0.625rem;
+  }
+  .bill-follow-gate :global(iframe) {
+    border-radius: var(--radius);
   }
   .bill-follow .bill-follow-msg {
     margin-top: 0.625rem;
