@@ -241,8 +241,8 @@ export function billFollowOf(bill: Pick<SiteBill, 'follow' | 'slug'>, bg: Backgo
   const follow = bill.follow
   if (!follow || follow.open !== true || typeof follow.org_id !== 'string' || !follow.org_id.trim() || !bg.firstParty) return null
   if (bg.setup === null && !!bg.preview) return { slug: bill.slug, post: null, challenge: null }
-  const turnstile = (follow as { turnstile?: { challenge_url?: unknown } | null }).turnstile
-  const challenge = typeof turnstile?.challenge_url === 'string' ? turnstile.challenge_url.trim() : ''
+  // An api older than the bot check on a follow sends no `turnstile` at all: no check, as for null.
+  const challenge = (follow.turnstile?.challenge_url ?? '').trim()
   return { slug: bill.slug, post: billFollowPath(follow.org_id.trim()), challenge: challenge || null }
 }
 

@@ -69,7 +69,7 @@ const advocacy = sent?.mount ? { ...sent, mount: { 'data-level': 'state', ...sen
 const bg = Astro.locals.backgold
 const follows = bill.follow?.open === true && bg.firstParty && !(bg.setup === null && bg.preview)
 const followPost = follows && bill.follow ? `/api/public/bills/${encodeURIComponent(bill.follow.org_id)}/follow` : null
-const followChallenge = (bill.follow as { turnstile?: { challenge_url?: string } | null } | null)?.turnstile?.challenge_url
+const followChallenge = bill.follow?.turnstile?.challenge_url
 ---
 <article class="entry bill">
   <header class="entry-header">
