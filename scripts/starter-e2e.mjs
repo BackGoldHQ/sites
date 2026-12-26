@@ -7361,7 +7361,7 @@ async function checkNonprofit(origin) {
 // addresses with the starter's menus and the boards' brand (Larch & Vane;
 // BUSINESS_BRAND, a JSON { primary_color, secondary_color, accent_color },
 // replaces it), the shop's page above the fixture's store and the Journal's
-// above its posts at /news. Then the checks for the template's own hero, its
+// above its posts at /news. Then the checks for the template's own heroes, its
 // post list and its frames' stylesheet, and, on the organization at /news,
 // the Journal as the list's intro.
 
@@ -7448,6 +7448,15 @@ function withBusiness(data, ex) {
       },
     }
   })
+  // Home's Hero with a photograph, once in each of the template's own layouts, at /business-hero-<layout>.
+  const home = pages[0]
+  for (const variant of ['tag', 'shop_front', 'split']) {
+    const slug = businessSlug(`hero-${variant}`)
+    const as = { id: `lp_business_hero_${variant}`, slug, title: `Hero ${variant}`, url: `/${slug}`, is_home: false }
+    const [hero] = structuredClone(home.response.sections)
+    const photo = { ...hero, variant, copy: { ...hero.copy, imageAlt: 'The counter' }, media: { imageUrl: { url: 'https://api.backgold.com/api/lp-assets/ks/counter.webp', alt: '' } } }
+    pages.push({ summary: { ...home.summary, ...as }, response: { ...home.response, page: { ...home.response.page, ...as }, sections: [photo] } })
+  }
   const bySlug = new Map(pages.map((p) => [p.summary.slug, p.response]))
   const out = {
     ...data,
@@ -7482,9 +7491,9 @@ function withBusiness(data, ex) {
   }
 }
 
-/** The template's own hero and post list, its starter's shape, and its frames' stylesheet. */
+/** The template's own heroes and post list, its starter's shape, and its frames' stylesheet. */
 async function checkBusiness(origin) {
-  log('\nBusiness: the counter hero, the starter pages, the post list, the frames in the look')
+  log('\nBusiness: its heroes, the starter pages, the post list, the frames in the look')
   const at = (slug) => `/${businessSlug(slug)}`
   const bare = (s) => s.replace(/ data-astro-cid-[a-z0-9]+(="[^"]*")?/g, '')
   const { starter } = JSON.parse(readFileSync(join(TEMPLATE, 'template.json'), 'utf8'))
@@ -7493,9 +7502,19 @@ async function checkBusiness(origin) {
   const home = sectionsOf(html)
   const hero = bare(home[0]?.html ?? '')
   check(
-    res.status === 200 && /data-type="Hero"[^>]*data-variant="split"/.test(hero) && /<h1 class="hc-sign">[^<]+<span class="hc-second">[^<]+<\/span><\/h1>/.test(hero) && hero.includes('class="hc-motif"') && !hero.includes('<img'),
-    "home opens on the counter hero: the sign's second sentence apart, the tag drawn large where there is no photograph",
+    res.status === 200 && /data-type="Hero"[^>]*data-variant="tag"/.test(hero) && /<h1 class="sign-line">[^<]+<span class="sign-second">[^<]+<\/span><\/h1>/.test(hero) && /class="ht-name"[^>]*>[^<]+</.test(hero) && !hero.includes('<img'),
+    "home opens on the hanging tag: the sign's second sentence apart, the site's name on the tag where there is no photograph",
   )
+  for (const [variant, holds] of [['tag', 'ht-face'], ['shop_front', 'sf-glass'], ['split', 'hc-photo']]) {
+    res = await get(origin, at(`hero-${variant}`))
+    html = await res.text()
+    const drawn = bare(sectionsOf(html)[0]?.html ?? '')
+    const pictures = drawn.match(/<img[^>]*>/g) ?? []
+    check(
+      res.status === 200 && drawn.includes(`data-variant="${variant}"`) && drawn.includes(`class="${holds}`) && tags(html, 'h1').length === 1 && pictures.length === 1 && pictures[0].includes('alt="The counter"') && pictures[0].includes('fetchpriority="high"') && pictures[0].includes('loading="eager"'),
+      `Hero · ${variant} leading a page draws its photograph once, eager, with its alt text, under one <h1> (got ${res.status}, ${pictures.length})`,
+    )
+  }
   check(home.some((s) => s.type === 'Store') && home.some((s) => s.type === 'Services'), 'home holds a Store section and a Services section')
   const services = bare(home.find((s) => s.type === 'Services')?.html ?? '')
   check((services.match(/class="sv-row"/g) ?? []).length === 3 && !services.includes('sv-row-amount'), "home's Services draws its three rows, none with a price")

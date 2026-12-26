@@ -23,7 +23,7 @@ A site on this template starts from `template.json`:
 
 | Page | Starts with |
 | --- | --- |
-| Home | Hero · split, Store · grid, Booking · cards, Services · list, QuoteStrip · carousel, About · left, Cta · banner |
+| Home | Hero · tag, Store · grid, Booking · cards, Services · list, QuoteStrip · carousel, About · left, Cta · banner |
 | Shop (`/store`) | Hero · statement, Store · grid |
 | Policies (`/policies`) | Hero · statement, Faq · topics (shipping, returns, privacy) |
 | Services (`/services`) | Hero · statement, Services · packages, Issues · steps, Faq · accordion, Cta · banner |
@@ -61,6 +61,7 @@ its own.
 | `src/template.ts` | The template's config for the kit: the manifest, the sections and entry layouts with this template's own registered, the two faces, and how BackGold's frames look. |
 | `src/styles/template.css` | The look, over the kit's stylesheet. Its header comment lists each part. |
 | `src/components/sections/Hero/counter.astro` | Its Hero · split (below). |
+| `src/components/sections/Hero/tag.astro`, `shop_front.astro` | Its Hero · tag and Hero · shop_front (below); `SignWords.astro` draws the words of both, and `sizes.ts` sizes a long headline and the business's name. |
 | `src/components/entries/post/list.astro` | Its post list (below). |
 | `src/lib/sign.ts` | The sign headline's two lines. |
 | `src/lib/list-label.ts` | The post list's name from the header menu's link to it. |
@@ -73,7 +74,16 @@ its own.
 | Layout | What it draws |
 | --- | --- |
 | `Hero:split` | The counter hero: the kicker, the sign, the line under it and the calls, with a photograph at 4:5 at the right, or the tag drawn large behind the words when there is none. A headline of exactly two whole sentences is set as two lines, the second in the accent; any other is one run, as written. |
+| `Hero:tag` | The hanging tag, what a new site's Home opens with: the notched tag grown up to hold the photograph, on a cord from the top of the band, a second tag behind it in the primary, the words at the left. It sways once and settles. |
+| `Hero:shop_front` | The shop front: a striped awning in the primary and the accent over a shop window, the photograph behind the glass, the words at the left. The awning rolls down once. |
 | `post:list` (entry layout) | The newest post beside its picture, then cards three across, the category in a tag. A post with no picture draws its title large on a panel. |
+
+Hero · tag and Hero · shop_front set the words as Hero · split does, and a
+headline past 40 characters a size down. With no photograph the tag, or the
+glass, carries the site's name as the header reads it, sized to fit. Both crop
+the photograph to a frame wider than a portrait: a tall one loses its top and
+bottom in the tag. Their motion is CSS, and under
+`prefers-reduced-motion: reduce` they stand still in their last frame.
 
 Everything else is the kit's layout restyled in `template.css`. The kit's
 components carry Astro-scoped styles, so every rule that restyles them sits
@@ -99,7 +109,7 @@ replaces both.
 - **Hours and place**: nothing says whether the business is open or where it
   is beyond what the owner types and the footer's address.
 - **Hero · statement** draws its headline in one color; the second line in the
-  accent is Hero · split's alone.
+  accent is Hero · split's, Hero · tag's and Hero · shop_front's.
 - **About · left** with no photograph sets its words in two columns; the
   boards draw the name in a tag on a panel there, which the kit's layout has
   no slot for.
