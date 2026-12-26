@@ -190,9 +190,11 @@ What an ejected project is:
 - `backgold.json`'s `ejected` and a section at the top of its README record
   the template, the versions, the commit and the date.
 
-An ejected project does not include this guide or the skill. Copy
-`docs/CUSTOM-SITE-GUIDE.md` and `.claude/skills/backgold-custom-site/` into
-it from the starter repository if you want them there.
+An ejected project carries this guide (`docs/CUSTOM-SITE-GUIDE.md`), the
+skill (`.claude/skills/backgold-custom-site/`), and `AGENTS.md` and
+`CLAUDE.md`, the instructions an agent reads first. A project ejected from
+`@backgold/templates` 0.6.0 or earlier has none of them: copy the four from
+the starter repository.
 
 ### Which one
 

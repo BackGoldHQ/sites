@@ -5,7 +5,10 @@
 // left out; its .gitignore as _gitignore, since npm drops a .gitignore from a
 // tarball), and templates.json: the keys, the exact @backgold/* versions the
 // workspace has now (the versions a project ejected from this publish pins)
-// and the commit it was built from when the tree is clean.
+// and the commit it was built from when the tree is clean. Each copy also gets
+// the starter's instructions for the customer's own agent (AGENT_FILES), since
+// `backgold eject` writes a template's files and nothing else; a file the
+// template has of its own is kept.
 //
 // Before writing, it checks each template is one an ejected project can
 // install: template.json's key is its directory, every @backgold/* dependency
@@ -32,7 +35,26 @@ const PACKAGES = {
   '@backgold/cli': 'packages/cli',
 }
 
-const LEFT_OUT = /[\\/](node_modules|dist|\.astro|\.wrangler)([\\/]|$)|[\\/]\.dev\.vars(\..*)?$/
+/**
+ * What an ejected project carries for the customer's own agent, read from the
+ * starter: the entry file agents look for, Claude Code's own, the custom site
+ * guide and the skill that follows it.
+ */
+const STARTER = join(TEMPLATES, 'astro-starter')
+const AGENT_FILES = ['AGENTS.md', 'CLAUDE.md', 'docs/CUSTOM-SITE-GUIDE.md', '.claude/skills/backgold-custom-site/SKILL.md']
+
+/** Where those files are, under the title of a copy's README that does not already name the guide. */
+const README_SECTION = [
+  '## Changing this site',
+  '',
+  '[docs/CUSTOM-SITE-GUIDE.md](docs/CUSTOM-SITE-GUIDE.md) is the guide to a custom site on BackGold hosting:',
+  'how content arrives, how to change sections and styles, the `/preview` route, deploys and domains.',
+  'If you work with an agent, [AGENTS.md](AGENTS.md) is its instructions, and Claude Code also loads the',
+  'skill in `.claude/skills/backgold-custom-site/` by itself.',
+  '',
+].join('\n')
+
+const LEFT_OUT =/[\\/](node_modules|dist|\.astro|\.wrangler)([\\/]|$)|[\\/]\.dev\.vars(\..*)?$/
 const SOURCE_FILE = /\.(ts|mts|js|mjs|astro)$/
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"]*)['"]/g
 
@@ -100,6 +122,11 @@ if (failed) {
   process.stderr.write('A template above cannot be installed outside the workspace; fix each line.\n')
   process.exit(1)
 }
+const missing = AGENT_FILES.filter((file) => !existsSync(join(STARTER, file)))
+if (missing.length) {
+  process.stderr.write(`templates/astro-starter lacks ${missing.join(', ')}, which every ejected project carries.\n`)
+  process.exit(1)
+}
 process.stdout.write(`${keys.length} templates install outside the workspace: ${keys.join(', ')}\n`)
 if (CHECK_ONLY) process.exit(0)
 
@@ -110,6 +137,17 @@ for (const key of keys) {
   const target = join(out, key)
   cpSync(join(TEMPLATES, key), target, { recursive: true, filter: (src) => !LEFT_OUT.test(src) })
   if (existsSync(join(target, '.gitignore'))) renameSync(join(target, '.gitignore'), join(target, '_gitignore'))
+  for (const file of AGENT_FILES) {
+    if (existsSync(join(target, file))) continue
+    mkdirSync(dirname(join(target, file)), { recursive: true })
+    cpSync(join(STARTER, file), join(target, file))
+  }
+  const readme = join(target, 'README.md')
+  const text = existsSync(readme) ? readFileSync(readme, 'utf8') : ''
+  const title = /^# .*\n/.exec(text)
+  if (title && !text.includes('docs/CUSTOM-SITE-GUIDE.md')) {
+    writeFileSync(readme, `${title[0]}\n${README_SECTION}\n${text.slice(title[0].length).replace(/^\n+/, '')}`)
+  }
 }
 const versions = Object.fromEntries(Object.entries(PACKAGES).map(([name, dir]) => [name, readJson(join(ROOT, dir, 'package.json')).version]))
 const commit = sourceCommit()
