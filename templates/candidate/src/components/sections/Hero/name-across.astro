@@ -1,0 +1,306 @@
+---
+// Hero, 'name_across' layout: the surname across the whole band, like a lawn
+// sign seen from the road, the first name smaller over its start, and the
+// portrait standing behind it at the right, printed as dots in the accent
+// and the dark ink (Print.astro). The line and the buttons share a row under
+// the name. It is drawn on the photo band's dark ground whatever band the
+// section was given, so the portrait's dark ink runs into it.
+//
+// The name is as large as its widest line allows (Fit.astro), up to a cap a
+// short surname reaches first, and the portrait fades into the ground where
+// the name covers it: when the surname ends before the portrait, the
+// portrait stands whole. The surname is the headline's last word (with a
+// "Jr." or "III" after it); past 40 characters the headline is not a name,
+// and is set smaller, wrapping, beside the portrait. Without a portrait the
+// panel prints its dots alone, from the accent at its top into the ground.
+//
+// It moves once: the name rises onto its line on load. It is in the first
+// paint, opaque, and under reduced motion it does not move. On a phone the
+// portrait is over the name and the row a column.
+//
+// The portrait is `media.photoUrl`, else the section's picture; its alt text
+// is `copy.imageAlt`, and its caption (`copy.caption`) a small line under
+// the row's words, clear of the name. The page-opening Hero's headline is the
+// page's <h1> (`level={1}`); any other Hero's is an <h2>. A Hero with its
+// signup form on carries an `embed`: BackGold's own form, framed at the foot.
+import type { ComponentProps } from 'astro/types'
+import Band from '@backgold/template-kit/components/sections/Band.astro'
+import type Default from '@backgold/template-kit/components/sections/Hero/index.astro'
+import ModuleFrame from '@backgold/template-kit/components/sections/modules/ModuleFrame.astro'
+import { heroPhoto, links } from '@backgold/template-kit/lib/section'
+import { text } from '@backgold/template-kit/lib/format'
+import Fit from './Fit.astro'
+import Print from './Print.astro'
+
+type Props = ComponentProps<typeof Default>
+
+const SUFFIX = /^(?:jr|sr|ii|iii|iv|esq|md|phd)\.?$/i
+
+const { section, level = 2 } = Astro.props
+const Heading = level === 1 ? 'h1' : 'h2'
+const office = text(section.copy.kicker)
+const headline = text(section.copy.headline)?.trim() ?? ''
+const subheadline = text(section.copy.subheadline)
+const caption = text(section.copy.caption)
+const words = headline.split(/\s+/).filter(Boolean)
+const long = headline.length > 40
+const surnameAt = words.length - (words.length > 2 && SUFFIX.test(words.at(-1)!) ? 2 : 1)
+const first = words.slice(0, surnameAt).join(' ')
+const surname = words.slice(surnameAt).join(' ')
+// The first name's scale keeps it short of the portrait (--first-room, below).
+const lines = long ? words.map((word) => ({ text: word })) : [...(first ? [{ text: first, scale: 'var(--first-room)' }] : []), { text: surname }]
+const portrait = heroPhoto(section, 'photoUrl', 'imageUrl')
+const credit = portrait ? caption : null
+const buttons = links(section)
+---
+{(headline || subheadline || portrait) && (
+  <Band section={section} class="hero-across">
+    <div class:list={['na', 'on-photo', long && 'na-long']}>
+      <Fit lines={lines}>
+        <div class="na-stage">
+          {office && <p class="na-office">{office}</p>}
+          <div class:list={['na-portrait', !portrait && 'na-portrait-none']}><Print portrait={portrait} leads={level === 1} /></div>
+          {headline && (
+            <Heading class="na-name">{long ? headline : <>{first && <><span class="na-first">{first}</span> </>}<span>{surname}</span></>}</Heading>
+          )}
+        </div>
+      </Fit>
+      {(subheadline || credit || buttons.length > 0) && (
+        <div class="na-foot">
+          <div class="na-line">
+            {subheadline && <p class="na-lede">{subheadline}</p>}
+            {credit && <p class="na-credit">{credit}</p>}
+          </div>
+          {buttons.length > 0 && (
+            <p class="actions">
+              {buttons.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
+            </p>
+          )}
+        </div>
+      )}
+      {section.embed && <ModuleFrame embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="na-signup" />}
+    </div>
+  </Band>
+)}
+
+<style>
+  /* One pixel of the drawing: the layout is drawn at 375 and at 1440 wide, and grows with the band. */
+  @property --px {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 1px;
+  }
+  @property --name {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 16px;
+  }
+  /* How far up from the stage's floor the portrait has begun to run into the ground. */
+  @property --fade {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+  }
+
+  :global(.bg-section.hero-across) {
+    overflow: hidden;
+    padding: 0;
+    container-type: inline-size;
+    background: var(--band-photo);
+  }
+  :global(.bg-section.hero-across) > :global(.bg-section-inner) {
+    max-width: none;
+  }
+  /* The photo band's ground is not the section's: a band after it keeps its own top padding. */
+  :global(.bg-section.bg-bleed-full.hero-across + .bg-section.bg-bleed-full) {
+    padding-top: var(--space);
+  }
+  .na {
+    --px: calc(min(100cqw, 30rem) / 375);
+    --first-room: 0.52;
+    --fit-inset: 2.5rem;
+    max-width: 120rem;
+    margin: 0 auto;
+  }
+  .na-stage {
+    --name: min(110 * var(--px), var(--fit-size));
+    position: relative;
+    padding: calc(300 * var(--px)) 1.25rem 0;
+  }
+  .na-long .na-stage {
+    --name: min(45 * var(--px), var(--fit-size));
+  }
+  .na-office {
+    position: absolute;
+    left: 1.25rem;
+    right: 1.25rem;
+    top: calc(28 * var(--px));
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .na-office::before {
+    content: '';
+    flex: 0 0 auto;
+    width: 1.75rem;
+    height: 3px;
+    background: var(--bg-brand-accent, var(--accent));
+  }
+  .na-portrait {
+    --lo: var(--band-photo);
+    --hi: var(--bg-brand-accent, var(--accent));
+    --dot: 7px;
+    --bright: 1.6;
+    --at: 50% 0;
+    --swell: linear-gradient(180deg, transparent 55%, rgb(0 0 0 / 0.5) 66%, black 75%);
+    position: absolute;
+    right: 1.25rem;
+    top: calc(64 * var(--px));
+    width: calc(265 * var(--px));
+    height: calc(330 * var(--px));
+    overflow: hidden;
+    border-radius: 1.625rem 1.625rem 0 0;
+  }
+  .na-portrait-none {
+    --swell: linear-gradient(180deg, rgb(255 255 255 / 0.85), transparent 40%, black 75%);
+  }
+  .na-name {
+    position: relative;
+    max-width: none;
+    margin: 0;
+    font-size: var(--name);
+    font-weight: 800;
+    line-height: 0.82;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .na-long .na-name {
+    line-height: 0.9;
+    white-space: normal;
+  }
+  .na-name span {
+    display: block;
+  }
+  .na-name .na-first {
+    margin-bottom: 0.06em;
+    font-size: 0.52em;
+    line-height: 0.84;
+  }
+  .na-foot {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.375rem;
+    padding: 1.5rem 1.25rem 2.25rem;
+  }
+  .na-lede {
+    margin: 0;
+    color: var(--muted);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+  .na-credit {
+    margin: 0.5rem 0 0;
+    color: var(--band-photo-muted);
+    font-size: var(--text-xs);
+    line-height: 1.4;
+  }
+  /* The main call in the ground's own ink, the loudest thing on it that is not the accent. */
+  .na-foot .actions {
+    --button: var(--band-photo-ink);
+    --button-ink: var(--band-photo);
+    flex: none;
+    margin: 0;
+  }
+  .na > :global(.na-signup) {
+    max-width: 36rem;
+    margin: 0 1.25rem 2.25rem;
+  }
+
+  @media (min-width: 48rem) {
+    .na {
+      --px: calc(min(100cqw, 120rem) / 1440);
+      --first-room: 0.9;
+      --fit-inset: calc(114 * var(--px));
+    }
+    .na-long {
+      --fit-inset: calc(694 * var(--px));
+    }
+    .na-stage {
+      --name: min(340 * var(--px), var(--fit-size));
+      /* Nothing when the name ends before the portrait starts, 806 in from the name's own left edge. */
+      --fade: clamp(0px, (var(--name) * tan(atan2(var(--fit-width), 1rem)) - 806 * var(--px)) * 999, 0.786 * var(--name));
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      min-height: calc(528 * var(--px));
+      padding: calc(121 * var(--px)) calc(40 * var(--px)) calc(10 * var(--px)) calc(74 * var(--px));
+    }
+    .na-long .na-stage {
+      --name: min(90 * var(--px), var(--fit-size));
+      --fade: 0px;
+    }
+    .na-office {
+      left: calc(80 * var(--px));
+      right: auto;
+      top: calc(56 * var(--px));
+      max-width: calc(780 * var(--px));
+      font-size: var(--text-sm);
+      letter-spacing: 0.2em;
+    }
+    .na-portrait {
+      --dot: 10px;
+      --tall: max(438 * var(--px), 100% - 0.88 * var(--fade));
+      --swell: linear-gradient(180deg, transparent calc(100% - 1.125 * var(--fade)), rgb(0 0 0 / 0.5) calc(100% - var(--fade)), black calc(100% - 0.88 * var(--fade)));
+      right: calc(210 * var(--px));
+      top: calc(26 * var(--px));
+      bottom: 0;
+      width: calc(350 * var(--px));
+      height: auto;
+    }
+    .na-portrait-none {
+      --swell: linear-gradient(180deg, rgb(255 255 255 / 0.85), transparent calc(55% - 0.5 * var(--fade)), black calc(100% - 0.88 * var(--fade)));
+    }
+    .na-name {
+      line-height: 0.78;
+    }
+    .na-long .na-name {
+      max-width: calc(746 * var(--px));
+    }
+    .na-foot {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 3.75rem;
+      min-height: 7rem;
+      padding: 1rem calc(80 * var(--px));
+    }
+    .na-lede {
+      max-width: 48em;
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+    .na > :global(.na-signup) {
+      margin: 0.5rem calc(80 * var(--px)) 2.5rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .na-name {
+      animation: na-stand 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) 0.2s both;
+    }
+  }
+  @keyframes na-stand {
+    from {
+      transform: translateY(1.625rem);
+    }
+  }
+</style>

@@ -1,6 +1,6 @@
 // The candidate template, as the kit (@backgold/template-kit) draws it: its
 // manifest, the kit's sections and entry layouts with the template's own
-// layouts added (Hero · portrait, Countdown · tiles and inline, its
+// layouts added (Hero · portrait, sunburst and name_across, Countdown · tiles and inline, its
 // QuoteStrip · wall, the endorsements wall, in place of the kit's, its
 // Issues · cards, the kit's counted, and its Donate · story, the kit's with
 // no kicker; the kit's ContentPost · prose as its default, so a site that
@@ -17,7 +17,9 @@ import manifest from '../template.json'
 import CountdownInline from './components/sections/Countdown/inline.astro'
 import CountdownTiles from './components/sections/Countdown/tiles.astro'
 import DonateStory from './components/sections/Donate/story.astro'
+import HeroNameAcross from './components/sections/Hero/name-across.astro'
 import HeroPortrait from './components/sections/Hero/portrait.astro'
+import HeroSunburst from './components/sections/Hero/sunburst.astro'
 import IssuesCards from './components/sections/Issues/cards.astro'
 import QuoteStripWall from './components/sections/QuoteStrip/wall.astro'
 import './styles/template.css'
@@ -28,6 +30,8 @@ export default defineTemplate({
     ...kitSections,
     ContentPost: ContentPostProse,
     'Hero:portrait': HeroPortrait,
+    'Hero:sunburst': HeroSunburst,
+    'Hero:name_across': HeroNameAcross,
     'Issues:cards': IssuesCards,
     'Countdown:tiles': CountdownTiles,
     'Countdown:inline': CountdownInline,

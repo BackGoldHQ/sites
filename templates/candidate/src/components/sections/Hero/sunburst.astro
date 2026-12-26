@@ -1,0 +1,339 @@
+---
+// Hero, 'sunburst' layout: the Portrait layout's words (portrait.astro) at
+// the left on the band's solid ground, and at the right a field of the
+// brand's accent, cut on a slant and running to the band's edge, with rays
+// turning behind the portrait, which prints in the dark ink as dots
+// (Print.astro). On a phone the field follows the words. Without a portrait
+// the rays rise from a half sun on the band's floor.
+//
+// The rays turn two steps in 3 s and hold for 3 s, over and over, by CSS; two
+// steps is one the eye cannot tell from the start, so the loop has no seam.
+// The words and the portrait never move. A corner button pauses the rays
+// (WCAG 2.2.2): the kit's own control for its moving sections
+// (QuoteStrip/ticker.astro and Hero/video.astro draw the same one), and the
+// rays also hold while the band is off screen or the tab is hidden. Under
+// reduced motion they stand still and there is no button.
+//
+// The headline is the candidate's name in capitals, a two-word name on two
+// lines, never larger than its longest word fits (Fit.astro); past 40
+// characters it steps down a size. The portrait is `media.photoUrl`, else
+// the section's picture; its alt text is `copy.imageAlt` and its caption
+// (`copy.caption`) a chip at its lower left. The page-opening Hero's headline
+// is the page's <h1> (`level={1}`); any other Hero's is an <h2>. A Hero with
+// its signup form on carries an `embed`: BackGold's own form, framed under
+// the buttons.
+import type { ComponentProps } from 'astro/types'
+import Band from '@backgold/template-kit/components/sections/Band.astro'
+import type Default from '@backgold/template-kit/components/sections/Hero/index.astro'
+import ModuleFrame from '@backgold/template-kit/components/sections/modules/ModuleFrame.astro'
+import { heroPhoto, links } from '@backgold/template-kit/lib/section'
+import { text } from '@backgold/template-kit/lib/format'
+import Fit from './Fit.astro'
+import Print from './Print.astro'
+
+type Props = ComponentProps<typeof Default>
+
+const { section, level = 2 } = Astro.props
+const Heading = level === 1 ? 'h1' : 'h2'
+const office = text(section.copy.kicker)
+const headline = text(section.copy.headline)?.trim() ?? ''
+const subheadline = text(section.copy.subheadline)
+const caption = text(section.copy.caption)
+const words = headline.split(/\s+/)
+// A two-word name breaks between its words; any other headline wraps as it falls.
+const lines = words.length === 2 ? words : null
+const long = headline.length > 40
+// What cannot break over two lines: each word, or each part of a hyphenated one.
+const unbroken = headline.split(/\s+|(?<=-)/).filter(Boolean)
+const portrait = heroPhoto(section, 'photoUrl', 'imageUrl')
+const buttons = links(section)
+---
+{(headline || subheadline || portrait) && (
+  <Band section={section} class="hero-sunburst">
+    <div class="sb">
+      <div class="sb-words">
+        {office && <p class="sb-office">{office}</p>}
+        {headline && (
+          <Fit lines={unbroken.map((word) => ({ text: word }))}>
+            <Heading class:list={['sb-name', long && 'sb-name-long']}>{lines ? <><span>{lines[0]}</span> <span>{lines[1]}</span></> : headline}</Heading>
+          </Fit>
+        )}
+        {subheadline && <p class="sb-lede">{subheadline}</p>}
+        {buttons.length > 0 && (
+          <p class="actions">
+            {buttons.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
+          </p>
+        )}
+        {section.embed && <ModuleFrame embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="sb-signup" />}
+      </div>
+      <div class:list={['sb-sun', !portrait && 'sb-sun-half']}>
+        <div class="sb-rays" aria-hidden="true"></div>
+        {portrait && (
+          <div class="sb-portrait">
+            <Print portrait={portrait} leads={level === 1} />
+            {caption && <p class="photo-caption">{caption}</p>}
+          </div>
+        )}
+      </div>
+    </div>
+    <button type="button" class="sb-toggle" data-sb-toggle hidden>
+      <svg class="sb-icon sb-icon-pause" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 3h3v10H4zM9 3h3v10H9z" /></svg>
+      <svg class="sb-icon sb-icon-play" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 3l8 5-8 5z" /></svg>
+      <span class="visually-hidden" data-sb-label>Pause the turning rays</span>
+    </button>
+    <script is:inline>
+      ;(function (band) {
+        var toggle = band && band.querySelector('[data-sb-toggle]')
+        var label = toggle && toggle.querySelector('[data-sb-label]')
+        if (!label) return
+        var reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
+        var paused = false
+        var inView = true
+        function run() {
+          band.classList.toggle('sb-held', paused || !inView || document.hidden)
+          toggle.hidden = reduce.matches
+          toggle.setAttribute('data-paused', paused ? 'true' : 'false')
+          label.textContent = (paused ? 'Play' : 'Pause') + ' the turning rays'
+        }
+        toggle.addEventListener('click', function () {
+          paused = !paused
+          run()
+        })
+        if (reduce.addEventListener) reduce.addEventListener('change', run)
+        document.addEventListener('visibilitychange', run)
+        if ('IntersectionObserver' in window) {
+          new IntersectionObserver(function (entries) {
+            inView = entries[entries.length - 1].isIntersecting
+            run()
+          }).observe(band)
+        }
+        run()
+      })(document.currentScript.closest('.bg-section'))
+    </script>
+  </Band>
+)}
+
+<style>
+  /* The band is the frame: the words keep the page's column, the sun runs to the band's edge and floor. */
+  :global(.bg-section.hero-sunburst) {
+    position: relative;
+    overflow: hidden;
+    padding: 0;
+    container-type: inline-size;
+  }
+  :global(.bg-section.hero-sunburst) > :global(.bg-section-inner) {
+    max-width: none;
+  }
+  /* The sun ends the band, not its ground: a band after it keeps its own top padding. */
+  :global(.bg-section.bg-bleed-full.hero-sunburst + .bg-section.bg-bleed-full) {
+    padding-top: var(--space);
+  }
+  .sb {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sb-words {
+    min-width: 0;
+    padding: 2.75rem var(--gutter) 2.25rem;
+  }
+  /* The corner button's room on a phone, where it sits over the words' top. */
+  .sb-words > :first-child {
+    padding-right: 1.75rem;
+  }
+  .sb-office {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .sb-office::before {
+    content: '';
+    flex: 0 0 auto;
+    width: 1.75rem;
+    height: 3px;
+    background: var(--bg-brand-accent, var(--accent));
+  }
+  .sb-name {
+    --most: clamp(4.25rem, 3.35rem + 5.446vw, 8.25rem);
+    max-width: none;
+    margin: 1rem 0 0;
+    font-size: min(var(--most), var(--fit-size));
+    font-weight: 800;
+    line-height: 0.86;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+  }
+  .sb-name-long {
+    --most: clamp(2.5rem, 2.394rem + 1.784vw, 4rem);
+    line-height: 0.94;
+  }
+  .sb-name span {
+    display: block;
+  }
+  .sb-lede {
+    max-width: 27em;
+    margin: 1.5rem 0 0;
+    color: var(--muted);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+  .sb-words .actions {
+    margin: 1.75rem 0 0;
+  }
+  .sb-words > :global(.sb-signup) {
+    margin-top: 1.5rem;
+    max-width: 36rem;
+  }
+
+  /* The field. Its rays are sized from it, so they reach every corner as they turn. */
+  .sb-sun {
+    --sun: var(--bg-brand-accent, var(--accent));
+    --deep: var(--band-photo);
+    position: relative;
+    height: 23.75rem;
+    overflow: hidden;
+    isolation: isolate;
+    container-type: size;
+    background: var(--sun);
+    clip-path: polygon(0 2.125rem, 100% 0, 100% 100%, 0 100%);
+  }
+  .sb-sun-half {
+    height: 13.75rem;
+  }
+  .sb-rays {
+    --reach: calc(54cqw + 54cqh);
+    position: absolute;
+    left: 54%;
+    top: 46%;
+    width: calc(2 * var(--reach));
+    height: calc(2 * var(--reach));
+    margin: calc(-1 * var(--reach));
+    background: repeating-conic-gradient(color-mix(in srgb, var(--sun) 58%, var(--band-photo-ink)) 0 7.5deg, transparent 7.5deg 15deg);
+  }
+  .sb-portrait {
+    --lo: var(--deep);
+    --hi: var(--band-photo-ink);
+    --dot: 8px;
+    --bright: 1.75;
+    --at: 50% 20%;
+    position: absolute;
+    left: 17%;
+    right: 17%;
+    bottom: 0;
+    height: 84%;
+    overflow: hidden;
+    border-radius: 1.625rem 1.625rem 0 0;
+    isolation: isolate;
+  }
+  .sb-sun-half .sb-rays {
+    --reach: calc(54cqw + 100cqh);
+    top: 100%;
+  }
+  .sb-sun-half::after {
+    content: '';
+    position: absolute;
+    left: 54%;
+    top: 100%;
+    width: 16.25rem;
+    height: 16.25rem;
+    margin: -8.125rem;
+    border-radius: 50%;
+    background: var(--deep);
+  }
+
+  /* Pause / play: the kit's corner button for a moving hero, at a full 44px target. */
+  .sb-toggle {
+    position: absolute;
+    top: 0.375rem;
+    right: 0.375rem;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 1px solid var(--band-photo-line-strong);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--band-photo) 70%, transparent);
+    color: var(--band-photo-ink);
+    cursor: pointer;
+  }
+  .sb-toggle[hidden] {
+    display: none;
+  }
+  .sb-icon {
+    width: 0.875rem;
+    height: 0.875rem;
+    fill: currentColor;
+  }
+  .sb-toggle[data-paused='true'] .sb-icon-pause,
+  .sb-toggle:not([data-paused='true']) .sb-icon-play {
+    display: none;
+  }
+
+  @media (min-width: 48rem) {
+    .sb {
+      grid-template-columns: 53% 47%;
+      min-height: 40rem;
+    }
+    .sb-words {
+      align-self: center;
+      padding: 3rem 0 3rem max(var(--gutter), calc((100cqw - var(--content)) / 2));
+    }
+    .sb-words > :first-child {
+      padding-right: 0;
+    }
+    .sb-office {
+      font-size: var(--text-sm);
+      letter-spacing: 0.2em;
+    }
+    .sb-lede {
+      font-size: 1.125rem;
+      line-height: 1.6;
+    }
+    .sb-sun {
+      height: auto;
+      clip-path: polygon(13% 0, 100% 0, 100% 100%, 0 100%);
+    }
+    .sb-portrait {
+      left: 20%;
+      right: 10%;
+      height: 88%;
+    }
+    .sb-sun-half::after {
+      width: 35rem;
+      height: 35rem;
+      margin: -17.5rem;
+    }
+    .sb-toggle {
+      top: 1.5rem;
+      right: 1.5rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .sb-rays {
+      animation: sb-turn 6s infinite;
+    }
+    :global(.sb-held) .sb-rays {
+      animation-play-state: paused;
+    }
+  }
+  @keyframes sb-turn {
+    0% {
+      transform: none;
+      animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    50%,
+    100% {
+      transform: rotate(30deg);
+    }
+  }
+</style>

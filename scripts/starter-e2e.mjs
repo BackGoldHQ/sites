@@ -3858,7 +3858,7 @@ async function headlessChrome(chrome) {
  */
 async function checkLighthouse(origin, chrome, fixture) {
   log(`\nLighthouse ${LIGHTHOUSE_VERSION} (each category must be at least ${LIGHTHOUSE_MIN})`)
-  // On the candidate template, its starter home too (Hero · portrait, Countdown · tiles).
+  // On the candidate template, its starter home too (Hero · sunburst, Countdown · tiles).
   for (const path of ['/', '/blog/levy-explained', ...(CANDIDATE ? ['/candidate-home'] : [])]) {
     const report = join(work, `lighthouse${path.replace(/\W+/g, '-')}.json`)
     const before = fixture.count()
@@ -7597,8 +7597,9 @@ async function checkBusinessJournal(origin, fixture) {
 // home), next to the organization the other checks read; --serve puts them
 // at their own addresses instead, with the starter's menus, so the site looks
 // like a new candidate site (boards C1 to C11). Then the look checks for the
-// template's own layouts: Hero · portrait, Countdown · tiles and inline, and
-// its QuoteStrip · wall, then what template.css and the starter add to the
+// template's own layouts: Hero · sunburst (home's), portrait and name_across
+// (home again, at /candidate-portrait and /candidate-name-across), Countdown ·
+// tiles and inline, and its QuoteStrip · wall, then what template.css and the starter add to the
 // kit's (the heads' All events and All endorsements, the editorial quote, the
 // sidebar's cards apart, Join's centred card), in a headless Chrome at 1440
 // and 375, light and dark.
@@ -7624,7 +7625,7 @@ function withCandidate(data, ex) {
     if (s.type === 'Countdown') s.data = { source: 'countdown', items: [{ deadline: CANDIDATE_DEADLINE }] }
     if (s.type === 'EventsList') s.data = { source: 'events', items: s.options.max ? data.events.upcoming.slice(0, s.options.max) : data.events.upcoming }
     if (s.type === 'Blog') s.data = { source: 'blog', items: [] }
-    if (s.type === 'Hero' && (s.variant === 'portrait' || s.variant === 'split')) s.media = { photoUrl: portrait }
+    if (s.type === 'Hero' && ['sunburst', 'name_across', 'portrait', 'split'].includes(s.variant)) s.media = { photoUrl: portrait }
     // What an author adds to the starter's home, as board C1 has it: the Countdown's eyebrow, body line and link, the
     // portrait's caption and alt text; the sidebar's Countdown keeps its heading as the kicker and gains C5's link.
     if (s.id === 'Countdown-home') {
@@ -7654,7 +7655,15 @@ function withCandidate(data, ex) {
     ]),
   ]
   const withWalls = (sections) => sections.flatMap((s) => (s.type === 'QuoteStrip' && s.variant === 'wall' ? [s, ...moreWalls] : [s]))
-  const pages = starter.pages.map((p) => {
+  // The starter's home again with each of the template's other two heroes, at /candidate-portrait and /candidate-name-across.
+  const home = starter.pages.find((p) => p.slug === '')
+  const heroPages = ['portrait', 'name_across'].map((variant) => ({
+    ...home,
+    slug: variant.replace('_', '-'),
+    title: `Hero · ${variant}`,
+    sections: home.sections.map((s) => (s.type === 'Hero' ? { ...s, variant } : s)),
+  }))
+  const pages = [...starter.pages, ...heroPages].map((p) => {
     const slug = candidateSlug(p.slug)
     const id = `lp_candidate_${p.slug || 'home'}`
     return {
@@ -7744,14 +7753,25 @@ function withCandidate(data, ex) {
 
 /** The template's own layouts: present in the HTML, then in Chrome at 1440 and 375, light and dark. */
 async function checkCandidateLook(origin, chrome, fixture) {
-  log('\nCandidate: Hero · portrait, Countdown · tiles and inline, QuoteStrip · wall, and what template.css adds')
+  log('\nCandidate: Hero · sunburst, name_across and portrait, Countdown · tiles and inline, QuoteStrip · wall, and what template.css adds')
   const at = (slug) => `/${candidateSlug(slug)}`
   let res = await get(origin, at(''))
   let html = await res.text()
-  const hero = sectionsOf(html).find((s) => s.type === 'Hero')?.html ?? ''
+  const heroOf = (page) => sectionsOf(page).find((s) => s.type === 'Hero')?.html ?? ''
+  /** One <img>, with the section's alt text and loaded first; the name whole in the page's one <h1>; the office line. */
+  const leads = (page, name) =>
+    (heroOf(page).match(/<img\b/g) ?? []).length === 1 &&
+    /<img[^>]*alt="The candidate at the county fair"[^>]*fetchpriority="high"/.test(heroOf(page)) &&
+    tags(page, 'h1').length === 1 &&
+    plain(new RegExp(`<h1\\b[^>]*class="${name}[^>]*>([\\s\\S]*?)</h1>`).exec(page)?.[1] ?? '') === 'The candidate’s name' &&
+    heroOf(page).includes('>The office · The district<')
+  check(res.status === 200 && /data-variant="sunburst"/.test(heroOf(html)) && leads(html, 'sb-name'), 'home opens on Hero · sunburst: the office line, the name as the one <h1>, the portrait one <img>')
+  const across = await (await get(origin, at('name-across'))).text()
+  check(/data-variant="name_across"/.test(heroOf(across)) && leads(across, 'na-name'), 'Hero · name_across draws the same: the office line, the name as the one <h1>, the portrait one <img>')
+  const hero = heroOf(await (await get(origin, at('portrait'))).text())
   check(
-    res.status === 200 && /data-variant="portrait"/.test(hero) && /<h1 class="hp-name[^"]*"[^>]*>The candidate’s name<\/h1>/.test(hero) && /class="hp-office[^"]*"[^>]*>The office · The district</.test(hero) && /<img class="hp-portrait/.test(hero),
-    'home opens on Hero · portrait: the office line, the name as the one <h1>, the portrait',
+    /data-variant="portrait"/.test(hero) && /<h1 class="hp-name[^"]*"[^>]*>The candidate’s name<\/h1>/.test(hero) && /class="hp-office[^"]*"[^>]*>The office · The district</.test(hero) && /<img class="hp-portrait/.test(hero),
+    'Hero · portrait draws the office line, the name as the <h1> and the portrait',
   )
   check(
     /<p class="photo-caption hp-caption[^"]*"[^>]*>Photo: the candidate at the county fair<\/p>/.test(hero) && /<img class="hp-portrait[^"]*"[^>]*alt="The candidate at the county fair"/.test(hero),
@@ -7918,7 +7938,7 @@ async function checkCandidateLook(origin, chrome, fixture) {
       await browser.width(width)
       for (const scheme of ['light', 'dark']) {
         const where = `${width} ${scheme}`
-        await browser.open(`${origin}${at('')}`, scheme)
+        await browser.open(`${origin}${at('portrait')}`, scheme)
         const home = await browser.evaluate(`(() => {
           const tiles = document.querySelector('.ct-tiles')
           const name = document.querySelector('.hp-name')
@@ -7933,12 +7953,30 @@ async function checkCandidateLook(origin, chrome, fixture) {
             mode: getComputedStyle(document.body).backgroundColor,
           }
         })()`)
-        check(home.overflow <= 0, `${where}: home has no horizontal scroll (${home.overflow}px over)`)
+        check(home.overflow <= 0, `${where}: home with Hero · portrait has no horizontal scroll (${home.overflow}px over)`)
         // The deadline is 26 days, 9 hours and 41 minutes after the run started; the minutes move with the run.
         check(home.tiles?.[0] === '26' && home.tiles[1] === '09' && /^[0-4]\d$/.test(home.tiles[2]), `${where}: the tiles count the days, hours and minutes left in the browser (${JSON.stringify(home.tiles)})`)
         check(home.face.startsWith('"Roboto Slab"'), `${where}: the name is set in the site's theme heading face, which wins over the template's (${home.face})`)
         check(home.floor !== null && home.floor <= 12, `${where}: the portrait stands on the band's floor (${home.floor}px)`)
         check(home.beside === (width >= 768), `${where}: the portrait is ${width >= 768 ? 'beside' : 'under'} the words`)
+        for (const [slug, selector] of [['', '.sb-name'], ['name-across', '.na-name']]) {
+          await browser.open(`${origin}${at(slug)}`, scheme)
+          const drawn = await browser.evaluate(`(() => {
+            const name = document.querySelector('${selector}')
+            const band = name?.closest('.bg-section')
+            if (!name || !band) return null
+            const words = document.createRange()
+            words.selectNodeContents(name)
+            const room = band.getBoundingClientRect()
+            return {
+              overflow: document.documentElement.scrollWidth - window.innerWidth,
+              fits: [...words.getClientRects()].every((r) => r.left >= room.left && r.right <= room.right),
+              still: band.getAnimations({ subtree: true }).length === 0 && !band.querySelector('[data-sb-toggle]:not([hidden])'),
+            }
+          })()`)
+          check(drawn !== null && drawn.overflow <= 0 && drawn.fits, `${where}: ${slug || 'home'}'s name fits its band in the theme's own face, with no horizontal scroll (${JSON.stringify(drawn)})`)
+          check(drawn.still, `${where}: ${slug || 'home'}'s hero stands still under reduced motion, with no pause button`)
+        }
         await browser.open(`${origin}${at('events')}`, scheme)
         const events = await browser.evaluate(`({ overflow: document.documentElement.scrollWidth - window.innerWidth, left: document.querySelector('.ci-left')?.hidden === false ? document.querySelector('.ci-left').textContent : null })`)
         check(events.overflow <= 0 && events.left === '26 days', `${where}: Events has no horizontal scroll and Countdown · inline reads "26 days" (${events.overflow}px over, ${JSON.stringify(events.left)})`)
@@ -8019,7 +8057,7 @@ async function checkCandidateLook(origin, chrome, fixture) {
           `${where}: the post's title at C11's size at the start of the main column, the author box on the tint with the large disc, and More from the campaign's rows read "Sep 20" on one line (${JSON.stringify(post)})`,
         )
         // The comp walk's fixes, measured.
-        await browser.open(`${origin}${at('')}`, scheme)
+        await browser.open(`${origin}${at('portrait')}`, scheme)
         const stripe = await browser.evaluate(`(() => {
           const band = document.querySelector('.hero-portrait')
           const office = document.querySelector('.hp-office')
@@ -8041,7 +8079,7 @@ async function checkCandidateLook(origin, chrome, fixture) {
         })()`)
         check(railGap !== null && railGap >= 16, `${where}: the Campaign sidebar's Countdown and Cta stand apart (${railGap}px)`)
         // The C-board fix wave, measured.
-        await browser.open(`${origin}${at('')}`, scheme)
+        await browser.open(`${origin}${at('portrait')}`, scheme)
         const name = await browser.evaluate(`(() => { const n = document.querySelector('.hp-name'); return n ? getComputedStyle(n).fontSize : null })()`)
         if (width < 768) check(name === '58px', `${where}: the portrait's name is set at C9's 58px on a phone (${name})`)
         const issues = await browser.evaluate(`(() => {
