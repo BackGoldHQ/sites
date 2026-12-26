@@ -10,7 +10,9 @@
       "overlap",
       "cover",
       "statement",
-      "donate"
+      "donate",
+      "printed",
+      "cut_paper"
     ],
     "About": [
       "right",
@@ -291,7 +293,7 @@
             "type": "Hero",
             "band": "plain",
             "bleed": "full",
-            "variant": "overlap",
+            "variant": "printed",
             "copy": {
               "kicker": "A neighborhood nonprofit",
               "headline": "Everyone eats. Everyone *helps*.",

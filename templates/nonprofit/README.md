@@ -26,7 +26,7 @@ a site in template mode and writes the starter from `template.json` into it:
 
 | Page | Starts with |
 | --- | --- |
-| Home | Hero · overlap, StatCards · row, Issues · cards (the programs), EventsList · shifts (the next three), Stories · spotlight, Cta · photo |
+| Home | Hero · printed, StatCards · row, Issues · cards (the programs), EventsList · shifts (the next three), Stories · spotlight, Cta · photo |
 | About (`/about`) | Hero · statement, About · letter, TeamGrid · grid, Financials · donut |
 | Programs (`/programs`) | Hero · split, Services · programs, Pathways · doors, Faq · topics |
 | Get involved (`/get-involved`) | Hero · statement, EventsList · shifts (grouped by week), FormBlock · wide, Issues · steps |
@@ -54,6 +54,7 @@ Every word is starter copy for the organization to replace. Figures are
 | `template.json` | The manifest: the layouts this template draws per section type (the default first), the areas, the entry layouts, the site parts and the starter. |
 | `src/template.ts` | The template's config for the kit: the manifest, the kit's sections with this template's own layouts registered, the kit's entry layouts, the two faces, and `defaultAppearance: 'light'`. |
 | `src/styles/template.css` | The whole look, over the kit's stylesheet: faces, stickers, pen outlines, tape, marked words, dividers, torn edges, grain and every section's restyle. Its header comment lists each part. |
+| `src/styles/heroes.css` | Hero · printed and Hero · cut_paper, loaded after it. |
 | `src/components/sections/` | This template's own layouts (below). |
 | `src/components/entries/post/` | Its own post list and post (below). |
 | `src/lib/list-label.ts` | The post list's name from the header menu ("Stories"). |
@@ -73,6 +74,8 @@ Every word is starter copy for the organization to replace. Figures are
 | `Issues:cards` (and `Issues`) | The kit's cards with the row's `icon` as a doodle and its `note` as a chip with the clock. |
 | `Pathways:doors` (and `Pathways`) | Each pathway as a door, arched with a knob, its `icon` as a doodle; the whole card is the link. |
 | `Hero:split` | The kit's split hero with the section's kicker over the headline (the kit's leaves it out). |
+| `Hero:printed` | The starter Home's hero. Hero · overlap's taped, torn sheet over the photo, the photo printed in the brand's accent as fat dots (CSS over the one image) with a torn lower edge; with no photo, three soft shapes in the brand's colors. In a page-opening Hero the ring round the starred word draws itself in 3 seconds, holds for 3 and starts again, with a Pause button in the band's corner. |
+| `Hero:cut_paper` | The photo in full color, cut to a soft uneven shape with a scrap of accent paper behind it, the words straight on the band beside it (under it on a phone); with no photo, the same cut shape holds the three soft shapes. The scrap slides out once on load. |
 | `TeamGrid:grid` (and `TeamGrid`) | Leadership and Staff as groups under a hand-lettered heading with a wavy rule, each person a card with their photo or their initials on the soft field; open roles and seats as dashed invitation cards. |
 | `Stories:spotlight` (and `Stories`) | The featured story in a taped frame, or the soft field with a doodle when it has no picture; the section's first link is its read link and any further links ("All stories") sit in the section head; the listed stories as wide rows under the squiggle-and-confetti rule. A watch link is not drawn here (Stories · cards and timeline draw it). |
 | `post:list` (entry layout) | The post list (board N8): the kit's ListFrame named as the header menu names the list ("Stories", `src/lib/list-label.ts`), the search beside the head ("Search stories"), the category chips; on the first page the newest post leads, its cover on a paper mount in a pen frame, taped (the soft field and its category's doodle without one), the chip with the doodle, the title, the summary and the byline; the rest as pen-outlined cards two across with the byline; the pager as stickers. |
@@ -183,7 +186,8 @@ default; errors as the exclamation doodle and a sentence in the accent, never
 red; RSVP and Sign up as primary stickers; kickers in mixed case after a
 doodle; the phone header's menu as an icon. Motion only under
 `prefers-reduced-motion: no-preference`: a sticker lifts 1px, a marked word
-draws in once. In Firefox, which does not keep a stretched mask's stroke at
+draws in once (on Hero · printed the ring repeats, with a Pause button), and
+Hero · cut_paper's scrap of paper slides out once. In Firefox, which does not keep a stretched mask's stroke at
 2px, a card's pen outline is a plain 2px blob border.
 
 ## Known gaps
@@ -197,7 +201,7 @@ What the boards draw that this template does not, and why:
   kit's menu marks a link current on its own address only.
 - **The 404 page offers "Read the news"**: the kit's not-found words.
 - **The hero's hand-lettered aside** ("two hours, no experience needed", N1):
-  Hero · overlap has no field for it, and the template adds no copy of its own.
+  a Hero has no field for it, and the template adds no copy of its own.
 - **Events · agenda does not list volunteer shifts** (N5): it is the kit's
   layout over the events; the shifts are on Get involved and home.
 - **Financials · donut**: every wedge carries the same hatch angle (a conic

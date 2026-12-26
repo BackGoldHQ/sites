@@ -7214,8 +7214,8 @@ function withNonprofit(data, ex) {
       const rows = [...shifts.map((x) => x.row), ...(s.variant === 'agenda' ? data.events.upcoming : [])]
       s.data = { source: 'events', items: s.options.max ? rows.slice(0, s.options.max) : rows }
     }
-    if (s.type === 'Hero' && (s.variant === 'overlap' || s.variant === 'split')) s.media = { photoUrl: photo('market', 'Volunteers at the Saturday market') }
-    if (s.type === 'Hero' && s.copy.caption === undefined && s.variant === 'overlap') s.copy = { ...s.copy, caption: 'Photo: the Saturday market', imageAlt: 'Volunteers at the Saturday market' }
+    if (s.type === 'Hero' && ['overlap', 'split', 'printed', 'cut_paper'].includes(s.variant)) s.media = { photoUrl: photo('market', 'Volunteers at the Saturday market') }
+    if (s.type === 'Hero' && s.copy.caption === undefined && ['overlap', 'printed', 'cut_paper'].includes(s.variant)) s.copy = { ...s.copy, caption: 'Photo: the Saturday market', imageAlt: 'Volunteers at the Saturday market' }
     if (s.type === 'Cta' && s.variant === 'photo') s.media = { photoUrl: photo('potluck', 'The fall potluck') }
     if (s.type === 'TeamGrid') s.data = { source: 'team', items: team }
     if (s.type === 'Financials') s.data = { ...s.data, items: s.data.items.map((row, i) => ({ ...row, share: [78, 14, 8][i] })) }
@@ -7229,7 +7229,9 @@ function withNonprofit(data, ex) {
     const r = starter.sections.find((x) => x.key === key)
     return { key: r.key, label: r.label, from: null, until: null, sections: r.document.map(fill(pageId)) }
   }
-  const pages = starter.pages.map((p) => {
+  // Home's hero in the template's other new layout, on a page of its own.
+  const cutPaper = { slug: 'cut-paper', title: 'Cut paper', sections: [{ ...starter.pages[0].sections[0], id: 'Hero-cut-paper', variant: 'cut_paper' }] }
+  const pages = [...starter.pages, cutPaper].map((p) => {
     const slug = nonprofitSlug(p.slug)
     const id = `lp_nonprofit_${p.slug || 'home'}`
     const url = slug === 'home' ? '/' : `/${slug}`
@@ -7292,6 +7294,18 @@ async function checkNonprofit(origin) {
   check(
     /<h1[^>]*>Everyone eats\. Everyone <span class="np-mark"><span class="np-mark-word">helps<\/span><svg class="np-mark-u"/.test(html) && !/\*helps\*/.test(html.replace(/<script[\s\S]*?<\/script>/g, '')),
     "the hero's starred word is marked, and its asterisks are gone from the page",
+  )
+  const heroImage = /<img src="[^"]+" alt="Volunteers at the Saturday market" loading="eager" fetchpriority="high"/g
+  const printed = sectionsOf(html).find((s) => s.type === 'Hero')?.html ?? ''
+  check(
+    /data-variant="printed"/.test(printed) && printed.includes('class="printed-dots"') && (printed.match(heroImage) ?? []).length === 1 && (printed.match(/<img/g) ?? []).length === 1 && printed.includes('data-motion-toggle'),
+    'home opens on Hero · printed: one photo, with its alt text, under the dots, and the Pause button',
+  )
+  res = await get(origin, at('cut-paper'))
+  const cut = sectionsOf(await res.text()).find((s) => s.type === 'Hero')?.html ?? ''
+  check(
+    res.status === 200 && /data-variant="cut_paper"/.test(cut) && cut.includes('cut-scrap') && /<h1 class="cut-headline"/.test(cut) && (cut.match(heroImage) ?? []).length === 1 && (cut.match(/<img/g) ?? []).length === 1,
+    'Hero · cut_paper draws the headline as the h1 and one photo, with its alt text, over its scrap of paper',
   )
   const shifts = sectionsOf(html).find((s) => s.type === 'EventsList')?.html ?? ''
   check(
