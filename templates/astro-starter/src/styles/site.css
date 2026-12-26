@@ -90,6 +90,11 @@ body,
   box-sizing: border-box;
 }
 
+/* `hidden` wins over a class that sets a display (.button, .actions). */
+[hidden] {
+  display: none !important;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -838,6 +843,184 @@ details summary {
   color: inherit;
 }
 
+/*
+  Parts the list sections share (Services, Booking, Portfolio, Resources,
+  Membership, Financials and the rest): a tile's picture, title and price, a
+  large item with its picture beside it, a table that stacks on a phone, and
+  lines of money.
+*/
+.item-title {
+  font-size: var(--h3);
+}
+button.button {
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.voter-tools .staff-list p,
+.sample-ballot .staff-list p {
+  margin: 0;
+}
+.section-note {
+  margin-top: 1.5rem;
+}
+.tile ul:not([role='list']) {
+  padding-left: 1.1rem;
+}
+.tile-featured {
+  border: 2px solid var(--link);
+}
+.tile-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: var(--radius);
+  margin-bottom: 1rem;
+}
+.price {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+.thumbs,
+.amounts,
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  list-style: none;
+  padding: 0;
+}
+.thumbs img {
+  display: block;
+  width: 5rem;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius);
+}
+.figures {
+  gap: 1.5rem;
+}
+.figures .price,
+.figures .fine {
+  display: block;
+}
+
+.feature {
+  margin-top: 2rem;
+}
+.feature-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: calc(var(--radius) * 2);
+  margin-bottom: 1.5rem;
+}
+@media (min-width: 48rem) {
+  .feature-pictured {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 3rem;
+    align-items: start;
+  }
+  .feature-image {
+    margin-bottom: 0;
+  }
+}
+
+.data-table {
+  width: 100%;
+  margin-top: 1.5rem;
+  border-collapse: collapse;
+  text-align: left;
+}
+.data-table th,
+.data-table td {
+  padding: 0.75rem 1rem 0.75rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  vertical-align: top;
+}
+.comparison-us {
+  font-weight: 700;
+}
+@media (max-width: 39.99rem) {
+  .data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .data-table tr,
+  .data-table th,
+  .data-table td {
+    display: block;
+  }
+  .data-table tr {
+    padding: 0.75rem 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+  .data-table th,
+  .data-table td {
+    padding: 0.125rem 0;
+    border: 0;
+  }
+  .data-table td::before {
+    content: attr(data-label) ': ';
+    color: var(--muted);
+    font-weight: 400;
+  }
+}
+
+.money-list {
+  list-style: none;
+  padding: 0;
+  margin-top: 1.5rem;
+  max-width: var(--measure);
+}
+.money-list li {
+  margin-bottom: 1rem;
+}
+.money-list p {
+  margin: 0 0 0.375rem;
+}
+.money-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.faq-list {
+  max-width: var(--measure);
+  margin-top: 1.5rem;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.faq-item {
+  padding: 1rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.faq-item .prose {
+  margin-top: 0.75rem;
+}
+.faq-item .prose > :last-child {
+  margin-bottom: 0;
+}
+.faq-contact {
+  margin-top: 1.5rem;
+}
+
+/* On /preview, a section type with no component (MissingSection.astro) */
+.missing-section {
+  max-width: var(--content);
+  margin: 1rem auto;
+  padding: 0.75rem 1rem;
+  border: 2px dashed currentColor;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
 /* Embeds placed by @backgold/astro */
 .bg-embed {
   border-radius: var(--radius);
@@ -1019,6 +1202,61 @@ details summary {
   flex-wrap: wrap;
   gap: 0.25rem 1.5rem;
   font-weight: 600;
+}
+/* Follow this bill: the field takes the row, the button after it. */
+.bill-follow-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  max-width: 32rem;
+}
+.bill-follow-row input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+.bill-follow-row input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.bill-follow-row .button {
+  min-height: 2.75rem;
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+.bill-follow-row .button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+/* The honeypot: off the screen; a person never fills it. */
+.bill-follow-hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+}
+/* The bot check's frame: room over it only while the check shows. */
+.bill-follow-gate[data-turnstile-shown] {
+  margin-top: 0.5rem;
+}
+.bill-follow-msg {
+  margin: 0.5rem 0 0;
+}
+.bill-follow-msg:empty {
+  margin: 0;
+}
+/* The line that replaces the form takes focus so it is read out; it is not a control, so it draws no ring. */
+.bill-follow-msg[data-bill-follow-done]:focus {
+  outline: none;
 }
 
 /* ── An entry's page ── */

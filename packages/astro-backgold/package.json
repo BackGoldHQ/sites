@@ -1,6 +1,6 @@
 {
   "name": "@backgold/astro",
-  "version": "0.4.6",
+  "version": "0.5.0",
   "description": "Astro on Cloudflare Workers for a BackGold headless site: edge cache keyed by content version, webhook, preview, redirects, SEO routes and components",
   "license": "MIT",
   "type": "module",
@@ -23,6 +23,10 @@
     "./middleware": {
       "types": "./dist/middleware.d.ts",
       "import": "./dist/middleware.js"
+    },
+    "./turnstile": {
+      "types": "./dist/turnstile.d.ts",
+      "import": "./dist/turnstile.js"
     }
   },
   "files": [

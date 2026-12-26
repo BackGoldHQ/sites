@@ -829,11 +829,28 @@ interface CourseLesson {
     /** Where this visitor stopped, in seconds; null without a visitor or a saved place. */
     position_seconds: number | null;
 }
+/**
+ * A file a course or a lesson hands its students (a handout, a worksheet, the
+ * slides): a file of the organization's library, in the order the
+ * organization set.
+ */
+interface Material {
+    /** The name to show: the one the organization gave it, else the file's own name. */
+    title: string;
+    /** The file itself. */
+    url: string;
+    file_name: string;
+    /** The file's type, e.g. application/pdf. */
+    content_type: string;
+    size_bytes: number;
+}
 interface CourseDetail extends CourseSummary {
     body: {
         markdown: string;
     };
     lessons: CourseLesson[];
+    /** The course's own materials; empty when the course is locked for this reader. */
+    materials: Material[];
 }
 interface CoursesResponse {
     courses: CourseSummary[];
@@ -848,6 +865,8 @@ interface CourseResponse {
 interface LessonResponse {
     /** The video entry: the teaser when locked (empty body, no media_url, `lock` set), else whole. */
     lesson: EntryDetail;
+    /** The lesson's own materials; empty when the lesson is locked for this reader. */
+    materials: Material[];
     course: CourseDetail;
     previous: Pick<CourseLesson, 'slug' | 'title' | 'url'> | null;
     next: Pick<CourseLesson, 'slug' | 'title' | 'url'> | null;
@@ -1341,6 +1360,16 @@ interface PublicBill extends PublicBillRow {
         org_slug: string;
         set_slug: string;
     } | null;
+    /**
+     * Following the bill by email, while the organization lets visitors follow
+     * its bills: a page draws a "Follow this bill" form that posts the visitor's
+     * email and the bill's `slug` to `POST /api/public/bills/{org_id}/follow`
+     * on the API's origin. Null when following is off.
+     */
+    follow: {
+        open: boolean;
+        org_id: string;
+    } | null;
     published_at: string;
 }
 /** One published bill and its legislature, as the hosted bill page reads it. */
@@ -1353,10 +1382,29 @@ interface PublicBillResponse {
  * One published bill as GET /bills/:slug answers it: the hosted page's bill,
  * and its contact-your-legislator page as the embed a site draws, the shape
  * the Advocacy section's embed carries (no frame; the widget script and the
- * container it fills). Null when `advocacy` is.
+ * container it fills). Null when `advocacy` is. `follow` adds the bot check
+ * the follow route asks for.
  */
-interface SiteBill extends PublicBill {
+interface SiteBill extends Omit<PublicBill, 'follow'> {
     advocacy_embed: SectionEmbed | null;
+    follow: SiteBillFollow | null;
+}
+/**
+ * A bill's follow form as a site draws it: the hosted page's `follow`, and
+ * `turnstile`, the bot check the follow route asks for where the API runs
+ * one, else null (send no token). With it, the page frames
+ * `challenge_url?action=bill_follow&theme=<light|dark>&origin=<the page's origin>`,
+ * a page on the API's origin that posts `{ type: 'gg:turnstile:token', token }`
+ * to the page that framed it, and sends that token with the follow as
+ * `turnstile_token`. A token is spent by one follow.
+ */
+interface SiteBillFollow {
+    open: boolean;
+    org_id: string;
+    turnstile: {
+        site_key: string;
+        challenge_url: string;
+    } | null;
 }
 /** GET /bills/:slug */
 interface SiteBillResponse {
@@ -3275,4 +3323,4 @@ declare function projectedBlockProps(block: {
     props: Props;
 }, ctx: ProjectDocumentContext): Props | null;
 
-export { type AreaItem, type Areas, type AreasResponse, type Author, type AuthorResponse, type AuthorsResponse, BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, type CollectionDetail, type CollectionResponse, type CollectionSummary, type CollectionsResponse, ContentAccessLevel, type ContentApiBlockRole, type ContentApiBlockSpec, type ContentApiBlockType, type ContentApiDataSpec, type ContentApiEmbedUrls, type ContentApiError, type ContentApiLegal, type ContentApiLinkSpec, type ContentApiRowField, type ContentApiRowFields, type ContentApiRowList, ContentFieldKind, type ContentTypeField, type ContentTypeSummary, type ConventionAddon, type ConventionDay, type ConventionEntitlement, type ConventionOffer, type ConventionPackage, type ConventionPackageWindow, type ConventionProgram, type ConventionRoom, type ConventionSession, type ConventionSpeaker, type ConventionSponsor, type ConventionSponsors, type ConventionSponsorship, type ConventionTrack, type ConventionWindow, type CourseDetail, type CourseLesson, type CourseProgress, type CourseResponse, type CourseSummary, type CoursesResponse, EVENTS_WINDOW_MAX_DAYS, type EntriesResponse, type Entry, type EntryAuthor, type EntryCursor, type EntryDetail, type EntryLock, type EntryRenditions, type EntryResponse, type EntryTerm, type EventConvention, type EventConventionResponse, type EventDetail, type EventLiveCounts, EventPackageSaleState, EventPhase, type EventResponse, type EventTypeSummary, type EventsListRow, type EventsLiveResponse, type EventsResponse, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, type LessonProgressRequest, type LessonProgressResponse, type LessonResponse, type LiveResponse, type LiveStream, LiveStreamStatus, type MenuItem, type MenuResponse, type MenuShowsOn, type MenuShowsOnPage, type MenuTarget, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, type PageResponse, type PageSummary, type PagesResponse, type ProductAttribute, type ProductCollectionRef, type ProductDepartment, type ProductDepartmentTerm, type ProductDetail, type ProductFacet, type ProductFacetValue, type ProductItem, type ProductLive, type ProductPhoto, type ProductQuestion, type ProductResponse, type ProductSeo, type ProductSummary, type ProductTerm, type ProductsLiveResponse, type ProductsResponse, type ProjectDocumentContext, type PublicBill, type PublicBillPlank, type PublicBillPosition, type PublicBillResponse, type PublicBillRow, type PublicBillSponsor, type PublicBillStep, type PublicBillsResponse, type RedirectsResponse, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_RETURN_PATH_RE, type Section, type SectionBand, type SectionBleed, type SectionData, type SectionEmbed, type SectionLayout, type SectionLayoutType, type SectionLink, type SectionLinkTarget, type SectionMedia, type SectionOption, type SectionPetition, type SectionsResponse, type ShiftLiveCounts, type ShiftSubject, type ShiftsListRow, type ShiftsLiveResponse, type ShiftsResponse, type SiteAnalytics, type SiteArea, type SiteBill, type SiteBillResponse, type SiteChromeClosing, type SiteChromeLink, type SiteChromeResponse, type SiteFooterLayout, type SiteHeaderLayout, SiteMenuKey, type SitePreviewResponse, type SiteResponse, type SiteTheme, type SiteThemeColors, type SiteThemeFont, type SiteThemeTokens, type SitemapResponse, SitemapUrlKind, TEMPLATE_SECTION_TYPES, type TemplateSectionType, type TermsResponse, type TypesResponse, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, type Visitor, type VisitorExchangeRequest, type VisitorExchangeResponse, type VisitorResponse, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, maskSiteKey, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };
+export { type AreaItem, type Areas, type AreasResponse, type Author, type AuthorResponse, type AuthorsResponse, BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, type CollectionDetail, type CollectionResponse, type CollectionSummary, type CollectionsResponse, ContentAccessLevel, type ContentApiBlockRole, type ContentApiBlockSpec, type ContentApiBlockType, type ContentApiDataSpec, type ContentApiEmbedUrls, type ContentApiError, type ContentApiLegal, type ContentApiLinkSpec, type ContentApiRowField, type ContentApiRowFields, type ContentApiRowList, ContentFieldKind, type ContentTypeField, type ContentTypeSummary, type ConventionAddon, type ConventionDay, type ConventionEntitlement, type ConventionOffer, type ConventionPackage, type ConventionPackageWindow, type ConventionProgram, type ConventionRoom, type ConventionSession, type ConventionSpeaker, type ConventionSponsor, type ConventionSponsors, type ConventionSponsorship, type ConventionTrack, type ConventionWindow, type CourseDetail, type CourseLesson, type CourseProgress, type CourseResponse, type CourseSummary, type CoursesResponse, EVENTS_WINDOW_MAX_DAYS, type EntriesResponse, type Entry, type EntryAuthor, type EntryCursor, type EntryDetail, type EntryLock, type EntryRenditions, type EntryResponse, type EntryTerm, type EventConvention, type EventConventionResponse, type EventDetail, type EventLiveCounts, EventPackageSaleState, EventPhase, type EventResponse, type EventTypeSummary, type EventsListRow, type EventsLiveResponse, type EventsResponse, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, type LessonProgressRequest, type LessonProgressResponse, type LessonResponse, type LiveResponse, type LiveStream, LiveStreamStatus, type Material, type MenuItem, type MenuResponse, type MenuShowsOn, type MenuShowsOnPage, type MenuTarget, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, type PageResponse, type PageSummary, type PagesResponse, type ProductAttribute, type ProductCollectionRef, type ProductDepartment, type ProductDepartmentTerm, type ProductDetail, type ProductFacet, type ProductFacetValue, type ProductItem, type ProductLive, type ProductPhoto, type ProductQuestion, type ProductResponse, type ProductSeo, type ProductSummary, type ProductTerm, type ProductsLiveResponse, type ProductsResponse, type ProjectDocumentContext, type PublicBill, type PublicBillPlank, type PublicBillPosition, type PublicBillResponse, type PublicBillRow, type PublicBillSponsor, type PublicBillStep, type PublicBillsResponse, type RedirectsResponse, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_RETURN_PATH_RE, type Section, type SectionBand, type SectionBleed, type SectionData, type SectionEmbed, type SectionLayout, type SectionLayoutType, type SectionLink, type SectionLinkTarget, type SectionMedia, type SectionOption, type SectionPetition, type SectionsResponse, type ShiftLiveCounts, type ShiftSubject, type ShiftsListRow, type ShiftsLiveResponse, type ShiftsResponse, type SiteAnalytics, type SiteArea, type SiteBill, type SiteBillFollow, type SiteBillResponse, type SiteChromeClosing, type SiteChromeLink, type SiteChromeResponse, type SiteFooterLayout, type SiteHeaderLayout, SiteMenuKey, type SitePreviewResponse, type SiteResponse, type SiteTheme, type SiteThemeColors, type SiteThemeFont, type SiteThemeTokens, type SitemapResponse, SitemapUrlKind, TEMPLATE_SECTION_TYPES, type TemplateSectionType, type TermsResponse, type TypesResponse, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, type Visitor, type VisitorExchangeRequest, type VisitorExchangeResponse, type VisitorResponse, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, maskSiteKey, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };

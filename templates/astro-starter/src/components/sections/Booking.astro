@@ -1,0 +1,81 @@
+---
+// Booking: the meetings people can book with the organization.
+//
+// In BackGold: the Booking section. Its rows are the organization's active
+//   booking links, filled in when the page is published; the section itself
+//   holds only the words.
+// Reads: copy kicker, heading, body, pickLabel; rows { name, description,
+//   duration_minutes, durations[], host_first_name, location_kind,
+//   price_cents, url }. `price_cents` is 0 for a free meeting and null when
+//   the link names no price (draw no price then).
+// The time is picked and the booking made on BackGold's booking page, `url`.
+//   Follow it as given; never build a calendar or a booking form here.
+// Not drawn: open times. The section's "Show open times on the page" switch
+//   (`options.inlineSlots`, `options.slotsLink`) works on pages BackGold draws;
+//   the Content API sends no times, so every row links to where they are.
+// With no rows: nothing, heading or not. There is nothing to book.
+// Other layout in BackGold: list.
+import type { Section } from '@backgold/content'
+import Band from './Band.astro'
+import Intro from './Intro.astro'
+import { linkOf, rows, type Row } from '../../lib/section'
+import { formatPrice, text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+/** Where a meeting happens, by the row's `location_kind`. */
+const PLACES: Record<string, string> = {
+  video_link: 'Video call',
+  phone: 'Phone call',
+  in_person: 'In person',
+  custom: 'Details to follow',
+}
+
+/** "30 or 45 min": every length the link offers. */
+function lengthOf(row: Row): string | null {
+  const offered = Array.isArray(row.durations) && row.durations.length > 0 ? row.durations : [row.duration_minutes]
+  const minutes = offered.filter((n): n is number => typeof n === 'number' && n > 0)
+  return minutes.length > 0 ? `${minutes.join(' or ')} min` : null
+}
+
+const { section } = Astro.props
+const Name = text(section.copy.heading) ? 'h3' : 'h2'
+const meetings = rows(section).flatMap((row) => {
+  const name = text(row.name)
+  const page = linkOf(name, row.url)
+  if (!page) return []
+  return [
+    {
+      name,
+      page,
+      button: linkOf(section.copy.pickLabel, row.url),
+      description: text(row.description),
+      facts: [lengthOf(row), PLACES[text(row.location_kind) ?? ''], text(row.host_first_name)].filter(Boolean).join(' · '),
+      price: row.price_cents === 0 ? 'Free' : formatPrice(row.price_cents),
+    },
+  ]
+})
+---
+{meetings.length > 0 && (
+  <Band section={section} class="booking">
+    <Intro section={section} />
+    <ul class="grid grid-3" role="list">
+      {meetings.map((m) => (
+        <li class="tile">
+          <Name class="item-title">{m.button ? m.name : <a href={m.page.href} rel={m.page.rel}>{m.name}</a>}</Name>
+          {m.facts && <p class="fine">{m.facts}</p>}
+          {m.description && <p>{m.description}</p>}
+          {m.price && <p class="price">{m.price}</p>}
+          {m.button && (
+            <p class="actions">
+              <a class="button" href={m.button.href} rel={m.button.rel}>{m.button.label}<span class="visually-hidden">: {m.name}</span></a>
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
+  </Band>
+)}

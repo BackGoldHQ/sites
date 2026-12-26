@@ -60,9 +60,9 @@ declare const collectionExample: CollectionResponse;
 declare const shiftsExample: ShiftsResponse;
 declare const shiftsLiveExample: ShiftsLiveResponse;
 declare const billsExample: PublicBillsResponse;
-/** HB 41's page: its stage line, summary, sponsor, the organization's position and its contact-your-legislator embed. */
+/** HB 41's page: its stage line, summary, sponsor, the organization's position, its contact-your-legislator embed and its follow form. */
 declare const billExample: SiteBillResponse;
-/** SB 12's page: published with no position and no contact-your-legislator page. */
+/** SB 12's page: published with no position, no contact-your-legislator page and no follow form. */
 declare const billWithoutPositionExample: SiteBillResponse;
 /** The organization's channel is live: the town hall, streamed from the Grange. */
 declare const liveExample: LiveResponse;

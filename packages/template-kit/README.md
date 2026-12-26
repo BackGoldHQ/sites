@@ -35,9 +35,26 @@ two addresses from the Content API's `GET /bills` and `GET /bills/<slug>`
   summary, credited to ComityNews, the sponsors, and the links to the bill
   at the legislature and on ComityNews), Where it stands (the five steps),
   and beside them Tell your legislator (BackGold's contact-your-legislators
-  module on a card), only when the bill's answer carries `advocacy_embed`:
-  without it the page is one column at a reading width. A slug with no
+  module on a card), only when the bill's answer carries `advocacy_embed`,
+  and under it Follow this bill (`src/components/bills/Follow.astro`), only
+  when the bill's answer carries `follow` and the site is first-party:
+  with neither the page is one column at a reading width. A slug with no
   published bill is the 404.
+
+Follow this bill is an email field and a Follow button. Its script
+(`src/lib/bill-follow.ts`) posts the bill's slug and the address as JSON to
+BackGold's follow route on the site's own host,
+`/api/public/bills/<org_id>/follow`, with a honeypot field, and says what
+came of it: that the address is following and has been sent a note, that the
+address takes no mail, or to try again. BackGold's api answers that route in
+front of a site it hosts and for no other origin, so a site that reads with
+a key draws no card, and a whole-site preview draws the card without its
+form. Where the api runs a bot check on a follow, the bill's answer names its
+check page (`follow.turnstile.challenge_url`): the script frames it under the
+field (`@backgold/astro/turnstile`), waits up to eight seconds for its token
+on submit, sends it as `turnstile_token`, and asks for a fresh one after a
+refused follow. Where the api runs none (`turnstile` is null) it frames
+nothing and sends no token.
 
 Both are drawn by `src/routes/catch-all.astro`, after everything the
 organization published. A read the api fails (anything but its 404) is an

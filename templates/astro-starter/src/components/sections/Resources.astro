@@ -1,0 +1,62 @@
+---
+// Resources: guides and downloads, open or behind an email.
+//
+// In BackGold: the Resources section, a list the organization types.
+// Reads: copy kicker, heading, body, openLabel, gatedLabel; the section's one
+//   link (buttonLabel to buttonHref); rows { title, kind, detail, summary,
+//   href, imageUrl, gated }. `summary` holds one point per line.
+// An open resource links to its own address. A `gated` one links to the
+//   section's link, the page that asks for the email with BackGold's own
+//   sign-up (its own address when the section has no link). Never ask for an
+//   email here.
+// Not drawn: `buttonLabel`'s words, the button of the other two layouts.
+// With no rows: nothing.
+// Other layouts in BackGold: featured, band.
+import type { Section } from '@backgold/content'
+import { safeSrc } from '@backgold/astro/server'
+import Band from './Band.astro'
+import Intro from './Intro.astro'
+import { linkOf, links, rows } from '../../lib/section'
+import { text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const Title = text(section.copy.heading) ? 'h3' : 'h2'
+const [signup] = links(section)
+const resources = rows(section).flatMap((row) => {
+  const title = text(row.title)
+  if (!title) return []
+  const gated = row.gated === true
+  return [
+    {
+      title,
+      link: gated && signup ? signup : linkOf(title, row.href),
+      meta: [text(row.kind), text(row.detail)].filter(Boolean).join(' · '),
+      points: (text(row.summary) ?? '').split('\n').map((line) => line.trim()).filter(Boolean),
+      picture: safeSrc(row.imageUrl),
+      tag: text(gated ? section.copy.gatedLabel : section.copy.openLabel),
+    },
+  ]
+})
+---
+{resources.length > 0 && (
+  <Band section={section} class="resources">
+    <Intro section={section} />
+    <ul class="grid grid-3" role="list">
+      {resources.map((r) => (
+        <li class="tile">
+          {r.picture && <img class="tile-image" src={r.picture} alt="" loading="lazy" decoding="async" />}
+          <Title class="item-title">{r.link ? <a href={r.link.href} rel={r.link.rel}>{r.title}</a> : r.title}</Title>
+          {r.meta && <p class="fine">{r.meta}</p>}
+          {r.points.length === 1 && <p>{r.points[0]}</p>}
+          {r.points.length > 1 && <ul>{r.points.map((point) => <li>{point}</li>)}</ul>}
+          {r.tag && <p><span class="badge">{r.tag}</span></p>}
+        </li>
+      ))}
+    </ul>
+  </Band>
+)}

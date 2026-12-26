@@ -17,6 +17,9 @@ the typed client for the Content API, and [`@backgold/astro`](https://www.npmjs.
 the plumbing (routing, caching, the webhook, preview, the SEO routes). This
 repository is the thin layer on top that you restyle.
 
+To run it on BackGold's hosting instead, as a custom site built from your own
+design, read [docs/CUSTOM-SITE-GUIDE.md](docs/CUSTOM-SITE-GUIDE.md).
+
 ## Connect it in five steps
 
 You need the site's **Developer** page in BackGold: open **Sites**, choose the
@@ -156,6 +159,22 @@ A site on one of BackGold's templates starts from that template's own source
 instead of this starter: `npx @backgold/cli eject --from <template key>` writes
 it into a new directory and links it (the package's README has the steps).
 
+### Building a custom site from a design
+
+A site deployed this way is a **custom site**: your code draws it, and the
+organization keeps editing its pages in BackGold.
+[docs/CUSTOM-SITE-GUIDE.md](docs/CUSTOM-SITE-GUIDE.md) is the full guide:
+what you need, how content arrives, how to turn a finished design into pages
+of sections the organization can edit, the `/preview` route BackGold's editor
+frames, deploys, domains, working for clients, a finished-site checklist and
+troubleshooting by error message.
+
+If you work with Claude Code, this repository carries a skill for it,
+[.claude/skills/backgold-custom-site/SKILL.md](.claude/skills/backgold-custom-site/SKILL.md).
+Claude Code loads it by itself in a project made from this starter; ask it to
+"turn this design into a BackGold site" and it follows the guide's steps,
+keeps every page editable, and asks you before anything goes live.
+
 ## Settings
 
 | Name | Kind | Needed | What it is |
@@ -221,7 +240,8 @@ src/
   pages/backgold-setup.astro   shown until the site key is set
   components/sections/         one component per section type, and index.ts
   components/EntryArticle.astro, EntryCard.astro, EventPage.astro, BillsList.astro,
-             BillPage.astro, FieldValue.astro, PageSections.astro, LeadingHero.astro
+             BillPage.astro, FieldValue.astro, PageSections.astro, LeadingHero.astro,
+             TreasurerReport.astro, MissingSection.astro
   styles/site.css              the whole look
   lib/brand.ts                 the brand colours and the five band grounds
   lib/bills.ts                 a published bill's stage, sponsors and steps in words
@@ -230,8 +250,24 @@ src/
 - **Sections.** A page in BackGold is an ordered list of sections, each with a
   `type` (Hero, About, Issues, …). `src/components/sections/index.ts` maps
   each type to its component; replace a component, or point a type at your
-  own. A type you do not list (including one BackGold adds later) renders
-  through the package's `DefaultSection`, so nothing goes missing.
+  own. The starter has a plain component, made to be restyled, for:
+  - words and pictures: Hero, About, Issues, StatCards, Cta, QuoteStrip,
+    VideoEmbed, PdfEmbed, Countdown, TakeoverBanner;
+  - a business or a practice: Services, Booking, Faq, Portfolio, CaseStudies,
+    Stories, Resources, Pathways, Comparison, Membership, MediaKit, Locations;
+  - posts, events, people and courses: Blog, Collection, ContentPost,
+    EventsList, TeamGrid, Classroom;
+  - money and campaigns: Financials, Progress, QuickDonate, ShareKit,
+    PlatformPlanks, CandidateRoster, Scorecard, VoterTools, SampleBallot, Map,
+    MovementMap, MovementTicker, Leaderboard, SocialFeed.
+
+  The list sections (Services, Booking and the like) draw nothing until they
+  have rows, and each file opens with the fields it reads.
+  [The guide](docs/CUSTOM-SITE-GUIDE.md#every-section-type) has the whole
+  table. A type you do not list (including one BackGold adds later) renders
+  through the package's `DefaultSection`, and `/preview` names the file to
+  add for it. Course, Lesson and the convention sections are such types: they
+  need pages this starter does not have.
 - **Layouts.** A section's `variant` is the Layout chosen for it in BackGold.
   `<Section>` looks it up as `'<Type>:<layout>'` first, then `'<Type>'`, so
   you can give one layout a component of its own (`'Hero:split'` in

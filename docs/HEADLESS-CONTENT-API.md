@@ -1273,7 +1273,7 @@ site (`site`, `pages`, `types`, `events`, `authors`, `redirects`, `sitemap`,
 | `eventConvention(slug)` | `GET /events/{slug}/convention`, one event's packages, program, sponsors and phase as they stand now (never stored) | `null` |
 | `shifts({ cursor?, limit? })` | `GET /shifts`, the open volunteer shifts, one page | throws |
 | `bills({ q?, cursor?, limit? })` | `GET /bills`, the bills the organization has published, newest action first, one page | throws |
-| `bill(slug)` | `GET /bills/{slug}`, one published bill for its page at `/bills/<slug>`: its steps, sponsors, ComityNews's summary, the organization's position (or `null`) and its contact-your-legislators embed | `null` |
+| `bill(slug)` | `GET /bills/{slug}`, one published bill for its page at `/bills/<slug>`: its steps, sponsors, ComityNews's summary, the organization's position (or `null`), its contact-your-legislators embed and `follow` (`{ open, org_id, turnstile }` while visitors may follow its bills by email, else `null`; `turnstile` is `{ site_key, challenge_url }` where the api runs a bot check on a follow, else `null`) | `null` |
 | `terms(taxonomy)` | `GET /terms/{taxonomy}` | `null` |
 | `authors()` | `GET /authors` | throws |
 | `author(slug)` | `GET /authors/{slug}` | `null` |

@@ -15,7 +15,7 @@
 // zone (components/live/LocalTime.astro).
 
 import { BackgoldApiError, type Areas, type BackgoldContent, type PublicBillRow, type PublicBillSponsor, type PublicBillStep, type PublicBillsResponse, type SectionEmbed, type SiteBill, type SiteBillResponse } from '@backgold/content'
-import { embedPlan, safeHref } from '@backgold/astro/server'
+import { embedPlan, safeHref, type BackgoldLocals } from '@backgold/astro/server'
 
 export const BILLS_PATH = '/bills'
 
@@ -210,6 +210,40 @@ export function advocacyEmbedOf(bill: Pick<SiteBill, 'advocacy_embed'>): Section
   const embed = bill.advocacy_embed
   if (!embed || embedPlan(embed) === null) return null
   return embed.mount ? { ...embed, mount: { 'data-level': 'state', ...embed.mount } } : embed
+}
+
+/** BackGold's public follow route for one organization, as a path on the site's own host. */
+const billFollowPath = (orgId: string): string => `/api/public/bills/${encodeURIComponent(orgId)}/follow`
+
+/** "Follow this bill" as the bill's page draws it (components/bills/Follow.astro). */
+export interface BillFollowView {
+  /** The bill's slug, which the follow names the bill by. */
+  slug: string
+  /** Where the form's script posts; null in a whole-site preview, where the card says following is not available. */
+  post: string | null
+  /** The address of BackGold's bot check page, which the form frames for a token to send with the follow; null where the api runs no check, and in a preview. */
+  challenge: string | null
+}
+
+/**
+ * The bill's Follow card, when the page has one: the organization lets
+ * visitors follow its bills by email (`follow.open`) and the site is
+ * first-party, so its own host answers BackGold's `/api/public/...` routes
+ * and the browser posts the follow there, same origin. The follow route
+ * answers no other origin, so a site that reads with a key, on a host of its
+ * own, draws no card. A whole-site preview draws the card without its form:
+ * the preview's host answers no path of the api. Where the api runs a bot
+ * check on the follow route (`follow.turnstile`), the card carries the
+ * check page's address (`challenge_url`): the key travels with it, and the
+ * check page holds it, so the form needs the address alone.
+ */
+export function billFollowOf(bill: Pick<SiteBill, 'follow' | 'slug'>, bg: BackgoldLocals): BillFollowView | null {
+  const follow = bill.follow
+  if (!follow || follow.open !== true || typeof follow.org_id !== 'string' || !follow.org_id.trim() || !bg.firstParty) return null
+  if (bg.setup === null && !!bg.preview) return { slug: bill.slug, post: null, challenge: null }
+  // An api older than the bot check on a follow sends no `turnstile` at all: no check, as for null.
+  const challenge = (follow.turnstile?.challenge_url ?? '').trim()
+  return { slug: bill.slug, post: billFollowPath(follow.org_id.trim()), challenge: challenge || null }
 }
 
 /** A bill's name in full: "HB 41: Open county budget hearings". */

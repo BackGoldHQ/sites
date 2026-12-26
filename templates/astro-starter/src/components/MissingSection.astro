@@ -1,0 +1,11 @@
+---
+// On /preview only: says that a section's type has no component here, so a
+// developer sees it while building. The published page never carries this; the
+// section draws there through the package's DefaultSection.
+interface Props {
+  type: string
+}
+
+const { type } = Astro.props
+---
+<p class="missing-section" role="note">No component for {type}: add src/components/sections/{type}.astro</p>

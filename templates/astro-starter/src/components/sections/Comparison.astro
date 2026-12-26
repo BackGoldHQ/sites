@@ -1,0 +1,54 @@
+---
+// Comparison: two or three sides, issue by issue, as a table.
+//
+// In BackGold: the Comparison section, a list the organization types.
+// Reads: copy kicker, heading, body, usLabel, themLabel, them2Label; rows
+//   { issue, us, them, them2 }. A side is a column when it has a label and at
+//   least one row fills it; the organization's own side is first.
+// On a phone each row is a block, and every cell names its column from its
+//   `data-label` (the .data-table rules in site.css).
+// Not drawn: leftLabel, rightLabel and each row's usAt, themAt, them2At, the
+//   places on the spectrum layout's line.
+// With no rows: nothing.
+// Other layouts in BackGold: cards, spectrum.
+import type { Section } from '@backgold/content'
+import Band from './Band.astro'
+import Intro from './Intro.astro'
+import { rows } from '../../lib/section'
+import { text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const heading = text(section.copy.heading)
+const issues = rows(section).filter((row) => text(row.issue))
+const sides = (['us', 'them', 'them2'] as const).flatMap((key) => {
+  const label = text(section.copy[`${key}Label`])
+  return label && issues.some((row) => text(row[key])) ? [{ key, label }] : []
+})
+---
+{sides.length > 0 && (
+  <Band section={section} class="comparison">
+    <Intro section={section} />
+    <table class="data-table">
+      {heading && <caption class="visually-hidden">{heading}</caption>}
+      <thead>
+        <tr>
+          <th scope="col">Issue</th>
+          {sides.map((side) => <th scope="col">{side.label}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {issues.map((row) => (
+          <tr>
+            <th scope="row">{text(row.issue)}</th>
+            {sides.map((side) => <td class:list={[side.key === 'us' && 'comparison-us']} data-label={side.label}>{text(row[side.key]) ?? '—'}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </Band>
+)}

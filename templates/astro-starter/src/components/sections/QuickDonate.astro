@@ -1,0 +1,74 @@
+---
+// QuickDonate: a few amounts, each a link to the donate page with that amount
+// already chosen.
+//
+// In BackGold: the Quick donate section.
+// Reads: copy kicker, heading, body, buttonLabel, monthlyLabel, note; the
+//   section's one link (buttonLabel to the organization's donate page);
+//   options.amounts (whole dollars, "10,25,50"), options.defaultAmount (the
+//   one the button carries), options.monthly (offer a monthly gift).
+// The gift is made on BackGold's donate page, which reads `?amount=` in whole
+//   dollars and `?frequency=monthly`. Never collect an amount, a card or a
+//   donor's details here.
+// Not drawn: media imageUrl, and the `ladder` rows { amount, impact }, which
+//   are other layouts'.
+// With no donate link: nothing.
+// Other layouts in BackGold: hero, bar, jar, band, ladder.
+import type { Section } from '@backgold/content'
+import Band from './Band.astro'
+import Intro from './Intro.astro'
+import { links } from '../../lib/section'
+import { formatPrice, text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+/** Whole dollars the donate page takes, or null. */
+function dollars(value: unknown): number | null {
+  const n = Number(value)
+  return Number.isInteger(n) && n >= 1 && n <= 99999 ? n : null
+}
+
+/** The donate address with one more thing chosen; a site path stays a path. */
+function choose(href: string, key: 'amount' | 'frequency', value: string): string {
+  const url = new URL(href, 'https://site.invalid')
+  url.searchParams.set(key, value)
+  return url.origin === 'https://site.invalid' ? `${url.pathname}${url.search}${url.hash}` : url.href
+}
+
+const { section } = Astro.props
+const options = section.options ?? {}
+const [donate] = links(section)
+const amounts = String(options.amounts ?? '')
+  .split(',')
+  .map(dollars)
+  .filter((n) => n !== null)
+const preset = dollars(options.defaultAmount)
+const monthlyLabel = options.monthly === true ? text(section.copy.monthlyLabel) : null
+const note = text(section.copy.note)
+---
+{donate && (
+  <Band section={section} class="quick-donate">
+    <Intro section={section} />
+    {amounts.length > 0 && (
+      <ul class="amounts" role="list">
+        {amounts.map((amount) => (
+          <li>
+            <a class="button button-quiet" href={choose(donate.href, 'amount', String(amount))} rel={donate.rel}>
+              <span class="visually-hidden">{donate.label} </span>{formatPrice(amount * 100)}
+            </a>
+          </li>
+        ))}
+      </ul>
+    )}
+    <p class="actions">
+      <a class="button" href={preset ? choose(donate.href, 'amount', String(preset)) : donate.href} rel={donate.rel}>
+        {donate.label}{preset && ` ${formatPrice(preset * 100)}`}
+      </a>
+      {monthlyLabel && <a class="button button-quiet" href={choose(donate.href, 'frequency', 'monthly')} rel={donate.rel}>{monthlyLabel}</a>}
+    </p>
+    {note && <p class="fine">{note}</p>}
+  </Band>
+)}

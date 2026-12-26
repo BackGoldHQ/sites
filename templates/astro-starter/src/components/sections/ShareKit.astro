@@ -1,0 +1,84 @@
+---
+// ShareKit: posts and graphics the organization wrote for people to pass on.
+//
+// In BackGold: the Share kit section, a list the organization types.
+// Reads: copy kicker, heading, body, copyLabel, shareLabel; rows { network,
+//   text, href, imageUrl }. `text` is the post, `network` the organization's
+//   word for where it goes ("X", "Text a friend"), `href` that network's
+//   compose page or a page to open.
+// Copy and Share carry the post's text and nothing else. They are drawn
+//   hidden, and the script shows each one where the browser can do it, so
+//   without script a card is its words and its link. Nothing is counted.
+// With no rows: nothing.
+// Other layouts in BackGold: strip, compact.
+import type { Section } from '@backgold/content'
+import { safeSrc } from '@backgold/astro/server'
+import Band from './Band.astro'
+import Intro from './Intro.astro'
+import { linkOf, rows } from '../../lib/section'
+import { text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const copyLabel = text(section.copy.copyLabel) ?? 'Copy'
+const shareLabel = text(section.copy.shareLabel) ?? 'Share'
+const posts = rows(section).flatMap((row, i) => {
+  const words = text(row.text)
+  if (!words) return []
+  const network = text(row.network)
+  return [{ words, network, name: network ? `the ${network} post` : `post ${i + 1}`, link: linkOf('Open', row.href), picture: safeSrc(row.imageUrl) }]
+})
+---
+{posts.length > 0 && (
+  <Band section={section} class="share-kit">
+    <Intro section={section} />
+    <ul class="grid grid-3" role="list" data-share-kit>
+      {posts.map((post) => (
+        <li class="tile" data-share-text={post.words}>
+          {post.picture && <img class="tile-image" src={post.picture} alt="" loading="lazy" decoding="async" />}
+          {post.network && <p><span class="badge">{post.network}</span></p>}
+          <p>{post.words}</p>
+          {post.link && <p><a href={post.link.href} rel={post.link.rel}>{post.link.label}<span class="visually-hidden"> {post.name}</span></a></p>}
+          <p class="actions" hidden>
+            <button type="button" class="button button-quiet" data-copy data-name={post.name} hidden>{copyLabel}<span class="visually-hidden"> {post.name}</span></button>
+            <button type="button" class="button button-quiet" data-share hidden>{shareLabel}<span class="visually-hidden"> {post.name}</span></button>
+          </p>
+        </li>
+      ))}
+    </ul>
+    <p class="fine" role="status"></p>
+    <script is:inline>
+      ;(function (root) {
+        var status = root.querySelector('[role="status"]')
+        var canCopy = !!(navigator.clipboard && navigator.clipboard.writeText)
+        var canShare = typeof navigator.share === 'function'
+        root.querySelectorAll('[data-share-text]').forEach(function (post) {
+          var words = post.getAttribute('data-share-text')
+          var copy = post.querySelector('[data-copy]')
+          var share = post.querySelector('[data-share]')
+          copy.hidden = !canCopy
+          share.hidden = !canShare
+          copy.parentElement.hidden = !canCopy && !canShare
+          copy.addEventListener('click', function () {
+            navigator.clipboard.writeText(words).then(
+              function () {
+                status.textContent = 'Copied ' + copy.getAttribute('data-name') + '.'
+              },
+              function () {
+                status.textContent = 'Could not copy. Select the words and copy them instead.'
+              },
+            )
+          })
+          share.addEventListener('click', function () {
+            // Closing the share sheet rejects too; there is nothing to say about it.
+            navigator.share({ text: words }).catch(function () {})
+          })
+        })
+      })(document.currentScript.closest('section'))
+    </script>
+  </Band>
+)}

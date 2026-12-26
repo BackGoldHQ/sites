@@ -1,0 +1,158 @@
+---
+// "Follow this bill" on a bill's page (board 02, frame `on-the-site`, of the
+// bills design): a card with one line of what following means, an email
+// field and a Follow button, the card BackGold's own bill page draws. A page
+// places it when lib/bills.ts billFollowOf has one for the bill: the
+// organization lets visitors follow its bills by email, and the site's own
+// host answers BackGold's follow route.
+//
+// The script (lib/bill-follow.ts) posts the bill's slug and the address to
+// `follow.post` as JSON, with the honeypot field when something filled it,
+// and says what came of it on the line under the field, which a screen
+// reader hears as it changes. Once the address is following, the form is
+// gone and one line names the address. The form names no action and posts,
+// so with script off it sends the page nothing it reads and the address
+// never lands in the page's query string.
+//
+// Where the api runs a bot check on a follow (`follow.challenge`), the
+// script frames BackGold's check page in the slot under the field and sends
+// its token with the follow. The frame has no height unless the check needs
+// a click.
+//
+// In a whole-site preview (`follow.post` is null) the card has no form and
+// says following is not available there.
+import type { BillFollowView } from '../../lib/bills'
+
+interface Props {
+  follow: BillFollowView
+  class?: string
+}
+
+const { follow, class: className } = Astro.props
+---
+<section class:list={['bill-follow', className]} aria-labelledby="bill-follow-heading" data-bill-follow data-post={follow.post ?? undefined} data-slug={follow.slug} data-challenge={follow.challenge ?? undefined}>
+  <h2 id="bill-follow-heading">Follow this bill</h2>
+  <p>We email you when it moves. Unsubscribe in one click.</p>
+  {follow.post ? (
+    <>
+      <form method="post" data-bill-follow-form>
+        <div class="bill-follow-row">
+          <label class="visually-hidden" for="bill-follow-email">Email address</label>
+          <input id="bill-follow-email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="Email address" />
+          <button class="button button-quiet" type="submit" data-bill-follow-submit>Follow</button>
+        </div>
+        {/* The honeypot: off the screen and out of the tab order; a person leaves it empty. */}
+        <div class="bill-follow-hp" aria-hidden="true">
+          <label for="bill-follow-website">Website</label>
+          <input id="bill-follow-website" name="website" tabindex="-1" autocomplete="off" />
+        </div>
+        <div class="bill-follow-gate" data-bill-follow-gate></div>
+        <p class="bill-follow-msg" data-bill-follow-msg aria-live="polite"></p>
+      </form>
+      <p class="bill-follow-msg" data-bill-follow-done role="status" tabindex="-1" hidden></p>
+    </>
+  ) : (
+    <p class="bill-follow-msg">Following is not available in a preview.</p>
+  )}
+</section>
+
+<script>
+  import { initBillFollow } from '../../lib/bill-follow'
+
+  for (const card of document.querySelectorAll('[data-bill-follow][data-post]')) initBillFollow(card)
+</script>
+
+<style>
+  /* A block of the page, its sides in line with the module card over it. */
+  .bill-follow {
+    min-width: 0;
+    padding: clamp(1.25rem, 1rem + 0.8vw, 1.75rem);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+  .bill-follow h2 {
+    margin: 0;
+    font-size: var(--h3);
+    line-height: 1.15;
+  }
+  .bill-follow p {
+    margin: 0.5rem 0 0;
+    line-height: 1.6;
+  }
+  .bill-follow form {
+    margin: 0;
+  }
+  /* The field takes the row; the button drops under it only when the card is too narrow for both. */
+  .bill-follow-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.875rem;
+  }
+  .bill-follow-row input {
+    flex: 1 1 11rem;
+    min-width: 0;
+    min-height: 3rem;
+    padding: 0 0.875rem;
+    border: 1.5px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 1rem;
+  }
+  .bill-follow-row input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  .bill-follow-row input:focus-visible {
+    border-color: var(--ink);
+    outline-offset: 2px;
+  }
+  .bill-follow-row .button {
+    flex: 0 0 auto;
+    cursor: pointer;
+  }
+  .bill-follow-row .button:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .bill-follow-hp {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    opacity: 0;
+  }
+  /* The bot check's frame: room over it only while the check shows. */
+  .bill-follow-gate[data-turnstile-shown] {
+    margin-top: 0.625rem;
+  }
+  .bill-follow-gate :global(iframe) {
+    border-radius: var(--radius);
+  }
+  .bill-follow .bill-follow-msg {
+    margin-top: 0.625rem;
+    color: var(--muted);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  /* The status line takes no room until it says something. */
+  .bill-follow .bill-follow-msg:empty {
+    margin-top: 0;
+  }
+  .bill-follow .bill-follow-msg[data-tone='error'] {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  /* The line that replaces the form takes focus so it is read out; it is not a control, so it draws no ring. */
+  .bill-follow .bill-follow-msg[data-bill-follow-done] {
+    color: var(--ink);
+  }
+  .bill-follow .bill-follow-msg[data-bill-follow-done]:focus {
+    outline: none;
+  }
+</style>

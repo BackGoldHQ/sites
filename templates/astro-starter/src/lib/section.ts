@@ -18,6 +18,11 @@ export function nested(row: Row, key: string): Row[] {
   return Array.isArray(value) ? value.filter((item): item is Row => !!item && typeof item === 'object' && !Array.isArray(item)) : []
 }
 
+/** A row's list of words (`includes`, `benefits`), blank ones left out. */
+export function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => text(item) !== null) : []
+}
+
 export interface Media {
   url: string
   alt: string

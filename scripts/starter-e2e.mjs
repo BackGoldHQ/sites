@@ -81,8 +81,16 @@
 //                                         (`off`: an organization without
 //                                         Bills; `all` puts them back;
 //                                         `page=1` makes a page of the list
-//                                         one bill), then the content
-//                                         version's bump and revalidate
+//                                         one bill; `follow=every` lets a
+//                                         visitor follow SB 12 too, the bill
+//                                         with no module, and `published`
+//                                         only the one the contract's example
+//                                         does; `check=on` makes a follow ask
+//                                         for the bot check, whose stand-in
+//                                         page POST <fixture>/__challenge?mode=
+//                                         sets to `pass`, `click` or `error`),
+//                                         then the content version's bump and
+//                                         revalidate
 //   node scripts/starter-e2e.mjs --lighthouse
 //                                         also score home and an entry page with
 //                                         Lighthouse (performance, accessibility,
@@ -108,6 +116,13 @@
 // portal's return leg, and the classroom, a course, a lesson's player and
 // the locked lessons' doors are read signed out and signed in, in Chrome at
 // 1440 and 375, light and dark.
+// The starter and every template on the kit also run first-party once for
+// Follow this bill (checkBillFollow): the card is drawn only where the
+// site's own host answers BackGold's follow route. --template party drives
+// it in Chrome too, and so does the starter's run when $CHROME_BIN names a
+// Chrome (the starter's script runs nowhere else), the bot check against
+// the fixture's stand-in for BackGold's check page; with --shots <dir>, the
+// bill's page is saved there at 1280 and 375, light and dark.
 //   node scripts/starter-e2e.mjs --template academy --shots <dir>
 //                                         also writes a full-page PNG of each
 //                                         page it reads in Chrome to <dir>
@@ -1130,6 +1145,41 @@ const KITCHEN_PETITION = {
   goal: 5000,
 }
 
+/** A Financials block that draws the treasurer's published reports, as the api's bake fills it: the newest report, then an older one. */
+const TREASURER_REPORT_BLOCK = {
+  type: 'Financials',
+  props: {
+    id: 'Financials-report',
+    heading: 'The treasurer’s report',
+    source: 'treasurer_report',
+    // Typed rows stay in the block; a section whose source is the report draws none of them.
+    rows: [{ category: 'A typed row', share: 40, amount: '$1', note: '' }],
+    reports: [
+      {
+        title: 'Third quarter 2026',
+        period_from: '2026-07-01',
+        period_through: '2026-09-30',
+        version: 2,
+        amended: true,
+        approved_at: '2026-10-09T15:00:00.000Z',
+        sections: [
+          { section: 'summary', lines: [{ key: 'summary.raised', label: 'Raised', amount_cents: 1840050, body: null }, { key: 'summary.net', label: 'Net', amount_cents: -120000, body: null }] },
+          { section: 'notes', lines: [{ key: null, label: 'Audit', amount_cents: null, body: 'The books were reviewed by two members.' }] },
+        ],
+        budget: [{ side: 'spending', lines: [{ label: 'Printing', budget_cents: 500000, actual_cents: 412500 }, { label: 'Postage', budget_cents: 200000, actual_cents: null }] }],
+      },
+      { title: 'Second quarter 2026', period_from: '2026-04-01', period_through: '2026-06-30', version: 1, amended: false, approved_at: '2026-07-10T15:00:00.000Z', sections: [] },
+    ],
+  },
+}
+
+/** What the starter's /every-section page holds: set by kitchenSink. */
+let EVERY_SECTION = []
+
+/** The same sections as an organization that has filled in only the headings: no rows, and none of the links, pictures or words that stand in for them. */
+const everySectionEmpty = () =>
+  EVERY_SECTION.map((s) => ({ ...s, copy: { kicker: 'Nothing under this', heading: s.copy.heading }, media: {}, links: [], ...(s.data ? { data: { ...s.data, items: [] } } : {}) }))
+
 /** The kitchen sink's sections, made by the api's own projection from the vendored contract (vendor/backgold-contract). */
 async function kitchenSink() {
   const shared = await import(pathToFileURL(join(ROOT, 'vendor/backgold-contract/content-api.js')).href)
@@ -1147,12 +1197,17 @@ async function kitchenSink() {
   // the block, so the vendored projectDocument does not make it).
   const petition = sections.find((s) => s.type === 'Petition')
   if (petition) petition.data = { ...(petition.data ?? { source: 'petition', items: [] }), petition: KITCHEN_PETITION }
+  // The template sections the starter draws, each once with its rows, and the
+  // Financials again from the treasurer's published reports.
+  const kitOnly = new Set(['Course', 'Lesson', ...shared.CONVENTION_SECTION_TYPES])
+  const [report] = shared.projectDocument({ content: [TREASURER_REPORT_BLOCK] }, { ...origins, orgSlug: 'pine-valley', embedUrls: shared.contentApiEmbedUrls(origins) })
+  EVERY_SECTION = [...sections.filter((s) => shared.TEMPLATE_SECTION_TYPES.includes(s.type) && !kitOnly.has(s.type)), report]
   return {
     blocks: shared.CONTENT_API_BLOCKS,
     areaBlocks: shared.CONTENT_API_AREA_BLOCKS,
-    // Drawn by a template on the kit. The public starter has no component for
-    // them and falls through to DefaultSection.
-    templateSections: new Set(shared.TEMPLATE_SECTION_TYPES),
+    // Drawn by a template on the kit only: the public starter has no page for
+    // a lesson and binds no event, so these fall through to DefaultSection.
+    kitOnly,
     // Drawn from the event a convention site is bound to. The kitchen sink's
     // site names none, so its document holds none of them;
     // checkConventionSections draws all eight.
@@ -1910,6 +1965,11 @@ function fixtureData(ex, kitchenSections) {
       // The party template's starter page `news`. On this organization, still
       // at /blog, it is a page of its own; at /news it is the list's intro
       // (newsBaseData).
+      ...(TEMPLATE_NAME === 'astro-starter'
+        ? [['lp_every', 'every-section', 'Every section'], ['lp_every_empty', 'every-section-empty', 'Every section, empty']].map(([id, slug, title]) => ({
+            id, slug, title, url: `/${slug}`, is_home: false, published_at: '2026-10-02T14:00:00.000Z', updated_at: '2026-10-02T14:00:00.000Z',
+          }))
+        : []),
       ...(PARTY ? [{ id: 'lp_news', slug: 'news', title: 'News', url: '/news', is_home: false, published_at: '2026-10-02T14:00:00.000Z', updated_at: '2026-10-02T14:00:00.000Z' }] : []),
       ...(PARTY ? [{ id: 'lp_coverage', slug: 'coverage', title: 'Coverage', url: '/coverage', is_home: false, published_at: '2026-10-13T14:00:00.000Z', updated_at: '2026-10-13T14:00:00.000Z' }] : []),
       ...(PARTY ? [{ id: 'lp_unwired', slug: 'unwired', title: 'Unwired', url: '/unwired', is_home: false, published_at: '2026-10-13T14:00:00.000Z', updated_at: '2026-10-13T14:00:00.000Z' }] : []),
@@ -1948,7 +2008,11 @@ function fixtureData(ex, kitchenSections) {
                 ? boardPage('lp_leadership', 'leadership', 'Leadership', leadershipSections)
                 : slug === 'a1-home'
                   ? { ...boardPage('lp_a1', 'a1-home', 'A1 home', a1Sections), areas: a1Areas }
-                  : null,
+                  : slug === 'every-section' && TEMPLATE_NAME === 'astro-starter'
+                    ? boardPage('lp_every', slug, 'Every section', EVERY_SECTION)
+                    : slug === 'every-section-empty' && TEMPLATE_NAME === 'astro-starter'
+                      ? boardPage('lp_every_empty', slug, 'Every section, empty', everySectionEmpty())
+                      : null,
     entryAreas,
     entries: { post: [postSummary, secondSummary], endorsement: [endorsementSummary, quarryRoadSummary], newsletter: [issueSummary], video: videoSummaries },
     pageSize: { endorsement: 1 },
@@ -2264,6 +2328,8 @@ function previewDraft(page) {
         id: 'Petition-draft', type: 'Petition', band: 'plain', bleed: 'full', variant: null,
         copy: { heading: 'Put every party on the ballot' }, media: {}, links: [], options: {},
       },
+      // A type the starter has no component for (checkEverySection).
+      ...(TEMPLATE_NAME === 'astro-starter' ? [{ id: 'Course-draft', type: 'Course', band: 'plain', bleed: 'full', variant: null, copy: {}, media: {}, links: [], options: {} }] : []),
     ],
     areas,
   }
@@ -2300,7 +2366,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
   const data = academy ? withAcademy(based, examples) : withBusiness(withNonprofit(withCandidate(based, examples), examples), examples)
   // `progress`: what the lesson pages saved, as the api took it; `done`, the lessons it marked finished.
   // `live`: the organization's YouTube stream as GET /live answers it (liveStream), `live`, `upcoming` or `off`.
-  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25 }
+  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25, billsFollow: 'published', billsCheck: 'off', challenge: 'pass', challenges: [] }
   // The candidate forum's convention as the contract's example draws it, for /__convention?shape=full.
   state.conventionExample = structuredClone(data.events?.conventions?.['candidate-forum']?.convention ?? null)
   const MOUNT = '/api/content/v1'
@@ -2350,13 +2416,32 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     // a 404), `off` (an organization without Bills: the list is empty and
     // names no legislature, as the api answers one) or `all` (the contract's
     // two again), and `page=<n>`, how many bills a page of the list holds (1
-    // pages the two). The reads are versioned, so bump and revalidate after.
+    // pages the two), and `follow=every` (every published bill's answer
+    // carries the follow form of the one the contract's example has it on,
+    // so SB 12 can be followed with no module beside it) or `published` (as
+    // the examples have it), and `check=on` (a follow form's answer names
+    // the bot check, its page the stand-in at /embed/challenge here) or
+    // `off` (the api runs no check: `turnstile` is null). The reads are
+    // versioned, so bump and revalidate after.
     if (url.pathname === '/__bills' && req.method === 'POST') {
       const published = url.searchParams.get('published')
+      const follow = url.searchParams.get('follow')
+      const checked = url.searchParams.get('check')
       const page = Number(url.searchParams.get('page') ?? state.billsPage)
-      if ((published && !['none', 'off', 'all'].includes(published)) || !Number.isInteger(page) || page < 1) return send(400, { error: 'Unknown published or page', code: 'BAD_CONTROL' })
+      if ((published && !['none', 'off', 'all'].includes(published)) || (follow && !['every', 'published'].includes(follow)) || (checked && !['on', 'off'].includes(checked)) || !Number.isInteger(page) || page < 1) return send(400, { error: 'Unknown published, follow, check or page', code: 'BAD_CONTROL' })
       if (published) state.billsPublished = published
+      if (follow) state.billsFollow = follow
+      if (checked) state.billsCheck = checked
       state.billsPage = page
+      res.writeHead(204)
+      return res.end()
+    }
+    // What the stand-in check page does when it is framed: `pass` (a token at
+    // once, with no height), `click` (it shows, 65px tall, and gives no
+    // token: a visitor who has not answered it) or `error` (the check failed).
+    // The page is never stored, so the next page load frames it anew.
+    if (url.pathname === '/__challenge' && req.method === 'POST' && ['pass', 'click', 'error'].includes(url.searchParams.get('mode'))) {
+      state.challenge = url.searchParams.get('mode')
       res.writeHead(204)
       return res.end()
     }
@@ -2461,6 +2546,21 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     if (BUSINESS && url.pathname.startsWith('/embed/business/')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
       return res.end(businessStubFrame(url.pathname.split('/').pop(), url.search))
+    }
+    // The bot check's page (GET /embed/challenge): as the api's, it takes an
+    // action it knows, a theme and the framing page's exact origin, and
+    // refuses anything else. Each ask is kept in `state.challenges`.
+    if (url.pathname === '/embed/challenge' && req.method === 'GET') {
+      const embedder = url.searchParams.get('origin') ?? ''
+      let ok = url.searchParams.get('action') === 'bill_follow' && ['light', 'dark'].includes(url.searchParams.get('theme'))
+      try {
+        ok = ok && new URL(embedder).origin === embedder
+      } catch {
+        ok = false
+      }
+      state.challenges.push({ search: url.search, ok })
+      res.writeHead(ok ? 200 : 400, { 'Content-Type': ok ? 'text/html; charset=utf-8' : 'text/plain', 'Cache-Control': 'no-store' })
+      return res.end(ok ? challengeStubFrame(embedder, state.challenge) : 'Invalid challenge parameters')
     }
     // ── petition-drive (begin) ──
     if ((PETITION_DRIVE || UNLABELED) && url.pathname.startsWith('/embed/petition/')) {
@@ -2714,7 +2814,11 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         if (parts.length === 2) {
           const found = state.billsPublished === 'all' ? data.bills.bySlug[parts[1]] : undefined
           if (!found) return missing()
-          body = found
+          const open = Object.values(data.bills.bySlug).map((b) => b.bill.follow).find(Boolean) ?? null
+          const follow = state.billsFollow === 'every' ? open : found.bill.follow
+          // The bot check a follow asks for: the stand-in page here while it is on, null (the api runs none) while off.
+          const turnstile = state.billsCheck === 'on' ? { site_key: '1x00000000000000000000AA', challenge_url: `${state.origin}/embed/challenge` } : null
+          body = { ...found, bill: { ...found.bill, follow: follow && { ...follow, turnstile } } }
           break
         }
         if (parts.length !== 1) return missing()
@@ -3944,10 +4048,10 @@ async function checkKitchenSink(origin, kitchen, disclaimer) {
     }
 
     const rowText = ROW_TEXT[type]
-    // A kit template's components must show every column. The public
-    // starter draws these through DefaultSection, which shows the heading
-    // and the row fields it knows, not each column the kit's component draws.
-    const plainFallback = !ON_KIT && kitchen.templateSections.has(type)
+    // A component must show every column. The starter draws the kit-only
+    // types through DefaultSection, which shows the heading and the row
+    // fields it knows, not each column the kit's component draws.
+    const plainFallback = !ON_KIT && kitchen.kitOnly.has(type)
     if (section.data && !rowText && !plainFallback) {
       failures.push(`${type}: a data block with no row rule in starter-e2e.mjs ROW_TEXT`)
       continue
@@ -3974,6 +4078,68 @@ async function checkKitchenSink(origin, kitchen, disclaimer) {
       'Locations: three pinned places numbered 1 to 3 beside the map with directions to each, the row link in its own words, the fourth listed with no pin and directions to its address, and no venue on a site bound to no event',
     )
   }
+}
+
+/**
+ * The starter's /every-section (each template section it draws, with rows)
+ * and /every-section-empty (the same with headings alone, which draws none),
+ * and the notice /preview puts after a type the starter has no component for.
+ */
+async function checkEverySection(origin) {
+  log('\nThe starter’s own components for the template sections')
+  const res = await get(origin, '/every-section')
+  const html = await res.text()
+  check(res.status === 200, `GET /every-section is 200 (got ${res.status})`)
+  const rendered = sectionsOf(html)
+  check(
+    rendered.map((r) => r.type).join() === EVERY_SECTION.map((s) => s.type).join(),
+    `it draws each of its ${EVERY_SECTION.length} sections once, in order (${rendered.length} drawn)`,
+  )
+  const failures = []
+  EVERY_SECTION.forEach((section, i) => {
+    const markup = rendered[i].html
+    const text = plain(markup)
+    const levels = [...markup.matchAll(/<h([1-6])\b/g)].map((m) => Number(m[1]))
+    if (!decode(markup).includes(`>${section.copy.heading}</h2>`)) failures.push(`${section.id}: heading missing`)
+    if (levels.some((level, n) => level > (levels[n - 1] ?? 1) + 1)) failures.push(`${section.id}: heading levels skip (${levels.join(' ')})`)
+    if (/<(form|input|select|textarea)\b/.test(markup)) failures.push(`${section.id}: draws a form of its own`)
+    if (section.id === 'Financials-report') return
+    for (const row of section.data?.items ?? []) {
+      for (const want of ROW_TEXT[section.type](row)) if (want && !text.includes(want)) failures.push(`${section.id}: row text ${JSON.stringify(want)} missing`)
+    }
+  })
+  check(failures.length === 0, `each with its heading and its rows, its headings in order and no form of its own${failures.length ? `:\n      ${failures.join('\n      ')}` : ''}`)
+
+  const words = (type) => plain(rendered.find((r) => r.type === type).html)
+  const markup = (type) => decode(rendered.find((r) => r.type === type).html)
+  check(['$2,500', '$4,500/mo', '15% of spend', '3-month minimum'].every((w) => words('Services').includes(w)), 'Services: prices and terms as typed')
+  const meetings = EVERY_SECTION.find((s) => s.type === 'Booking').data.items
+  check(
+    meetings.every((m) => markup('Booking').includes(`href="${m.url}"`)) && words('Booking').includes('Free') && words('Booking').includes('$250') && words('Booking').includes('15 min · Video call'),
+    'Booking: each meeting type links to its BackGold booking page, with its length, place and price',
+  )
+  check(
+    ['$19.71 a month', '$25 a year', '$500 once, for life'].every((w) => words('Membership').includes(w)) && /<a class="button" href="[^"]*\/join"/.test(markup('Membership')),
+    'Membership: every price to the cent, and the join page’s link',
+  )
+  check(/href="[^"]*\/donate\?amount=50"/.test(markup('QuickDonate')) && /href="[^"]*\/donate\?frequency=monthly"/.test(markup('QuickDonate')), 'QuickDonate: each amount, and monthly, handed to the donate page')
+  const faq = jsonLdBlocks(rendered.find((r) => r.type === 'Faq').html).flatMap((block) => JSON.parse(block)).find((block) => block['@type'] === 'FAQPage')
+  check(faq?.mainEntity.length === 4 && /<details class="faq-item" open/.test(markup('Faq')), 'Faq: the first answer open, and the questions as FAQPage data')
+  const report = plain(rendered.at(-1).html)
+  check(
+    ['Third quarter 2026', 'July 1, 2026 to September 30, 2026', 'Amended', '$18,400.50', '-$1,200', 'The books were reviewed by two members.', '$4,125', 'Not tracked', 'Second quarter 2026'].every((w) => report.includes(w)) && !report.includes('A typed row'),
+    'Financials from the treasurer’s report: the newest statement as published, the older one listed, no typed row',
+  )
+
+  const empty = await (await get(origin, '/every-section-empty')).text()
+  const left = sectionsOf(empty).map((s) => s.type)
+  check(empty.includes('<h1>Every section, empty</h1>') && left.length === 0, `with headings alone every one draws nothing${left.length ? ` (drawn: ${left.join(', ')})` : ''}`)
+
+  const notice = 'No component for Course: add src/components/sections/Course.astro'
+  const draft = await (await get(origin, `/preview?bg_preview=${PREVIEW_TOKEN}&path=/`)).text()
+  check(draft.split(notice).length === 2 && draft.split('No component for').length === 2, '/preview names the one type the starter has no component for, and no frame')
+  const published = await (await get(origin, '/kitchen-sink')).text()
+  check(!published.includes('No component for'), 'a published page with that type carries no notice')
 }
 
 // ── The party boards' data drawings ──────────────────────────────────────────
@@ -4889,14 +5055,14 @@ async function checkPartyLook(origin, fixture, chrome) {
 
 /**
  * Every non-chrome block type has a component of its own in the template (the
- * starter: every non-chrome, non-compliance one, except TEMPLATE_SECTION_TYPES,
+ * starter: every non-chrome, non-compliance one, except the kit-only types,
  * which a template on the kit draws and the starter leaves to DefaultSection).
  * A template on the kit draws the compliance modules for their frame (heading
  * and card around BackGold's own frame), all but SocialFrame, which has no
  * frame a site can place. A block the api projects only inside an area
  * (areaBlocks) counts with its area role.
  */
-function checkSectionsMap(chromeBlocks, areaBlocks, templateSections) {
+function checkSectionsMap(chromeBlocks, areaBlocks, kitOnly) {
   const blocks = { ...chromeBlocks, ...areaBlocks }
   // A template on the kit draws the kit's sections map (its own layouts add keys of the form 'Type:layout', never a type).
   const own = join(TEMPLATE, 'src/components/sections/index.ts')
@@ -4904,7 +5070,7 @@ function checkSectionsMap(chromeBlocks, areaBlocks, templateSections) {
   const body = /export const sections = \{([\s\S]*?)\n\}/.exec(source)?.[1] ?? ''
   const keys = new Set([...body.matchAll(/^\s*([A-Za-z]+)\s*(?::|,)/gm)].map((m) => m[1]))
   const unframed = ['SocialFrame']
-  const delegated = ON_KIT ? new Set() : templateSections
+  const delegated = ON_KIT ? new Set() : kitOnly
   const missing = Object.entries(blocks)
     .filter(([type, spec]) => spec.role !== 'chrome' && (ON_KIT || spec.role !== 'compliance') && !unframed.includes(type) && !delegated.has(type) && !keys.has(type))
     .map(([type]) => type)
@@ -5248,6 +5414,23 @@ async function driveLook() {
 // page at that slug, else the 404.
 
 /**
+ * A stand-in for BackGold's bot check page (`/embed/challenge`), which a form
+ * frames for a token: it speaks the page's messages to the page that framed
+ * it, addressed to `embedder` alone. `pass` reports no height and a token
+ * (`fixture-token-<n>`, a new one each time the framing page asks it to
+ * reset); `click` reports 65px and no token; `error` reports that the check
+ * failed.
+ */
+function challengeStubFrame(embedder, mode) {
+  const script =
+    `const to=${JSON.stringify(embedder)},mode=${JSON.stringify(mode)};let n=0;` +
+    "const say=(m)=>parent.postMessage(m,to);" +
+    "const mint=()=>{if(mode==='pass'){say({type:'gg:turnstile:size',height:0});say({type:'gg:turnstile:token',token:'fixture-token-'+(++n)})}else if(mode==='click')say({type:'gg:turnstile:size',height:65});else say({type:'gg:turnstile:error'})};" +
+    "addEventListener('message',(e)=>{if(e.origin===to&&e.data&&e.data.type==='gg:turnstile:reset')mint()});mint()"
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Verification (fixture stand-in)</title><style>html,body{margin:0;background:transparent}</style></head><body><script>${script}</script></body></html>`
+}
+
+/**
  * A stand-in for BackGold's shift sign-up frame (`/embed/shift/<org>/<slug>`):
  * the frame-skin contract's parts for a shift (the count, the spots meter,
  * the fields, the legal line, the main call) under `data-bg-fr="shift"`,
@@ -5487,6 +5670,10 @@ async function checkBills(origin, fixture, chrome) {
     body.includes('Tell your legislator') && /<div class="bg-embed-mount"[^>]*data-bg-advocacy(="")?[^>]*data-org="pine-valley"[^>]*data-set="call-about-hb-41"/.test(html) && /<div class="bg-embed-mount"[^>]*data-level="state"/.test(html) && html.includes(`<script src="${full.advocacy_embed.script}" async`),
     "Tell your legislator is BackGold's contact-your-legislators module for the bill, as the api sends it, asked for the state's legislators",
   )
+  check(
+    full.follow?.open === true && !/data-bill-follow/.test(html) && !body.includes('Follow this bill'),
+    "a site that reads with a key draws no Follow this bill card, though the bill can be followed: BackGold's follow route answers the site's own host only on BackGold hosting",
+  )
   check(/<link rel="canonical" href="[^"]*\/bills\/88-hb-41"/.test(html) && /<meta name="description" content="Every county budget hearing would be open to the public, posted a week ahead and recorded\."/.test(html), "a bill's page is its own canonical address, described by the summary's lead")
   check(html.includes('href="/bills"'), "a bill's page leads back to Bills")
   if (ON_KIT) {
@@ -5581,6 +5768,264 @@ async function checkBills(origin, fixture, chrome) {
   await republish()
   res = await get(origin, `/bills/${supported.slug}`)
   check(res.status === 200, `published again, the bill's page is back (got ${res.status})`)
+}
+
+/**
+ * Follow this bill, on the site run first-party (startFirstPartyWorker, its
+ * Worker reading the fixture through the stand-in api): the card is on the
+ * page of a bill that can be followed, under Tell your legislator, with its
+ * words, its form and its honeypot, and on no other bill's page; a bill that
+ * can be followed with no module has the card alone; the card names the
+ * bot check's page only while the api runs a check. In Chrome (`chrome`),
+ * the card's place and sizes at 1280 and 375, and what it says for each
+ * answer: the site's own Worker has no follow route (BackGold's api answers
+ * it in front of a hosted site), so a real post gets the try-again line, and
+ * the 400 and the 201 are answered in the page's `fetch`. Then the bot
+ * check, against the fixture's stand-in for BackGold's check page
+ * (challengeStubFrame): the frame's address and height, the token sent with
+ * the follow, a fresh one after a refused follow, a message from anywhere
+ * but the frame ignored, and a follow that goes without a token once the
+ * wait is over or the check has failed.
+ */
+async function checkBillFollow(siteDir, fixture, chrome) {
+  log('\nFollow this bill (first-party): the card on a bill that can be followed, its form, and what it says for each answer')
+  const firstParty = await startFirstPartyWorker(siteDir, fixture, 'follow')
+  const origin = firstParty.origin
+  try {
+    const control = (path) => fetch(`${fixture.origin}${path}`, { method: 'POST' })
+    const republish = async () => {
+      const version = fixture.bump(fixture.state.headline)
+      const hook = await signedWebhook(origin, version, WEBHOOK_SECRET)
+      if (hook.status !== 204) throw new Error(`the webhook for content version ${version} answered ${hook.status}`)
+    }
+    const read = async (res) => (await res.text()).replace(/ data-astro-cid-[a-z0-9]+(="[^"]*")?/g, '')
+    const main = (html) => /<main\b[\s\S]*?<\/main>/.exec(html)?.[0] ?? ''
+    const cardOf = (html) => /<section[^>]*data-bill-follow[\s\S]*?<\/section>/.exec(main(html))?.[0] ?? ''
+    const supported = fixture.data.bills.list.bills.find((b) => b.stance === 'support')
+    const bare = fixture.data.bills.list.bills.find((b) => b.stance === null)
+    const full = fixture.data.bills.bySlug[supported.slug].bill
+    const post = `/api/public/bills/${full.follow.org_id}/follow`
+
+    let res = await get(origin, `/bills/${supported.slug}`)
+    let html = await read(res)
+    let card = cardOf(html)
+    check(
+      res.status === 200 && card !== '' && (main(html).match(/data-bill-follow(=""|\s|>)/g) ?? []).length === 1 && card.includes(`data-post="${post}"`) && card.includes(`data-slug="${supported.slug}"`),
+      `first-party, a bill that can be followed has one Follow card, which posts to ${post} on the site's own host and names the bill by its slug (got ${res.status})`,
+    )
+    check(
+      /<h2[^>]*>Follow this bill<\/h2>/.test(card) && plain(card).includes('We email you when it moves. Unsubscribe in one click.') && !/[!\u2014]/.test(plain(card)),
+      'it is headed "Follow this bill" and says "We email you when it moves. Unsubscribe in one click."',
+    )
+    const form = /<form\b[^>]*>/.exec(card)?.[0] ?? ''
+    const email = /<input[^>]*name="email"[^>]*>/.exec(card)?.[0] ?? ''
+    check(/\bmethod="post"/.test(form) && !/\baction=/.test(form), 'its form posts and names no action, so without script the address never lands in a query string')
+    check(
+      /\btype="email"/.test(email) && /\brequired\b/.test(email) && /\bautocomplete="email"/.test(email) && new RegExp(`<label[^>]*for="${/\bid="([^"]+)"/.exec(email)?.[1]}"[^>]*>\\s*Email address\\s*</label>`).test(card),
+      'the email field is a required email input with its own label, "Email address"',
+    )
+    check(/<button[^>]*type="submit"[^>]*>\s*Follow\s*<\/button>/.test(card) && /<p[^>]*aria-live="polite"[^>]*>\s*<\/p>/.test(card), 'it has a Follow button and an empty status line a screen reader hears as it changes')
+    check(/<div[^>]*aria-hidden="true"[^>]*>(?:(?!<\/div>)[\s\S])*<input[^>]*name="website"[^>]*tabindex="-1"/.test(card), 'the honeypot field, "website", is hidden from assistive tech and out of the tab order')
+    check(main(html).indexOf('Tell your legislator') > -1 && main(html).indexOf('Tell your legislator') < main(html).indexOf('data-bill-follow'), 'the card comes after Tell your legislator')
+    if (ON_KIT) {
+      const side = /<div class="bill-col bill-side"[^>]*>[\s\S]*$/.exec(main(html))?.[0] ?? ''
+      check(/<article class="bill-page"[^>]*data-side/.test(html) && side.indexOf('data-module="Advocacy"') > -1 && side.indexOf('data-module="Advocacy"') < side.indexOf('data-bill-follow'), 'on the kit it is in the side column, under the module card')
+    }
+
+    res = await get(origin, `/bills/${bare.slug}`)
+    html = await read(res)
+    check(res.status === 200 && cardOf(html) === '' && !plain(main(html)).includes('Follow this bill'), 'a bill that cannot be followed has no card')
+    if (ON_KIT) check(!/<article class="bill-page"[^>]*data-side/.test(html), 'and, with no module either, the kit keeps it the one-column page')
+
+    await control('/__bills?follow=every')
+    await republish()
+    res = await get(origin, `/bills/${bare.slug}`)
+    html = await read(res)
+    card = cardOf(html)
+    check(res.status === 200 && card.includes(`data-post="${post}"`) && card.includes(`data-slug="${bare.slug}"`) && !plain(main(html)).includes('Tell your legislator'), 'a bill that can be followed and has no module has the card, and no Tell your legislator')
+    if (ON_KIT) check(/<article class="bill-page"[^>]*data-side/.test(html) && /<div class="bill-col bill-side"[^>]*>\s*<section[^>]*data-bill-follow/.test(html), 'on the kit that page is two columns, the card alone in the side column')
+
+    // With script off the form posts to the page itself: the site answers, and nothing reads the address.
+    res = await get(origin, `/bills/${supported.slug}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: origin }, body: 'email=pat%40example.com&website=' })
+    const posted = await res.text()
+    check(res.status < 500 && !posted.includes('pat@example.com') && !(res.headers.get('location') ?? '').includes('pat'), `posted without script, the page answers ${res.status} and repeats the address nowhere`)
+
+    // The bot check, in the page: none named while the api runs none, its page's address while it runs one.
+    res = await get(origin, `/bills/${supported.slug}`)
+    card = cardOf(await read(res))
+    check(!/\bdata-challenge=/.test(card) && /<div[^>]*data-bill-follow-gate[^>]*>\s*<\/div>/.test(card), 'while the api runs no bot check the card names no check page, and its slot is empty')
+    await control('/__bills?check=on')
+    await republish()
+    res = await get(origin, `/bills/${supported.slug}`)
+    card = cardOf(await read(res))
+    check(card.includes(`data-challenge="${fixture.origin}/embed/challenge"`), "while the api runs one the card names the check page's address, as the bill's answer gives it")
+    await control('/__bills?check=off')
+    await republish()
+
+    if (!chrome) log('  (no Chrome: the card is not measured, and its script and the bot check are not run in a browser)')
+
+    if (chrome) {
+      if (SHOTS) mkdirSync(SHOTS, { recursive: true })
+      const browser = await headlessChrome(chrome)
+      const look = `(() => {
+        const rect = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height) } }
+        const card = document.querySelector('[data-bill-follow]')
+        return {
+          card: rect(card),
+          input: rect(card.querySelector('input[name="email"]')),
+          button: rect(card.querySelector('button[type="submit"]')),
+          honeypot: rect(card.querySelector('input[name="website"]')),
+          module: rect(document.querySelector('[data-module="Advocacy"]')),
+          blocks: rect(document.querySelector('.bill-col')),
+          page: document.documentElement.scrollWidth,
+        }
+      })()`
+      /** Types an address (and the honeypot), submits, and reads the card once the answer has landed. */
+      const follow = (address, website = '', wait = 600) => `(async () => {
+        const card = document.querySelector('[data-bill-follow]')
+        const form = card.querySelector('form')
+        form.querySelector('[name="email"]').value = ${JSON.stringify(address)}
+        form.querySelector('[name="website"]').value = ${JSON.stringify(website)}
+        window.__asked = null
+        window.__submitted = performance.now()
+        form.requestSubmit()
+        await new Promise((r) => setTimeout(r, ${wait}))
+        const status = card.querySelector('[aria-live]')
+        const done = card.querySelector('[role="status"]')
+        const button = card.querySelector('button[type="submit"]')
+        return {
+          asked: window.__asked ?? null,
+          form: card.querySelector('form') !== null,
+          status: status ? status.textContent : null,
+          disabled: button ? button.disabled : null,
+          done: done && !done.hidden ? done.textContent : null,
+          focusOnDone: done !== null && document.activeElement === done,
+          search: location.search,
+        }
+      })()`
+      /** Answers the page's next posts itself, and keeps what was asked and how long after the submit. */
+      const answer = (status, body) => `window.fetch = (url, init) => {
+        window.__asked = { url: String(url), method: init.method, type: init.headers['Content-Type'], body: JSON.parse(init.body), after: Math.round(performance.now() - (window.__submitted ?? 0)) }
+        return Promise.resolve(new Response(${JSON.stringify(JSON.stringify(body))}, { status: ${status}, headers: { 'Content-Type': 'application/json' } }))
+      }`
+      try {
+        for (const width of [1280, 375]) {
+          await browser.width(width)
+          for (const scheme of ['light', 'dark']) {
+            await browser.open(`${origin}/bills/${supported.slug}`, scheme)
+            const at = await browser.evaluate(look)
+            check(at.input.height >= 44 && at.button.height >= 44 && at.page <= width && at.honeypot.right <= 0, `at ${width} ${scheme} the field and the button are at least 44px tall, the honeypot is off the screen and the page is no wider than the screen (field ${at.input.height}, button ${at.button.height}, page ${at.page})`)
+            if (ON_KIT && width === 1280) check(at.module !== null && at.card.top >= at.module.bottom && Math.abs(at.card.left - at.module.left) <= 1 && at.card.left >= at.blocks.right, `at 1280 the card sits under the module card, in the column beside the blocks (card ${JSON.stringify(at.card)}, module ${JSON.stringify(at.module)})`)
+            if (ON_KIT && width === 375) check(at.card.left === at.blocks.left && at.card.top > at.blocks.bottom, `at 375 the card is under the blocks, at their width (card ${JSON.stringify(at.card)}, blocks ${JSON.stringify(at.blocks)})`)
+            if (SHOTS) await browser.shot(join(SHOTS, `bill-follow-${TEMPLATE_NAME}-${width}-${scheme}.png`))
+          }
+        }
+        await browser.width(375)
+        await browser.open(`${origin}/bills/${supported.slug}`, 'light')
+        browser.requested()
+        let at = await browser.evaluate(follow('pat@example.com'))
+        check(
+          browser.requested().includes(`${origin}${post}`) && at.status === 'That did not go through. Try again in a moment.' && at.form && at.disabled === false && at.done === null,
+          `a post the host does not answer says "That did not go through. Try again in a moment." and gives the button back (asked ${origin}${post}; "${at.status}")`,
+        )
+        await browser.evaluate(answer(400, { error: 'That address cannot receive mail', code: 'EMAIL_UNDELIVERABLE' }))
+        at = await browser.evaluate(follow('pat@no-mail.example'))
+        check(at.status === 'That address does not take mail. Check it and try again.' && at.form && at.disabled === false, `an address that takes no mail says so and keeps the form ("${at.status}")`)
+        await browser.evaluate(answer(201, { ok: true }))
+        at = await browser.evaluate(follow('  pat@example.com '))
+        check(
+          at.asked?.url === post && at.asked.method === 'POST' && at.asked.type === 'application/json' && JSON.stringify(at.asked.body) === JSON.stringify({ slug: supported.slug, email: 'pat@example.com' }),
+          `Follow posts the bill's slug and the trimmed address as JSON to ${post}, with no token where the api runs no check (${JSON.stringify(at.asked)})`,
+        )
+        check(
+          !at.form && at.done === 'You are following this bill. We sent a note to pat@example.com so you know it worked.' && at.focusOnDone && at.search === '',
+          `a 201 takes the form away and says the address is following, with focus on that line and nothing in the query string ("${at.done}")`,
+        )
+        if (SHOTS) await browser.shot(join(SHOTS, `bill-follow-${TEMPLATE_NAME}-375-light-following.png`))
+        await browser.open(`${origin}/bills/${supported.slug}`, 'light')
+        await browser.evaluate(answer(201, { ok: true }))
+        at = await browser.evaluate(follow('bot@example.com', 'https://spam.example'))
+        check(at.asked?.body.website === 'https://spam.example', 'a filled honeypot is sent as `website`, for BackGold to drop')
+        const gate = `(() => {
+          const card = document.querySelector('[data-bill-follow]')
+          const slot = card.querySelector('[data-bill-follow-gate]')
+          const frame = slot ? slot.querySelector('iframe') : null
+          return {
+            frames: document.querySelectorAll('[data-bill-follow] iframe').length,
+            src: frame ? frame.src : null,
+            title: frame ? frame.title : null,
+            height: frame ? Math.round(frame.getBoundingClientRect().height) : null,
+            shown: slot ? slot.hasAttribute('data-turnstile-shown') : null,
+            page: document.documentElement.scrollWidth,
+          }
+        })()`
+        const settle = () => new Promise((r) => setTimeout(r, 300))
+        let seen = await browser.evaluate(gate)
+        check(seen.frames === 0 && fixture.state.challenges.length === 0, 'where the api runs no bot check the card frames nothing')
+
+        // The bot check on: the fixture's stand-in page gives a token at once.
+        await control('/__bills?check=on')
+        await republish()
+        const framed = (theme) => `${fixture.origin}/embed/challenge?action=bill_follow&theme=${theme}&origin=${encodeURIComponent(origin)}`
+        await browser.open(`${origin}/bills/${supported.slug}`, 'light')
+        await settle()
+        seen = await browser.evaluate(gate)
+        check(
+          seen.frames === 1 && seen.src === framed('light') && seen.title === 'Verification' && seen.height === 0 && seen.shown === false && fixture.state.challenges.at(-1)?.ok === true,
+          `where it runs one the card frames the check page with the route's action, the theme and the page's own origin, titled, at no height (${seen.src}, ${seen.height}px)`,
+        )
+        if (ON_KIT) {
+          await browser.open(`${origin}/bills/${supported.slug}`, 'dark')
+          await settle()
+          seen = await browser.evaluate(gate)
+          check(seen.src === framed('dark'), `on a dark page the check is asked for in its dark theme (${seen.src})`)
+          await browser.open(`${origin}/bills/${supported.slug}`, 'light')
+          await settle()
+        }
+        await browser.evaluate(answer(403, { error: 'Bot verification failed', code: 'TURNSTILE_FAILED' }))
+        at = await browser.evaluate(follow('pat@example.com'))
+        check(
+          at.asked?.body.turnstile_token === 'fixture-token-1' && JSON.stringify(Object.keys(at.asked.body)) === JSON.stringify(['slug', 'email', 'turnstile_token']) && at.status === 'That did not go through. Try again in a moment.' && at.form && at.disabled === false,
+          `a follow sends the check's token as turnstile_token, and a refused one says to try again (${JSON.stringify(at.asked?.body)})`,
+        )
+        await browser.evaluate(answer(201, { ok: true }))
+        at = await browser.evaluate(follow('pat@example.com'))
+        seen = await browser.evaluate(gate)
+        check(at.asked?.body.turnstile_token === 'fixture-token-2' && !at.form && seen.frames === 0, `the next try sends a fresh token, not the one the refused follow spent, and the frame goes with the form (${JSON.stringify(at.asked?.body)})`)
+
+        // A check that shows and is not answered: room for it, and a follow that goes without a token once the wait is over.
+        await control('/__challenge?mode=click')
+        await browser.open(`${origin}/bills/${supported.slug}`, 'light')
+        await settle()
+        seen = await browser.evaluate(gate)
+        check(seen.height === 65 && seen.shown === true && seen.page <= 375, `a check that needs a click gets the height its page reports, and the page stays as wide as the screen (${seen.height}px, page ${seen.page})`)
+        if (SHOTS) await browser.shot(join(SHOTS, `bill-follow-${TEMPLATE_NAME}-375-light-check-shown.png`))
+        await browser.evaluate(answer(403, { error: 'Bot verification required', code: 'TURNSTILE_FAILED' }))
+        await browser.evaluate(`window.postMessage({ type: 'gg:turnstile:token', token: 'forged-by-the-page' }, '*')`)
+        at = await browser.evaluate(follow('pat@example.com', '', 8800))
+        check(
+          at.asked !== null && !('turnstile_token' in at.asked.body) && at.asked.after >= 7900 && at.asked.after < 8700 && at.status === 'That did not go through. Try again in a moment.',
+          `with no token from the check (and one posted by the page itself ignored), the follow waits eight seconds and goes without one (sent after ${at.asked?.after} ms: ${JSON.stringify(at.asked?.body)})`,
+        )
+
+        // A check that failed: no wait.
+        await control('/__challenge?mode=error')
+        await browser.open(`${origin}/bills/${supported.slug}`, 'light')
+        await settle()
+        await browser.evaluate(answer(403, { error: 'Bot verification required', code: 'TURNSTILE_FAILED' }))
+        at = await browser.evaluate(follow('pat@example.com'))
+        check(at.asked !== null && !('turnstile_token' in at.asked.body) && at.asked.after < 500, `after a check that failed the follow goes at once, without a token (sent after ${at.asked?.after} ms)`)
+        await control('/__challenge?mode=pass')
+      } finally {
+        await browser.close()
+      }
+    }
+
+    await control('/__bills?follow=published')
+    await republish()
+  } finally {
+    await killTree(firstParty.child)
+  }
 }
 
 // ── The store (every template on the kit) ────────────────────────────────────
@@ -7767,8 +8212,11 @@ function withAcademy(data, ex) {
  * deploy config with the BACKGOLD_API service binding to a stand-in api
  * Worker in the same session, which forwards each request to the fixture
  * with the site key. BACKGOLD_SITE_ID names the site; no site key is set.
+ * The webhook's secret is in a .dev.vars beside the copy (wrangler reads the
+ * one beside the config it is given), so a check can move the content
+ * version. `name` names the run's log and its local storage.
  */
-async function startFirstPartyWorker(siteDir, fixture) {
+async function startFirstPartyWorker(siteDir, fixture, name = 'first-party') {
   const proxyDir = join(work, 'api-proxy')
   mkdirSync(proxyDir, { recursive: true })
   writeFileSync(
@@ -7799,7 +8247,8 @@ async function startFirstPartyWorker(siteDir, fixture) {
       vars: { BACKGOLD_SITE_ID: ACADEMY_SITE_ID, BACKGOLD_API_ORIGIN: fixture.origin, SITE_URL: `http://127.0.0.1:${port}` },
     }),
   )
-  return startWorker(siteDir, { vars: {}, logFile: join(work, 'wrangler-first-party.log'), persist: '.wrangler-e2e-first-party', configs: [config, join(proxyDir, 'wrangler.json')], port })
+  writeFileSync(join(siteDir, 'dist/server/.dev.vars'), `BACKGOLD_WEBHOOK_SECRET=${WEBHOOK_SECRET}\n`)
+  return startWorker(siteDir, { vars: {}, logFile: join(work, `wrangler-${name}.log`), persist: `.wrangler-e2e-${name}`, configs: [config, join(proxyDir, 'wrangler.json')], port })
 }
 
 const COOKIE = `bg_visitor=${ACADEMY_TOKEN}`
@@ -8006,7 +8455,7 @@ async function main() {
   if (PARTY) checkFirstPartyFonts(siteDir, examples.SiteResponse.site.theme)
   const disclaimer = examples.SiteResponse.legal.disclaimer
   const kitchen = await kitchenSink()
-  checkSectionsMap(kitchen.blocks, kitchen.areaBlocks, kitchen.templateSections)
+  checkSectionsMap(kitchen.blocks, kitchen.areaBlocks, kitchen.kitOnly)
   // --serve --news (and --serve --template candidate, with the intro the seed writes, C10): the organization at /news.
   const fixture = await startFixture(examples, kitchen.sections, SERVE_NEWS ? 'news' : 'blog')
   log(`Fixture Content API: ${fixture.origin}`)
@@ -8076,6 +8525,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
   try {
     await checkConfigured(configured.origin, fixture, disclaimer)
     await checkKitchenSink(configured.origin, kitchen, disclaimer)
+    if (TEMPLATE_NAME === 'astro-starter') await checkEverySection(configured.origin)
     if (TEMPLATE_NAME === 'astro-starter') await checkPartnerVisitor(configured.origin, fixture)
     if (PARTY) await checkPartyBoards(configured.origin, fixture)
     if (PARTY) await checkPartyMap(configured.origin, fixture)
@@ -8099,6 +8549,18 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     if (LIGHTHOUSE) await checkLighthouse(configured.origin, chrome, fixture)
   } finally {
     await killTree(configured.child)
+  }
+
+  // Follow this bill, first-party, on its own Worker, fixture and local KV:
+  // its checks move the content version, which the Workers above and below
+  // must not see move.
+  const followRun = TEMPLATE_NAME === 'astro-starter' || ON_KIT
+  if (followRun) {
+    const followFixture = await startFixture(examples, kitchen.sections, 'blog')
+    log(`Fixture Content API for Follow this bill: ${followFixture.origin}`)
+    // The party run has Chrome; the starter's run uses one when $CHROME_BIN names it (its script and the bot check run only there).
+    const starterChrome = TEMPLATE_NAME === 'astro-starter' && process.env.CHROME_BIN && existsSync(process.env.CHROME_BIN) ? process.env.CHROME_BIN : null
+    await checkBillFollow(siteDir, followFixture, PARTY ? chrome : starterChrome)
   }
 
   // The academy first-party, on its own Worker, fixture and local KV.
@@ -8167,7 +8629,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     await killTree(redeployed.child)
   }
 
-  const workerLog = ['configured', 'news', 'setup', 'redeployed', ...(ACADEMY ? ['first-party'] : [])].map((name) => readFileSync(join(work, `wrangler-${name}.log`), 'utf8')).join('')
+  const workerLog = ['configured', 'news', 'setup', 'redeployed', ...(followRun ? ['follow'] : []), ...(ACADEMY ? ['first-party'] : [])].map((name) => readFileSync(join(work, `wrangler-${name}.log`), 'utf8')).join('')
   check(!workerLog.includes(SECRET_KEY) && !workerLog.includes(WEBHOOK_SECRET), 'no secret reached the Worker log')
   log('\nAll checks passed.')
 }

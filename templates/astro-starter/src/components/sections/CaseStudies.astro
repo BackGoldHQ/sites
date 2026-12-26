@@ -1,0 +1,83 @@
+---
+// CaseStudies: proof of results, one article per case.
+//
+// In BackGold: the Case studies section, a list the organization types.
+// Reads: copy kicker, heading, body, readLabel, note; media imageUrl (the
+//   first case's picture when its row has none); the section's one link
+//   (readLabel to readHref: where the first case leads when its row has no
+//   address); rows { title, tag, challenge, approach, result, metric,
+//   metricLabel, metric2, metric2Label, metric3, metric3Label, href,
+//   imageUrl }. The figures are words ("$412k", "8 pts"): draw them as typed.
+// Not drawn: each row's `before` and `after` with the section's beforeLabel
+//   and afterLabel, which are the before-and-after layout's.
+// With no rows: nothing.
+// Other layouts in BackGold: grid, beforeafter.
+import type { Section } from '@backgold/content'
+import { safeSrc } from '@backgold/astro/server'
+import Band from './Band.astro'
+import Intro from './Intro.astro'
+import { linkOf, links, media, rows } from '../../lib/section'
+import { text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const Title = text(section.copy.heading) ? 'h3' : 'h2'
+const note = text(section.copy.note)
+const [sectionLink] = links(section)
+const cases = rows(section)
+  .filter((row) => text(row.title))
+  .map((row, i) => {
+    const photo = safeSrc(row.imageUrl)
+    const own = linkOf(row.title, row.href)
+    const read = own ? linkOf(section.copy.readLabel, row.href) : i === 0 ? sectionLink : null
+    return {
+      title: text(row.title),
+      // With no words for the read button, the title is the link.
+      link: read ? null : own,
+      read,
+      tag: text(row.tag),
+      picture: photo ? { url: photo, alt: '' } : i === 0 ? media(section, 'imageUrl') : null,
+      parts: [
+        { label: 'Challenge', words: text(row.challenge) },
+        { label: 'Approach', words: text(row.approach) },
+        { label: 'Result', words: text(row.result) },
+      ].filter((part) => part.words),
+      figures: ['metric', 'metric2', 'metric3'].map((key) => ({ value: text(row[key]), label: text(row[`${key}Label`]) })).filter((f) => f.value),
+    }
+  })
+---
+{cases.length > 0 && (
+  <Band section={section} class="cases">
+    <Intro section={section} />
+    {cases.map((c) => (
+      <article class:list={['feature', c.picture && 'feature-pictured']}>
+        {c.picture && <img class="feature-image" src={c.picture.url} alt={c.picture.alt} loading="lazy" decoding="async" />}
+        <div>
+          {c.tag && <p class="kicker">{c.tag}</p>}
+          <Title>{c.link ? <a href={c.link.href} rel={c.link.rel}>{c.title}</a> : c.title}</Title>
+          {c.parts.map((part) => <p><strong>{part.label}:</strong> {part.words}</p>)}
+          {c.figures.length > 0 && (
+            <ul class="figures" role="list">
+              {c.figures.map((f) => (
+                <li>
+                  <strong class="price">{f.value}</strong>
+                  {f.label && <span class="fine">{f.label}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {c.read && (
+            <p class="actions">
+              <a class="button button-quiet" href={c.read.href} rel={c.read.rel}>{c.read.label}<span class="visually-hidden">: {c.title}</span></a>
+            </p>
+          )}
+        </div>
+      </article>
+    ))}
+    {note && <p class="fine section-note">{note}</p>}
+  </Band>
+)}
