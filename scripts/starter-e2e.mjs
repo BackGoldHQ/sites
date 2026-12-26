@@ -7298,7 +7298,7 @@ async function checkNonprofit(origin) {
   const heroImage = /<img src="[^"]+" alt="Volunteers at the Saturday market" loading="eager" fetchpriority="high"/g
   const printed = sectionsOf(html).find((s) => s.type === 'Hero')?.html ?? ''
   check(
-    /data-variant="printed"/.test(printed) && printed.includes('class="printed-dots"') && (printed.match(heroImage) ?? []).length === 1 && (printed.match(/<img/g) ?? []).length === 1 && printed.includes('data-motion-toggle'),
+    /data-variant="printed"/.test(printed) && printed.includes('class="printed-dots"') && (printed.match(heroImage) ?? []).length === 1 && (printed.match(/<img/g) ?? []).length === 1 && printed.includes('data-motion-control="moving ring"'),
     'home opens on Hero · printed: one photo, with its alt text, under the dots, and the Pause button',
   )
   res = await get(origin, at('cut-paper'))
@@ -7971,7 +7971,7 @@ async function checkCandidateLook(origin, chrome, fixture) {
             return {
               overflow: document.documentElement.scrollWidth - window.innerWidth,
               fits: [...words.getClientRects()].every((r) => r.left >= room.left && r.right <= room.right),
-              still: band.getAnimations({ subtree: true }).length === 0 && !band.querySelector('[data-sb-toggle]:not([hidden])'),
+              still: band.getAnimations({ subtree: true }).length === 0 && !band.querySelector('[data-motion-control]:not([hidden])'),
             }
           })()`)
           check(drawn !== null && drawn.overflow <= 0 && drawn.fits, `${where}: ${slug || 'home'}'s name fits its band in the theme's own face, with no horizontal scroll (${JSON.stringify(drawn)})`)
@@ -8373,7 +8373,7 @@ async function checkAcademy(origin, fixture) {
   check(['Academy', 'The organization', 'Courses', 'Newsletter', 'Contact'].every((w) => footer.includes(w)), 'the footer lists the Academy’s links and the organization’s')
   const words = /<h1 class="ak-hero-headline"[^>]*>Learn to lead <em[^>]*>where you live\.<\/em><\/h1>/
   check(/hero-marked[^"]*ak-hero-bare/.test(html) && words.test(html), 'home opens with Hero · marked, no photo, the headline’s last words marked')
-  for (const [path, variant, own] of [['/hero-marked', 'marked', 'mk-sheet'], ['/hero-press-play', 'press_play', 'data-pp-toggle']]) {
+  for (const [path, variant, own] of [['/hero-marked', 'marked', 'mk-sheet'], ['/hero-press-play', 'press_play', 'data-motion-control="progress line"']]) {
     res = await get(origin, path)
     const hero = sectionsOf(await res.text()).find((s) => s.type === 'Hero')?.html ?? ''
     const images = hero.match(/<img\b[^>]*>/g) ?? []

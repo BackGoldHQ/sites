@@ -69,6 +69,8 @@
 
   .bg-section.hero-printed {
     --printed-tall: clamp(18.125rem, 13.05rem + 21.6vw, 32.5rem);
+    --motion-toggle-border: 0;
+    --motion-toggle-icon: 1.125rem;
     overflow: hidden;
     padding-top: 0;
     padding-bottom: 2.25rem;
@@ -201,38 +203,9 @@
     margin-bottom: 0;
   }
 
-  .printed-toggle {
-    position: absolute;
-    top: 0.375rem;
-    right: 0.375rem;
-    z-index: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: var(--bg-band-background);
-    color: var(--ink);
-    cursor: pointer;
-  }
-  .printed-toggle[hidden] {
-    display: none;
-  }
-  .printed-toggle:focus-visible {
+  .hero-printed .motion-control:focus-visible {
     outline: 3px dashed currentColor;
     outline-offset: -5px;
-  }
-  .printed-toggle > svg {
-    width: 1.125rem;
-    height: 1.125rem;
-    fill: currentColor;
-  }
-  .printed-toggle[data-paused='true'] > .motion-icon-pause,
-  .printed-toggle:not([data-paused='true']) > .motion-icon-play {
-    display: none;
   }
 
   @media (min-width: 48rem) {
@@ -242,17 +215,13 @@
     .bg-section .printed-panel::after {
       --printed-tape-long: 6rem;
     }
-    .printed-toggle {
-      top: 1.5rem;
-      right: 1.5rem;
-    }
   }
   @media (prefers-reduced-motion: no-preference) {
     /* In place of the single draw-in template.css gives every other marked word. */
     .bg-section.hero-printed .np-mark > .np-mark-c {
       animation: np-ring 6s infinite;
     }
-    .bg-section.hero-held .np-mark > .np-mark-c {
+    .bg-section.hero-printed[data-motion-held] .np-mark > .np-mark-c {
       animation-play-state: paused;
     }
   }

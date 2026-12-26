@@ -8,11 +8,10 @@
 //
 // The rays turn two steps in 3 s and hold for 3 s, over and over, by CSS; two
 // steps is one the eye cannot tell from the start, so the loop has no seam.
-// The words and the portrait never move. A corner button pauses the rays
-// (WCAG 2.2.2): the kit's own control for its moving sections
-// (QuoteStrip/ticker.astro and Hero/video.astro draw the same one), and the
-// rays also hold while the band is off screen or the tab is hidden. Under
-// reduced motion they stand still and there is no button.
+// The words and the portrait never move. The kit's corner button
+// (MotionToggle.astro) pauses the rays, and they also hold while the band is
+// off screen or the tab is hidden. Under reduced motion they stand still and
+// there is no button.
 //
 // The headline is the candidate's name in capitals, a two-word name on two
 // lines, never larger than its longest word fits (Fit.astro); past 40
@@ -23,6 +22,7 @@
 // its signup form on carries an `embed`: BackGold's own form, framed under
 // the buttons.
 import type { ComponentProps } from 'astro/types'
+import MotionToggle from '@backgold/template-kit/components/MotionToggle.astro'
 import Band from '@backgold/template-kit/components/sections/Band.astro'
 import type Default from '@backgold/template-kit/components/sections/Hero/index.astro'
 import ModuleFrame from '@backgold/template-kit/components/sections/modules/ModuleFrame.astro'
@@ -76,40 +76,7 @@ const buttons = links(section)
         )}
       </div>
     </div>
-    <button type="button" class="sb-toggle" data-sb-toggle hidden>
-      <svg class="sb-icon sb-icon-pause" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 3h3v10H4zM9 3h3v10H9z" /></svg>
-      <svg class="sb-icon sb-icon-play" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 3l8 5-8 5z" /></svg>
-      <span class="visually-hidden" data-sb-label>Pause the turning rays</span>
-    </button>
-    <script is:inline>
-      ;(function (band) {
-        var toggle = band && band.querySelector('[data-sb-toggle]')
-        var label = toggle && toggle.querySelector('[data-sb-label]')
-        if (!label) return
-        var reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
-        var paused = false
-        var inView = true
-        function run() {
-          band.classList.toggle('sb-held', paused || !inView || document.hidden)
-          toggle.hidden = reduce.matches
-          toggle.setAttribute('data-paused', paused ? 'true' : 'false')
-          label.textContent = (paused ? 'Play' : 'Pause') + ' the turning rays'
-        }
-        toggle.addEventListener('click', function () {
-          paused = !paused
-          run()
-        })
-        if (reduce.addEventListener) reduce.addEventListener('change', run)
-        document.addEventListener('visibilitychange', run)
-        if ('IntersectionObserver' in window) {
-          new IntersectionObserver(function (entries) {
-            inView = entries[entries.length - 1].isIntersecting
-            run()
-          }).observe(band)
-        }
-        run()
-      })(document.currentScript.closest('.bg-section'))
-    </script>
+    <MotionToggle what="turning rays" />
   </Band>
 )}
 
@@ -120,6 +87,10 @@ const buttons = links(section)
     overflow: hidden;
     padding: 0;
     container-type: inline-size;
+    /* The corner button lies on the field's accent, so it wears the photo band's inks. */
+    --motion-toggle-ground: color-mix(in srgb, var(--band-photo) 70%, transparent);
+    --motion-toggle-ink: var(--band-photo-ink);
+    --motion-toggle-border: 1px solid var(--band-photo-line-strong);
   }
   :global(.bg-section.hero-sunburst) > :global(.bg-section-inner) {
     max-width: none;
@@ -247,37 +218,6 @@ const buttons = links(section)
     background: var(--deep);
   }
 
-  /* Pause / play: the kit's corner button for a moving hero, at a full 44px target. */
-  .sb-toggle {
-    position: absolute;
-    top: 0.375rem;
-    right: 0.375rem;
-    z-index: 2;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    padding: 0;
-    border: 1px solid var(--band-photo-line-strong);
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--band-photo) 70%, transparent);
-    color: var(--band-photo-ink);
-    cursor: pointer;
-  }
-  .sb-toggle[hidden] {
-    display: none;
-  }
-  .sb-icon {
-    width: 0.875rem;
-    height: 0.875rem;
-    fill: currentColor;
-  }
-  .sb-toggle[data-paused='true'] .sb-icon-pause,
-  .sb-toggle:not([data-paused='true']) .sb-icon-play {
-    display: none;
-  }
-
   @media (min-width: 48rem) {
     .sb {
       grid-template-columns: 53% 47%;
@@ -315,17 +255,13 @@ const buttons = links(section)
       height: var(--disc);
       margin: calc(-0.5 * var(--disc));
     }
-    .sb-toggle {
-      top: 1.5rem;
-      right: 1.5rem;
-    }
   }
 
   @media (prefers-reduced-motion: no-preference) {
     .sb-rays {
       animation: sb-turn 6s infinite;
     }
-    :global(.sb-held) .sb-rays {
+    :global([data-motion-held]) .sb-rays {
       animation-play-state: paused;
     }
   }

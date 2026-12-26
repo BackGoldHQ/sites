@@ -14,12 +14,13 @@
 // In a page-opening Hero the ring round the starred word
 // (src/lib/marked.ts) draws itself in 3 s, holds for 3 s, and starts again.
 // The ring is whole in the first paint, and stays whole under
-// `prefers-reduced-motion: reduce`. With script, the kit's Pause button
-// (Hero · video's icons, labels and attributes) sits in the band's top
-// right corner while there is a ring to stop (WCAG 2.2.2); the ring also
-// rests while the band is off screen or the tab is hidden.
+// `prefers-reduced-motion: reduce`. The kit's Pause button (MotionToggle.astro)
+// sits in the band's top right corner while there is a ring to stop: not
+// without a starred word, nor in a Hero further down the page, whose word is
+// underlined. The ring also rests while the band is off screen.
 import type { ComponentProps } from 'astro/types'
 import ModuleFrame from '@backgold/template-kit/components/sections/modules/ModuleFrame.astro'
+import MotionToggle from '@backgold/template-kit/components/MotionToggle.astro'
 import Band from '@backgold/template-kit/components/sections/Band.astro'
 import type Default from '@backgold/template-kit/components/sections/Hero/index.astro'
 import { heroPhoto, links } from '@backgold/template-kit/lib/section'
@@ -67,41 +68,5 @@ const long = (headline ?? '').replaceAll('*', '').length > 40
     )}
     {section.embed && <ModuleFrame embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="hero-signup" />}
   </div>
-  <button type="button" class="printed-toggle" data-motion-toggle hidden>
-    <svg class="motion-icon-pause" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 3h3v10H4zM9 3h3v10H9z" /></svg>
-    <svg class="motion-icon-play" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 3l8 5-8 5z" /></svg>
-    <span class="visually-hidden" data-motion-label>Pause the moving ring</span>
-  </button>
-  <script is:inline>
-    ;(function () {
-      var toggle = document.currentScript && document.currentScript.previousElementSibling
-      var band = toggle && toggle.closest('.bg-section')
-      var ring = band && band.querySelector('.np-mark-c')
-      // No starred word, or a Hero further down the page, whose word is underlined: nothing loops.
-      if (!ring || getComputedStyle(ring).display === 'none') return
-      var label = toggle.querySelector('[data-motion-label]')
-      var reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
-      var paused = false
-      var inView = true
-      function run() {
-        band.classList.toggle('hero-held', paused || !inView || document.hidden)
-        toggle.hidden = reduce.matches
-        toggle.setAttribute('data-paused', paused ? 'true' : 'false')
-        label.textContent = (paused ? 'Play' : 'Pause') + ' the moving ring'
-      }
-      toggle.addEventListener('click', function () {
-        paused = !paused
-        run()
-      })
-      if (reduce.addEventListener) reduce.addEventListener('change', run)
-      document.addEventListener('visibilitychange', run)
-      if ('IntersectionObserver' in window) {
-        new IntersectionObserver(function (entries) {
-          inView = entries[0].isIntersecting
-          run()
-        }).observe(band)
-      }
-      run()
-    })()
-  </script>
+  <MotionToggle what="moving ring" moves=".np-mark-c" />
 </Band>

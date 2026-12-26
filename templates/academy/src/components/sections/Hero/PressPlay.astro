@@ -6,13 +6,14 @@
 // picture, not a control: nothing in it is a link or a button.
 //
 // The line runs for 3 s, holds for 3 s and starts again. With script the
-// kit's Pause button (the one its video and rotating heroes carry) sits in
-// the band's top right corner and holds the line where it is; with none the
-// line runs once. Under reduced motion the line stands still at its end and
-// there is no button. The look and the motion are the stylesheet's
-// (src/styles/heroes.css). The page-opening Hero's headline is the page's
-// <h1> (`level={1}`); any other Hero's is an <h2>.
+// kit's Pause button (MotionToggle.astro) sits in the band's top right corner
+// and holds the line where it is, and the line rests while the band is off
+// screen; with none the line runs once. Under reduced motion the line stands
+// still at its end and there is no button. The look and the motion are the
+// stylesheet's (src/styles/heroes.css). The page-opening Hero's headline is
+// the page's <h1> (`level={1}`); any other Hero's is an <h2>.
 import type { ComponentProps } from 'astro/types'
+import MotionToggle from '@backgold/template-kit/components/MotionToggle.astro'
 import Band from '@backgold/template-kit/components/sections/Band.astro'
 import { heroPhoto } from '@backgold/template-kit/lib/section'
 import { text } from '@backgold/template-kit/lib/format'
@@ -32,22 +33,5 @@ const long = cutHeadline(text(section.copy.headline)?.trim() ?? '').long
     {picture && <InkPhoto picture={picture} level={level} />}
   </div>
   <div class="pp-line" aria-hidden="true"><i></i></div>
-  <button type="button" class="pp-toggle" data-pp-toggle hidden>
-    <svg class="pp-icon-pause" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 3h3v10H4zM9 3h3v10H9z" /></svg>
-    <svg class="pp-icon-play" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 3l8 5-8 5z" /></svg>
-    <span class="visually-hidden">Pause the progress line</span>
-  </button>
-  <script is:inline>
-    ;(function () {
-      var toggle = document.currentScript && document.currentScript.previousElementSibling
-      if (!toggle || !toggle.hasAttribute('data-pp-toggle')) return
-      var label = toggle.querySelector('span')
-      toggle.hidden = false
-      toggle.addEventListener('click', function () {
-        var paused = toggle.getAttribute('data-paused') !== 'true'
-        toggle.setAttribute('data-paused', String(paused))
-        label.textContent = (paused ? 'Play' : 'Pause') + ' the progress line'
-      })
-    })()
-  </script>
+  <MotionToggle what="progress line" />
 </Band>
