@@ -169,6 +169,11 @@ of sections the organization can edit, the `/preview` route BackGold's editor
 frames, deploys, domains, working for clients, a finished-site checklist and
 troubleshooting by error message.
 
+If you work with an agent, [AGENTS.md](AGENTS.md) is its instructions: what
+to read first, the rules, the commands, and how to walk you through each step
+if this is new to you. A project made with `backgold eject` carries the same
+file, the guide and the skill.
+
 If you work with Claude Code, this repository carries a skill for it,
 [.claude/skills/backgold-custom-site/SKILL.md](.claude/skills/backgold-custom-site/SKILL.md).
 Claude Code loads it by itself in a project made from this starter; ask it to
