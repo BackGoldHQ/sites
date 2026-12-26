@@ -4,7 +4,7 @@
   "audience": "party",
   "version": 1,
   "variants": {
-    "Hero": ["centered", "cover", "split", "overlap", "statement", "donate", "video", "rotating"],
+    "Hero": ["centered", "cover", "split", "overlap", "statement", "donate", "video", "rotating", "colonnade", "two_inks"],
     "About": ["right", "left", "letter", "portrait", "books"],
     "Issues": ["cards", "steps", "numbered", "rows", "checklist", "tabs", "drawer"],
     "StatCards": ["row", "ribbon", "feature", "wall"],
@@ -27,7 +27,7 @@
     "CandidateRoster": ["cards", "ballot", "compact"],
     "TeamGrid": ["grid", "board", "list"],
     "Donate": ["form", "story"],
-    "Petition": ["none", "image", "map", "coverage"],
+    "Petition": ["none", "image", "map", "coverage", "landing", "count"],
     "FormBlock": ["card", "wide"],
     "SignupCapture": ["card", "band", "inline"],
     "Store": ["grid", "featured"],
@@ -83,7 +83,7 @@
         "title": "Home",
         "sections": [
           {
-            "id": "Hero-home", "type": "Hero", "band": "plain", "bleed": "full", "variant": "cover",
+            "id": "Hero-home", "type": "Hero", "band": "plain", "bleed": "full", "variant": "colonnade",
             "copy": {
               "headline": "More freedom. Fewer excuses.",
               "subheadline": "Your party, in every county: we run candidates, we post every check we write, and we think you can run your own life.",

@@ -30,6 +30,8 @@ export default defineTemplate({
     'Petition:image': Petition,
     'Petition:map': Petition,
     'Petition:coverage': Petition,
+    'Petition:landing': Petition,
+    'Petition:count': Petition,
     'Issues:steps': IssuesSteps,
     EventsList: EventsListList,
     'EventsList:list': EventsListList,
@@ -43,7 +45,7 @@ export default defineTemplate({
   // A drive opens dark, as the hosted petition-drive pages do; the header's
   // switch still turns it light, and a site pinned light in BackGold stays light.
   defaultAppearance: 'dark',
-  // BackGold's module frames (the petition's map band and sign sheet) draw in
+  // BackGold's module frames (the petition's landing and sign form) draw in
   // Inter, the drive's text face: `inter` is one of the embed look's faces.
   frameFont: 'inter',
 })

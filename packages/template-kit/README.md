@@ -12,6 +12,16 @@ it, and so does a project made from one with `npx backgold eject`
 ([`@backgold/cli`](https://www.npmjs.com/package/@backgold/cli)), which pins
 the exact version its template was published with. MIT.
 
+## The Pause button
+
+`components/MotionToggle.astro` is the button a layout with motion that runs
+on puts inside its `<Band>`: `<MotionToggle what="turning rays" />`. While the
+motion should rest (the visitor pressed it, the section is off screen, the
+tab is hidden) the section carries `data-motion-held`, and the layout's CSS
+pauses its animation from that. It is not drawn under reduced motion or
+without script. The component's header comment lists its props and the custom
+properties that set its place and colors.
+
 ## The bill pages
 
 For an organization that publishes bills in BackGold (Bills), the kit draws

@@ -10,7 +10,7 @@
   writes from the organization's brand (src/lib/brand.ts), or a mix of them.
 
   - The sign: headlines tight in the display face, a hero's second sentence in
-    the accent (Hero · split, src/components/sections/Hero/counter.astro).
+    the accent (the heroes in src/components/sections/Hero/).
   - The tag: the look's one shape, a label with a notch cut into its left
     end. Prices, lengths, categories and kinds sit in it.
   - Grounds: plain, tint and panel carry the page, ruled apart where two

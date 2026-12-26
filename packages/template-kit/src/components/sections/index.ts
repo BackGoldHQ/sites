@@ -147,6 +147,8 @@ import Petition from './Petition/index.astro'
 import PetitionImage from './Petition/image.astro'
 import PetitionMap from './Petition/map.astro'
 import PetitionCoverage from './Petition/coverage.astro'
+import PetitionLanding from './Petition/landing.astro'
+import PetitionCount from './Petition/count.astro'
 import Event from './Event/index.astro'
 import EventCard from './Event/card.astro'
 import Store from './Store/index.astro'
@@ -325,6 +327,8 @@ export const sections = {
   'Petition:image': PetitionImage,
   'Petition:map': PetitionMap,
   'Petition:coverage': PetitionCoverage,
+  'Petition:landing': PetitionLanding,
+  'Petition:count': PetitionCount,
   Event,
   'Event:card': EventCard,
   Store,

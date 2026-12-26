@@ -402,7 +402,7 @@ type SectionBleed = (typeof SECTION_BLEEDS)[number];
  * contract names is never refused.
  */
 declare const SECTION_LAYOUTS: {
-    readonly Hero: readonly ["centered", "split", "overlap", "cover", "statement", "donate", "video", "rotating", "portrait", "field"];
+    readonly Hero: readonly ["centered", "split", "overlap", "cover", "statement", "donate", "video", "rotating", "portrait", "field", "colonnade", "two_inks", "sunburst", "name_across", "marked", "press_play", "printed", "cut_paper", "tag", "shop_front"];
     readonly About: readonly ["right", "left", "letter", "portrait", "books"];
     readonly Issues: readonly ["cards", "steps", "numbered", "rows", "checklist", "tabs", "drawer"];
     readonly StatCards: readonly ["row", "ribbon", "feature", "wall", "archive"];
@@ -448,7 +448,7 @@ declare const SECTION_LAYOUTS: {
     readonly SignupCapture: readonly ["card", "band", "inline"];
     readonly FormBlock: readonly ["card", "wide"];
     readonly PollBlock: readonly ["card"];
-    readonly Petition: readonly ["none", "image", "map", "coverage"];
+    readonly Petition: readonly ["none", "image", "map", "coverage", "landing", "count"];
     readonly Store: readonly ["grid", "featured"];
     readonly Event: readonly ["detail", "card"];
     readonly Calendar: readonly ["month", "agenda", "split"];

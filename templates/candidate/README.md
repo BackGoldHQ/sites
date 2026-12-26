@@ -20,7 +20,7 @@ campaign's brand, set in BackGold.
 | Key | What it declares |
 | --- | --- |
 | `key`, `name`, `audience`, `version` | Which template this is (`candidate`), its name in BackGold (Candidate), who it is for (`candidate`), and the manifest's version. |
-| `variants` | For each section type the template draws, its layouts, the default first. Every list is a subset of the contract's catalogue and starts with the catalogue's default for that type. A section stored with a layout the template does not list draws as its default, and the composer says so. Hero adds `portrait`, QuoteStrip lists `wall`, Countdown lists `banner`, `tiles` and `inline`. |
+| `variants` | For each section type the template draws, its layouts, the default first. Every list is a subset of the contract's catalogue and starts with the catalogue's default for that type. A section stored with a layout the template does not list draws as its default, and the composer says so. Hero adds `portrait`, `sunburst` and `name_across`, QuoteStrip lists `wall`, Countdown lists `banner`, `tiles` and `inline`. |
 | `areas` | Where the layout puts each area BackGold sends: Top banner above the header, the Sidebar beside the page (under it on a phone), Above the footer just above it. `unknown` is `after_page`: an area the organization adds is drawn after the page, full width. |
 | `entryLayouts` | For each routable built-in content type, the layout of one entry and of its list: post (`article`, `list`), podcast (`episode`, `list`), video (`watch`, `grid`), newsletter (`issue`, `list`), as the party template's. A content type the organization adds uses the post layouts. There is no `press_release` row: that built-in is not shipped, and the manifest schema does not know it yet. |
 | `chrome` | The header (`bar`), the footer (`columns`), and that the template draws the takeover banner and the legal line. |
@@ -56,7 +56,7 @@ This directory holds only what is the candidate's:
 
 ## Its own layouts
 
-Three layouts the kit does not draw, and two it draws differently, each a
+Five layouts the kit does not draw, and two it draws differently, each a
 file under `src/components/sections/<Type>/` registered in `src/template.ts`:
 
 - **Hero · portrait** (`Hero/portrait.astro`, `'Hero:portrait'`; boards C1
@@ -68,6 +68,24 @@ file under `src/components/sections/<Type>/` registered in `src/template.ts`:
   words, still on the floor. Without a portrait the
   words take the full width. Leading the page, its headline is the page's
   `<h1>`.
+- **Hero · sunburst** (`Hero/sunburst.astro`, `'Hero:sunburst'`; the
+  starter's Home). Portrait's words on the band's ground at the left; at the
+  right a field of the brand's accent, cut on a slant and running to the
+  band's edge, with rays behind the portrait, which prints in the dark ink as
+  dots. The rays turn two steps in 3 seconds and hold for 3, over and over,
+  with the kit's corner button to pause them; they stand still under reduced
+  motion. Without a portrait the rays rise from a half sun.
+- **Hero · name_across** (`Hero/name-across.astro`, `'Hero:name_across'`).
+  The surname (the headline's last word) across the whole band, the first
+  name smaller over it, and the portrait behind it as dots in the accent and
+  the dark ink, on the photo band's dark ground whatever band the section
+  has. A short surname stops at a cap and leaves the portrait whole. The name
+  rises onto its line once. Without a portrait the panel prints dots alone.
+- **What the two share.** `Hero/Fit.astro` sizes the name by its longest
+  word, in CSS, whatever heading face the site wears; `Hero/Print.astro`
+  prints the portrait as dots, in CSS on the one `<img>`. Both read the
+  Hero fields Portrait reads, less its background photo, and step a headline
+  over 40 characters down a size.
 - **Countdown · tiles** (`Countdown/tiles.astro`, `'Countdown:tiles'`; C1).
   The heading and the day at the left, and the days, hours and minutes left
   as three tiles at the right. Pages are cached until the content changes, so
@@ -130,7 +148,7 @@ campaign replaces it. There are no names, no prices, no plan names and no
 pictures (a section without its picture draws without one).
 
 - **Pages**, as sections in the contract's shape:
-  - Home (`""`): Hero · portrait (on the contrast band), Countdown · tiles,
+  - Home (`""`): Hero · sunburst (on the contrast band), Countdown · tiles,
     Issues · cards, EventsList · list (three, with RSVP buttons, and All
     events to the Events page in its head), Blog · cards (three), Cta ·
     banner.

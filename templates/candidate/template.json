@@ -9,7 +9,9 @@
       "split",
       "statement",
       "portrait",
-      "cover"
+      "cover",
+      "sunburst",
+      "name_across"
     ],
     "About": [
       "right",
@@ -191,7 +193,7 @@
             "type": "Hero",
             "band": "contrast",
             "bleed": "full",
-            "variant": "portrait",
+            "variant": "sunburst",
             "copy": {
               "kicker": "The office · The district",
               "headline": "The candidate’s name",

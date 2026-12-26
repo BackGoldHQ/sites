@@ -1,8 +1,8 @@
-import { SECTION_BLEEDS, SECTION_BANDS, SITE_CHROME_LAYOUTS } from './chunk-GLYUT2T6.js';
-import { SITE_AREA_KEY_RE, SITE_NAV_SHOWS_ON, SITE_NAV_ITEM_TYPES, SITE_PAGE_MODULE_KINDS, SITE_SECTION_RULE_SHOWS_ON, SITE_SECTION_KINDS, BUILT_IN_CONTENT_TYPE_KEYS, TEMPLATE_KEY_PATTERN } from './chunk-CNDBKT4T.js';
+import { SECTION_BLEEDS, SECTION_BANDS, SITE_CHROME_LAYOUTS } from './chunk-QKZZHFGD.js';
+import { SITE_AREA_KEY_RE, SITE_NAV_SHOWS_ON, SITE_NAV_ITEM_TYPES, SITE_PAGE_MODULE_KINDS, SITE_SECTION_RULE_SHOWS_ON, SITE_SECTION_KINDS, BUILT_IN_CONTENT_TYPE_KEYS, TEMPLATE_KEY_PATTERN } from './chunk-7YXME2IE.js';
 import { z } from 'zod';
 
-var SITE_TEMPLATE_KEYS = ["party", "candidate", "petition-drive", "academy", "nonprofit", "unlabeled"];
+var SITE_TEMPLATE_KEYS = ["party", "candidate", "petition-drive", "academy", "nonprofit", "business", "unlabeled"];
 var HIDDEN_SITE_TEMPLATE_AUDIENCE = "hidden";
 var name = z.string().trim().min(1).max(120);
 var layoutName = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/);

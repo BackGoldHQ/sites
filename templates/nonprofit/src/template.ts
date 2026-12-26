@@ -3,7 +3,8 @@
 // it proposes; EventsList · shifts, with seat dots and weeks; Issues · cards
 // and Pathways · doors with the row's icon as a doodle; Petition · none with
 // the petition's text beside the sheet when BackGold sends it; Hero · split with its
-// kicker; TeamGrid · grid as cards with open roles as invitations; Stories ·
+// kicker, and Hero · printed and Hero · cut_paper, its two further heroes
+// (src/styles/heroes.css); TeamGrid · grid as cards with open roles as invitations; Stories ·
 // spotlight with its soft field and wide rows; FormBlock · wide with an intro
 // column), the kit's entry layouts with its own post list and post (boards
 // N8 and N9, the search beside the list's head) and its own volunteer list
@@ -29,6 +30,8 @@ import PostList from './components/entries/post/list.astro'
 import VolunteerList from './components/volunteer/list.astro'
 import EventsListShifts from './components/sections/EventsList/shifts.astro'
 import FormBlockWide from './components/sections/FormBlock/wide.astro'
+import HeroCutPaper from './components/sections/Hero/cut_paper.astro'
+import HeroPrinted from './components/sections/Hero/printed.astro'
 import HeroSplit from './components/sections/Hero/split.astro'
 import IssuesCards from './components/sections/Issues/cards.astro'
 import PetitionWords from './components/sections/Petition/words.astro'
@@ -37,6 +40,7 @@ import ServicesPrograms from './components/sections/Services/programs.astro'
 import StoriesSpotlight from './components/sections/Stories/spotlight.astro'
 import TeamGridGrid from './components/sections/TeamGrid/grid.astro'
 import './styles/template.css'
+import './styles/heroes.css'
 
 export default defineTemplate({
   manifest: siteTemplateManifestSchema.parse(manifest),
@@ -50,6 +54,8 @@ export default defineTemplate({
     'EventsList:shifts': EventsListShifts,
     'FormBlock:wide': FormBlockWide,
     'Hero:split': HeroSplit,
+    'Hero:printed': HeroPrinted,
+    'Hero:cut_paper': HeroCutPaper,
     Petition: PetitionWords,
     'Petition:none': PetitionWords,
     Stories: StoriesSpotlight,

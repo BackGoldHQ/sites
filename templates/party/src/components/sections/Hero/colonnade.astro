@@ -1,0 +1,303 @@
+---
+// Hero, 'colonnade' layout: the words on the band's own ground, the kicker
+// over the headline at the left and the line and the buttons at the right,
+// and under them the photo, seen through a row of seven arches that stand on
+// one floor, the middle one tallest (five arches on a phone). Every arch
+// holds the same image file, shifted so the seven read as one picture; the
+// middle one carries the alt text (`copy.imageAlt`) and the rest are
+// decoration. Without a photo the arches are filled with the band's button
+// colors, the main call's in the middle. The headline's last word is set in
+// the accent, in italic, and a headline past 40 characters is set a size
+// smaller. The photo's caption (`copy.caption`) is a chip over its lower left.
+// The arches rise into place once, from the middle out; with reduced motion
+// they stand still. The page-opening Hero's headline is the page's <h1>
+// (`level={1}`); any other Hero's is an <h2>. A Hero with its signup form on
+// carries an `embed`: BackGold's own form, framed under the buttons.
+import type { ComponentProps } from 'astro/types'
+import Band from '@backgold/template-kit/components/sections/Band.astro'
+import type Default from '@backgold/template-kit/components/sections/Hero/index.astro'
+import ModuleFrame from '@backgold/template-kit/components/sections/modules/ModuleFrame.astro'
+import { text } from '@backgold/template-kit/lib/format'
+import { heroPhoto, links } from '@backgold/template-kit/lib/section'
+import { headlineParts } from '../../../lib/headline.ts'
+
+type Props = ComponentProps<typeof Default>
+
+const { section, level = 2 } = Astro.props
+const Heading = level === 1 ? 'h1' : 'h2'
+const kicker = text(section.copy.kicker)
+const headline = headlineParts(text(section.copy.headline))
+const subheadline = text(section.copy.subheadline)
+const caption = text(section.copy.caption)
+const picture = heroPhoto(section, 'imageUrl', 'photoUrl', 'videoPosterUrl')
+const buttons = links(section)
+const aside = subheadline !== null || buttons.length > 0 || Boolean(section.embed)
+const ARCHES = [0, 1, 2, 3, 4, 5, 6]
+const MIDDLE = 3
+---
+<Band section={section} class:list={['hero-colonnade', headline?.long && 'hero-colonnade-long']}>
+  <div class:list={['colonnade-words', aside && 'colonnade-words-split', section.embed && 'colonnade-words-form']}>
+    {kicker && <p class="kicker">{kicker}</p>}
+    {headline && <Heading class="colonnade-headline">{headline.lead}{headline.last && <em>{headline.last}</em>}</Heading>}
+    {aside && (
+      <div class="colonnade-aside">
+        {subheadline && <p class="colonnade-lede">{subheadline}</p>}
+        {buttons.length > 0 && (
+          <p class="actions">
+            {buttons.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
+          </p>
+        )}
+        {section.embed && <ModuleFrame embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="hero-signup" />}
+      </div>
+    )}
+  </div>
+  <div class="colonnade">
+    <div class:list={['arches', !picture && 'arches-bare']}>
+      {ARCHES.map((i) => (
+        <div class="arch" aria-hidden={!picture || i !== MIDDLE ? 'true' : undefined}>
+          {picture && (
+            <img
+              src={picture.url}
+              alt={i === MIDDLE ? picture.alt : ''}
+              loading={level === 1 ? 'eager' : 'lazy'}
+              fetchpriority={level === 1 ? 'high' : undefined}
+              decoding="async"
+            />
+          )}
+        </div>
+      ))}
+    </div>
+    {picture && caption && <p class="colonnade-caption">{caption}</p>}
+  </div>
+</Band>
+
+<style>
+  /* The band itself, which Band.astro renders, so it is reached through its class. The arches stand on its lower edge. */
+  :global(.bg-section.hero-colonnade) {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    --bg-section-padding: clamp(2.25rem, 1.8125rem + 1.88vw, 3.5rem) var(--gutter) 0;
+  }
+  :global(.bg-section.hero-colonnade) > :global(.bg-section-inner) {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.875rem;
+    width: 100%;
+  }
+  /* The floor, the width of the band. */
+  :global(.bg-section.hero-colonnade)::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 0.375rem;
+    background: var(--button);
+  }
+
+  .colonnade-words {
+    display: grid;
+    gap: 1rem;
+  }
+  .colonnade-words > * {
+    min-width: 0;
+    margin: 0;
+  }
+  .colonnade-words .kicker {
+    font-size: 0.8125rem;
+    letter-spacing: 0.14em;
+    line-height: 1.4;
+  }
+  .colonnade-headline {
+    font-size: clamp(2.8125rem, 2.04rem + 3.29vw, 5rem);
+    font-weight: 800;
+    line-height: 0.96;
+    letter-spacing: -0.03em;
+  }
+  :global(.hero-colonnade-long) .colonnade-headline {
+    font-size: clamp(2.1875rem, 1.9rem + 1.22vw, 3rem);
+    line-height: 1.02;
+  }
+  .colonnade-headline em {
+    font-style: italic;
+    font-weight: 500;
+    color: var(--accent);
+  }
+  .colonnade-lede {
+    margin: 0;
+    color: var(--muted);
+    font-size: clamp(1.0625rem, 1.04rem + 0.1vw, 1.125rem);
+    line-height: 1.55;
+  }
+  .colonnade-aside .actions {
+    margin: 1.25rem 0 0;
+  }
+  .colonnade-aside > :global(.hero-signup) {
+    margin-top: 1.5rem;
+  }
+
+  .colonnade {
+    --arch-gap: 1.35cqw;
+    --photo-height: 14.375rem;
+    position: relative;
+    container-type: inline-size;
+    height: var(--photo-height);
+    margin-inline: calc(0.75rem - var(--gutter));
+  }
+  .arches {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    gap: var(--arch-gap);
+  }
+  /* --i is the arch's place from the left, which shifts its copy of the photo; --d its place from the middle, which times its rise. */
+  .arch {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: var(--h);
+    overflow: hidden;
+    border-radius: 50cqw 50cqw 0 0;
+    background: var(--fill, var(--button-2));
+  }
+  .arch:is(:nth-child(1), :nth-child(7)) {
+    --d: 3;
+    --h: 70%;
+  }
+  .arch:is(:nth-child(2), :nth-child(6)) {
+    --d: 2;
+    --h: 74%;
+  }
+  .arch:is(:nth-child(3), :nth-child(5)) {
+    --d: 1;
+    --h: 88%;
+  }
+  .arch:nth-child(4) {
+    --d: 0;
+    --h: 100%;
+  }
+  .arch:nth-child(3) {
+    --i: 1;
+  }
+  .arch:nth-child(4) {
+    --i: 2;
+  }
+  .arch:nth-child(5) {
+    --i: 3;
+  }
+  .arch:nth-child(6) {
+    --i: 4;
+  }
+  .arch img {
+    position: absolute;
+    bottom: 0;
+    left: calc(var(--i, 0) * (-100% - var(--arch-gap)));
+    width: 100cqw;
+    max-width: none;
+    height: var(--photo-height);
+    object-fit: cover;
+    object-position: 50% 46%;
+  }
+  .arches-bare .arch:nth-child(odd) {
+    --fill: color-mix(in srgb, var(--button-2) 86%, var(--bg-band-background));
+  }
+  .arches-bare .arch:nth-child(even) {
+    --fill: color-mix(in srgb, var(--button-2) 34%, var(--bg-band-background));
+  }
+  .arches-bare .arch:nth-child(4) {
+    --fill: var(--button);
+  }
+  .colonnade-caption {
+    position: absolute;
+    left: 0;
+    bottom: 1.125rem;
+    z-index: 1;
+    max-width: 100%;
+    margin: 0;
+    padding: 0.1875rem 0.5rem;
+    border-radius: 0.25rem;
+    background: color-mix(in srgb, var(--band-photo) 88%, transparent);
+    color: var(--band-photo-ink);
+    font-size: 0.6875rem;
+    line-height: 1.4;
+  }
+
+  /* A phone draws the five middle arches. */
+  @media (max-width: 37.49rem) {
+    .arch:is(:nth-child(1), :nth-child(7)) {
+      display: none;
+    }
+  }
+  @media (min-width: 37.5rem) {
+    :global(.bg-section.hero-colonnade)::after {
+      height: 0.5rem;
+    }
+    .colonnade {
+      --photo-height: 20.625rem;
+      margin-inline: 0;
+    }
+    /* Under a long headline the row is shorter, the photo in it as tall. */
+    :global(.hero-colonnade-long) .colonnade {
+      height: 18.25rem;
+    }
+    .arch:is(:nth-child(2), :nth-child(6)) {
+      --h: 81%;
+    }
+    .arch:is(:nth-child(3), :nth-child(5)) {
+      --h: 91%;
+    }
+    .arch:nth-child(2) {
+      --i: 1;
+    }
+    .arch:nth-child(3) {
+      --i: 2;
+    }
+    .arch:nth-child(4) {
+      --i: 3;
+    }
+    .arch:nth-child(5) {
+      --i: 4;
+    }
+    .arch:nth-child(6) {
+      --i: 5;
+    }
+    .arch:nth-child(7) {
+      --i: 6;
+    }
+  }
+  @media (min-width: 54rem) {
+    :global(.bg-section.hero-colonnade) {
+      min-height: 40rem;
+    }
+    .colonnade-words {
+      gap: 1.25rem 3.5rem;
+      align-items: end;
+    }
+    .colonnade-words-split {
+      grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+    }
+    .colonnade-lede {
+      line-height: 1.6;
+    }
+    /* A form beside the headline is taller than it: both start at the top. */
+    .colonnade-words-form {
+      align-items: start;
+    }
+    .colonnade-words > .kicker {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .arch {
+      animation: colonnade-rise 1s cubic-bezier(0.2, 0.8, 0.3, 1) calc(var(--d) * 90ms + 150ms) both;
+    }
+  }
+  @keyframes colonnade-rise {
+    from {
+      transform: translateY(22%);
+    }
+  }
+</style>

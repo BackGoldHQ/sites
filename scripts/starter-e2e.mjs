@@ -1920,6 +1920,8 @@ function fixtureData(ex, kitchenSections) {
     unwired('Petition-unwired', 'Petition', null, { heading: 'Sign the ballot petition' }),
     unwired('SignupCapture-unwired', 'SignupCapture', 'band', { heading: 'Get the weekly letter' }),
   ]
+  // The party template's own two Hero layouts, on one page: the A1 hero's words and photo in each.
+  const ownHeroes = ['colonnade', 'two_inks'].map((variant) => ({ ...a1Sections[0], id: `Hero-${variant}`, variant, copy: { ...a1Sections[0].copy, imageAlt: 'County chapter chairs' } }))
   const boardPage = (id, slug, title, sections) => ({
     page: { ...ex.PageResponse.page, id, slug, title, url: `/${slug}`, is_home: false, meta: { title: null, description: null, image_url: null } },
     sections,
@@ -1972,6 +1974,7 @@ function fixtureData(ex, kitchenSections) {
         : []),
       ...(PARTY ? [{ id: 'lp_news', slug: 'news', title: 'News', url: '/news', is_home: false, published_at: '2026-10-02T14:00:00.000Z', updated_at: '2026-10-02T14:00:00.000Z' }] : []),
       ...(PARTY ? [{ id: 'lp_coverage', slug: 'coverage', title: 'Coverage', url: '/coverage', is_home: false, published_at: '2026-10-13T14:00:00.000Z', updated_at: '2026-10-13T14:00:00.000Z' }] : []),
+      ...(PARTY ? [{ id: 'lp_heroes', slug: 'party-heroes', title: 'Party heroes', url: '/party-heroes', is_home: false, published_at: '2026-12-26T14:00:00.000Z', updated_at: '2026-12-26T14:00:00.000Z' }] : []),
       ...(PARTY ? [{ id: 'lp_unwired', slug: 'unwired', title: 'Unwired', url: '/unwired', is_home: false, published_at: '2026-10-13T14:00:00.000Z', updated_at: '2026-10-13T14:00:00.000Z' }] : []),
     ],
     page: (slug, headline) =>
@@ -1987,6 +1990,8 @@ function fixtureData(ex, kitchenSections) {
             ])
         : slug === 'coverage' && PARTY
           ? boardPage('lp_coverage', 'coverage', 'Coverage', coverageSections)
+        : slug === 'party-heroes' && PARTY
+          ? boardPage('lp_heroes', 'party-heroes', 'Party heroes', ownHeroes)
         : slug === 'unwired' && PARTY
           ? boardPage('lp_unwired', 'unwired', 'Unwired', unwiredSections)
         : slug === 'issues'
@@ -3853,7 +3858,7 @@ async function headlessChrome(chrome) {
  */
 async function checkLighthouse(origin, chrome, fixture) {
   log(`\nLighthouse ${LIGHTHOUSE_VERSION} (each category must be at least ${LIGHTHOUSE_MIN})`)
-  // On the candidate template, its starter home too (Hero · portrait, Countdown · tiles).
+  // On the candidate template, its starter home too (Hero · sunburst, Countdown · tiles).
   for (const path of ['/', '/blog/levy-explained', ...(CANDIDATE ? ['/candidate-home'] : [])]) {
     const report = join(work, `lighthouse${path.replace(/\W+/g, '-')}.json`)
     const before = fixture.count()
@@ -4895,6 +4900,23 @@ async function checkPartyChrome(origin) {
     /^<p class="kicker"[^>]*>The party letter<\/p>\s*<h2[^>]*>One email a week\.[^<]*<\/h2>\s*<p class="lede"[^>]*>Where the chapters met, what passed, and the next night to come along\.<\/p>$/.test(words.trim()),
     `and C1's words beside it: the kicker in small capitals over the heading, the lede under it (${plain(words)})`,
   )
+  res = await get(origin, '/party-heroes')
+  html = await res.text()
+  const colonnade = sectionWith(html, 'Hero', 'colonnade-words')
+  const arches = tags(colonnade, 'img')
+  check(
+    /<h1 class="colonnade-headline"[^>]*>More freedom\. Fewer <em[^>]*>excuses\.<\/em><\/h1>/.test(colonnade) &&
+      arches.length === 7 &&
+      arches.every((t) => /fetchpriority="high"/.test(t)) &&
+      arches.filter((t) => /alt="County chapter chairs"/.test(t)).length === 1,
+    `Hero · colonnade: the headline is the <h1>, the photo stands in seven arches, one of them with its alt text (${arches.length})`,
+  )
+  const inks = sectionWith(html, 'Hero', 'inks-words')
+  const printed = tags(inks, 'img')
+  check(
+    /<h2 class="inks-headline"[^>]*>/.test(inks) && printed.length === 1 && /alt="County chapter chairs"/.test(printed[0]) && /loading="lazy"/.test(printed[0]),
+    `Hero · two_inks, second on the page: its headline is an <h2> and the photo one lazy image with its alt text (${printed.length})`,
+  )
   res = await get(origin, '/kitchen-sink')
   const sinkSignup = sectionsOf(await res.text()).find((s) => s.type === 'SignupCapture')?.html ?? ''
   check(
@@ -5111,9 +5133,9 @@ function petitionStubFrame(search) {
     "function h(){parent.postMessage({type:'givegold:resize',height:document.querySelector('.stub').offsetHeight+8},'*')}addEventListener('load',h);h()"
   return (
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Petition (fixture stand-in)</title><style>${css}</style></head>` +
-    `<body><div class="stub" data-petition-stub data-layout="${params.get('layout') === 'map' ? 'map' : 'other'}"><b>BackGold's petition frame</b>` +
-    '<h2 style="margin:0">The live map band and the sign sheet draw here</h2>' +
-    '<p>The legend, the count badge, the asks, Addressed to, the form, its goal meter and the three stat tiles are the api&rsquo;s frame. This is the e2e fixture&rsquo;s stand-in: it has no map.</p>' +
+    `<body><div class="stub" data-petition-stub data-layout="${['map', 'landing', 'count'].includes(params.get('layout')) ? params.get('layout') : 'other'}"><b>BackGold's petition frame</b>` +
+    '<h2 style="margin:0">The petition, its map and the sign form draw here</h2>' +
+    '<p>The title, the count and its goal, the map, the asks, Addressed to and the form are the api&rsquo;s frame. This is the e2e fixture&rsquo;s stand-in: it has no map.</p>' +
     `</div><script>${script}</script></body></html>`
   )
 }
@@ -5307,9 +5329,12 @@ async function checkPetitionDrive(origin, fixture, chrome) {
     check(/<html lang="en" data-gg-opens="dark">/.test(html) && /<style>:root\{color-scheme:dark;/.test(html), 'the page opens in the dark set (data-gg-opens, the dark set on :root)')
     const frame = tags(html, 'iframe').find((t) => t.includes('/embed/petition/')) ?? ''
     check(
-      /src="[^"]+\/embed\/petition\/lp_home\/Petition-home\?layout=map&amp;look=[0-9a-f.]+&amp;look_dark=[0-9a-f.]+&amp;radius=12&amp;font=inter"/.test(frame),
-      "the Petition section frames BackGold's petition in its map layout, wearing the site's look in the drive's face (font=inter)",
+      /src="[^"]+\/embed\/petition\/lp_home\/Petition-home\?layout=landing&amp;look=[0-9a-f.]+&amp;look_dark=[0-9a-f.]+&amp;radius=12&amp;font=inter"/.test(frame) &&
+        /<section id="petition"[^>]*data-variant="landing"/.test(html),
+      "the Petition section frames BackGold's petition in its landing layout, wearing the site's look in the drive's face (font=inter)",
     )
+    const petitionBand = sectionWith(html, 'Petition', '/embed/petition/')
+    check(/--bg-embed-height:\s*var\(--petition-landing-height\)/.test(petitionBand) && !/<h2/.test(petitionBand), "it starts at the landing's own height and leaves the title to the frame")
     check(/<section id="petition"[^>]*data-type="Petition"[^>]*data-band="plain"/.test(html), 'the Petition section is anchored at #petition, on the page (plain)')
     check(
       /<section id="get-involved"[^>]*data-type="Issues"/.test(html) && /<section id="events"[^>]*data-type="EventsList"/.test(html),
@@ -5350,10 +5375,37 @@ async function checkPetitionDrive(origin, fixture, chrome) {
     const light = await browser.evaluate(`(${driveLook})()`)
     check(light.mode === 'light' && light.page > 0.5, `the switch turns it light (data-gg-mode ${light.mode}, page luminance ${light.page.toFixed(3)})`)
     check(light.minRatio >= 4.5, `and light mode still reads at AA (lowest ${light.minRatio.toFixed(2)}: ${light.worst})`)
-    await browser.width(375)
+    const measure = `(() => {
+      const band = document.getElementById('petition')
+      const frame = band.querySelector('iframe').getBoundingClientRect()
+      const height = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--petition-' + band.dataset.variant + '-height'))
+      return { scroll: document.documentElement.scrollWidth, width: innerWidth, column: document.documentElement.clientWidth, left: frame.left, right: frame.right, bandLeft: band.getBoundingClientRect().left, bandRight: band.getBoundingClientRect().right, height }
+    })()`
+    const edgeToEdge = (m) => m.bandLeft === 0 && m.bandRight === m.column && m.left <= 0 && m.right >= m.column
+    const starts = {}
+    for (const width of [1440, 375]) {
+      await browser.width(width)
+      await browser.open(`${origin}/`, 'light')
+      const m = await browser.evaluate(measure)
+      starts[width] = m.height
+      check(edgeToEdge(m), `the landing's frame runs the window's width at ${width} (${m.left} to ${m.right} in ${m.column})`)
+      check(m.scroll <= m.width, `no sideways scroll at ${width} (${m.scroll} wide in ${m.width})`)
+    }
+    check(starts[375] > starts[1440] && starts[1440] > 100, `it starts taller on a phone, where its columns stack (${starts[375]}rem, ${starts[1440]}rem)`)
+
+    // The Count layout: the same section with `count` picked.
+    drive.page.sections.find((s) => s.type === 'Petition').variant = 'count'
+    await publish()
+    const count = await (await get(origin, '/')).text()
+    const countFrame = tags(count, 'iframe').find((t) => t.includes('/embed/petition/')) ?? ''
+    check(
+      /Petition-home\?layout=count&amp;look=/.test(countFrame) && /<section id="petition"[^>]*data-variant="count"/.test(count) && /--bg-embed-height:\s*var\(--petition-count-height\)/.test(count),
+      "a Petition set to count frames BackGold's petition in that layout, at its own starting height",
+    )
+    await browser.width(1440)
     await browser.open(`${origin}/`, 'light')
-    const phone = await browser.evaluate('({ scroll: document.documentElement.scrollWidth, width: innerWidth })')
-    check(phone.scroll <= phone.width, `no sideways scroll at 375 (${phone.scroll} wide in ${phone.width})`)
+    const wide = await browser.evaluate(measure)
+    check(edgeToEdge(wide), `and runs the window's width (${wide.left} to ${wide.right} in ${wide.column})`)
   } finally {
     await browser.close()
     fixture.data.page = own.page
@@ -7192,8 +7244,8 @@ function withNonprofit(data, ex) {
       const rows = [...shifts.map((x) => x.row), ...(s.variant === 'agenda' ? data.events.upcoming : [])]
       s.data = { source: 'events', items: s.options.max ? rows.slice(0, s.options.max) : rows }
     }
-    if (s.type === 'Hero' && (s.variant === 'overlap' || s.variant === 'split')) s.media = { photoUrl: photo('market', 'Volunteers at the Saturday market') }
-    if (s.type === 'Hero' && s.copy.caption === undefined && s.variant === 'overlap') s.copy = { ...s.copy, caption: 'Photo: the Saturday market', imageAlt: 'Volunteers at the Saturday market' }
+    if (s.type === 'Hero' && ['overlap', 'split', 'printed', 'cut_paper'].includes(s.variant)) s.media = { photoUrl: photo('market', 'Volunteers at the Saturday market') }
+    if (s.type === 'Hero' && s.copy.caption === undefined && ['overlap', 'printed', 'cut_paper'].includes(s.variant)) s.copy = { ...s.copy, caption: 'Photo: the Saturday market', imageAlt: 'Volunteers at the Saturday market' }
     if (s.type === 'Cta' && s.variant === 'photo') s.media = { photoUrl: photo('potluck', 'The fall potluck') }
     if (s.type === 'TeamGrid') s.data = { source: 'team', items: team }
     if (s.type === 'Financials') s.data = { ...s.data, items: s.data.items.map((row, i) => ({ ...row, share: [78, 14, 8][i] })) }
@@ -7207,7 +7259,9 @@ function withNonprofit(data, ex) {
     const r = starter.sections.find((x) => x.key === key)
     return { key: r.key, label: r.label, from: null, until: null, sections: r.document.map(fill(pageId)) }
   }
-  const pages = starter.pages.map((p) => {
+  // Home's hero in the template's other new layout, on a page of its own.
+  const cutPaper = { slug: 'cut-paper', title: 'Cut paper', sections: [{ ...starter.pages[0].sections[0], id: 'Hero-cut-paper', variant: 'cut_paper' }] }
+  const pages = [...starter.pages, cutPaper].map((p) => {
     const slug = nonprofitSlug(p.slug)
     const id = `lp_nonprofit_${p.slug || 'home'}`
     const url = slug === 'home' ? '/' : `/${slug}`
@@ -7270,6 +7324,18 @@ async function checkNonprofit(origin) {
   check(
     /<h1[^>]*>Everyone eats\. Everyone <span class="np-mark"><span class="np-mark-word">helps<\/span><svg class="np-mark-u"/.test(html) && !/\*helps\*/.test(html.replace(/<script[\s\S]*?<\/script>/g, '')),
     "the hero's starred word is marked, and its asterisks are gone from the page",
+  )
+  const heroImage = /<img src="[^"]+" alt="Volunteers at the Saturday market" loading="eager" fetchpriority="high"/g
+  const printed = sectionsOf(html).find((s) => s.type === 'Hero')?.html ?? ''
+  check(
+    /data-variant="printed"/.test(printed) && printed.includes('class="printed-dots"') && (printed.match(heroImage) ?? []).length === 1 && (printed.match(/<img/g) ?? []).length === 1 && printed.includes('data-motion-control="moving ring"'),
+    'home opens on Hero · printed: one photo, with its alt text, under the dots, and the Pause button',
+  )
+  res = await get(origin, at('cut-paper'))
+  const cut = sectionsOf(await res.text()).find((s) => s.type === 'Hero')?.html ?? ''
+  check(
+    res.status === 200 && /data-variant="cut_paper"/.test(cut) && cut.includes('cut-scrap') && /<h1 class="cut-headline"/.test(cut) && (cut.match(heroImage) ?? []).length === 1 && (cut.match(/<img/g) ?? []).length === 1,
+    'Hero · cut_paper draws the headline as the h1 and one photo, with its alt text, over its scrap of paper',
   )
   const shifts = sectionsOf(html).find((s) => s.type === 'EventsList')?.html ?? ''
   check(
@@ -7339,7 +7405,7 @@ async function checkNonprofit(origin) {
 // addresses with the starter's menus and the boards' brand (Larch & Vane;
 // BUSINESS_BRAND, a JSON { primary_color, secondary_color, accent_color },
 // replaces it), the shop's page above the fixture's store and the Journal's
-// above its posts at /news. Then the checks for the template's own hero, its
+// above its posts at /news. Then the checks for the template's own heroes, its
 // post list and its frames' stylesheet, and, on the organization at /news,
 // the Journal as the list's intro.
 
@@ -7426,6 +7492,15 @@ function withBusiness(data, ex) {
       },
     }
   })
+  // Home's Hero with a photograph, once in each of the template's own layouts, at /business-hero-<layout>.
+  const home = pages[0]
+  for (const variant of ['tag', 'shop_front', 'split']) {
+    const slug = businessSlug(`hero-${variant}`)
+    const as = { id: `lp_business_hero_${variant}`, slug, title: `Hero ${variant}`, url: `/${slug}`, is_home: false }
+    const [hero] = structuredClone(home.response.sections)
+    const photo = { ...hero, variant, copy: { ...hero.copy, imageAlt: 'The counter' }, media: { imageUrl: { url: 'https://api.backgold.com/api/lp-assets/ks/counter.webp', alt: '' } } }
+    pages.push({ summary: { ...home.summary, ...as }, response: { ...home.response, page: { ...home.response.page, ...as }, sections: [photo] } })
+  }
   const bySlug = new Map(pages.map((p) => [p.summary.slug, p.response]))
   const out = {
     ...data,
@@ -7460,9 +7535,9 @@ function withBusiness(data, ex) {
   }
 }
 
-/** The template's own hero and post list, its starter's shape, and its frames' stylesheet. */
+/** The template's own heroes and post list, its starter's shape, and its frames' stylesheet. */
 async function checkBusiness(origin) {
-  log('\nBusiness: the counter hero, the starter pages, the post list, the frames in the look')
+  log('\nBusiness: its heroes, the starter pages, the post list, the frames in the look')
   const at = (slug) => `/${businessSlug(slug)}`
   const bare = (s) => s.replace(/ data-astro-cid-[a-z0-9]+(="[^"]*")?/g, '')
   const { starter } = JSON.parse(readFileSync(join(TEMPLATE, 'template.json'), 'utf8'))
@@ -7471,9 +7546,19 @@ async function checkBusiness(origin) {
   const home = sectionsOf(html)
   const hero = bare(home[0]?.html ?? '')
   check(
-    res.status === 200 && /data-type="Hero"[^>]*data-variant="split"/.test(hero) && /<h1 class="hc-sign">[^<]+<span class="hc-second">[^<]+<\/span><\/h1>/.test(hero) && hero.includes('class="hc-motif"') && !hero.includes('<img'),
-    "home opens on the counter hero: the sign's second sentence apart, the tag drawn large where there is no photograph",
+    res.status === 200 && /data-type="Hero"[^>]*data-variant="tag"/.test(hero) && /<h1 class="sign-line">[^<]+<span class="sign-second">[^<]+<\/span><\/h1>/.test(hero) && /class="ht-name"[^>]*>[^<]+</.test(hero) && !hero.includes('<img'),
+    "home opens on the hanging tag: the sign's second sentence apart, the site's name on the tag where there is no photograph",
   )
+  for (const [variant, holds] of [['tag', 'ht-face'], ['shop_front', 'sf-glass'], ['split', 'hc-photo']]) {
+    res = await get(origin, at(`hero-${variant}`))
+    html = await res.text()
+    const drawn = bare(sectionsOf(html)[0]?.html ?? '')
+    const pictures = drawn.match(/<img[^>]*>/g) ?? []
+    check(
+      res.status === 200 && drawn.includes(`data-variant="${variant}"`) && drawn.includes(`class="${holds}`) && tags(html, 'h1').length === 1 && pictures.length === 1 && pictures[0].includes('alt="The counter"') && pictures[0].includes('fetchpriority="high"') && pictures[0].includes('loading="eager"'),
+      `Hero · ${variant} leading a page draws its photograph once, eager, with its alt text, under one <h1> (got ${res.status}, ${pictures.length})`,
+    )
+  }
   check(home.some((s) => s.type === 'Store') && home.some((s) => s.type === 'Services'), 'home holds a Store section and a Services section')
   const services = bare(home.find((s) => s.type === 'Services')?.html ?? '')
   check((services.match(/class="sv-row"/g) ?? []).length === 3 && !services.includes('sv-row-amount'), "home's Services draws its three rows, none with a price")
@@ -7542,8 +7627,9 @@ async function checkBusinessJournal(origin, fixture) {
 // home), next to the organization the other checks read; --serve puts them
 // at their own addresses instead, with the starter's menus, so the site looks
 // like a new candidate site (boards C1 to C11). Then the look checks for the
-// template's own layouts: Hero · portrait, Countdown · tiles and inline, and
-// its QuoteStrip · wall, then what template.css and the starter add to the
+// template's own layouts: Hero · sunburst (home's), portrait and name_across
+// (home again, at /candidate-portrait and /candidate-name-across), Countdown ·
+// tiles and inline, and its QuoteStrip · wall, then what template.css and the starter add to the
 // kit's (the heads' All events and All endorsements, the editorial quote, the
 // sidebar's cards apart, Join's centred card), in a headless Chrome at 1440
 // and 375, light and dark.
@@ -7569,7 +7655,7 @@ function withCandidate(data, ex) {
     if (s.type === 'Countdown') s.data = { source: 'countdown', items: [{ deadline: CANDIDATE_DEADLINE }] }
     if (s.type === 'EventsList') s.data = { source: 'events', items: s.options.max ? data.events.upcoming.slice(0, s.options.max) : data.events.upcoming }
     if (s.type === 'Blog') s.data = { source: 'blog', items: [] }
-    if (s.type === 'Hero' && (s.variant === 'portrait' || s.variant === 'split')) s.media = { photoUrl: portrait }
+    if (s.type === 'Hero' && ['sunburst', 'name_across', 'portrait', 'split'].includes(s.variant)) s.media = { photoUrl: portrait }
     // What an author adds to the starter's home, as board C1 has it: the Countdown's eyebrow, body line and link, the
     // portrait's caption and alt text; the sidebar's Countdown keeps its heading as the kicker and gains C5's link.
     if (s.id === 'Countdown-home') {
@@ -7599,7 +7685,15 @@ function withCandidate(data, ex) {
     ]),
   ]
   const withWalls = (sections) => sections.flatMap((s) => (s.type === 'QuoteStrip' && s.variant === 'wall' ? [s, ...moreWalls] : [s]))
-  const pages = starter.pages.map((p) => {
+  // The starter's home again with each of the template's other two heroes, at /candidate-portrait and /candidate-name-across.
+  const home = starter.pages.find((p) => p.slug === '')
+  const heroPages = ['portrait', 'name_across'].map((variant) => ({
+    ...home,
+    slug: variant.replace('_', '-'),
+    title: `Hero · ${variant}`,
+    sections: home.sections.map((s) => (s.type === 'Hero' ? { ...s, variant } : s)),
+  }))
+  const pages = [...starter.pages, ...heroPages].map((p) => {
     const slug = candidateSlug(p.slug)
     const id = `lp_candidate_${p.slug || 'home'}`
     return {
@@ -7689,14 +7783,25 @@ function withCandidate(data, ex) {
 
 /** The template's own layouts: present in the HTML, then in Chrome at 1440 and 375, light and dark. */
 async function checkCandidateLook(origin, chrome, fixture) {
-  log('\nCandidate: Hero · portrait, Countdown · tiles and inline, QuoteStrip · wall, and what template.css adds')
+  log('\nCandidate: Hero · sunburst, name_across and portrait, Countdown · tiles and inline, QuoteStrip · wall, and what template.css adds')
   const at = (slug) => `/${candidateSlug(slug)}`
   let res = await get(origin, at(''))
   let html = await res.text()
-  const hero = sectionsOf(html).find((s) => s.type === 'Hero')?.html ?? ''
+  const heroOf = (page) => sectionsOf(page).find((s) => s.type === 'Hero')?.html ?? ''
+  /** One <img>, with the section's alt text and loaded first; the name whole in the page's one <h1>; the office line. */
+  const leads = (page, name) =>
+    (heroOf(page).match(/<img\b/g) ?? []).length === 1 &&
+    /<img[^>]*alt="The candidate at the county fair"[^>]*fetchpriority="high"/.test(heroOf(page)) &&
+    tags(page, 'h1').length === 1 &&
+    plain(new RegExp(`<h1\\b[^>]*class="${name}[^>]*>([\\s\\S]*?)</h1>`).exec(page)?.[1] ?? '') === 'The candidate’s name' &&
+    heroOf(page).includes('>The office · The district<')
+  check(res.status === 200 && /data-variant="sunburst"/.test(heroOf(html)) && leads(html, 'sb-name'), 'home opens on Hero · sunburst: the office line, the name as the one <h1>, the portrait one <img>')
+  const across = await (await get(origin, at('name-across'))).text()
+  check(/data-variant="name_across"/.test(heroOf(across)) && leads(across, 'na-name'), 'Hero · name_across draws the same: the office line, the name as the one <h1>, the portrait one <img>')
+  const hero = heroOf(await (await get(origin, at('portrait'))).text())
   check(
-    res.status === 200 && /data-variant="portrait"/.test(hero) && /<h1 class="hp-name[^"]*"[^>]*>The candidate’s name<\/h1>/.test(hero) && /class="hp-office[^"]*"[^>]*>The office · The district</.test(hero) && /<img class="hp-portrait/.test(hero),
-    'home opens on Hero · portrait: the office line, the name as the one <h1>, the portrait',
+    /data-variant="portrait"/.test(hero) && /<h1 class="hp-name[^"]*"[^>]*>The candidate’s name<\/h1>/.test(hero) && /class="hp-office[^"]*"[^>]*>The office · The district</.test(hero) && /<img class="hp-portrait/.test(hero),
+    'Hero · portrait draws the office line, the name as the <h1> and the portrait',
   )
   check(
     /<p class="photo-caption hp-caption[^"]*"[^>]*>Photo: the candidate at the county fair<\/p>/.test(hero) && /<img class="hp-portrait[^"]*"[^>]*alt="The candidate at the county fair"/.test(hero),
@@ -7863,7 +7968,7 @@ async function checkCandidateLook(origin, chrome, fixture) {
       await browser.width(width)
       for (const scheme of ['light', 'dark']) {
         const where = `${width} ${scheme}`
-        await browser.open(`${origin}${at('')}`, scheme)
+        await browser.open(`${origin}${at('portrait')}`, scheme)
         const home = await browser.evaluate(`(() => {
           const tiles = document.querySelector('.ct-tiles')
           const name = document.querySelector('.hp-name')
@@ -7878,12 +7983,30 @@ async function checkCandidateLook(origin, chrome, fixture) {
             mode: getComputedStyle(document.body).backgroundColor,
           }
         })()`)
-        check(home.overflow <= 0, `${where}: home has no horizontal scroll (${home.overflow}px over)`)
+        check(home.overflow <= 0, `${where}: home with Hero · portrait has no horizontal scroll (${home.overflow}px over)`)
         // The deadline is 26 days, 9 hours and 41 minutes after the run started; the minutes move with the run.
         check(home.tiles?.[0] === '26' && home.tiles[1] === '09' && /^[0-4]\d$/.test(home.tiles[2]), `${where}: the tiles count the days, hours and minutes left in the browser (${JSON.stringify(home.tiles)})`)
         check(home.face.startsWith('"Roboto Slab"'), `${where}: the name is set in the site's theme heading face, which wins over the template's (${home.face})`)
         check(home.floor !== null && home.floor <= 12, `${where}: the portrait stands on the band's floor (${home.floor}px)`)
         check(home.beside === (width >= 768), `${where}: the portrait is ${width >= 768 ? 'beside' : 'under'} the words`)
+        for (const [slug, selector] of [['', '.sb-name'], ['name-across', '.na-name']]) {
+          await browser.open(`${origin}${at(slug)}`, scheme)
+          const drawn = await browser.evaluate(`(() => {
+            const name = document.querySelector('${selector}')
+            const band = name?.closest('.bg-section')
+            if (!name || !band) return null
+            const words = document.createRange()
+            words.selectNodeContents(name)
+            const room = band.getBoundingClientRect()
+            return {
+              overflow: document.documentElement.scrollWidth - window.innerWidth,
+              fits: [...words.getClientRects()].every((r) => r.left >= room.left && r.right <= room.right),
+              still: band.getAnimations({ subtree: true }).length === 0 && !band.querySelector('[data-motion-control]:not([hidden])'),
+            }
+          })()`)
+          check(drawn !== null && drawn.overflow <= 0 && drawn.fits, `${where}: ${slug || 'home'}'s name fits its band in the theme's own face, with no horizontal scroll (${JSON.stringify(drawn)})`)
+          check(drawn.still, `${where}: ${slug || 'home'}'s hero stands still under reduced motion, with no pause button`)
+        }
         await browser.open(`${origin}${at('events')}`, scheme)
         const events = await browser.evaluate(`({ overflow: document.documentElement.scrollWidth - window.innerWidth, left: document.querySelector('.ci-left')?.hidden === false ? document.querySelector('.ci-left').textContent : null })`)
         check(events.overflow <= 0 && events.left === '26 days', `${where}: Events has no horizontal scroll and Countdown · inline reads "26 days" (${events.overflow}px over, ${JSON.stringify(events.left)})`)
@@ -7964,7 +8087,7 @@ async function checkCandidateLook(origin, chrome, fixture) {
           `${where}: the post's title at C11's size at the start of the main column, the author box on the tint with the large disc, and More from the campaign's rows read "Sep 20" on one line (${JSON.stringify(post)})`,
         )
         // The comp walk's fixes, measured.
-        await browser.open(`${origin}${at('')}`, scheme)
+        await browser.open(`${origin}${at('portrait')}`, scheme)
         const stripe = await browser.evaluate(`(() => {
           const band = document.querySelector('.hero-portrait')
           const office = document.querySelector('.hp-office')
@@ -7986,7 +8109,7 @@ async function checkCandidateLook(origin, chrome, fixture) {
         })()`)
         check(railGap !== null && railGap >= 16, `${where}: the Campaign sidebar's Countdown and Cta stand apart (${railGap}px)`)
         // The C-board fix wave, measured.
-        await browser.open(`${origin}${at('')}`, scheme)
+        await browser.open(`${origin}${at('portrait')}`, scheme)
         const name = await browser.evaluate(`(() => { const n = document.querySelector('.hp-name'); return n ? getComputedStyle(n).fontSize : null })()`)
         if (width < 768) check(name === '58px', `${where}: the portrait's name is set at C9's 58px on a phone (${name})`)
         const issues = await browser.evaluate(`(() => {
@@ -8152,7 +8275,13 @@ function withAcademy(data, ex) {
   }
   const letter = starter.sections.find((r) => r.rules.some((rule) => rule.area_key === 'above_footer'))
   const areas = { top_banner: [], sidebar: [], above_footer: letter ? [{ key: letter.key, label: letter.label, from: null, until: null, sections: letter.document.map(fill) }] : [] }
-  const pages = starter.pages.map((p) => {
+  // The starter Home's hero with a photo, as each of the template's two photo layouts, on a page of its own.
+  const heroPage = (variant, band) => {
+    const [hero] = starter.pages[0].sections
+    const media = { imageUrl: { url: 'https://api.backgold.com/api/lp-assets/a1/hero.webp' } }
+    return { slug: `hero-${variant.replace('_', '-')}`, title: variant, sections: [{ ...hero, id: `Hero-${variant}`, variant, band, media, copy: { ...hero.copy, imageAlt: 'A crew at work on a trail', caption: 'A work day' } }] }
+  }
+  const pages = [...starter.pages, heroPage('marked', 'tint'), heroPage('press_play', 'contrast')].map((p) => {
     const slug = p.slug || 'home'
     const url = p.slug ? `/${p.slug}` : '/'
     const id = `lp_academy_${slug}`
@@ -8272,6 +8401,17 @@ async function checkAcademy(origin, fixture) {
   check(!/\bheader-button\b/.test(html), 'and the header has no button: Join is a menu item (board D1)')
   const footer = /<footer[\s\S]*?<\/footer>/.exec(html)?.[0] ?? ''
   check(['Academy', 'The organization', 'Courses', 'Newsletter', 'Contact'].every((w) => footer.includes(w)), 'the footer lists the Academy’s links and the organization’s')
+  const words = /<h1 class="ak-hero-headline"[^>]*>Learn to lead <em[^>]*>where you live\.<\/em><\/h1>/
+  check(/hero-marked[^"]*ak-hero-bare/.test(html) && words.test(html), 'home opens with Hero · marked, no photo, the headline’s last words marked')
+  for (const [path, variant, own] of [['/hero-marked', 'marked', 'mk-sheet'], ['/hero-press-play', 'press_play', 'data-motion-control="progress line"']]) {
+    res = await get(origin, path)
+    const hero = sectionsOf(await res.text()).find((s) => s.type === 'Hero')?.html ?? ''
+    const images = hero.match(/<img\b[^>]*>/g) ?? []
+    check(
+      hero.includes(`data-variant="${variant}"`) && hero.includes(own) && words.test(hero) && images.length === 1 && /alt="A crew at work on a trail"/.test(images[0]) && /fetchpriority="high"/.test(images[0]),
+      `Hero · ${variant} draws its headline as the <h1> and its photo once, first, with its alt text (${images.join(' ')})`,
+    )
+  }
 
   res = await get(origin, '/courses')
   html = await res.text()

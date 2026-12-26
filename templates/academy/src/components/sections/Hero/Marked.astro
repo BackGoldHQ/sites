@@ -1,0 +1,39 @@
+---
+// Hero, 'marked' layout: the band is a ruled sheet with a margin line; a
+// marker runs over the last words of the headline (the clause after a colon
+// when it has one: src/lib/headline.ts); the photo is a printed handout
+// clipped beside the words, in one ink (InkPhoto.astro), with its caption
+// (`copy.caption`) on the paper under it. On a phone the handout follows the
+// words. Without a photo there is no caption, and the headline steps up to
+// fill the sheet. A long headline is set a size down.
+//
+// The marker moves once: it starts as an underline and grows up over the
+// words, which read throughout. Its color is the brand sheet's `--mark`.
+// The look and the motion are the stylesheet's (src/styles/heroes.css). The
+// page-opening Hero's headline is the page's <h1> (`level={1}`); any other
+// Hero's is an <h2>. A Hero with its signup form on carries an `embed`:
+// BackGold's own form, on a card under the buttons.
+import type { ComponentProps } from 'astro/types'
+import Band from '@backgold/template-kit/components/sections/Band.astro'
+import { heroPhoto, photoStyleOf } from '@backgold/template-kit/lib/section'
+import { text } from '@backgold/template-kit/lib/format'
+import { cutHeadline } from '../../../lib/headline'
+import InkPhoto from './InkPhoto.astro'
+import Words from './Words.astro'
+
+type Props = ComponentProps<typeof Words>
+
+const { section, level = 2 } = Astro.props
+const picture = heroPhoto(section, 'imageUrl', 'photoUrl', 'videoPosterUrl')
+const caption = text(section.copy.caption)
+const long = cutHeadline(text(section.copy.headline)?.trim() ?? '').long
+---
+<Band section={section} class:list={['ak-hero', 'hero-marked', !picture && 'ak-hero-bare', long && 'ak-hero-long']}>
+  <Words section={section} level={level} />
+  {picture && (
+    <figure class="mk-sheet">
+      <div class="mk-print"><InkPhoto picture={picture} level={level} whole={photoStyleOf(section) !== 'photo'} /></div>
+      {caption && <figcaption>{caption}</figcaption>}
+    </figure>
+  )}
+</Band>

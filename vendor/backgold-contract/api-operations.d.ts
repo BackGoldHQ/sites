@@ -1,18 +1,43 @@
 /** One path or query parameter of an operation; a boolean is sent as `true` or `false`. */
 interface ParamSpec {
     name: string;
+    /**
+     * What an MCP tool calls the parameter, where the agents Worker's naming
+     * rules (its mcp/input-names.ts) do not name it well. The request and the
+     * OpenAPI documents always use `name`.
+     */
+    as?: string;
     in: 'path' | 'query';
     required: boolean;
     type: 'string' | 'integer' | 'boolean';
     enum?: readonly string[];
+    /**
+     * Set on a string query parameter that holds several values in one
+     * comma-separated string. An MCP tool takes it as an array (of `enum`'s
+     * values, where that is set) and joins it; the request and the OpenAPI
+     * documents keep the one string.
+     */
+    list?: true;
     min?: number;
     max?: number;
+    /**
+     * What the route uses when the parameter is left out. On a `required`
+     * parameter it is what an MCP tool sends for a caller that leaves it out, so
+     * the tool never requires it.
+     */
     default?: number;
-    /** An OpenAPI format hint (`date-time`); the value is still passed through as the string given. */
-    format?: 'date-time';
+    /**
+     * The time a string query parameter holds: a moment (`date-time`) or a
+     * calendar day (`date`). The OpenAPI documents print it as the parameter's
+     * format, a hint the route may not enforce; an MCP tool takes only that, and
+     * sends a moment as `YYYY-MM-DDTHH:mm:ss.sssZ`.
+     */
+    format?: 'date-time' | 'date';
     /** Rendered as a $ref to the document's components.parameters entry of this name. */
     component?: string;
     description?: string;
+    /** What an MCP tool says of the parameter instead of `description`, where that describes the request's own string (a `list`'s commas) or names another input as the request does. */
+    toolDescription?: string;
 }
 /** One GET operation: its path under the API's prefix (`{name}` for a path parameter) and its MCP tool. */
 interface ApiOperation {

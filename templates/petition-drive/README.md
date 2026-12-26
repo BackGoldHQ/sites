@@ -54,15 +54,16 @@ only what is the drive's:
 A new site on this template begins with one page, Home (`""`), whose
 sections are, top to bottom:
 
-1. **Petition · Map**, on the page (`plain`), full width: BackGold's petition
-   with its live map header, seeded with the camera dataset (`datasetPreset`
-   `alpr` over `datasetArea` `US-TX`, the hosted seed's choice, so the band is
-   live on first publish), the badge noun *ALPRs*, four asks, the
-   *Addressed to* line, the goal note, the volunteer box, signer
-   recognition, and three tiles (sites mapped and signatures counted live,
-   public votes taken typed as 0). The frame draws its own dark map band and
-   sheet, so the section stays the page's ground, as on a hosted
-   petition-drive page.
+1. **Petition · Landing**, on the page (`plain`), edge to edge: BackGold's
+   petition opening on its title, its live count and the drive's map gathered
+   into dots, with *Sign the petition* under them; then the map, the sign
+   form, the petition's text and the asks. It is seeded with the camera
+   dataset (`datasetPreset` `alpr` over `datasetArea` `US-TX`, the hosted
+   seed's choice), the badge noun *ALPRs*, four asks, the *Addressed to*
+   line, the goal note, the volunteer box and signer recognition. Until the
+   map is gathered, or with no dataset, it opens on the count, as the Count
+   layout does. Its three tiles (sites mapped and signatures counted live,
+   public votes taken typed as 0) show when the section is set to Map.
 2. **Key issues · Steps** (`#get-involved`), on the tint band: the four
    steps of documenting what the drive maps, and three actions: the global
    map (filled), Sign the petition and Join a mapping walk (outlined, to
@@ -85,17 +86,22 @@ All of it is starter copy in the voice of a local accountability drive,
 naming no person and no place, and BackGold flags every starter word until
 the organization replaces it.
 
-## The map band is BackGold's frame
+## The landing is BackGold's frame
 
 On a template site the Petition section is BackGold's own module. The Content
 API sends it as an embed of the api's `/embed/petition/<page>/<block>`, and
-the kit's `Petition/map.astro` frames it (`ModuleFrame`), asking it to wear
-this site: the layout (`map`), the colours of the band it sits on, light and
-dark, the radius and the type (`frameFont: 'inter'` in `src/template.ts`, the
-drive's text face). That frame draws the whole band and sheet: the
-live MapLibre map, its legend and count badge, the asks, the *Addressed to*
-line, the sign form with its goal meter, the tiles, the volunteer box. The
-template draws none of it twice, and never a field of its own.
+the kit's `Petition/landing.astro` frames it (`ModuleFrame`), asking it to
+wear this site: the layout (`landing`), the colours of the band it sits on,
+light and dark, the radius and the type (`frameFont: 'inter'` in
+`src/template.ts`, the drive's text face). That frame draws the whole
+section: the title, the count and its goal, the map in dots and the live
+map, the makers' list, the sign form with its volunteer box, the text, the
+asks and the *Addressed to* line. The template draws none of it twice, and
+never a field of its own.
+
+`count` (the count and a wall of a hundred dots filling toward the goal),
+`map`, `coverage`, `image` and `none` are the section's other layouts, each
+the kit's.
 
 ## Dark first
 
@@ -113,7 +119,7 @@ a gold accent as its brand.
 
 ## What to change first
 
-1. **The petition.** Pick which petition the map band signs (BackGold's
+1. **The petition.** Pick which petition the landing signs (BackGold's
    Petition section), and rewrite its heading and asks for your fight.
 2. **The state or county.** The map starts on cameras across Texas; choose
    your own area (`datasetArea`), or your own dataset.

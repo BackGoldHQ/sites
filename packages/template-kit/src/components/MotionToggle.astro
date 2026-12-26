@@ -1,0 +1,111 @@
+---
+// The Pause button of a section whose motion runs on by CSS (WCAG 2.2.2).
+// A layout draws it anywhere inside the `<Band>` it controls:
+//
+//   <MotionToggle what="turning rays" />
+//
+// The contract: while the motion should rest, the section carries
+// `data-motion-held`, and the layout's own CSS pauses its animation from it
+// (`[data-motion-held] .rays { animation-play-state: paused }`). It rests
+// when the visitor presses the button, and also while the section is off
+// screen or the tab is hidden. The button's label says what a press does
+// ("Pause the turning rays", then "Play the turning rays").
+//
+// `what` names the moving part in that label. `moves` is a selector for the
+// moving part when a section may not have it: the button shows only if the
+// section holds a match that is displayed. Under `prefers-reduced-motion:
+// reduce` there is no button; the layout keeps its animation under
+// `no-preference`. With no script the button stays hidden and nothing is
+// held. One module script serves every button on the page.
+//
+// It sits in the section's top right corner, a 44px target; the section must
+// be positioned. A layout changes its look with custom properties set on the
+// section: `--motion-toggle-inset` (its distance from the corner),
+// `--motion-toggle-ground`, `--motion-toggle-ink`, `--motion-toggle-border`
+// and `--motion-toggle-icon` (the icon's size).
+interface Props {
+  what: string
+  moves?: string
+}
+
+const { what, moves } = Astro.props
+---
+<button type="button" class="motion-control" data-motion-control={what} data-moves={moves} hidden>
+  <svg class="motion-control-pause" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 3h3v10H4zM9 3h3v10H9z" /></svg>
+  <svg class="motion-control-play" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 3l8 5-8 5z" /></svg>
+  <span class="visually-hidden">Pause the {what}</span>
+</button>
+
+<script>
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-motion-control]')) {
+    const section = button.closest('.bg-section')
+    const label = button.querySelector('span')
+    if (!section || !label) continue
+    const { moves, motionControl: what } = button.dataset
+    if (moves && ![...section.querySelectorAll(moves)].some((el) => getComputedStyle(el).display !== 'none')) continue
+    let paused = false
+    let inView = true
+    const run = () => {
+      section.toggleAttribute('data-motion-held', paused || !inView || document.hidden)
+      button.hidden = reduce.matches
+      button.dataset.paused = String(paused)
+      label.textContent = `${paused ? 'Play' : 'Pause'} the ${what}`
+    }
+    button.addEventListener('click', () => {
+      paused = !paused
+      run()
+    })
+    reduce.addEventListener('change', run)
+    document.addEventListener('visibilitychange', run)
+    new IntersectionObserver((entries) => {
+      inView = entries[entries.length - 1]!.isIntersecting
+      run()
+    }).observe(section)
+    run()
+  }
+</script>
+
+<style>
+  .motion-control {
+    position: absolute;
+    top: var(--motion-toggle-inset, 0.375rem);
+    right: var(--motion-toggle-inset, 0.375rem);
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: var(--motion-toggle-border, 1px solid var(--line-strong));
+    border-radius: 50%;
+    background: var(--motion-toggle-ground, var(--bg-band-background));
+    color: var(--motion-toggle-ink, var(--ink));
+    cursor: pointer;
+  }
+  .motion-control[hidden] {
+    display: none;
+  }
+  .motion-control > svg {
+    width: var(--motion-toggle-icon, 0.875rem);
+    height: var(--motion-toggle-icon, 0.875rem);
+    fill: currentColor;
+  }
+  .motion-control[data-paused='true'] > .motion-control-pause,
+  .motion-control:not([data-paused='true']) > .motion-control-play {
+    display: none;
+  }
+  @media (min-width: 48rem) {
+    .motion-control {
+      top: var(--motion-toggle-inset, 1.5rem);
+      right: var(--motion-toggle-inset, 1.5rem);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .motion-control {
+      display: none;
+    }
+  }
+</style>
