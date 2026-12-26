@@ -14,8 +14,7 @@
 // a little, or simply replaces the last one when reduced motion is asked
 // for. The controls are drawn hidden and shown by the section's script, so
 // without it every quote stacks in the panel, ruled apart. One quote is
-// drawn alone, with no controls. Nothing is drawn with no heading and no
-// quote.
+// drawn alone, with no controls. Nothing is drawn with no quote.
 import type { ComponentProps } from 'astro/types'
 import Band from '../Band.astro'
 import type Default from './index.astro'
@@ -30,7 +29,7 @@ const quotes = quotesOf(section)
 const many = quotes.length > 1
 const id = `${section.id}-quotes`.replace(/[^A-Za-z0-9_-]/g, '-')
 ---
-{(heading || quotes.length > 0) && (
+{quotes.length > 0 && (
   <Band section={section} class="quotes quotes-carousel">
     {heading && <h2 class="qc-heading">{heading}</h2>}
     {quotes.length > 0 && (

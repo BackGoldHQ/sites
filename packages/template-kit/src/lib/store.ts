@@ -442,11 +442,13 @@ export function productJsonLd(product: ProductDetail, siteUrl: string): Record<s
 
 /**
  * Where the order goes, as the one line under the availability word (never
- * a choice): picked up at the store, shipped to a licensed dealer the buyer
- * names at checkout, or shipped to the buyer when there is something to
- * ship; null for a listing with nothing to ship to the buyer.
+ * a choice): nothing ships for a service, whatever its `ship_to`; else picked
+ * up at the store, shipped to a licensed dealer the buyer names at checkout,
+ * or shipped to the buyer when there is something to ship; null for any other
+ * listing with nothing to ship to the buyer (a download).
  */
-export function shipLine(product: Pick<ProductDetail, 'ship_to' | 'ships'>): string | null {
+export function shipLine(product: Pick<ProductDetail, 'offering_kind' | 'ship_to' | 'ships'>): string | null {
+  if (product.offering_kind === 'service') return 'Nothing ships'
   if (product.ship_to === 'store') return 'Pick up at the store'
   if (product.ship_to === 'third_party') return 'Ships to a licensed dealer you name at checkout'
   return product.ships ? 'Ships to you' : null

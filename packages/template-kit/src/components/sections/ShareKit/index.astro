@@ -12,7 +12,7 @@
 // hidden and shown by the section's island where the browser can do them,
 // so without script a card is its words and its link. No counts, no tallies,
 // no sign-in. The section's own links follow the cards as its buttons.
-// Nothing is drawn with no post and no heading.
+// Nothing is drawn with neither a post nor a button under a heading.
 import type { Section } from '@backgold/content'
 import Band from '../Band.astro'
 import SectionHead from '../SectionHead.astro'
@@ -35,7 +35,7 @@ const posts = postsOf(section)
 const labels = labelsOf(section)
 const ctas = links(section)
 ---
-{(heading || posts.length > 0) && (
+{(posts.length > 0 || (heading && ctas.length > 0)) && (
   <Band section={section} class="sharekit sharekit-cards">
     <div data-share-kit>
       <SectionHead kicker={kicker} heading={heading} more={[]} />

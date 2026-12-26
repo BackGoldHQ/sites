@@ -16,8 +16,7 @@
 // the other, read as "Not given". A side no measure has is left out and the
 // other panel keeps its own half of the row (the after panel stays at the
 // right), so the gap shows what is missing. Several cases stack. The note
-// sits small at the end. With no case to compare and no heading it draws
-// nothing.
+// sits small at the end. With no case to compare it draws nothing.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
@@ -51,7 +50,7 @@ const comparisons = casesOf(section)
 const Title = heading ? 'h3' : 'h2'
 const Label = heading ? 'h4' : 'h3'
 ---
-{(heading || comparisons.length > 0) && (
+{comparisons.length > 0 && (
   <Band section={section} class="cases cases-beforeafter">
     <div class="cases-intro">
       <SectionHead kicker={kicker} heading={heading} more={more ? [more] : []} />

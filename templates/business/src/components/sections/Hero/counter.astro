@@ -1,0 +1,151 @@
+---
+// Hero, 'split' layout as this template draws it, the counter hero (boards
+// F1, section 1, and B11, frame 1a): the kicker, the headline set as a shop
+// sign, its second sentence in the accent (src/lib/sign.ts), the line under
+// it and the calls at the left, a photograph at 4:5 at the right with its
+// caption (`copy.caption`) as a chip and `copy.imageAlt` as its alt text.
+// Without a photograph the headline takes the width over the tag drawn large.
+// On a phone the photograph follows the words. The page-opening Hero's
+// headline is the page's <h1> (`level={1}`); any other Hero's is an <h2>. A
+// Hero with its signup form on carries an `embed`: BackGold's own form,
+// framed under the calls. With no words, picture or form it draws nothing.
+import type { ComponentProps } from 'astro/types'
+import Band from '@backgold/template-kit/components/sections/Band.astro'
+import type Default from '@backgold/template-kit/components/sections/Hero/index.astro'
+import ModuleFrame from '@backgold/template-kit/components/sections/modules/ModuleFrame.astro'
+import { text } from '@backgold/template-kit/lib/format'
+import { heroPhoto, links, photoStyleOf } from '@backgold/template-kit/lib/section'
+import { signLines } from '../../../lib/sign.ts'
+
+type Props = ComponentProps<typeof Default>
+
+const { section, level = 2 } = Astro.props
+const Heading = level === 1 ? 'h1' : 'h2'
+const kicker = text(section.copy.kicker)
+const headline = text(section.copy.headline)
+const [sign, second] = headline ? signLines(headline) : []
+const subheadline = text(section.copy.subheadline)
+const caption = text(section.copy.caption)
+const picture = heroPhoto(section, 'imageUrl', 'photoUrl', 'videoPosterUrl')
+const style = photoStyleOf(section)
+const buttons = links(section)
+---
+{(headline || subheadline || picture || section.embed) && <Band section={section} class:list={['hero-counter', !picture && 'hero-counter-bare']}>
+  {!picture && <span class="hc-motif" aria-hidden="true"></span>}
+  <div class:list={['hc', picture && 'hc-with-photo']}>
+    <div class="hc-words">
+      {kicker && <p class="kicker">{kicker}</p>}
+      {sign && <Heading class="hc-sign">{sign}{second && <>{' '}<span class="hc-second">{second}</span></>}</Heading>}
+      {subheadline && <p class="hc-lede">{subheadline}</p>}
+      {buttons.length > 0 && (
+        <p class="actions">
+          {buttons.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
+        </p>
+      )}
+      {section.embed && <ModuleFrame embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="hc-signup" />}
+    </div>
+    {picture && (
+      <div class="hc-photo">
+        <img
+          class:list={['hc-image', style !== 'photo' && `photo-${style}`]}
+          src={picture.url}
+          alt={picture.alt}
+          loading={level === 1 ? 'eager' : 'lazy'}
+          fetchpriority={level === 1 ? 'high' : undefined}
+          decoding="async"
+        />
+        {caption && <p class="photo-caption">{caption}</p>}
+      </div>
+    )}
+  </div>
+</Band>}
+
+<style>
+  :global(.bg-section.hero-counter) {
+    position: relative;
+    overflow: hidden;
+  }
+  .hc {
+    position: relative;
+    display: grid;
+    gap: 2rem;
+  }
+  .hc-words > * {
+    margin: 0;
+  }
+  .hc-sign {
+    font-size: clamp(2.6rem, 1.6rem + 3.6vw, 5.1rem);
+    line-height: 1.02;
+  }
+  .hc-second {
+    display: block;
+    color: var(--accent);
+  }
+  .hc-words > .kicker + .hc-sign,
+  .hc-words > .hc-lede {
+    margin-top: 1.5rem;
+  }
+  .hc-lede {
+    max-width: 44ch;
+    color: var(--muted);
+    font-size: clamp(1.125rem, 1.05rem + 0.3vw, 1.25rem);
+    line-height: 1.55;
+  }
+  .hc-words > .actions {
+    margin-top: 1.75rem;
+  }
+  .hc-words > :global(.hc-signup) {
+    max-width: 36rem;
+    margin-top: 1.5rem;
+  }
+  .hc-photo {
+    position: relative;
+    min-width: 0;
+  }
+  .hc-image {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+    border-radius: var(--radius);
+  }
+  /* The tag drawn large behind a sign with no photograph. */
+  .hc-motif {
+    position: absolute;
+    top: 50%;
+    right: -4%;
+    width: min(58%, 45rem);
+    aspect-ratio: 2.1;
+    background: var(--tag-ground);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 18% 50%);
+    transform: translateY(-50%) rotate(-8deg);
+  }
+  .hc-motif::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 26%;
+    width: 9%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--bg-band-background);
+    transform: translateY(-50%);
+  }
+  .hero-counter-bare .hc-words {
+    max-width: 60rem;
+  }
+  @media (max-width: 47.99rem) {
+    .hc-motif {
+      top: 22%;
+      right: -40%;
+      width: 110%;
+    }
+  }
+  @media (min-width: 48rem) {
+    .hc-with-photo {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+      gap: clamp(2.5rem, 5vw, 4.5rem);
+      align-items: end;
+    }
+  }
+</style>

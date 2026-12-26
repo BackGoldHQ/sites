@@ -12,8 +12,7 @@
 // campaigns start") sits on it as a chip only when the operator wrote one, so
 // the fill alone claims nothing. The other cards' buttons are outlined; with
 // no featured service every button is, and a single card's is solid. The
-// note sits small under the cards. Nothing is drawn with neither a heading
-// nor a service.
+// note sits small under the cards. Nothing is drawn without a service.
 import type { Section } from '@backgold/content'
 import Band from '../Band.astro'
 import SectionHead from '../SectionHead.astro'
@@ -34,7 +33,7 @@ const heading = text(section.copy.heading)
 const s = servicesOf(section)
 const many = s.items.length > 1
 ---
-{(heading || s.items.length > 0) && (
+{s.items.length > 0 && (
   <Band section={section} class="services services-packages">
     <SectionHead kicker={kicker} heading={heading} more={[]} />
     <Prose value={section.copy.body} class="lede" />

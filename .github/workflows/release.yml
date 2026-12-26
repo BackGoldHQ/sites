@@ -1,7 +1,7 @@
 # PRODUCTION — ONE BUTTON. Run this workflow (Actions → Release → Run
 # workflow, on main) to ship main's head to production: every template this
 # repository owns (party, candidate, petition-drive, academy, nonprofit,
-# unlabeled) as the Worker `template-<name>` in the Workers for Platforms
+# business, unlabeled) as the Worker `template-<name>` in the Workers for Platforms
 # dispatch namespace `sites-production`, which the production api Worker
 # (backgold-api) binds as SITES (scripts/deploy-template.sh says how). Until
 # a template has deployed once the namespace holds no script for it, and its
@@ -73,13 +73,14 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        template: [party, candidate, petition-drive, academy, nonprofit, unlabeled]
+        template: [party, candidate, petition-drive, academy, nonprofit, business, unlabeled]
     env:
       PARTY_PRODUCTION_KV_ID: ${{ secrets.PARTY_PRODUCTION_KV_ID }}
       CANDIDATE_PRODUCTION_KV_ID: ${{ secrets.CANDIDATE_PRODUCTION_KV_ID }}
       PETITION_DRIVE_PRODUCTION_KV_ID: ${{ secrets.PETITION_DRIVE_PRODUCTION_KV_ID }}
       ACADEMY_PRODUCTION_KV_ID: ${{ secrets.ACADEMY_PRODUCTION_KV_ID }}
       NONPROFIT_PRODUCTION_KV_ID: ${{ secrets.NONPROFIT_PRODUCTION_KV_ID }}
+      BUSINESS_PRODUCTION_KV_ID: ${{ secrets.BUSINESS_PRODUCTION_KV_ID }}
       UNLABELED_PRODUCTION_KV_ID: ${{ secrets.UNLABELED_PRODUCTION_KV_ID }}
     steps:
       - uses: actions/checkout@v4

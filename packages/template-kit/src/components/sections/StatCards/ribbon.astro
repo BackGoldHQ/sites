@@ -7,7 +7,7 @@
 // width the section was given: A1 draws the ribbon as a band, never a card.
 // Two by two on a phone. The heading, when there is one, sits small above
 // the row. A card marked `accent` in BackGold shows its figure in the band's
-// accent. Nothing is drawn when there is neither a heading nor a figure.
+// accent. Nothing is drawn without a figure.
 import type { ComponentProps } from 'astro/types'
 import Band from '../Band.astro'
 import type Default from './index.astro'
@@ -22,7 +22,7 @@ const stats = rows(section)
   .map((row) => ({ value: literalStat(row.value), label: text(row.label), note: text(row.note), accent: row.accent === true }))
   .filter((stat) => stat.value !== null)
 ---
-{(heading || stats.length > 0) && (
+{stats.length > 0 && (
   <Band section={section} class="stats stats-ribbon">
     {heading && <h2 class="ribbon-heading">{heading}</h2>}
     {stats.length > 0 && (

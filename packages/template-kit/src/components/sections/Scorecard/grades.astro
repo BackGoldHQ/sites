@@ -6,8 +6,7 @@
 // display face and the score under it ("94/100"). Every grade is drawn in the
 // same ink whatever it is; the accent is only the rule along each card's
 // top. Four cards across on a wide screen, two on a phone. Rows that name no
-// one (the votes) are not drawn here. Nothing is drawn with neither a heading
-// nor a person.
+// one (the votes) are not drawn here. Nothing is drawn without a person.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
@@ -24,7 +23,7 @@ const kicker = text(section.copy.kicker)
 const heading = text(section.copy.heading)
 const people = gradedOf(section)
 ---
-{(heading || people.length > 0) && (
+{people.length > 0 && (
   <Band section={section} class="scorecard scorecard-grades">
     <SectionHead kicker={kicker} heading={heading} more={[]} />
     <Prose value={section.copy.body} class="lede" />

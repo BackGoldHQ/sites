@@ -1,0 +1,1245 @@
+{
+  "key": "business",
+  "name": "Business",
+  "audience": "business",
+  "version": 1,
+  "variants": {
+    "Hero": [
+      "centered",
+      "split",
+      "cover",
+      "statement",
+      "video"
+    ],
+    "About": [
+      "right",
+      "left",
+      "letter",
+      "portrait"
+    ],
+    "Issues": [
+      "cards",
+      "steps",
+      "numbered",
+      "checklist"
+    ],
+    "StatCards": [
+      "row"
+    ],
+    "Cta": [
+      "card",
+      "banner",
+      "strip",
+      "photo"
+    ],
+    "QuoteStrip": [
+      "row",
+      "single",
+      "carousel",
+      "logos",
+      "wall"
+    ],
+    "VideoEmbed": [
+      "auto",
+      "landscape",
+      "portrait",
+      "square"
+    ],
+    "PdfEmbed": [
+      "short",
+      "medium",
+      "tall",
+      "card"
+    ],
+    "Faq": [
+      "accordion",
+      "topics",
+      "cards"
+    ],
+    "ShareKit": [
+      "cards",
+      "strip"
+    ],
+    "Services": [
+      "packages",
+      "list",
+      "compare"
+    ],
+    "CaseStudies": [
+      "featured",
+      "grid",
+      "beforeafter"
+    ],
+    "Resources": [
+      "library",
+      "featured"
+    ],
+    "Pathways": [
+      "doors",
+      "quiz"
+    ],
+    "Portfolio": [
+      "grid",
+      "featured",
+      "strip"
+    ],
+    "MediaKit": [
+      "kit",
+      "press"
+    ],
+    "EventsList": [
+      "list",
+      "cards",
+      "agenda",
+      "compact",
+      "calendar"
+    ],
+    "Blog": [
+      "cards",
+      "list",
+      "feature"
+    ],
+    "Collection": [
+      "cards",
+      "list",
+      "feature"
+    ],
+    "ContentPost": [
+      "card",
+      "banner",
+      "prose"
+    ],
+    "TeamGrid": [
+      "grid",
+      "list"
+    ],
+    "Booking": [
+      "cards",
+      "list"
+    ],
+    "SignupCapture": [
+      "card",
+      "band",
+      "inline"
+    ],
+    "FormBlock": [
+      "card",
+      "wide"
+    ],
+    "PollBlock": [
+      "card"
+    ],
+    "Store": [
+      "grid",
+      "featured"
+    ],
+    "Event": [
+      "detail",
+      "card"
+    ],
+    "Calendar": [
+      "month",
+      "agenda"
+    ]
+  },
+  "areas": {
+    "top_banner": "Above the header",
+    "sidebar": "Beside the page, under it on a phone",
+    "above_footer": "Just above the footer",
+    "unknown": "after_page"
+  },
+  "entryLayouts": {
+    "post": {
+      "entry": "article",
+      "list": "list"
+    },
+    "video": {
+      "entry": "watch",
+      "list": "grid"
+    },
+    "newsletter": {
+      "entry": "issue",
+      "list": "list"
+    }
+  },
+  "chrome": {
+    "header": [
+      "bar",
+      "centered"
+    ],
+    "footer": [
+      "columns",
+      "compact",
+      "closing"
+    ],
+    "takeoverBanner": true,
+    "legalLine": false
+  },
+  "starter": {
+    "pages": [
+      {
+        "slug": "",
+        "title": "Home",
+        "sections": [
+          {
+            "id": "Hero-home",
+            "type": "Hero",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "split",
+            "copy": {
+              "kicker": "What you are and where you are",
+              "headline": "Say what you make or do. Then say who it is for.",
+              "subheadline": "One or two sentences a first-time customer would understand."
+            },
+            "media": {},
+            "links": [
+              {
+                "label": "Get in touch",
+                "target": {
+                  "kind": "page",
+                  "slug": "contact"
+                },
+                "url": "/contact"
+              },
+              {
+                "label": "Our story",
+                "target": {
+                  "kind": "page",
+                  "slug": "about"
+                },
+                "url": "/about"
+              }
+            ]
+          },
+          {
+            "id": "Store-home",
+            "type": "Store",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "grid",
+            "copy": {
+              "kicker": "Shop",
+              "heading": "New on the shelf"
+            },
+            "media": {},
+            "links": []
+          },
+          {
+            "id": "Booking-home",
+            "type": "Booking",
+            "band": "tint",
+            "bleed": "full",
+            "variant": "cards",
+            "copy": {
+              "heading": "Book a time"
+            },
+            "media": {},
+            "links": []
+          },
+          {
+            "id": "Services-home",
+            "type": "Services",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "list",
+            "copy": {
+              "kicker": "Services",
+              "heading": "What we do"
+            },
+            "media": {},
+            "links": [],
+            "data": {
+              "source": "services",
+              "items": [
+                {
+                  "name": "Your first service",
+                  "summary": "Say what it is and who it is for, in one sentence.",
+                  "buttonLabel": "Get in touch",
+                  "href": "/contact"
+                },
+                {
+                  "name": "Your second service",
+                  "summary": "Say what a customer has when it is done.",
+                  "buttonLabel": "Get in touch",
+                  "href": "/contact"
+                },
+                {
+                  "name": "Your third service",
+                  "summary": "Say what makes it different from the first two.",
+                  "buttonLabel": "Get in touch",
+                  "href": "/contact"
+                }
+              ]
+            }
+          },
+          {
+            "id": "QuoteStrip-home",
+            "type": "QuoteStrip",
+            "band": "panel",
+            "bleed": "full",
+            "variant": "carousel",
+            "copy": {
+              "heading": "What customers say"
+            },
+            "media": {},
+            "links": []
+          },
+          {
+            "id": "About-home",
+            "type": "About",
+            "band": "tint",
+            "bleed": "full",
+            "variant": "left",
+            "copy": {
+              "heading": "Who is behind it",
+              "body": "Say who runs the place, and how it started.\n\nSay what a first-time customer should know before they come."
+            },
+            "media": {},
+            "links": []
+          },
+          {
+            "id": "Cta-home",
+            "type": "Cta",
+            "band": "contrast",
+            "bleed": "full",
+            "variant": "banner",
+            "copy": {
+              "heading": "Questions? Write to us.",
+              "body": "Say how soon you reply."
+            },
+            "media": {},
+            "links": [
+              {
+                "label": "Get in touch",
+                "target": {
+                  "kind": "page",
+                  "slug": "contact"
+                },
+                "url": "/contact"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "slug": "store",
+        "title": "Shop",
+        "sections": [
+          {
+            "id": "Hero-store",
+            "type": "Hero",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "statement",
+            "copy": {
+              "headline": "Shop",
+              "subheadline": "Say how an order gets to a customer: picked up, sent or delivered, and how soon."
+            },
+            "media": {},
+            "links": []
+          },
+          {
+            "id": "Store-store",
+            "type": "Store",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "grid",
+            "copy": {},
+            "media": {},
+            "links": []
+          }
+        ]
+      },
+      {
+        "slug": "policies",
+        "title": "Policies",
+        "sections": [
+          {
+            "id": "Hero-policies",
+            "type": "Hero",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "statement",
+            "copy": {
+              "kicker": "Policies",
+              "headline": "Shipping, returns and privacy",
+              "subheadline": "Write these the way you would say them across the counter."
+            },
+            "media": {},
+            "links": []
+          },
+          {
+            "id": "Faq-policies",
+            "type": "Faq",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "topics",
+            "copy": {
+              "contactHeading": "Something not covered here? Ask us."
+            },
+            "media": {},
+            "links": [
+              {
+                "label": "Get in touch",
+                "target": {
+                  "kind": "page",
+                  "slug": "contact"
+                },
+                "url": "/contact"
+              }
+            ],
+            "data": {
+              "source": "faq",
+              "items": [
+                {
+                  "topic": "Shipping",
+                  "question": "How soon does an order go out?",
+                  "answer": "Say how long you take to pack an order, and who carries it."
+                },
+                {
+                  "topic": "Shipping",
+                  "question": "Where do you ship?",
+                  "answer": "Say where you send orders, and where you do not."
+                },
+                {
+                  "topic": "Returns",
+                  "question": "Can I return something?",
+                  "answer": "Say what can come back, how long a customer has, and who pays to send it."
+                },
+                {
+                  "topic": "Returns",
+                  "question": "What if it arrives damaged?",
+                  "answer": "Say who to write to and what you do about it."
+                },
+                {
+                  "topic": "Privacy",
+                  "question": "What do you keep about me?",
+                  "answer": "Say what you keep when someone orders, books or writes to you, and why."
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "slug": "services",
+        "title": "Services",
+        "sections": [
+          {
+            "id": "Hero-services",
+            "type": "Hero",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "statement",
+            "copy": {
+              "kicker": "Services",
+              "headline": "What we can do for you",
+              "subheadline": "Say where most customers start, and how to tell which one is right."
+            },
+            "media": {},
+            "links": []
+          },
+          {
+            "id": "Services-services",
+            "type": "Services",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "packages",
+            "copy": {},
+            "media": {},
+            "links": [],
+            "data": {
+              "source": "services",
+              "items": [
+                {
+                  "name": "Your first service",
+                  "summary": "Say what it is and who it is for, in one sentence.",
+                  "includes": [
+                    "The first thing it includes",
+                    "The second thing it includes",
+                    "What a customer has at the end"
+                  ],
+                  "buttonLabel": "Ask about it",
+                  "href": "/contact"
+                },
+                {
+                  "name": "Your second service",
+                  "summary": "Say what a customer has when it is done.",
+                  "includes": [
+                    "The first thing it includes",
+                    "The second thing it includes",
+                    "How long it takes"
+                  ],
+                  "buttonLabel": "Ask about it",
+                  "href": "/contact"
+                },
+                {
+                  "name": "Your third service",
+                  "summary": "Say what makes it different from the first two.",
+                  "includes": [
+                    "The first thing it includes",
+                    "The second thing it includes",
+                    "What you need from the customer"
+                  ],
+                  "buttonLabel": "Ask about it",
+                  "href": "/contact"
+                }
+              ]
+            }
+          },
+          {
+            "id": "Issues-services",
+            "type": "Issues",
+            "band": "tint",
+            "bleed": "full",
+            "variant": "steps",
+            "copy": {
+              "heading": "How it works"
+            },
+            "media": {},
+            "links": [],
+            "data": {
+              "source": "issues",
+              "items": [
+                {
+                  "title": "You write to us",
+                  "body": "Say what a customer should tell you first."
+                },
+                {
+                  "title": "We talk it over",
+                  "body": "Say how you settle the work, the price and the day."
+                },
+                {
+                  "title": "We do the work",
+                  "body": "Say what happens on the day, and after."
+                }
+              ]
+            }
+          },
+          {
+            "id": "Faq-services",
+            "type": "Faq",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "accordion",
+            "copy": {
+              "heading": "Questions"
+            },
+            "media": {},
+            "links": [],
+            "data": {
+              "source": "faq",
+              "items": [
+                {
+                  "question": "What does it cost?",
+                  "answer": "Say how you price the work, and when a customer hears the figure."
+                },
+                {
+                  "question": "How soon can you start?",
+                  "answer": "Say how far ahead you are usually booked."
+                },
+                {
+                  "question": "Where do you work?",
+                  "answer": "Say which places you cover, or that you work from anywhere."
+                }
+              ]
+            }
+          },
+          {
+            "id": "Cta-services",
+            "type": "Cta",
+            "band": "contrast",
+            "bleed": "full",
+            "variant": "banner",
+            "copy": {
+              "heading": "Not sure which one?",
+              "body": "Tell us what you need and we will point you to the right one."
+            },
+            "media": {},
+            "links": [
+              {
+                "label": "Get in touch",
+                "target": {
+                  "kind": "page",
+                  "slug": "contact"
+                },
+                "url": "/contact"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "slug": "book",
+        "title": "Book",
+        "sections": [
+          {
+            "id": "Hero-book",
+            "type": "Hero",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "statement",
+            "copy": {
+              "kicker": "Book",
+              "headline": "Pick a time",
+              "subheadline": "Say what happens at the appointment and what to bring."
+            },
+            "media": {},
+            "links": []
+          },
+          {
+            "id": "Booking-book",
+            "type": "Booking",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "list",
+            "copy": {},
+            "media": {},
+            "links": []
+          },
+          {
+            "id": "Faq-book",
+            "type": "Faq",
+            "band": "tint",
+            "bleed": "full",
+            "variant": "accordion",
+            "copy": {
+              "heading": "Before you book",
+              "contactHeading": "No time that works? Write to us."
+            },
+            "media": {},
+            "links": [
+              {
+                "label": "Get in touch",
+                "target": {
+                  "kind": "page",
+                  "slug": "contact"
+                },
+                "url": "/contact"
+              }
+            ],
+            "data": {
+              "source": "faq",
+              "items": [
+                {
+                  "question": "Can I change or cancel?",
+                  "answer": "Say how late a customer can change a time, and how."
+                },
+                {
+                  "question": "Where does it happen?",
+                  "answer": "Say where to come, or that you come to them."
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "slug": "work",
+        "title": "Work",
+        "sections": [
+          {
+            "id": "Hero-work",
+            "type": "Hero",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "statement",
+            "copy": {
+              "kicker": "Work",
+              "headline": "What we have done",
+              "subheadline": "Say what kind of work this is, and who it was for."
+            },
+            "media": {},
+            "links": []
+          },
+          {
+            "id": "Portfolio-work",
+            "type": "Portfolio",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "grid",
+            "copy": {
+              "heading": "Recent work"
+            },
+            "media": {},
+            "links": []
+          },
+          {
+            "id": "CaseStudies-work",
+            "type": "CaseStudies",
+            "band": "tint",
+            "bleed": "full",
+            "variant": "grid",
+            "copy": {
+              "heading": "Start to finish"
+            },
+            "media": {},
+            "links": []
+          },
+          {
+            "id": "QuoteStrip-work",
+            "type": "QuoteStrip",
+            "band": "panel",
+            "bleed": "full",
+            "variant": "logos",
+            "copy": {
+              "heading": "Who we have worked for"
+            },
+            "media": {},
+            "links": []
+          },
+          {
+            "id": "Cta-work",
+            "type": "Cta",
+            "band": "contrast",
+            "bleed": "full",
+            "variant": "banner",
+            "copy": {
+              "heading": "Have a job in mind?",
+              "body": "Tell us what it is and when you need it."
+            },
+            "media": {},
+            "links": [
+              {
+                "label": "Get in touch",
+                "target": {
+                  "kind": "page",
+                  "slug": "contact"
+                },
+                "url": "/contact"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "slug": "news",
+        "title": "Journal",
+        "sections": [
+          {
+            "id": "Hero-news",
+            "type": "Hero",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "statement",
+            "copy": {
+              "headline": "Journal",
+              "subheadline": "Say what you will write about."
+            },
+            "media": {},
+            "links": []
+          }
+        ]
+      },
+      {
+        "slug": "events",
+        "title": "Events",
+        "sections": [
+          {
+            "id": "Hero-events",
+            "type": "Hero",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "statement",
+            "copy": {
+              "kicker": "Events",
+              "headline": "Come and join us",
+              "subheadline": "Classes, openings, tastings: say what you put on and who can come."
+            },
+            "media": {},
+            "links": []
+          },
+          {
+            "id": "EventsList-events",
+            "type": "EventsList",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "cards",
+            "copy": {
+              "heading": "Coming up",
+              "eventsEmptyCta": "Nothing is on the calendar right now. New events show here as soon as they are posted."
+            },
+            "media": {},
+            "links": []
+          }
+        ]
+      },
+      {
+        "slug": "about",
+        "title": "About",
+        "sections": [
+          {
+            "id": "Hero-about",
+            "type": "Hero",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "statement",
+            "copy": {
+              "kicker": "About",
+              "headline": "Who we are",
+              "subheadline": "Say in one sentence why you started."
+            },
+            "media": {},
+            "links": [
+              {
+                "label": "Get in touch",
+                "target": {
+                  "kind": "page",
+                  "slug": "contact"
+                },
+                "url": "/contact"
+              }
+            ]
+          },
+          {
+            "id": "About-about",
+            "type": "About",
+            "band": "tint",
+            "bleed": "full",
+            "variant": "letter",
+            "copy": {
+              "heading": "Our story",
+              "body": "Tell it the way you would tell a new regular.\n\nSay how it started, what you care about, and what you will not cut corners on. Three or four short paragraphs is plenty."
+            },
+            "media": {},
+            "links": []
+          },
+          {
+            "id": "TeamGrid-about",
+            "type": "TeamGrid",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "grid",
+            "copy": {
+              "heading": "Who you will meet"
+            },
+            "media": {},
+            "links": []
+          },
+          {
+            "id": "QuoteStrip-about",
+            "type": "QuoteStrip",
+            "band": "panel",
+            "bleed": "full",
+            "variant": "single",
+            "copy": {
+              "heading": "In a customer’s words"
+            },
+            "media": {},
+            "links": []
+          },
+          {
+            "id": "Cta-about",
+            "type": "Cta",
+            "band": "contrast",
+            "bleed": "full",
+            "variant": "banner",
+            "copy": {
+              "heading": "Come and say hello.",
+              "body": "Say the best way to reach you."
+            },
+            "media": {},
+            "links": [
+              {
+                "label": "Get in touch",
+                "target": {
+                  "kind": "page",
+                  "slug": "contact"
+                },
+                "url": "/contact"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "slug": "contact",
+        "title": "Contact",
+        "sections": [
+          {
+            "id": "Hero-contact",
+            "type": "Hero",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "statement",
+            "copy": {
+              "kicker": "Contact",
+              "headline": "Get in touch",
+              "subheadline": "Say who reads these and how soon they write back."
+            },
+            "media": {},
+            "links": []
+          },
+          {
+            "id": "FormBlock-contact",
+            "type": "FormBlock",
+            "band": "tint",
+            "bleed": "full",
+            "variant": "wide",
+            "copy": {
+              "heading": "Write to us"
+            },
+            "media": {},
+            "links": []
+          },
+          {
+            "id": "Faq-contact",
+            "type": "Faq",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "cards",
+            "copy": {
+              "heading": "Before you write"
+            },
+            "media": {},
+            "links": [],
+            "data": {
+              "source": "faq",
+              "items": [
+                {
+                  "question": "Where are you?",
+                  "answer": "Say your address, or the places you cover."
+                },
+                {
+                  "question": "When are you open?",
+                  "answer": "Say your hours, or that you work by appointment."
+                },
+                {
+                  "question": "Is there a number to call?",
+                  "answer": "Say the number, and when someone answers it."
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "menus": {
+      "primary": [
+        {
+          "label": "Shop",
+          "kind": "page",
+          "target": {
+            "slug": "store"
+          },
+          "shows_on": {
+            "rule": "every_page"
+          },
+          "header_button": false,
+          "children": []
+        },
+        {
+          "label": "Services",
+          "kind": "page",
+          "target": {
+            "slug": "services"
+          },
+          "shows_on": {
+            "rule": "every_page"
+          },
+          "header_button": false,
+          "children": []
+        },
+        {
+          "label": "Book",
+          "kind": "page",
+          "target": {
+            "slug": "book"
+          },
+          "shows_on": {
+            "rule": "every_page"
+          },
+          "header_button": false,
+          "children": []
+        },
+        {
+          "label": "Work",
+          "kind": "page",
+          "target": {
+            "slug": "work"
+          },
+          "shows_on": {
+            "rule": "every_page"
+          },
+          "header_button": false,
+          "children": []
+        },
+        {
+          "label": "About",
+          "kind": "page",
+          "target": {
+            "slug": "about"
+          },
+          "shows_on": {
+            "rule": "every_page"
+          },
+          "header_button": false,
+          "children": []
+        },
+        {
+          "label": "Journal",
+          "kind": "blog",
+          "target": {},
+          "shows_on": {
+            "rule": "every_page"
+          },
+          "header_button": false,
+          "children": []
+        },
+        {
+          "label": "Contact",
+          "kind": "page",
+          "target": {
+            "slug": "contact"
+          },
+          "shows_on": {
+            "rule": "every_page"
+          },
+          "header_button": true,
+          "children": []
+        }
+      ],
+      "footer": [
+        {
+          "label": "Shop",
+          "kind": "group",
+          "target": {},
+          "shows_on": {
+            "rule": "every_page"
+          },
+          "header_button": false,
+          "children": [
+            {
+              "label": "All products",
+              "kind": "page",
+              "target": {
+                "slug": "store"
+              },
+              "shows_on": {
+                "rule": "every_page"
+              },
+              "header_button": false,
+              "children": []
+            },
+            {
+              "label": "Shipping and returns",
+              "kind": "page",
+              "target": {
+                "slug": "policies"
+              },
+              "shows_on": {
+                "rule": "every_page"
+              },
+              "header_button": false,
+              "children": []
+            }
+          ]
+        },
+        {
+          "label": "Services",
+          "kind": "group",
+          "target": {},
+          "shows_on": {
+            "rule": "every_page"
+          },
+          "header_button": false,
+          "children": [
+            {
+              "label": "What we do",
+              "kind": "page",
+              "target": {
+                "slug": "services"
+              },
+              "shows_on": {
+                "rule": "every_page"
+              },
+              "header_button": false,
+              "children": []
+            },
+            {
+              "label": "Book a time",
+              "kind": "page",
+              "target": {
+                "slug": "book"
+              },
+              "shows_on": {
+                "rule": "every_page"
+              },
+              "header_button": false,
+              "children": []
+            },
+            {
+              "label": "Work",
+              "kind": "page",
+              "target": {
+                "slug": "work"
+              },
+              "shows_on": {
+                "rule": "every_page"
+              },
+              "header_button": false,
+              "children": []
+            }
+          ]
+        },
+        {
+          "label": "Company",
+          "kind": "group",
+          "target": {},
+          "shows_on": {
+            "rule": "every_page"
+          },
+          "header_button": false,
+          "children": [
+            {
+              "label": "About",
+              "kind": "page",
+              "target": {
+                "slug": "about"
+              },
+              "shows_on": {
+                "rule": "every_page"
+              },
+              "header_button": false,
+              "children": []
+            },
+            {
+              "label": "Journal",
+              "kind": "blog",
+              "target": {},
+              "shows_on": {
+                "rule": "every_page"
+              },
+              "header_button": false,
+              "children": []
+            },
+            {
+              "label": "Events",
+              "kind": "page",
+              "target": {
+                "slug": "events"
+              },
+              "shows_on": {
+                "rule": "every_page"
+              },
+              "header_button": false,
+              "children": []
+            },
+            {
+              "label": "Contact",
+              "kind": "page",
+              "target": {
+                "slug": "contact"
+              },
+              "shows_on": {
+                "rule": "every_page"
+              },
+              "header_button": false,
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    "sections": [
+      {
+        "key": "the-letter",
+        "label": "The letter band",
+        "kind": "pre_footer",
+        "document": [
+          {
+            "id": "SignupCapture-letter",
+            "type": "SignupCapture",
+            "band": "tint",
+            "bleed": "full",
+            "variant": "band",
+            "copy": {
+              "heading": "News from us, now and then",
+              "lede": "A short letter when there is something new."
+            },
+            "media": {},
+            "links": []
+          }
+        ],
+        "rules": [
+          {
+            "area_key": "above_footer",
+            "shows_on": "every_page_except",
+            "pages": [
+              "book"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "notice",
+        "label": "Notice strip",
+        "kind": "announcement",
+        "document": [
+          {
+            "id": "Cta-notice",
+            "type": "Cta",
+            "band": "contrast",
+            "bleed": "full",
+            "variant": "strip",
+            "copy": {
+              "eyebrow": "Notice",
+              "heading": "Say what is different this week: holiday hours, a sale, a closed day."
+            },
+            "media": {},
+            "links": [
+              {
+                "label": "Get in touch",
+                "target": {
+                  "kind": "page",
+                  "slug": "contact"
+                },
+                "url": "/contact"
+              }
+            ]
+          }
+        ],
+        "rules": []
+      },
+      {
+        "key": "contact-card",
+        "label": "Contact card",
+        "kind": "sidebar",
+        "document": [
+          {
+            "id": "Cta-contact-card",
+            "type": "Cta",
+            "band": "contrast",
+            "bleed": "full",
+            "variant": "card",
+            "copy": {
+              "heading": "Have a question?",
+              "body": "Say how soon you reply."
+            },
+            "media": {},
+            "links": [
+              {
+                "label": "Get in touch",
+                "target": {
+                  "kind": "page",
+                  "slug": "contact"
+                },
+                "url": "/contact"
+              }
+            ]
+          }
+        ],
+        "rules": [
+          {
+            "area_key": "sidebar",
+            "shows_on": "entry_types",
+            "content_types": [
+              "post"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

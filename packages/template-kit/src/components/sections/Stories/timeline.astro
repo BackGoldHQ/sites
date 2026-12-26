@@ -6,7 +6,7 @@
 // label in small capitals (the year, as a <time> when it is one), its title
 // in the display face, linked when the row has an address, and its body
 // under it. On a phone the rail keeps to the left edge of the column. With
-// no story and no heading it draws nothing.
+// no story it draws nothing.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
@@ -22,7 +22,7 @@ const kicker = text(section.copy.kicker)
 const heading = text(section.copy.heading)
 const stories = storiesOf(section)
 ---
-{(heading || stories.length > 0) && (
+{stories.length > 0 && (
   <Band section={section} class="stories stories-timeline">
     <div class="timeline-column">
       <SectionHead kicker={kicker} heading={heading} more={[]} />

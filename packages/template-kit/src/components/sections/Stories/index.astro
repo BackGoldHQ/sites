@@ -9,7 +9,7 @@
 // beside the button and the words take the full width on the band's surface.
 // The title is an <h2>, or an <h3> under the section's own heading. The
 // stories in the list follow as the story cards under a thin rule. With no
-// story, no featured title and no heading it draws nothing.
+// story and no featured title it draws nothing.
 import type { Section } from '@backgold/content'
 import Band from '../Band.astro'
 import SectionHead from '../SectionHead.astro'
@@ -30,7 +30,7 @@ const featured = featuredOf(section)
 const stories = storiesOf(section)
 const Title = heading ? 'h3' : 'h2'
 ---
-{(heading || featured || stories.length > 0) && (
+{(featured || stories.length > 0) && (
   <Band section={section} class="stories stories-spotlight">
     <div class="stories-intro">
       <SectionHead kicker={kicker} heading={heading} more={[]} />

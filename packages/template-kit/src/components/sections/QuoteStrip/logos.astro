@@ -9,7 +9,7 @@
 // (hanging into the margin) unless the operator typed their own, then who
 // said it in bold over their role, muted, with the row's mark small beside
 // them when it has one. With no marks the quotes stand alone; with no quotes
-// the wall does. Nothing is drawn with no heading, no quote and no mark.
+// the wall does. Nothing is drawn with no quote and no mark.
 import type { ComponentProps } from 'astro/types'
 import Band from '../Band.astro'
 import type Default from './index.astro'
@@ -23,7 +23,7 @@ const heading = text(section.copy.heading)
 const marks = marksOf(section)
 const quotes = quotesOf(section).slice(0, 3)
 ---
-{(heading || marks.length > 0 || quotes.length > 0) && (
+{(marks.length > 0 || quotes.length > 0) && (
   <Band section={section} class="quotes quotes-logos">
     {heading && <h2 class="ql-heading">{heading}</h2>}
     {marks.length > 0 && (

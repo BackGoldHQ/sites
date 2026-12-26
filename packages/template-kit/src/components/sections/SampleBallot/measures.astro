@@ -8,8 +8,8 @@
 // any, follow as a compact list, each office in small capitals over the
 // name and party, with the endorsed chip on an endorsed race and the name
 // linked to the candidate's page when the row has one; the measures then
-// sit under `measuresHeading` so the two read apart. With no races, no
-// measures and no heading it draws nothing.
+// sit under `measuresHeading` so the two read apart. With no races and
+// no measures it draws nothing.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
@@ -31,7 +31,7 @@ const { races, measures } = ballotOf(section)
 const both = races.length > 0 && measures.length > 0
 const Title = both ? 'h4' : 'h3'
 ---
-{(races.length > 0 || measures.length > 0 || heading) && (
+{(races.length > 0 || measures.length > 0) && (
   <Band section={section} class="sample-ballot sample-ballot-measures">
     <SectionHead kicker={kicker} heading={heading} more={[]} />
     <Prose value={section.copy.body} class="lede" />

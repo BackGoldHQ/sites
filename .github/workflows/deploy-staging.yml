@@ -38,7 +38,7 @@ on:
       template:
         description: Template to redeploy (all = every template)
         type: choice
-        options: [party, candidate, petition-drive, academy, nonprofit, unlabeled, all]
+        options: [party, candidate, petition-drive, academy, nonprofit, business, unlabeled, all]
         default: all
 
 permissions:
@@ -126,6 +126,9 @@ jobs:
             nonprofit:
               - *shared
               - 'templates/nonprofit/**'
+            business:
+              - *shared
+              - 'templates/business/**'
             unlabeled:
               - *shared
               - 'templates/unlabeled/**'
@@ -138,9 +141,10 @@ jobs:
           petition_drive: ${{ steps.filter.outputs.petition_drive }}
           academy: ${{ steps.filter.outputs.academy }}
           nonprofit: ${{ steps.filter.outputs.nonprofit }}
+          business: ${{ steps.filter.outputs.business }}
           unlabeled: ${{ steps.filter.outputs.unlabeled }}
         run: |
-          TEMPLATES="party candidate petition-drive academy nonprofit unlabeled"
+          TEMPLATES="party candidate petition-drive academy nonprofit business unlabeled"
           list=""
           for t in $TEMPLATES; do
             key=${t//-/_}
@@ -172,6 +176,7 @@ jobs:
       PETITION_DRIVE_STAGING_KV_ID: ${{ secrets.PETITION_DRIVE_STAGING_KV_ID }}
       ACADEMY_STAGING_KV_ID: ${{ secrets.ACADEMY_STAGING_KV_ID }}
       NONPROFIT_STAGING_KV_ID: ${{ secrets.NONPROFIT_STAGING_KV_ID }}
+      BUSINESS_STAGING_KV_ID: ${{ secrets.BUSINESS_STAGING_KV_ID }}
       UNLABELED_STAGING_KV_ID: ${{ secrets.UNLABELED_STAGING_KV_ID }}
     steps:
       - uses: actions/checkout@v4

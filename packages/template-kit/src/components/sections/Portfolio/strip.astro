@@ -8,7 +8,7 @@
 // so the next one is always in view at the edge; a phone shows one and a
 // little of the next. The row snaps to a piece's edge, takes the keyboard's
 // arrow keys when it has focus, and keeps the browser's own scroll bar. No
-// script. Nothing is drawn with no work and no heading.
+// script. Nothing is drawn with no work.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
@@ -24,7 +24,7 @@ const kicker = text(section.copy.kicker)
 const heading = text(section.copy.heading)
 const work = workOf(section)
 ---
-{(heading || work.length > 0) && (
+{work.length > 0 && (
   <Band section={section} class="portfolio portfolio-strip">
     <SectionHead kicker={kicker} heading={heading} more={[]} />
     <Prose value={section.copy.body} class="lede" />

@@ -15,7 +15,7 @@
 // marks its thumbnail, and a screen reader hears "Showing …". That is the
 // section's script: without it the first piece shows and each thumbnail is
 // a plain link to its piece's page, or to its picture when it has none.
-// Nothing is drawn with no work and no heading.
+// Nothing is drawn with no work.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
@@ -33,7 +33,7 @@ const clientLabel = text(section.copy.clientLabel)?.trim() ?? null
 const work = workOf(section)
 const Title = heading ? 'h3' : 'h2'
 ---
-{(heading || work.length > 0) && (
+{work.length > 0 && (
   <Band section={section} class="portfolio portfolio-featured">
     <SectionHead kicker={kicker} heading={heading} more={[]} />
     <Prose value={section.copy.body} class="lede" />

@@ -11,8 +11,7 @@
 // the section has one solid button at most; the copy's featured label sits
 // beside that service's name as a chip only when the operator wrote one. On a
 // phone a row's words come first, the price and the button under them. The
-// note sits small under the list. Nothing is drawn with neither a heading
-// nor a service.
+// note sits small under the list. Nothing is drawn without a service.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
@@ -30,7 +29,7 @@ const heading = text(section.copy.heading)
 const s = servicesOf(section)
 const many = s.items.length > 1
 ---
-{(heading || s.items.length > 0) && (
+{s.items.length > 0 && (
   <Band section={section} class="services services-list">
     <SectionHead kicker={kicker} heading={heading} more={[]} />
     <Prose value={section.copy.body} class="lede" />

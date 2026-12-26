@@ -1,0 +1,762 @@
+/*
+  The business template's look, drawn to the boards F1 to F7
+  (docs/design/business-template-2026-12 in the platform repository) and B1
+  to B12 (docs/design/site-templates-parity-2026-12). It loads after the
+  kit's stylesheet (@backgold/template-kit's src/styles) on every page and
+  restyles what the kit draws.
+
+  The template owns the type, the spacing, the shapes and the motion; the
+  organization owns the colors. Every color below is a band token the kit
+  writes from the organization's brand (src/lib/brand.ts), or a mix of them.
+
+  - The sign: headlines tight in the display face, a hero's second sentence in
+    the accent (Hero · split, src/components/sections/Hero/counter.astro).
+  - The tag: the look's one shape, a label with a notch cut into its left
+    end. Prices, lengths, categories and kinds sit in it.
+  - Grounds: plain, tint and panel carry the page, ruled apart where two
+    neighbors share one; contrast is the closing call's. The footer is a step
+    deeper than the tint, never the brand's ground.
+  - Buttons: the page's calls in the primary color, the header's in the
+    accent, so a view has one of each.
+  - Motion: a card lifts 2px and its tag's notch closes, under
+    prefers-reduced-motion: no-preference.
+
+  The kit's components carry scoped styles (a class and an attribute), so
+  every rule that restyles the kit sits under :is(body, #main): it matches
+  everywhere and counts as an id.
+*/
+
+:root {
+  --font: var(--site-font-body, 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif);
+  --font-display: var(--site-font-heading, 'Bricolage Grotesque', 'Inter', system-ui, sans-serif);
+  --text: clamp(1rem, 0.96rem + 0.15vw, 1.0625rem);
+  --text-lg: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+  --h2: clamp(2rem, 1.4rem + 2vw, 3.25rem);
+  --h1: clamp(2.5rem, 1.6rem + 3.2vw, 4.75rem);
+  --content: 71rem;
+  --gutter: clamp(1.25rem, 4vw, 3.5rem);
+  --space: clamp(3.5rem, 2.4rem + 3.4vw, 5.5rem);
+  --radius: 0.625rem;
+  --radius-card: var(--radius);
+  --pill: var(--radius);
+  --header-height: 4.75rem;
+  --shadow: none;
+}
+
+/* Declared on every ground, so each mixes its own ink over its own background. */
+body,
+.bg-section,
+.bg-band-contrast,
+.store-band,
+.site-footer {
+  --rule: color-mix(in srgb, var(--ink) 16%, var(--bg-band-background));
+  --edge: color-mix(in srgb, var(--ink) 58%, var(--bg-band-background));
+  --tag-ground: color-mix(in srgb, var(--ink) 12%, var(--bg-band-background));
+}
+
+/* ── Type ── */
+
+:is(body, #main) :is(h1, h2, h3) {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+:is(body, #main) .kicker {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1.3;
+}
+:is(body, #main) .statement > .kicker {
+  margin-bottom: 1.25rem;
+}
+:is(body, #main) .brand-rest {
+  color: var(--muted);
+}
+:is(body, #main) .statement-headline {
+  font-size: var(--h1);
+  font-weight: 600;
+}
+:is(body, #main) .statement-lede {
+  max-width: 44ch;
+  font-size: clamp(1.125rem, 1.05rem + 0.3vw, 1.25rem);
+  line-height: 1.55;
+}
+:is(body, #main) .section-head {
+  margin-bottom: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+}
+:is(body, #main) .section-head-more {
+  font-size: var(--text);
+  font-weight: 600;
+}
+
+/* ── Grounds: the tint keeps a step off the page under a pure white one; two neighbors on one ground are ruled apart ── */
+
+:is(body, #main) .bg-section.bg-band-tint {
+  --bg-band-background: color-mix(in srgb, var(--band-tint-ink) 3%, var(--band-tint));
+}
+:is(body, #main) :is(.bg-band-plain + .bg-band-plain, .bg-band-tint + .bg-band-tint, .bg-band-panel + .bg-band-panel, .bg-band-wash + .bg-band-wash):is(.bg-bleed-full, .bg-bleed-contained.bg-band-plain) {
+  padding: var(--bg-section-padding);
+  border-top: 1px solid var(--rule);
+}
+:is(body, #main) .hero-statement {
+  --bg-section-padding: clamp(2.5rem, 1.8rem + 2.2vw, 4rem) var(--gutter);
+}
+
+/* ── The tag ── */
+
+:is(body, #main) :is(.chip, .bz-tag, .sv-row-amount, .sv-package-price, .product-card-price, .bk-meta, .bk-row-meta, .bk-price, .bk-row-price, .work-tag, .result-tag, .blog-chip) {
+  --notch: 0.6em;
+  display: inline-block;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.36em 0.75em 0.36em calc(var(--notch) + 0.5em);
+  border: 0;
+  border-radius: 0;
+  background: var(--tag-ground);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: 0;
+  line-height: 1.2;
+  text-transform: none;
+  box-shadow: none;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, var(--notch) 50%);
+}
+:is(body, #main) :is(.chip, .bz-tag, .work-tag, .result-tag, .blog-chip) {
+  font-size: 0.78125rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+/* Over a picture the tag is opaque in the band's own ground. */
+:is(body, #main) .work-tag {
+  background: var(--bg-band-background);
+}
+
+/* ── Buttons ── */
+
+:is(body, #main) .button {
+  border-radius: var(--radius);
+  font-size: 1rem;
+  font-weight: 600;
+}
+:is(body, #main) :is(main, .bg-area, .site-footer) .button:not(.button-quiet) {
+  border-color: var(--button-2);
+  background: var(--button-2);
+  color: var(--button-2-ink);
+}
+:is(body, #main) .button-quiet {
+  border-color: var(--edge);
+}
+:is(body, #main) .button-small {
+  min-height: 2.75rem;
+}
+/* A chosen filter is the primary color's, as a page's call is. */
+:is(body, #main) :is(.list-filter li a[aria-current='page'], .work-kinds button[aria-pressed='true'], .results-tags button[aria-pressed='true']) {
+  border-color: var(--button-2);
+  background: var(--button-2);
+  color: var(--button-2-ink);
+}
+@media (max-width: 47.99rem) {
+  :is(body, #main) :is(.hc-words, .statement, .banner) .actions {
+    width: 100%;
+  }
+  :is(body, #main) :is(.hc-words, .statement, .banner) .actions .button,
+  :is(body, #main) :is(.bk-foot, .faq-contact) .button {
+    flex: 1 0 100%;
+  }
+}
+
+/* ── Header ── */
+
+:is(body, #main) .brand-name {
+  font-weight: 600;
+  line-height: 1.1;
+}
+:is(body, #main) .header-bar-menu > ul > li > :is(a, span),
+:is(body, #main) .header-bar-menu summary {
+  min-height: 2.75rem;
+  padding-inline: 0.625rem;
+  font-size: 1rem;
+  font-weight: 500;
+}
+:is(body, #main) .header-bar-menu > ul > li > a:is(:hover, [aria-current='page']) {
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.5em;
+}
+:is(body, #main) .site-header :is(.header-button, .mode-toggle) {
+  min-height: 2.75rem;
+}
+:is(body, #main) .site-header .mode-toggle {
+  min-width: 2.75rem;
+}
+:is(body, #main) .site-header .button[aria-current='page'] {
+  border-color: var(--edge);
+}
+
+/* ── Services ── */
+
+:is(body, #main) .sv-rows {
+  gap: 0;
+  border-top: 1px solid var(--rule);
+}
+:is(body, #main) .sv-row {
+  padding: 1.625rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+:is(body, #main) :is(.sv-row-name, .sv-package-name) {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  text-transform: none;
+}
+:is(body, #main) .sv-row-summary {
+  font-size: var(--text);
+}
+:is(body, #main) .sv-row-price:not(:has(*)) {
+  display: none;
+}
+:is(body, #main) .sv-package {
+  padding: 1.875rem;
+  border-color: var(--rule);
+  background: var(--bg-band-background);
+}
+:is(body, #main) .sv-package-price {
+  font-size: 1rem;
+}
+:is(body, #main) .sv-package-summary {
+  color: var(--muted);
+  font-size: var(--text);
+}
+:is(body, #main) .sv-package .sv-package-includes {
+  border-top-color: var(--rule);
+  font-size: var(--text);
+}
+@media (max-width: 47.99rem) {
+  :is(body, #main) .sv-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :is(body, #main) .sv-row .button {
+    width: 100%;
+  }
+}
+@media (min-width: 48rem) {
+  :is(body, #main) .sv-rows {
+    grid-template-columns: minmax(0, 1fr) auto minmax(11.875rem, auto);
+  }
+  :is(body, #main) .sv-row-action {
+    grid-column: 3;
+  }
+  :is(body, #main) .sv-row-words {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+    gap: 0.5rem 2rem;
+    align-items: center;
+  }
+  :is(body, #main) .sv-row-summary {
+    margin: 0;
+  }
+}
+
+/* ── How it works: the step's number large over its words ── */
+
+:is(body, #main) .steps {
+  gap: 2rem;
+  counter-reset: step;
+}
+:is(body, #main) .step {
+  padding-top: 1.25rem;
+  border-top: 2px solid var(--ink);
+  counter-increment: step;
+}
+:is(body, #main) .step-label {
+  font-size: 0;
+  letter-spacing: 0;
+  line-height: 1;
+}
+:is(body, #main) .step-label::before {
+  content: counter(step, decimal-leading-zero) / '';
+  font-size: 2.75rem;
+  font-weight: 600;
+}
+:is(body, #main) .step-title {
+  margin-top: 0.75rem;
+  font-weight: 600;
+}
+:is(body, #main) .step .step-body {
+  font-size: var(--text);
+}
+
+/* ── Questions: ruled rows ── */
+
+:is(body, #main) .faq-column {
+  margin-inline: 0;
+}
+:is(body, #main) .faq-questions {
+  gap: 0;
+  border-top: 1px solid var(--rule);
+}
+:is(body, #main) .faq-question {
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: none;
+}
+:is(body, #main) .faq-question summary {
+  min-height: 4rem;
+  padding: 0.875rem 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+:is(body, #main) .faq-question .faq-answer {
+  padding: 0 0 1.375rem;
+}
+:is(body, #main) .faq-group-name {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+:is(body, #main) .faq-contact-heading {
+  font-weight: 600;
+}
+:is(body, #main) .faq-contact-row {
+  padding-top: 0;
+  border-top: 0;
+}
+@media (min-width: 56rem) {
+  :is(body, #main) .faq-card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+:is(body, #main) .faq-card {
+  border-color: var(--rule);
+  border-radius: var(--radius);
+  background: var(--bg-band-background);
+  box-shadow: none;
+}
+:is(body, #main) .faq-card-question {
+  font-family: var(--font);
+  font-size: 1.125rem;
+  letter-spacing: 0;
+}
+
+/* ── Booking ── */
+
+/* A pair of cards starts at the heading's edge; a lone one stays centered. */
+:is(body, #main) :is(.bk-cards, .sv-packages)[data-count='2'] {
+  margin-inline: 0;
+}
+:is(body, #main) .bk-card {
+  border: 1px solid var(--rule);
+  background: var(--bg-band-background);
+}
+:is(body, #main) .bk-rows {
+  gap: 0;
+  border-top: 1px solid var(--rule);
+}
+:is(body, #main) .bk-row {
+  padding: 1.5rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: none;
+}
+:is(body, #main) .bk-row-name {
+  font-size: 1.5rem;
+}
+:is(body, #main) :is(.bk-description, .bk-row-description) {
+  font-size: var(--text);
+}
+
+/* ── The shop ── */
+
+:is(body, #main) .product-grid {
+  gap: clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem) clamp(0.875rem, 2vw, 1.5rem);
+}
+:is(body, #main) .product-card {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+:is(body, #main) .product-card-photo {
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--tag-ground);
+}
+:is(body, #main) .product-card-blank {
+  background: none;
+}
+:is(body, #main) .product-card-flag {
+  border-radius: 0.25rem;
+  background: var(--bg-band-background);
+  color: var(--ink);
+}
+:is(body, #main) .product-card-body {
+  gap: 0.5rem;
+  padding: 0.875rem 0 0;
+}
+:is(body, #main) .product-card-name {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+:is(body, #main) .product-card-price {
+  font-size: 1rem;
+}
+/* A product with no photograph: its name large on the panel, the tag at its foot. */
+:is(body, #main) .product-card:has(.product-card-blank) {
+  display: grid;
+}
+:is(body, #main) .product-card:has(.product-card-blank) > * {
+  grid-area: 1 / 1;
+}
+:is(body, #main) .product-card:has(.product-card-blank) .product-card-body {
+  position: relative;
+  padding: 1.25rem;
+}
+:is(body, #main) .product-card:has(.product-card-flag):has(.product-card-blank) .product-card-body {
+  padding-top: 3rem;
+}
+:is(body, #main) .product-card:has(.product-card-blank) .product-card-name {
+  margin-bottom: auto;
+  font-family: var(--font-display);
+  font-size: clamp(1.375rem, 1.1rem + 0.9vw, 2rem);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+:is(body, #main) .product-card:has(.product-card-blank) .product-card-price {
+  background: var(--bg-band-background);
+}
+:is(body, #main) .store-rail-head {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+:is(body, #main) .store-rail a[aria-current] {
+  font-weight: 700;
+}
+@media (min-width: 56rem) {
+  :is(body, #main) .store-rail a {
+    padding: 0;
+    border-bottom: 1px solid var(--rule);
+    border-radius: 0;
+    font-size: 1rem;
+  }
+  :is(body, #main) .store-rail a[aria-current] {
+    background: none;
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.375em;
+  }
+}
+/* The shop's opening page sits in the store's own column: its band brings no gutter of its own. */
+:is(body, #main) .store-home > .bg-section {
+  --bg-section-padding: clamp(1.25rem, 1rem + 1.5vw, 2.25rem) 0;
+}
+:is(body, #main) .store-home > .bg-section:last-of-type {
+  margin-bottom: 0;
+}
+
+/* ── Work ── */
+
+:is(body, #main) :is(.result, .ev-card) {
+  border-color: var(--rule);
+  background: var(--bg-band-background);
+  box-shadow: none;
+}
+:is(body, #main) :is(.result-figure, .result-title, .work-title) {
+  font-weight: 600;
+}
+
+/* ── Words: quotes, the letter, the story ── */
+
+:is(body, #main) :is(.single-quote blockquote p, .qc-quote) {
+  font-style: normal;
+  font-weight: 500;
+}
+:is(body, #main) :is(.single-heading, .qc-heading, .ql-heading) {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+/* The quotes' panel sits on the page's own ground: contrast is the closing call's. */
+:is(body, #main) .qc-panel {
+  --bg-band-background: var(--band-plain);
+  --bg-band-color: var(--band-plain-ink);
+  --ink: var(--band-plain-ink);
+  --muted: var(--band-plain-muted);
+  --accent: var(--band-plain-accent);
+  --surface: var(--band-plain-surface);
+  --line: var(--band-plain-line);
+  --line-strong: var(--band-plain-line-strong);
+  border-color: var(--rule);
+}
+:is(body, #main) .letter-words .letter-body {
+  max-width: 64ch;
+  font-family: var(--font);
+}
+:is(body, #main) .letter-words .letter-body > p:first-child {
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 1.1rem + 0.9vw, 1.9rem);
+  line-height: 1.3;
+}
+:is(body, #main) .letter-words .letter-body p:first-child::first-letter {
+  float: none;
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+:is(body, #main) .letter-signature {
+  color: var(--ink);
+  font-style: normal;
+  font-weight: 600;
+}
+:is(body, #main) .letter:not(.letter-with-photo) {
+  max-width: none;
+}
+@media (min-width: 48rem) {
+  :is(body, #main) :is(.letter:not(.letter-with-photo) .letter-words, .about-left:not(.about-left-photo) .about-left-words) {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    column-gap: 4rem;
+    align-items: start;
+  }
+  :is(body, #main) :is(.letter:not(.letter-with-photo) .letter-words, .about-left:not(.about-left-photo) .about-left-words) > :not(h2, .kicker) {
+    grid-column: 2;
+  }
+  :is(body, #main) :is(.letter:not(.letter-with-photo) .letter-words, .about-left:not(.about-left-photo) .about-left-words) > :is(h2, .kicker) {
+    grid-column: 1;
+  }
+}
+:is(body, #main) .about-left:not(.about-left-photo) .prose {
+  font-size: var(--text-lg);
+}
+
+/* ── The form: its name beside it ── */
+
+:is(body, #main) .module-card {
+  border-color: var(--rule);
+  background: var(--bg-band-background);
+  color: var(--ink);
+}
+@media (min-width: 56rem) {
+  :is(body, #main) .form-module-wide .module-card:has(> .module-head) {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    gap: 4rem;
+    align-items: start;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  :is(body, #main) .form-module-wide .module-head h3 {
+    font-size: var(--h2);
+    line-height: 1.04;
+  }
+}
+
+/* ── The closing call and the letter band ── */
+
+:is(body, #main) .banner-words h2 {
+  max-width: 18em;
+  font-size: var(--h2);
+}
+:is(body, #main) .signup-words h2 {
+  font-size: clamp(1.5rem, 1.3rem + 0.7vw, 1.875rem);
+}
+
+/* ── The post list (src/components/entries/post/list.astro) and the kit's entry cards ── */
+
+/* The list's opening page sits in the list's own column: its Hero brings no padding of its own. */
+:is(body, #main) .list-head {
+  margin-bottom: 1.75rem;
+}
+:is(body, #main) .list-head .hero-statement {
+  --bg-section-padding: 0;
+}
+.bz-lead {
+  display: grid;
+  gap: 1.5rem;
+  margin-bottom: 3rem;
+}
+.bz-lead:not(:last-child) {
+  padding-bottom: 3rem;
+  border-bottom: 1px solid var(--rule);
+}
+.bz-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 2.25rem 1.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bz-post {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.bz-post-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius);
+}
+.bz-post-blank {
+  overflow: hidden;
+  padding: 1.5rem;
+  background: var(--tag-ground);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.bz-lead .bz-post-blank {
+  padding: 2rem;
+  font-size: clamp(2rem, 1.3rem + 2vw, 3.25rem);
+}
+.bz-post-words > * {
+  margin: 0;
+}
+.bz-post-words > * + * {
+  margin-top: 0.75rem;
+}
+:is(body, #main) .bz-lead-title {
+  font-size: clamp(1.9rem, 1.3rem + 1.6vw, 2.75rem);
+  line-height: 1.08;
+}
+:is(body, #main) .bz-post-title {
+  font-size: 1.5625rem;
+  line-height: 1.15;
+}
+.bz-post-words a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.bz-post-words a:hover {
+  text-decoration: underline;
+}
+.bz-post-summary {
+  color: var(--muted);
+}
+.bz-post-meta {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+@media (min-width: 48rem) {
+  .bz-lead {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 3rem;
+    align-items: center;
+  }
+}
+:is(body, #main) .card {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+:is(body, #main) .card-image {
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius);
+}
+:is(body, #main) .card-body {
+  padding: 1rem 0 0;
+}
+:is(body, #main) .card-title {
+  font-size: 1.5625rem;
+  font-weight: 600;
+}
+:is(body, #main) .entry-article .entry-body {
+  font-family: var(--font);
+}
+:is(body, #main) .entry-article .entry-body > p:first-child::first-letter {
+  float: none;
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+
+/* ── Footer: a step deeper than the tint, in the tint's inks ── */
+
+:is(body, #main) .site-footer {
+  --bg-band-background: color-mix(in srgb, var(--band-tint-ink) 7%, var(--band-tint));
+  --bg-band-color: var(--band-tint-ink);
+  --ink: var(--band-tint-ink);
+  --muted: color-mix(in srgb, var(--band-tint-ink) 78%, var(--band-tint));
+  --accent: var(--band-tint-accent);
+  --link: var(--band-tint-link);
+  --button: var(--band-tint-button);
+  --button-ink: var(--band-tint-button-ink);
+  --button-2: var(--band-tint-button-2);
+  --button-2-ink: var(--band-tint-button-2-ink);
+  --surface: var(--band-tint-surface);
+  --line: var(--rule);
+  --line-strong: var(--edge);
+  border-top: 1px solid var(--rule);
+  font-size: 1rem;
+}
+:is(body, #main) .footer-heading {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+:is(body, #main) .footer-column a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+}
+:is(body, #main) .footer-row {
+  margin-top: 3rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+  font-size: 0.875rem;
+}
+
+/* ── Motion ── */
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(body, #main) :is(.product-card, .bk-card, .sv-package, .bz-post, .ev-card) {
+    transition: transform 0.18s ease;
+  }
+  :is(body, #main) :is(.product-card, .bk-card, .sv-package, .bz-post, .ev-card) :is(.chip, .bz-tag, .product-card-price, .bk-meta, .sv-package-price) {
+    transition: clip-path 0.18s ease;
+  }
+  :is(body, #main) :is(.product-card, .bk-card, .sv-package, .bz-post, .ev-card):is(:hover, :focus-visible, :focus-within) {
+    transform: translateY(-2px);
+    box-shadow: none;
+  }
+  :is(body, #main) :is(.product-card, .bk-card, .sv-package, .bz-post, .ev-card):is(:hover, :focus-visible, :focus-within) :is(.chip, .bz-tag, .product-card-price, .bk-meta, .sv-package-price) {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 50%);
+  }
+}
+@media (forced-colors: active) {
+  :is(body, #main) :is(.chip, .bz-tag, .sv-row-amount, .sv-package-price, .product-card-price, .bk-meta, .bk-row-meta, .bk-price, .bk-row-price, .work-tag, .result-tag, .blog-chip) {
+    border: 1px solid CanvasText;
+    clip-path: none;
+  }
+}

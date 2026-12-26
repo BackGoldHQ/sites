@@ -11,7 +11,8 @@
 // and a web address a link, and the press kit link (`kitLabel` → `kitHref`)
 // as the section's one button. A card with none of its words is left out
 // and the mentions take the full width. Downloads, talks and appearances
-// are the other layouts'. With no name and no mention it draws nothing.
+// are the other layouts'. With no mention, and no contact card
+// under a name, it draws nothing.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
@@ -28,7 +29,7 @@ const parts = found.contactLine ? contactParts(found.contactLine) : []
 const level = found.heading ? 'h3' : 'h2'
 const Title = level
 ---
-{(found.heading || mentions.length > 0) && (
+{(mentions.length > 0 || (found.heading && card)) && (
   <Band section={section} class="mediakit mediakit-press">
     <SectionHead kicker={found.kicker} heading={found.heading} more={[]} />
     {(mentions.length > 0 || card) && (

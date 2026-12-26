@@ -1,0 +1,140 @@
+/*
+  BackGold's frames in the business template's look: the frame skin, served
+  at /_backgold/frame.css (src/frame/css.ts, which puts the faces'
+  @font-face rules ahead of it) and linked by a frame last in its <head> when
+  the site asks (TemplateConfig `frameSkin`) and BackGold honors it. The
+  contract is the platform's docs/FRAME-SKINS.md: every rule sits under
+  html[data-bg-look], targets only its `bg-fr-*` parts, their states and the
+  `--bg-look-*` variables, and draws the organization's colors from those
+  variables, light and dark alike.
+
+  - Faces: titles, card heads and counts in Bricolage Grotesque; labels,
+    fields, choices and buttons in Inter.
+  - Fields: a 1px edge at 3:1 on the look's corners, 48px tall; focus is a
+    solid ring in the accent; a field that fails is edged in the accent.
+  - The main call is the primary color, as the page's own calls are; the
+    letter's sign-up is an outline, since it sits on nearly every page beside
+    a call of the page's own.
+  - A card the frame draws inside the site's card is no card of its own.
+
+  Nothing here hides, shrinks or covers a required field, a consent row, a
+  legal line, the message line or the main call, or writes copy.
+*/
+
+html[data-bg-look] {
+  --bz-font: 'Inter', var(--bg-look-font, system-ui, sans-serif);
+  --bz-display: 'Bricolage Grotesque', 'Inter', var(--bg-look-font, system-ui, sans-serif);
+  --bz-edge: var(--bg-look-field-edge, var(--bg-look-line-strong));
+  --bz-radius: 10px;
+}
+
+/* ── Faces ── */
+
+html[data-bg-look] .bg-fr {
+  font-family: var(--bz-font);
+}
+html[data-bg-look] .bg-fr :is(.bg-fr-card-head, .bg-fr-title, .bg-fr-count) {
+  font-family: var(--bz-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+html[data-bg-look] .bg-fr :is(.bg-fr-label, .bg-fr-legend) {
+  font-family: var(--bz-font);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html[data-bg-look] .bg-fr :is(.bg-fr-help, .bg-fr-fine) {
+  color: var(--bg-look-muted);
+}
+
+/* ── Fields and choices ── */
+
+html[data-bg-look] .bg-fr .bg-fr-input {
+  min-height: 48px;
+  border: 1px solid var(--bz-edge);
+  border-radius: var(--bz-radius);
+  background: var(--bg-look-surface);
+  color: var(--bg-look-ink);
+  font-family: var(--bz-font);
+  font-size: 1rem;
+  box-shadow: none;
+}
+html[data-bg-look] .bg-fr .bg-fr-input::placeholder {
+  color: var(--bg-look-muted);
+  opacity: 1;
+}
+html[data-bg-look] .bg-fr .bg-fr-input:is([aria-invalid='true'], :user-invalid) {
+  border: 2px solid var(--bg-look-accent);
+}
+html[data-bg-look] .bg-fr .bg-fr-choice {
+  border: 1px solid var(--bz-edge);
+  border-radius: var(--bz-radius);
+  background: var(--bg-look-surface);
+  color: var(--bg-look-ink);
+  font-family: var(--bz-font);
+  font-weight: 600;
+  box-shadow: none;
+}
+html[data-bg-look] .bg-fr .bg-fr-choice:is([aria-pressed='true'], :checked, :has(input:checked)) {
+  border-color: var(--bg-look-ink);
+  box-shadow: inset 0 0 0 1px var(--bg-look-ink);
+}
+html[data-bg-look] .bg-fr .bg-fr-check input {
+  accent-color: var(--bg-look-button-2);
+}
+
+/* ── Buttons ── */
+
+html[data-bg-look] .bg-fr :is(.bg-fr-submit, .bg-fr-secondary) {
+  min-height: 48px;
+  border: 2px solid var(--bg-look-button-2);
+  border-radius: var(--bz-radius);
+  background: var(--bg-look-button-2);
+  color: var(--bg-look-button-2-ink);
+  box-shadow: none;
+  font-family: var(--bz-font);
+  font-size: 1rem;
+  font-weight: 600;
+  text-transform: none;
+}
+html[data-bg-look] .bg-fr .bg-fr-secondary,
+html[data-bg-look] [data-bg-fr='signup'] .bg-fr-submit {
+  border-color: var(--bz-edge);
+  background: transparent;
+  color: var(--bg-look-ink);
+}
+html[data-bg-look] .bg-fr :is(.bg-fr-submit, .bg-fr-secondary)[disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+html[data-bg-look] .bg-fr :is(.bg-fr-input, .bg-fr-choice, .bg-fr-submit, .bg-fr-secondary, .bg-fr-text-summary):focus-visible,
+html[data-bg-look] .bg-fr .bg-fr-choice:has(input:focus-visible) {
+  outline: 3px solid var(--bg-look-accent);
+  outline-offset: 3px;
+}
+
+/* ── Cards: the site draws the frame's card; items inside it are ruled boxes ── */
+
+html[data-bg-look] .bg-fr .bg-fr-card {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+html[data-bg-look] .bg-fr .bg-fr-item {
+  border: 1px solid var(--bg-look-line);
+  border-radius: var(--bz-radius);
+  background: var(--bg-look-surface);
+  box-shadow: none;
+}
+html[data-bg-look] .bg-fr .bg-fr-done :is(h1, h2, h3) {
+  font-family: var(--bz-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+html[data-bg-look] .bg-fr .bg-fr-error[data-tone='error'] {
+  color: var(--bg-look-accent);
+  font-weight: 600;
+}

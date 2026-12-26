@@ -3,8 +3,7 @@
 // one quote, large and centred in the display serif, with who said it under
 // it and, muted, their role or publication ("Editorial board, September";
 // C4 draws the same). It draws the section's first quote; the heading, when there is one,
-// sits small above it. Nothing is drawn when there is neither a heading nor
-// a quote.
+// sits small above it. Nothing is drawn without a quote.
 import type { ComponentProps } from 'astro/types'
 import Band from '../Band.astro'
 import type Default from './index.astro'
@@ -19,7 +18,7 @@ const [quote] = rows(section)
   .map((row) => ({ quote: text(row.quote), attribution: text(row.attribution), role: text(row.role) }))
   .filter((q): q is { quote: string; attribution: string | null; role: string | null } => q.quote !== null)
 ---
-{(heading || quote) && (
+{quote && (
   <Band section={section} class="quotes">
     <div class="single">
       {heading && <h2 class="single-heading">{heading}</h2>}

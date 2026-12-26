@@ -108,6 +108,8 @@
 // --template nonprofit serves its starter pages at /nonprofit-<slug> and
 // checks its own layouts and its middleware in the HTML (its block, near
 // the end); with --serve, at their own addresses.
+// --template business does the same at /business-<slug> (its block, after
+// the nonprofit's); BUSINESS_BRAND swaps the brand under --serve.
 // --template academy also runs the template first-party, as BackGold serves
 // it (its block, near the end): the Worker reads the fixture through a
 // service binding to a stand-in api Worker, a visitor signs in through the
@@ -195,8 +197,8 @@ const UNLABELED = TEMPLATE_NAME === 'unlabeled'
 // sheet when the Content API sends it, and so ask the frame for text=collapsed.
 const DRAWS_PETITION_TEXT = TEMPLATE_NAME === 'unlabeled' || TEMPLATE_NAME === 'nonprofit'
 const SERVE = process.argv.includes('--serve')
-// --serve: the organization at /news (newsBaseData), always on the candidate template.
-const SERVE_NEWS = SERVE && (process.argv.includes('--news') || TEMPLATE_NAME === 'candidate')
+// --serve: the organization at /news (newsBaseData), always on the candidate and business templates.
+const SERVE_NEWS = SERVE && (process.argv.includes('--news') || TEMPLATE_NAME === 'candidate' || TEMPLATE_NAME === 'business')
 const KEEP = SERVE || process.argv.includes('--keep')
 // --serve --live <state>: the fixture's stream as the run starts (liveStream).
 const LIVE_FLAG = process.argv.indexOf('--live')
@@ -2361,7 +2363,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
   const plain = fixtureData(examples, kitchenSections)
   const based = blogBase === 'news' ? newsBaseData(plain, examples) : plain
   // `academy`: the organization is an academy on the academy template's starter (withAcademy).
-  const data = academy ? withAcademy(based, examples) : withNonprofit(withCandidate(based, examples), examples)
+  const data = academy ? withAcademy(based, examples) : withBusiness(withNonprofit(withCandidate(based, examples), examples), examples)
   // `progress`: what the lesson pages saved, as the api took it; `done`, the lessons it marked finished.
   // `live`: the organization's YouTube stream as GET /live answers it (liveStream), `live`, `upcoming` or `off`.
   const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25, billsFollow: 'published', billsCheck: 'off', challenge: 'pass', challenges: [] }
@@ -2399,7 +2401,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     const send = (status, body, extra = {}) => {
       res.writeHead(status, { ...headers, ...extra })
       // Uploaded files in the examples live on api.backgold.com; the fixture serves stand-ins.
-      res.end(body === undefined ? undefined : JSON.stringify(body).replace(UPLOADS, `${state.origin}/media/`).replace(GEO_FILES, `${state.origin}/lp-runtime/`).replace(SHIFT_FRAMES, `${state.origin}/embed/shift/`).replace(SIGNUP_FRAMES, `${state.origin}/embed/convention-signup/`))
+      res.end(body === undefined ? undefined : JSON.stringify(body).replace(UPLOADS, `${state.origin}/media/`).replace(GEO_FILES, `${state.origin}/lp-runtime/`).replace(SHIFT_FRAMES, `${state.origin}/embed/shift/`).replace(SIGNUP_FRAMES, `${state.origin}/embed/convention-signup/`).replace(BUSINESS_FRAMES, `${state.origin}/embed/business/`))
     }
     // --serve: after editing and rebuilding the copy, POST here and then to the
     // Worker's /api/backgold/revalidate so the edge cache moves to a new version.
@@ -2540,6 +2542,10 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     if (url.pathname.startsWith('/embed/shift/')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
       return res.end(shiftStubFrame(url.search))
+    }
+    if (BUSINESS && url.pathname.startsWith('/embed/business/')) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
+      return res.end(businessStubFrame(url.pathname.split('/').pop(), url.search))
     }
     // The bot check's page (GET /embed/challenge): as the api's, it takes an
     // action it knows, a theme and the framing page's exact origin, and
@@ -7321,6 +7327,210 @@ async function checkNonprofit(origin) {
   check(res.status === 404, `/_backgold/fonts/ answers only a font file's path (got ${res.status})`)
 }
 
+// ── The business template (--template business) ──────────────────────────────
+//
+// Its starter pages (templates/business/template.json) as the fixture serves
+// them, with what BackGold fills put in: the meeting types, the events, the
+// module frames, and the reusable sections the starter's rules place (the
+// letter band above the footer on every page but Book). A section that
+// waits for the organization's own rows (quotes, the work, the team) is
+// served without them, as a new business's is. The checks read the pages at
+// /business-<slug> (/business-home for home); --serve puts them at their own
+// addresses with the starter's menus and the boards' brand (Larch & Vane;
+// BUSINESS_BRAND, a JSON { primary_color, secondary_color, accent_color },
+// replaces it), the shop's page above the fixture's store and the Journal's
+// above its posts at /news. Then the checks for the template's own hero, its
+// post list and its frames' stylesheet, and, on the organization at /news,
+// the Journal as the list's intro.
+
+const BUSINESS = TEMPLATE_NAME === 'business'
+
+/** The address a business starter page is served at: its own under --serve, else /business-<slug>. */
+const businessSlug = (slug) => (SERVE ? slug || 'home' : `business-${slug || 'home'}`)
+
+/** The business's frames under --serve, which the fixture answers itself (businessStubFrame). */
+const BUSINESS_FRAMES = /https:\/\/api\.backgold\.com\/embed\/business\//g
+
+/**
+ * A stand-in for the BackGold frames the business's starter draws
+ * (`/embed/business/<store|form|signup>`), for --serve: the frame-skin
+ * contract's parts in the look's colors, light and dark, the site's own
+ * /_backgold/frame.css linked last (from the page that frames it, since an
+ * http site asks for no `skin`), and its height reported as the api's frames
+ * report it.
+ */
+function businessStubFrame(kind, search) {
+  const names = ['ink', 'muted', 'accent', 'link', 'button', 'button-ink', 'button-2', 'button-2-ink', 'surface', 'line', 'line-strong']
+  const colors = (param) => {
+    const look = (new URLSearchParams(search).get(param) ?? '').split('.')
+    return names.map((name, i) => (/^[0-9a-f]{6}$/.test(look[i] ?? '') ? `--bg-look-${name}:#${look[i]};` : '')).join('')
+  }
+  const css =
+    `:root{color-scheme:light dark;${colors('look')}}@media(prefers-color-scheme:dark){:root{${colors('look_dark')}}}html,body{margin:0;background:transparent;color:var(--bg-look-ink);font:16px/1.5 system-ui,sans-serif}` +
+    '.bg-fr{display:grid;gap:16px;padding:4px 0}.bg-fr p{margin:0}.bg-fr-field{display:grid;gap:6px}.bg-fr-label{display:grid;gap:6px}.bg-fr-input{box-sizing:border-box;width:100%;padding:8px 14px}.bg-fr-submit{justify-self:start;padding:0 22px}' +
+    '.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}.bg-fr-item{padding:14px}.bg-fr-item i{display:block;aspect-ratio:1;margin-bottom:10px;background:var(--bg-look-line)}' +
+    '@media(min-width:480px){[data-bg-fr=signup]{grid-template-columns:1fr auto;align-items:end}}'
+  const field = (label, control) => `<div class="bg-fr-field"><label class="bg-fr-label">${label}${control}</label></div>`
+  const input = '<input class="bg-fr-input" type="text">'
+  const body =
+    kind === 'store'
+      ? `<div class="items">${['First', 'Second', 'Third', 'Fourth'].map((n) => `<div class="bg-fr-item"><i></i>${n} product</div>`).join('')}</div>`
+      : kind === 'signup'
+        ? `${field('Email address', input)}<button class="bg-fr-submit" type="button">Get the letter</button>`
+        : `${field('Your name', input)}${field('Email address', input)}${field('What do you need?', '<textarea class="bg-fr-input" rows="4"></textarea>')}<button class="bg-fr-submit" type="button">Send</button>`
+  const script =
+    "var l=document.createElement('link');l.rel='stylesheet';l.href=new URL('/_backgold/frame.css',document.referrer);l.onload=h;document.head.append(l);" +
+    "function h(){parent.postMessage({type:'givegold:resize',height:document.querySelector('.bg-fr').offsetHeight+8},'*')}addEventListener('load',h)"
+  return `<!doctype html><html lang="en" data-bg-look><head><meta charset="utf-8"><title>Fixture stand-in</title><style>${css}</style></head><body><div class="bg-fr" data-bg-fr="${kind}">${body}</div><script>${script}</script></body></html>`
+}
+
+/** Two meeting types as BackGold bakes them: no price, every row's today. */
+const BUSINESS_BOOKING = [
+  { name: 'A first conversation', description: 'Tell us what you need and we will say if we can help.', duration_minutes: 30, location_kind: 'phone', price_cents: null, url: 'https://secure.backgold.com/book/larch/first-conversation' },
+  { name: 'A visit', description: 'We come to you and look at the work.', duration_minutes: 60, location_kind: 'in_person', price_cents: null, url: 'https://secure.backgold.com/book/larch/visit' },
+]
+
+/** `data` with the business's starter pages added (only on --template business). */
+function withBusiness(data, ex) {
+  if (!BUSINESS) return data
+  const { starter } = JSON.parse(readFileSync(join(TEMPLATE, 'template.json'), 'utf8'))
+  const signupEmbed = ex.PageResponse.areas.above_footer[0].sections[0].embed
+  const script = 'https://secure.backgold.com/embed.js'
+  const fill = (pageId) => (section) => {
+    const s = { options: {}, ...structuredClone(section) }
+    if (s.type === 'Booking') s.data = { source: 'booking', items: BUSINESS_BOOKING }
+    if (s.type === 'EventsList') s.data = { source: 'events', items: data.events.upcoming }
+    if (s.type === 'Store') s.embed = { iframe: `https://api.backgold.com/embed/store/${pageId}/${s.id}`, script }
+    if (s.type === 'FormBlock') s.embed = { iframe: `https://api.backgold.com/f/${pageId}/${s.id}`, script }
+    if (s.type === 'SignupCapture') s.embed = { ...signupEmbed, iframe: signupEmbed.iframe.replace(/[^/]+$/, s.id) }
+    const kind = { Store: 'store', FormBlock: 'form', SignupCapture: 'signup' }[s.type]
+    if (SERVE && kind) s.embed = { ...s.embed, iframe: `https://api.backgold.com/embed/business/${kind}` }
+    return s
+  }
+  const reusable = (key, pageId) => {
+    const r = starter.sections.find((x) => x.key === key)
+    return { key: r.key, label: r.label, from: null, until: null, sections: r.document.map(fill(pageId)) }
+  }
+  const pages = starter.pages.map((p) => {
+    const slug = businessSlug(p.slug)
+    const id = `lp_business_${p.slug || 'home'}`
+    const url = slug === 'home' ? '/' : `/${slug}`
+    return {
+      summary: { id, slug, title: p.title, url, is_home: slug === 'home', published_at: '2026-12-20T14:00:00.000Z', updated_at: '2026-12-20T14:00:00.000Z', takes_donations: false },
+      response: {
+        page: { ...ex.PageResponse.page, id, slug, title: p.title, url, is_home: slug === 'home', takes_donations: false, meta: { title: null, description: null, image_url: null } },
+        sections: p.sections.map(fill(id)),
+        areas: { top_banner: [], sidebar: [], above_footer: p.slug === 'book' ? [] : [reusable('the-letter', id)] },
+        // A business has no legal line.
+        legal: { ...data.legal, disclaimer: null },
+      },
+    }
+  })
+  const bySlug = new Map(pages.map((p) => [p.summary.slug, p.response]))
+  const out = {
+    ...data,
+    pages: [...data.pages.filter((p) => !bySlug.has(p.slug)), ...pages.map((p) => p.summary)],
+    page: (slug, headline) => bySlug.get(slug) ?? data.page(slug, headline),
+  }
+  if (!SERVE) return out
+  // --serve: the starter's menus, the letter band on the posts, and the boards' brand with no saved theme.
+  let n = 0
+  const menuItem = (item) => ({
+    id: `nav_b${++n}`,
+    label: item.label,
+    kind: item.kind,
+    target: { kind: item.kind, ...(item.target.slug !== undefined ? { slug: item.target.slug || 'home' } : {}) },
+    url: item.kind === 'page' ? (item.target.slug ? `/${item.target.slug}` : '/') : item.kind === 'blog' ? `/${data.types.find((t) => t.key === 'post').url_base}` : null,
+    external: false,
+    header_button: item.header_button,
+    shows_on: item.shows_on,
+    children: item.children.map(menuItem),
+  })
+  const brand = { primary_color: '#3b2a4a', secondary_color: '#f6f3ee', accent_color: '#1f7a6d', ...(process.env.BUSINESS_BRAND ? JSON.parse(process.env.BUSINESS_BRAND) : {}) }
+  return {
+    ...out,
+    legal: { ...out.legal, disclaimer: null },
+    site: { ...out.site, name: 'Larch & Vane', brand: { ...out.site.brand, logo_url: null, ...brand }, theme: null },
+    menus: {
+      ...out.menus,
+      primary: { menu: { key: 'primary' }, items: starter.menus.primary.map(menuItem) },
+      footer: { menu: { key: 'footer' }, items: starter.menus.footer.map(menuItem) },
+    },
+    entryAreas: { top_banner: [], sidebar: [reusable('contact-card', 'lp_business_post')], above_footer: [reusable('the-letter', 'lp_business_post')] },
+  }
+}
+
+/** The template's own hero and post list, its starter's shape, and its frames' stylesheet. */
+async function checkBusiness(origin) {
+  log('\nBusiness: the counter hero, the starter pages, the post list, the frames in the look')
+  const at = (slug) => `/${businessSlug(slug)}`
+  const bare = (s) => s.replace(/ data-astro-cid-[a-z0-9]+(="[^"]*")?/g, '')
+  const { starter } = JSON.parse(readFileSync(join(TEMPLATE, 'template.json'), 'utf8'))
+  let res = await get(origin, at(''))
+  let html = await res.text()
+  const home = sectionsOf(html)
+  const hero = bare(home[0]?.html ?? '')
+  check(
+    res.status === 200 && /data-type="Hero"[^>]*data-variant="split"/.test(hero) && /<h1 class="hc-sign">[^<]+<span class="hc-second">[^<]+<\/span><\/h1>/.test(hero) && hero.includes('class="hc-motif"') && !hero.includes('<img'),
+    "home opens on the counter hero: the sign's second sentence apart, the tag drawn large where there is no photograph",
+  )
+  check(home.some((s) => s.type === 'Store') && home.some((s) => s.type === 'Services'), 'home holds a Store section and a Services section')
+  const services = bare(home.find((s) => s.type === 'Services')?.html ?? '')
+  check((services.match(/class="sv-row"/g) ?? []).length === 3 && !services.includes('sv-row-amount'), "home's Services draws its three rows, none with a price")
+  const waiting = ['QuoteStrip', 'Portfolio', 'CaseStudies', 'TeamGrid']
+  for (const page of starter.pages) {
+    res = await get(origin, at(page.slug))
+    html = await res.text()
+    const drawn = sectionsOf(html).map((s) => s.type)
+    if (page.sections.some((s) => waiting.includes(s.type))) check(!drawn.some((type) => waiting.includes(type)), `${page.title} draws nothing for a section still waiting for its rows (${drawn.join(', ')})`)
+    check(
+      res.status === 200 && tags(html, 'h1').length === 1 && !/\$\d/.test(JSON.stringify(page)),
+      `${page.title} (${at(page.slug)}) is 200 with one <h1>, and its starter types no price (got ${res.status}, ${tags(html, 'h1').length})`,
+    )
+  }
+  res = await get(origin, at('book'))
+  html = await res.text()
+  check((bare(html).match(/class="bk-row"/g) ?? []).length === 2 && !html.includes('data-type="SignupCapture"'), 'Book lists the meeting types, and carries no letter band, by its rule')
+  res = await get(origin, '/blog')
+  html = await res.text()
+  check(res.status === 200 && html.includes('class="bz-lead"') && html.includes('class="bz-post"') && /class="bz-tag"/.test(html), "the post list is the template's own: the newest post leads, the rest are cards, the category a tag")
+  res = await get(origin, '/_backgold/frame.css')
+  const frameCss = await res.text()
+  check(
+    res.status === 200 &&
+      (res.headers.get('content-type') ?? '').startsWith('text/css') &&
+      res.headers.get('access-control-allow-origin') === '*' &&
+      !/same-(origin|site)/.test(res.headers.get('cross-origin-resource-policy') ?? '') &&
+      frameCss.includes("html[data-bg-look] .bg-fr .bg-fr-card") &&
+      !/@import/.test(frameCss),
+    "/_backgold/frame.css serves the frames' skin (FRAME-SKINS.md's parts, nothing imported from another host) to any origin",
+  )
+  res = await get(origin, '/_backgold/fonts/s/inter/v20/not-a-font.css')
+  check(res.status === 404, `/_backgold/fonts/ answers only a font file's path (got ${res.status})`)
+}
+
+/** The Journal: the starter's `news` page, on an organization at /news, is the post list's intro. */
+async function checkBusinessJournal(origin, fixture) {
+  log('\nBusiness: the Journal page is the post list at /news, never a page beside it')
+  const { starter } = JSON.parse(readFileSync(join(TEMPLATE, 'template.json'), 'utf8'))
+  const links = [...starter.menus.primary, ...starter.menus.footer.flatMap((g) => g.children)].filter((i) => i.label === 'Journal')
+  check(links.length === 2 && links.every((i) => i.kind === 'blog') && starter.pages.find((p) => p.slug === 'news')?.sections.length === 1, 'both Journal links lead to the post list, and its page is one Hero')
+  const { data } = fixture
+  const own = data.page
+  const journal = own(businessSlug('news'))
+  data.page = (slug, headline) => (slug === 'news' ? { ...journal, page: { ...journal.page, slug: 'news', url: '/news' } } : own(slug, headline))
+  await (await fetch(`${fixture.origin}/__bump`, { method: 'POST' })).text()
+  let res = await get(origin, '/api/backgold/revalidate', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${WEBHOOK_SECRET}` } })
+  check(res.status === 204, `revalidate moves the site to the Journal's page (got ${res.status})`)
+  res = await get(origin, '/news')
+  const html = await res.text()
+  const h1 = tags(html, 'h1')
+  check(
+    res.status === 200 && h1.length === 1 && /<h1 class="statement-headline[^"]*"[^>]*>Journal<\/h1>/.test(html) && html.includes('class="bz-lead"') && html.indexOf('statement-headline') < html.indexOf('class="bz-lead"'),
+    `/news opens with the Journal's Hero, its headline the one <h1>, over the posts (got ${res.status}, ${h1.length})`,
+  )
+}
+
 // ── The candidate template (--template candidate) ────────────────────────────
 //
 // Its starter pages (templates/candidate/template.json) as the fixture serves
@@ -8327,6 +8537,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     // ── petition-drive (end) ──
     if (CANDIDATE) await checkCandidateLook(configured.origin, chrome, fixture)
     if (NONPROFIT) await checkNonprofit(configured.origin)
+    if (BUSINESS) await checkBusiness(configured.origin)
     if (PARTY || NONPROFIT) await checkVolunteer(configured.origin, fixture)
     if (TEMPLATE_NAME === 'astro-starter' || ON_KIT) await checkBills(configured.origin, fixture, PARTY ? chrome : null)
     if (ON_KIT) await checkWatchLive(configured.origin, fixture)
@@ -8376,6 +8587,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
   try {
     await checkNewsBase(atNews.origin, newsFixture)
     if (CANDIDATE) await checkCandidateNewsIntro(atNews.origin, chrome)
+    if (BUSINESS) await checkBusinessJournal(atNews.origin, newsFixture)
   } finally {
     await killTree(atNews.child)
   }

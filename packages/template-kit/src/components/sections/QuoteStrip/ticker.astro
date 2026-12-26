@@ -16,7 +16,7 @@
 // 2.2.2) stops it until it is pressed again. A single quote, or quotes that
 // fit the panel's width, are drawn as the row and never move, and the line
 // goes back to the row if reduced motion is asked for while it runs.
-// Nothing is drawn with no heading and no quote.
+// Nothing is drawn with no quote.
 import type { ComponentProps } from 'astro/types'
 import Band from '../Band.astro'
 import type Default from './index.astro'
@@ -30,7 +30,7 @@ const heading = text(section.copy.heading)
 const quotes = quotesOf(section)
 const many = quotes.length > 1
 ---
-{(heading || quotes.length > 0) && (
+{quotes.length > 0 && (
   <Band section={section} class="quotes quotes-ticker">
     <div class="qt" data-qt>
       {(heading || many) && (

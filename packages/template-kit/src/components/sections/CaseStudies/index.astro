@@ -20,7 +20,7 @@
 // a wide screen, two on a tablet and one on a phone: the tag small in
 // capitals, the title (the whole card is its link when the row has one) and
 // the hero figure with its label. The note sits small at the end. With no
-// case and no heading it draws nothing.
+// case it draws nothing.
 import type { Section } from '@backgold/content'
 import Band from '../Band.astro'
 import SectionHead from '../SectionHead.astro'
@@ -52,7 +52,7 @@ const lines = lead
   : []
 const Title = heading ? 'h3' : 'h2'
 ---
-{(heading || lead) && (
+{lead && (
   <Band section={section} class="cases cases-featured">
     <div class="cases-intro">
       <SectionHead kicker={kicker} heading={heading} more={[]} />

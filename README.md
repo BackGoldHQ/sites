@@ -27,6 +27,7 @@ github.com/BackGoldHQ/backgold (private).
 | `templates/astro-starter` | The public starter. `scripts/sync-starter.sh` mirrors it to [github.com/BackGoldHQ/backgold-starter](https://github.com/BackGoldHQ/backgold-starter), the repository Cloudflare's Deploy button clones. |
 | `templates/party` | The party template, drawn by the template kit, which BackGold deploys as the Worker `template-party` into its Workers for Platforms dispatch namespaces. Its `template.json` tells BackGold's composer which layouts it draws. See [its README](templates/party/README.md). |
 | `templates/candidate`, `templates/petition-drive` | The candidate and petition-drive templates, drawn by the template kit and deployed like the party: Workers `template-candidate` and `template-petition-drive`, with the CI variables `CANDIDATE_STAGING_KV_ID`, `CANDIDATE_PRODUCTION_KV_ID`, `PETITION_DRIVE_STAGING_KV_ID` and `PETITION_DRIVE_PRODUCTION_KV_ID`. |
+| `templates/business` | The business template, for shops, service firms and creators, drawn by the template kit and deployed like the party: the Worker `template-business`, with the repository secrets `BUSINESS_STAGING_KV_ID` and `BUSINESS_PRODUCTION_KV_ID`. See [its README](templates/business/README.md). |
 
 Beside them:
 
@@ -103,7 +104,7 @@ are marked ready (a draft runs nothing; `gh pr ready <n>` starts the run), and
 each check job runs only when the paths it covers changed; `gate`
 (`CI Passed`) is the one required check.
 
-- **Each template deploys on push to `main`** (`deploy-staging.yml`). The six
+- **Each template deploys on push to `main`** (`deploy-staging.yml`). The
   templates share one deploy shape (`scripts/deploy-template.sh`): a template
   deploys when a push changed it, a package, the vendored contract, the
   lockfile or the workflow file, building everything from this workspace; it

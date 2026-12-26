@@ -15,8 +15,7 @@
 // With one service there is nothing to compare: it is drawn as a card, its
 // name, price and term over what it includes as a plain checked list, and
 // its button. Several services that include nothing draw as the list layout.
-// The note sits small under either. Nothing is drawn with neither a heading
-// nor a service.
+// The note sits small under either. Nothing is drawn without a service.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
@@ -44,7 +43,7 @@ const [only] = s.items
 ---
 {asList ? (
   <List {...Astro.props} />
-) : (heading || only) && (
+) : only && (
   <Band section={section} class="services services-compare">
     <SectionHead kicker={kicker} heading={heading} more={[]} />
     <Prose value={section.copy.body} class="lede" />

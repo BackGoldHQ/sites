@@ -14,8 +14,7 @@
 // each tag in the order it first appears) narrows the grid to that tag's
 // cases. The chips are drawn hidden and shown by the section's script, so
 // with scripts off every card shows and nothing is offered that cannot work.
-// The note sits small at the end. With no case and no heading it draws
-// nothing.
+// The note sits small at the end. With no case it draws nothing.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
@@ -36,7 +35,7 @@ const more = readLinkOf(section)
 const gridId = `${section.id}-cases`.replace(/[^A-Za-z0-9_-]/g, '-')
 const Title = heading ? 'h3' : 'h2'
 ---
-{(heading || cases.length > 0) && (
+{cases.length > 0 && (
   <Band section={section} class="cases cases-grid">
     <div class="cases-intro">
       <SectionHead kicker={kicker} heading={heading} more={more ? [more] : []} />

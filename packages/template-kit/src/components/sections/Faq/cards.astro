@@ -4,7 +4,7 @@
 // question as the card's heading and the whole answer under it, nothing to
 // open. The contact heading and its button close it in a filled panel in the
 // contrast band's colours. The FAQPage JSON-LD goes with it as on every Faq
-// layout. With no questions and no heading it draws nothing.
+// layout. With no questions it draws nothing.
 import type { ComponentProps } from 'astro/types'
 import Band from '../Band.astro'
 import SectionHead from '../SectionHead.astro'
@@ -22,7 +22,7 @@ const heading = text(section.copy.heading)
 const questions = questionsOf(section)
 const schema = faqSchema(questions)
 ---
-{(questions.length > 0 || heading) && (
+{questions.length > 0 && (
   <Band section={section} class="faq faq-cards">
     <div class="faq-intro">
       <SectionHead kicker={kicker} heading={heading} more={[]} />

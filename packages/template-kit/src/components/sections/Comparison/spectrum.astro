@@ -17,8 +17,8 @@
 // the first level no nearby earlier mark holds, and draws it over the mark
 // it meets, ringed in the surface colour so the two read apart; the rail
 // grows by the steps it uses. The rail
-// says every place in words for a screen reader. Nothing is drawn with
-// neither a heading nor an issue.
+// says every place in words for a screen reader. Nothing is drawn
+// without an issue.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
@@ -55,7 +55,7 @@ const issues = all.flatMap((line) => {
 })
 const ours = sides.find((side) => side.key === 'us')
 ---
-{(heading || issues.length > 0) && (
+{issues.length > 0 && (
   <Band section={section} class="comparison comparison-spectrum">
     <SectionHead kicker={kicker} heading={heading} more={[]} />
     <Prose value={section.copy.body} class="lede" />

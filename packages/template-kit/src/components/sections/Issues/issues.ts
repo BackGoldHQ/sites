@@ -6,8 +6,8 @@
 
 import type { Section } from '@backgold/content'
 import { safeSrc } from '@backgold/astro/server'
-import { rows } from '../../../lib/section'
-import { text } from '../../../lib/format'
+import { links, rows } from '../../../lib/section'
+import { prose, text } from '../../../lib/format'
 
 export interface Issue {
   title: string | null
@@ -31,6 +31,11 @@ export function issuesOf(section: Section): Issue[] {
       },
     ]
   })
+}
+
+/** Whether an Issues section has anything to draw: an issue, or without one a lead or a link. A heading alone is not enough. */
+export function drawsIssues(section: Section): boolean {
+  return issuesOf(section).length > 0 || prose(section.copy.lead) !== null || links(section).length > 0
 }
 
 /** "01", "02": an issue's place in the list. */

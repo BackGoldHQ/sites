@@ -1,6 +1,6 @@
 # BackGold sites pull-request checks: the three public npm packages, the
 # template kit, the templates built on them (party, candidate,
-# petition-drive, academy, nonprofit, unlabeled), the public starter and
+# petition-drive, academy, nonprofit, business, unlabeled), the public starter and
 # the template manifests.
 #
 # CUTOVER SWITCH: every job runs only when the repository variable
@@ -12,7 +12,7 @@
 # re-runs any template's e2e (the runners are shared with the platform's
 # suites). The `changes` job runs dorny/paths-filter once and every check job
 # gates on its outputs; each filter is that job's own paths, what it consumes
-# and the root list. The six templates share one job: `changes` lists the
+# and the root list. The templates share one job: `changes` lists the
 # templates whose paths changed, and `template` runs once per template in that
 # list (a matrix built from the list; empty list, no job).
 #
@@ -166,6 +166,9 @@ jobs:
             nonprofit:
               - *template
               - 'templates/nonprofit/**'
+            business:
+              - *template
+              - 'templates/business/**'
             unlabeled:
               - *template
               - 'templates/unlabeled/**'
@@ -186,9 +189,10 @@ jobs:
           petition_drive: ${{ steps.filter.outputs.petition_drive }}
           academy: ${{ steps.filter.outputs.academy }}
           nonprofit: ${{ steps.filter.outputs.nonprofit }}
+          business: ${{ steps.filter.outputs.business }}
           unlabeled: ${{ steps.filter.outputs.unlabeled }}
         run: |
-          TEMPLATES="party candidate petition-drive academy nonprofit unlabeled"
+          TEMPLATES="party candidate petition-drive academy nonprofit business unlabeled"
           list=""
           for t in $TEMPLATES; do
             key=${t//-/_}
@@ -289,7 +293,8 @@ jobs:
   # templates import built to its dist. Its lint is `astro check` over its
   # .astro files with its own astro.config.mjs, then `tsc` over its .ts and
   # the integration; both read @backgold/astro's and @backgold/content's built
-  # types and the kit's own contract slice, so those build first.
+  # types and the kit's own contract slice, so those build first. `test` runs
+  # its vitest suites.
   template-kit:
     name: Template kit
     needs: changes
@@ -306,6 +311,7 @@ jobs:
       - run: pnpm --filter @backgold/astro build
       - run: pnpm --filter @backgold/template-kit build
       - run: pnpm --filter @backgold/template-kit lint
+      - run: pnpm --filter @backgold/template-kit test
 
   # starter = the public starter (templates/astro-starter) end to end:
   # scripts/starter-e2e.mjs packs both packages (and @backgold/cli, which the

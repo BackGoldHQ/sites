@@ -14,8 +14,8 @@
 // name it) narrows the cards to that place's races, with "Showing N of M."
 // for a screen reader. The chips are drawn hidden and shown by the
 // section's script, so with scripts off every card shows and nothing is
-// offered that cannot work. The measures always show. With no races, no
-// measures and no heading it draws nothing.
+// offered that cannot work. The measures always show. With no races and
+// no measures it draws nothing.
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
@@ -38,7 +38,7 @@ const regions = [...new Set(races.map((race) => race.region).filter((region): re
 const filter = regions.length > 1
 const cardsId = idFor(section, 'races')
 ---
-{(races.length > 0 || measures.length > 0 || heading) && (
+{(races.length > 0 || measures.length > 0) && (
   <Band section={section} class="sample-ballot sample-ballot-cards">
     <SectionHead kicker={kicker} heading={heading} more={[]} />
     <Prose value={section.copy.body} class="lede" />

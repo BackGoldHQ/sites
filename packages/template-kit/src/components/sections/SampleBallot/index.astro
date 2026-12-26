@@ -17,8 +17,7 @@
 // is on the page, however printing starts: `body:has(.slate-sheet)` hides
 // every element that neither holds a slate nor sits inside one, keeping the
 // footer's legal line ("Paid for by …") under the card, and the card prints
-// in black ink on white. With no races, no measures and no heading it draws
-// nothing.
+// in black ink on white. With no races and no measures it draws nothing.
 import type { Section } from '@backgold/content'
 import Band from '../Band.astro'
 import Prose from '../../Prose.astro'
@@ -43,7 +42,7 @@ const offices = officesOf(races)
 const titleId = idFor(section, 'slate-title')
 const hasRows = races.length > 0 || measures.length > 0
 ---
-{(hasRows || heading) && (
+{hasRows && (
   <Band section={section} class="sample-ballot sample-ballot-slate">
     <article class="slate-sheet" aria-labelledby={heading ? titleId : undefined} data-slate>
       <header class="slate-head">
