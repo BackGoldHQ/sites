@@ -9,3 +9,8 @@ publish was built with, and the commit it came from.
 `backgold eject --from <key>` reads it to scaffold a project of your own from a
 template, pinned to those versions. It is data for that command: nothing in it
 is meant to be imported. MIT.
+
+Each template also carries what the project's own agent reads: `AGENTS.md`,
+`CLAUDE.md`, `docs/CUSTOM-SITE-GUIDE.md` (the guide to a custom site on
+BackGold hosting) and the `backgold-custom-site` skill under `.claude/skills/`,
+all copied from the public starter, and a README section that points at them.
