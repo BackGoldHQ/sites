@@ -53,7 +53,8 @@
   - Motion, only under prefers-reduced-motion: no-preference: the sticker's
     lift, and a marked word's stroke drawing in once (600ms) when it enters
     the viewport (the middleware's small observer script; without it the
-    stroke is simply there). Nothing loops or moves on its own.
+    stroke is simply there). Nothing here loops; Hero · printed's ring and
+    Hero · cut_paper's scrap are in heroes.css.
 */
 
 :root {

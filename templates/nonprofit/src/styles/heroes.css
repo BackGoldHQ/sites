@@ -1,0 +1,342 @@
+/*
+  The nonprofit template's two further Hero layouts, Hero · printed and
+  Hero · cut_paper (src/components/sections/Hero), loaded after template.css
+  and written by its rules: every color is a band token the kit writes from
+  the organization's brand, or a mix of them, and every rule sits under
+  :is(body, #main), which lifts it over the kit's scoped styles. Hero ·
+  printed's sheet, tape and type are the overlap layout's, in template.css;
+  here is only what differs.
+*/
+
+@keyframes np-ring {
+  0%,
+  8% {
+    stroke-dashoffset: 0;
+    animation-timing-function: ease-in;
+  }
+  20% {
+    stroke-dashoffset: -1;
+  }
+  20.01% {
+    stroke-dashoffset: 1;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  50%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes np-scrap {
+  from {
+    transform: translate(-0.8%, 0.6%);
+  }
+}
+
+:is(body, #main) {
+  /* The three soft shapes that stand in for a missing photo, in the band's accent and main color. */
+  .hero-shapes {
+    position: absolute;
+    inset: 0;
+    background: var(--band-tint);
+  }
+  .hero-shapes > i {
+    position: absolute;
+    border-radius: 47% 53% 58% 42% / 55% 44% 56% 45%;
+  }
+  .hero-shapes > :nth-child(1) {
+    left: 6%;
+    top: -60px;
+    width: 340px;
+    height: 320px;
+    background: var(--button);
+  }
+  .hero-shapes > :nth-child(2) {
+    right: -50px;
+    top: 40px;
+    width: 400px;
+    height: 360px;
+    background: color-mix(in srgb, var(--button-2) 45%, var(--band-tint));
+  }
+  .hero-shapes > :nth-child(3) {
+    left: 44%;
+    top: -120px;
+    width: 260px;
+    height: 230px;
+    background: color-mix(in srgb, var(--button) 40%, var(--band-tint));
+  }
+
+  /* ── Hero · printed ── */
+
+  .bg-section.hero-printed {
+    --printed-tall: clamp(18.125rem, 13.05rem + 21.6vw, 32.5rem);
+    --motion-toggle-border: 0;
+    --motion-toggle-icon: 1.125rem;
+    overflow: hidden;
+    padding-top: 0;
+    padding-bottom: 2.25rem;
+  }
+  .bg-section.hero-printed-bare {
+    --printed-tall: clamp(12.5rem, 7.5rem + 21vw, 26.25rem);
+  }
+  /* Across the whole band, whatever the inner box's width, its lower edge torn off to show the band's own ground. */
+  .printed-back {
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--printed-tall);
+    clip-path: polygon(
+      0 0, 100% 0,
+      100% calc(100% - 7.9px), 96% calc(100% - 12.5px), 91% calc(100% - 5px), 85% calc(100% - 11.2px), 80% calc(100% - 5.9px),
+      74% calc(100% - 13.4px), 68% calc(100% - 6.8px), 62% calc(100% - 10.3px), 57% calc(100% - 4.2px), 51% calc(100% - 11.6px),
+      45% calc(100% - 7.7px), 39% calc(100% - 13.8px), 34% calc(100% - 5.5px), 28% calc(100% - 10.8px), 22% calc(100% - 4.6px),
+      17% calc(100% - 12.1px), 12% calc(100% - 7.2px), 7% calc(100% - 13.4px), 3% calc(100% - 6.4px), 0 calc(100% - 11.2px)
+    );
+  }
+  /*
+    The print: the photo lies faint over a sheet of soft gray dots, and a hard
+    contrast turns the two into black dots that swell where the photo is
+    dark. Multiply lays them on the paper color; the lighten layer over them
+    turns the black into the ink.
+  */
+  .printed-ink {
+    --print-ink: color-mix(in srgb, var(--bg-brand-accent) 82%, var(--band-photo));
+    --print-paper: var(--band-photo-ink);
+    --dot: 9px;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    isolation: isolate;
+    background: var(--print-paper);
+  }
+  .printed-ink::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--print-ink);
+    mix-blend-mode: lighten;
+  }
+  .printed-dots {
+    position: absolute;
+    inset: 0;
+    mix-blend-mode: multiply;
+    filter: grayscale(1) contrast(9);
+    background-color: white;
+    background-image: radial-gradient(circle closest-side, black, white), radial-gradient(circle closest-side, black, white);
+    background-size: var(--dot) var(--dot);
+    background-position:
+      0 0,
+      calc(var(--dot) / 2) calc(var(--dot) / 2);
+    background-blend-mode: multiply;
+  }
+  .printed-dots > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    object-fit: cover;
+    object-position: 50% 62%;
+    opacity: 0.56;
+    filter: brightness(1.35);
+  }
+  /* The caption: a chip in the photo band's inks, at the upper left, or at the lower left where the sheet leaves room for it. */
+  .printed-caption {
+    position: absolute;
+    left: 0.75rem;
+    top: 0.625rem;
+    max-width: calc(100% - 5rem);
+    margin: 0;
+    padding: 0.1875rem 0.5rem;
+    border-radius: var(--blob-sm);
+    background: color-mix(in srgb, var(--band-photo) 82%, transparent);
+    color: var(--band-photo-ink);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+  @media (min-width: 72rem) {
+    .printed-caption {
+      top: calc(var(--printed-tall) - 1.75rem);
+      max-width: calc((100% - 53.75rem) / 2 - 2rem);
+      transform: translateY(-100%);
+    }
+  }
+
+  .bg-section .printed-panel {
+    position: relative;
+    margin: 12.25rem auto 0;
+  }
+  .hero-printed-bare .printed-panel {
+    margin-top: clamp(5.625rem, 4.3rem + 5.6vw, 9.375rem);
+  }
+  /* The sheet in the contrast band's flat color: the accent and muted text need all of its contrast. */
+  .bg-section .printed-panel::before {
+    background: var(--bg-band-background);
+  }
+  /* Tape that shows over the accent's dots: the accent let down with the photo band's paper, nearly solid. */
+  .bg-section .printed-panel::after {
+    --printed-tape: color-mix(in srgb, var(--button) 62%, var(--band-photo-ink));
+    --printed-tape-long: 5rem;
+    background:
+      linear-gradient(var(--printed-tape), var(--printed-tape)) 0 0 / var(--printed-tape-long) 100% no-repeat,
+      linear-gradient(var(--printed-tape), var(--printed-tape)) 100% 0 / var(--printed-tape-long) 100% no-repeat;
+    opacity: 0.9;
+  }
+  .printed-panel .overlap-headline,
+  .cut-headline {
+    margin: 0;
+    font-size: clamp(2.5rem, 2rem + 3.8vw, 4.75rem);
+    overflow-wrap: break-word;
+    text-wrap: balance;
+  }
+  .hero-long .overlap-headline,
+  .hero-long .cut-headline {
+    font-size: clamp(2rem, 1.85rem + 1.7vw, 3.375rem);
+  }
+  .printed-panel .overlap-lede,
+  .cut-lede {
+    margin: 1rem 0 0;
+  }
+  :is(.printed-panel, .cut-words) > .hero-signup {
+    margin-top: 1.5rem;
+  }
+  :is(.printed-panel, .cut-words) > :last-child {
+    margin-bottom: 0;
+  }
+
+  .hero-printed .motion-control:focus-visible {
+    outline: 3px dashed currentColor;
+    outline-offset: -5px;
+  }
+
+  @media (min-width: 48rem) {
+    .printed-ink {
+      --dot: 13px;
+    }
+    .bg-section .printed-panel::after {
+      --printed-tape-long: 6rem;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* In place of the single draw-in template.css gives every other marked word. */
+    .bg-section.hero-printed .np-mark > .np-mark-c {
+      animation: np-ring 6s infinite;
+    }
+    .bg-section.hero-printed[data-motion-held] .np-mark > .np-mark-c {
+      animation-play-state: paused;
+    }
+  }
+
+  /* ── Hero · cut_paper ── */
+
+  .bg-section.hero-cut {
+    overflow: hidden;
+    padding-block: 0.5rem 2.75rem;
+  }
+  .hero-cut > .bg-section-inner {
+    max-width: 71.25rem;
+  }
+  .cut {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The accent text color taken a little toward the ink, so small lettering holds 4.5:1 over the grain's specks too. */
+  .cut-words > .kicker {
+    color: color-mix(in srgb, var(--accent) 82%, var(--ink));
+  }
+  .cut-headline {
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.012em;
+  }
+  .cut-lede {
+    max-width: 28em;
+    color: var(--muted);
+    font-size: var(--text-lg);
+  }
+  /* The cut shape's own box, 740 by 690; the paper, the scrap and the photo are all masked to it. */
+  .cut-stage {
+    position: relative;
+    order: -1;
+    width: 98.7vw;
+    aspect-ratio: 740 / 690;
+    margin: 0 0 1.125rem calc(0.625rem - var(--gutter));
+  }
+  .cut-paper {
+    --cut-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 740 690' preserveAspectRatio='none'%3E%3Cpath d='M112 96C196 10 330 38 420 24C540 6 668 60 700 184C730 300 690 400 706 498C716 600 610 672 488 660C390 650 330 690 220 664C96 636 22 540 40 414C54 316 30 180 112 96Z' fill='black'/%3E%3C/svg%3E");
+    position: absolute;
+    inset: 0;
+    -webkit-mask: var(--cut-shape) 0 0 / 100% 100% no-repeat;
+    mask: var(--cut-shape) 0 0 / 100% 100% no-repeat;
+  }
+  .cut-scrap {
+    background: var(--button);
+    transform: translate(-3.5%, 2.9%) rotate(-3deg);
+  }
+  .cut-paper > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    object-fit: cover;
+    object-position: 40% 70%;
+  }
+  /* In the cut shape they lie on the soft field, which shows its edge, and keep clear of the left, where the scrap shows. */
+  .cut-paper > .hero-shapes {
+    background: var(--soft);
+  }
+  .cut-paper > .hero-shapes > i {
+    height: auto;
+    aspect-ratio: 10 / 9;
+  }
+  .cut-paper > .hero-shapes > :nth-child(1) {
+    left: 32%;
+    top: 54%;
+    width: 48%;
+  }
+  .cut-paper > .hero-shapes > :nth-child(2) {
+    right: -6%;
+    top: 6%;
+    width: 56%;
+  }
+  .cut-paper > .hero-shapes > :nth-child(3) {
+    left: 13%;
+    top: 20%;
+    width: 33%;
+  }
+  .cut-caption {
+    left: 14%;
+    bottom: 9%;
+    max-width: 70%;
+  }
+  @media (min-width: 48rem) {
+    .bg-section.hero-cut {
+      padding-block: 1.875rem 2.5rem;
+    }
+    /* The words take 650 of the 1140 the board gives the two; the photo runs on past the column, toward the window's edge. */
+    .cut {
+      grid-template-columns: minmax(0, 57%) minmax(0, 42%);
+      justify-content: space-between;
+      align-items: center;
+    }
+    /* A little above the middle of the photo, as the board sets them. */
+    .cut-words {
+      padding-bottom: 4rem;
+    }
+    .cut-stage {
+      order: 0;
+      width: 154%;
+      margin: 0;
+    }
+    .cut-headline {
+      font-size: clamp(2.875rem, 1rem + 3.9vw, 4.5rem);
+    }
+    .hero-long .cut-headline {
+      font-size: clamp(2.25rem, 0.95rem + 2.7vw, 3.375rem);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .cut-scrap {
+      animation: np-scrap 1s cubic-bezier(0.3, 1.5, 0.5, 1) 0.3s both;
+    }
+  }
+}

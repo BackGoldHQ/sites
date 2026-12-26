@@ -9,7 +9,9 @@
       "split",
       "cover",
       "statement",
-      "video"
+      "video",
+      "tag",
+      "shop_front"
     ],
     "About": [
       "right",
@@ -186,7 +188,7 @@
             "type": "Hero",
             "band": "plain",
             "bleed": "full",
-            "variant": "split",
+            "variant": "tag",
             "copy": {
               "kicker": "What you are and where you are",
               "headline": "Say what you make or do. Then say who it is for.",

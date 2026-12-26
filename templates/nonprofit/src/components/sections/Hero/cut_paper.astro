@@ -1,0 +1,64 @@
+---
+// Hero, 'cut_paper' layout: the photo in full color, cut to a soft uneven
+// shape with a scrap of accent paper showing behind it, and the words set
+// straight on the band beside it (under it on a phone). The cut is a CSS
+// mask on the one <img> (src/styles/heroes.css), which keeps its alt text;
+// its caption (`copy.caption`) is a chip at its lower left. Without a photo
+// the same cut shape holds three soft shapes in the brand's colors, and
+// there is no caption. The scrap slides out from behind the photo once on
+// load; under `prefers-reduced-motion: reduce` it is already out. The
+// page-opening Hero's headline is the page's <h1> (`level={1}`); any other
+// Hero's is an <h2>. A headline past 40 characters steps down a size. A Hero
+// with its signup form on carries an `embed`: BackGold's own form, framed
+// under the buttons.
+import type { ComponentProps } from 'astro/types'
+import ModuleFrame from '@backgold/template-kit/components/sections/modules/ModuleFrame.astro'
+import Band from '@backgold/template-kit/components/sections/Band.astro'
+import type Default from '@backgold/template-kit/components/sections/Hero/index.astro'
+import { heroPhoto, links } from '@backgold/template-kit/lib/section'
+import { text } from '@backgold/template-kit/lib/format'
+
+type Props = ComponentProps<typeof Default>
+
+const { section, level = 2 } = Astro.props
+const Heading = level === 1 ? 'h1' : 'h2'
+const kicker = text(section.copy.kicker)
+const headline = text(section.copy.headline)
+const subheadline = text(section.copy.subheadline)
+const caption = text(section.copy.caption)
+const picture = heroPhoto(section, 'imageUrl', 'photoUrl', 'videoPosterUrl')
+const buttons = links(section)
+const long = (headline ?? '').replaceAll('*', '').length > 40
+---
+<Band section={section} class:list={['hero-cut', long && 'hero-long']}>
+  <div class="cut">
+    <div class="cut-words">
+      {kicker && <p class="kicker">{kicker}</p>}
+      {headline && <Heading class="cut-headline">{headline}</Heading>}
+      {subheadline && <p class="cut-lede">{subheadline}</p>}
+      {buttons.length > 0 && (
+        <p class="actions">
+          {buttons.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
+        </p>
+      )}
+      {section.embed && <ModuleFrame embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="hero-signup" />}
+    </div>
+    <div class="cut-stage">
+      <div class="cut-paper cut-scrap" aria-hidden="true"></div>
+      <div class="cut-paper">
+        {picture ? (
+          <img
+            src={picture.url}
+            alt={picture.alt}
+            loading={level === 1 ? 'eager' : 'lazy'}
+            fetchpriority={level === 1 ? 'high' : undefined}
+            decoding="async"
+          />
+        ) : (
+          <div class="hero-shapes" aria-hidden="true"><i></i><i></i><i></i></div>
+        )}
+      </div>
+      {picture && caption && <p class="photo-caption cut-caption">{caption}</p>}
+    </div>
+  </div>
+</Band>

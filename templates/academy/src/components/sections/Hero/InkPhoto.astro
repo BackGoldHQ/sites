@@ -1,0 +1,27 @@
+---
+// A hero's photo printed in one ink: the one <img>, with its alt text, under
+// a grid of dots (src/styles/heroes.css § The ink). It fills the frame it is
+// put in, cropped, or shown `whole` (a logo, an illustration).
+import type { Media } from '@backgold/template-kit/lib/section'
+
+interface Props {
+  picture: Media
+  /** 1 when the hero leads the page: its photo is fetched first. */
+  level?: 1 | 2
+  whole?: boolean
+}
+
+const { picture, level = 2, whole = false } = Astro.props
+---
+<div class="ak-ink">
+  <div class="ak-ink-dots">
+    <img
+      class:list={[whole && 'ak-ink-whole']}
+      src={picture.url}
+      alt={picture.alt}
+      loading={level === 1 ? 'eager' : 'lazy'}
+      fetchpriority={level === 1 ? 'high' : undefined}
+      decoding="async"
+    />
+  </div>
+</div>

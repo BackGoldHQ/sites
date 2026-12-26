@@ -1,6 +1,6 @@
 // The academy template, as the kit (@backgold/template-kit) draws it: its
 // manifest; its sections, the kit's with the academy's own over them
-// (src/sections.ts: the field hero's proof line, the free course's feature
+// (src/sections.ts: the field, marked and press play heroes, the free course's feature
 // card, the conversations grid, the doors), every one drawn through
 // Kindled.astro, which loads the template's motion; the kit's entry layouts
 // with its own over three of them: the Watch list over the video list and an
@@ -27,6 +27,7 @@ import Kindled from './components/sections/Kindled.astro'
 import { classroomEntries } from './classroom'
 import { drawn } from './sections'
 import './styles/template.css'
+import './styles/heroes.css'
 
 export default defineTemplate({
   manifest: siteTemplateManifestSchema.parse(manifest),

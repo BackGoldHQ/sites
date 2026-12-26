@@ -1,0 +1,223 @@
+---
+// Hero, 'shop_front' layout: a striped awning in the brand's two colors
+// across the top of the band, shading a shop window at the right, the
+// photograph seen through its glass, the words (SignWords.astro) at the left;
+// on a phone the window stands over the words. Without a photograph the glass
+// is lettered with the site's name, the one the header shows. The awning
+// rolls down once; under reduced motion it is down from the start. The
+// photograph's caption (`copy.caption`) is a chip on the glass and its alt
+// text `copy.imageAlt`. With no words, picture or form the layout draws
+// nothing.
+import type { ComponentProps } from 'astro/types'
+import Band from '@backgold/template-kit/components/sections/Band.astro'
+import type Default from '@backgold/template-kit/components/sections/Hero/index.astro'
+import { text } from '@backgold/template-kit/lib/format'
+import { heroPhoto, photoStyleOf } from '@backgold/template-kit/lib/section'
+import { nameSize } from './sizes.ts'
+import SignWords from './SignWords.astro'
+
+type Props = ComponentProps<typeof Default>
+
+const { section, level = 2 } = Astro.props
+const picture = heroPhoto(section, 'imageUrl', 'photoUrl', 'videoPosterUrl')
+const style = photoStyleOf(section)
+const caption = text(section.copy.caption)
+const { site } = Astro.locals.backgold
+const name = site ? (site.name ?? site.domain) : null
+---
+{(text(section.copy.headline) || text(section.copy.subheadline) || picture || section.embed) && <Band section={section} class="hero-shop-front">
+  <div class="sf">
+    <SignWords section={section} level={level} />
+    <div class="sf-shop">
+      <div class:list={['sf-glass', picture ? 'sf-glass-photo' : 'sf-glass-name']}>
+        {picture ? (
+          <img
+            class:list={['sf-image', style !== 'photo' && `photo-${style}`]}
+            src={picture.url}
+            alt={picture.alt}
+            loading={level === 1 ? 'eager' : 'lazy'}
+            fetchpriority={level === 1 ? 'high' : undefined}
+            decoding="async"
+          />
+        ) : name && <span class="sf-name" style={`--name-size: ${nameSize(name)}cqi`} aria-hidden="true">{name}</span>}
+        {picture && caption && <p class="photo-caption">{caption}</p>}
+      </div>
+      <span class="sf-base" aria-hidden="true"></span>
+      <span class="sf-sill" aria-hidden="true"></span>
+    </div>
+    <div class="sf-awning" aria-hidden="true"><span></span></div>
+  </div>
+</Band>}
+
+<style>
+  /* The band is the container every size below reads, so its side padding is the inner column's. */
+  :global(.bg-section.hero-shop-front) {
+    --bg-section-padding: 0;
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    container-type: inline-size;
+  }
+  :global(.hero-shop-front > .bg-section-inner) {
+    max-width: min(var(--bg-content-width), 100% - 2 * var(--gutter));
+  }
+  .sf {
+    --sign-long: 3.125rem;
+    --frame: color-mix(in srgb, var(--ink) 88%, var(--bg-band-background));
+    --stripe: 10cqi;
+    --base: 2rem;
+    --sill: 0.75rem;
+    padding-block: 25.125rem 2.75rem;
+  }
+  .sf-shop {
+    position: absolute;
+    top: 3.5rem;
+    right: 2.125rem;
+    left: 2.125rem;
+    z-index: 1;
+    height: 19.625rem;
+  }
+  .sf-glass {
+    position: absolute;
+    inset: 0 0 calc(var(--base) + var(--sill) - 2px);
+    container-type: inline-size;
+    overflow: hidden;
+    border: 9px solid var(--frame);
+    background: color-mix(in srgb, var(--bg-brand-primary) 14%, var(--bg-band-background));
+  }
+  .sf-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* The awning's shade on the glass, over the photograph. */
+  .sf-glass-photo::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 1;
+    height: 4.625rem;
+    background: linear-gradient(color-mix(in srgb, var(--band-photo) 62%, transparent), transparent);
+  }
+  /* The bar between the window's two panes. */
+  .sf-glass::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 22%;
+    bottom: 0;
+    z-index: 1;
+    width: 7px;
+    background: var(--frame);
+  }
+  /* The caption keeps to the wide pane. */
+  .sf-glass .photo-caption {
+    max-width: calc(78% - 2rem);
+  }
+  .sf-glass-name {
+    display: grid;
+    place-items: center;
+    padding: 2.125rem 26% 0 0.875rem;
+    background: var(--button);
+  }
+  .sf-name {
+    max-width: 100%;
+    color: var(--button-ink);
+    font-family: var(--font-display);
+    font-size: min(20.5cqi, var(--name-size));
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  .sf-base {
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--base);
+    background: var(--button-2);
+  }
+  .sf-sill {
+    position: absolute;
+    right: -0.75rem;
+    bottom: var(--base);
+    left: -0.75rem;
+    height: var(--sill);
+    background: var(--frame);
+  }
+  .sf-awning {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 3;
+    height: calc(var(--stripe) * 2.4533);
+    filter: drop-shadow(0 8px 0 color-mix(in srgb, var(--ink) 12%, transparent));
+    transform-origin: 0 0;
+  }
+  /* The stripes, cut into one scallop each along the lower edge. Both tile out from the middle, so the two ends match. */
+  .sf-awning > span {
+    --scallop: calc(var(--stripe) / 2);
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, var(--button-2) 50%, color-mix(in srgb, var(--button) 80%, var(--surface)) 0) 50% 0 / calc(var(--stripe) * 2) 100% repeat-x;
+    mask:
+      linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--scallop) + 1px) no-repeat,
+      radial-gradient(circle at 50% 0, #000 calc(var(--scallop) - 0.5px), transparent var(--scallop)) calc(50% + var(--scallop)) 100% / var(--stripe) var(--scallop) repeat-x;
+  }
+
+  @container (min-width: 48rem) {
+    .sf {
+      --stripe: min(5.556cqi, 5rem);
+      --base: 4.625rem;
+      --sill: 1.25rem;
+      display: grid;
+      align-items: center;
+      min-height: clamp(32rem, 50.28cqi, 45.25rem);
+      padding-block: calc(var(--stripe) * 1.6 + 3rem) 3rem;
+    }
+    .sf > :global(.sign-words) {
+      width: min(100%, 38.9cqi, 35rem);
+    }
+    .sf > :global(.sign-words-long) {
+      width: min(100%, 38.9cqi, 30.625rem);
+    }
+    .sf-shop {
+      top: calc(var(--stripe) * 1.25);
+      right: max(6.94%, 50% - 38.75rem);
+      bottom: 0;
+      left: auto;
+      width: min(40.28cqi, 36.25rem);
+      height: auto;
+    }
+    .sf-glass {
+      border-width: 14px;
+    }
+    .sf-glass-photo::before {
+      height: 8.125rem;
+    }
+    .sf-glass::after {
+      width: 10px;
+    }
+    .sf-glass-name {
+      padding: 3.75rem 26% 0 1.5rem;
+    }
+    .sf-sill {
+      right: -1.25rem;
+      left: -1.25rem;
+    }
+    .sf-awning {
+      height: calc(var(--stripe) * 1.875);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .sf-awning {
+      animation: sf-unroll 1s cubic-bezier(0.3, 1.2, 0.5, 1) 0.25s both;
+    }
+  }
+  @keyframes sf-unroll {
+    from {
+      transform: scaleY(0.45);
+    }
+  }
+</style>

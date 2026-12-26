@@ -1,0 +1,85 @@
+---
+// A portrait printed as dots in two of the brand's inks (sunburst.astro,
+// name-across.astro), by CSS on the one <img>: the photo is averaged with a
+// grid of dots and pushed to two tones, `multiply` lays the light ink under
+// it and `lighten` lays the dark ink over it. The black and white inside are
+// the two tones, not colors: neither is ever seen. It fills its positioned
+// parent. The parent sets:
+//   --lo, --hi     the dark ink and the light one (brand tokens)
+//   --dot          the dots' pitch
+//   --bright       how light the photo prints
+//   --at           which part of the photo the frame keeps
+//   --tall         the photo's height in the frame (100%)
+//   --swell        a gradient to black that swells the dots into the dark ink
+// With no portrait it prints the grid alone.
+import type { Media } from '@backgold/template-kit/lib/section'
+
+interface Props {
+  portrait: Media | null
+  /** The hero leads the page: its picture loads first. */
+  leads: boolean
+}
+
+const { portrait, leads } = Astro.props
+---
+<div class="print">
+  <div class="print-dots">
+    {portrait && (
+      <img
+        class="print-photo"
+        src={portrait.url}
+        alt={portrait.alt}
+        loading={leads ? 'eager' : 'lazy'}
+        fetchpriority={leads ? 'high' : undefined}
+        decoding="async"
+      />
+    )}
+    <span class="print-swell"></span>
+  </div>
+</div>
+
+<style>
+  .print {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    isolation: isolate;
+    background: var(--hi);
+  }
+  .print::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--lo);
+    mix-blend-mode: lighten;
+  }
+  .print-dots {
+    position: absolute;
+    inset: 0;
+    background-color: white;
+    background-image: radial-gradient(circle closest-side, black, white), radial-gradient(circle closest-side, black, white);
+    background-size: var(--dot) var(--dot);
+    background-position:
+      0 0,
+      calc(var(--dot) / 2) calc(var(--dot) / 2);
+    background-blend-mode: multiply;
+    filter: grayscale(1) contrast(9);
+    mix-blend-mode: multiply;
+  }
+  .print-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: var(--tall, 100%);
+    object-fit: cover;
+    object-position: var(--at, 50% 50%);
+    opacity: 0.56;
+    filter: brightness(var(--bright, 1.2));
+  }
+  .print-swell {
+    position: absolute;
+    inset: 0;
+    background: var(--swell, none);
+  }
+</style>

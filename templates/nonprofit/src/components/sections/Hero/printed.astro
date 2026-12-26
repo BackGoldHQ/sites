@@ -1,0 +1,72 @@
+---
+// Hero, 'printed' layout: the overlap hero's torn, taped sheet over the
+// photo, with the photo printed in the brand's accent as fat dots and torn
+// along its lower edge. The print is CSS over the one <img>
+// (src/styles/heroes.css), which keeps its alt text. Without a photo, three
+// soft shapes in the brand's colors take its place behind the sheet, and
+// there is no caption. The sheet and its words are the overlap layout's own
+// (`.overlap-panel` and its parts in src/styles/template.css): the kicker,
+// the headline, the line under it, the buttons and, when the section carries
+// one, BackGold's signup form in its frame. The page-opening Hero's headline
+// is the page's <h1> (`level={1}`); any other Hero's is an <h2>. A headline
+// past 40 characters steps down a size.
+//
+// In a page-opening Hero the ring round the starred word
+// (src/lib/marked.ts) draws itself in 3 s, holds for 3 s, and starts again.
+// The ring is whole in the first paint, and stays whole under
+// `prefers-reduced-motion: reduce`. The kit's Pause button (MotionToggle.astro)
+// sits in the band's top right corner while there is a ring to stop: not
+// without a starred word, nor in a Hero further down the page, whose word is
+// underlined. The ring also rests while the band is off screen.
+import type { ComponentProps } from 'astro/types'
+import ModuleFrame from '@backgold/template-kit/components/sections/modules/ModuleFrame.astro'
+import MotionToggle from '@backgold/template-kit/components/MotionToggle.astro'
+import Band from '@backgold/template-kit/components/sections/Band.astro'
+import type Default from '@backgold/template-kit/components/sections/Hero/index.astro'
+import { heroPhoto, links } from '@backgold/template-kit/lib/section'
+import { text } from '@backgold/template-kit/lib/format'
+
+type Props = ComponentProps<typeof Default>
+
+const { section, level = 2 } = Astro.props
+const Heading = level === 1 ? 'h1' : 'h2'
+const kicker = text(section.copy.kicker)
+const headline = text(section.copy.headline)
+const subheadline = text(section.copy.subheadline)
+const caption = text(section.copy.caption)
+const picture = heroPhoto(section, 'imageUrl', 'photoUrl', 'videoPosterUrl')
+const buttons = links(section)
+const long = (headline ?? '').replaceAll('*', '').length > 40
+---
+<Band section={section} class:list={['hero-printed', !picture && 'hero-printed-bare', long && 'hero-long']}>
+  <div class="printed-back">
+    {picture ? (
+      <div class="printed-ink">
+        <div class="printed-dots">
+          <img
+            src={picture.url}
+            alt={picture.alt}
+            loading={level === 1 ? 'eager' : 'lazy'}
+            fetchpriority={level === 1 ? 'high' : undefined}
+            decoding="async"
+          />
+        </div>
+      </div>
+    ) : (
+      <div class="hero-shapes" aria-hidden="true"><i></i><i></i><i></i></div>
+    )}
+  </div>
+  {picture && caption && <p class="printed-caption">{caption}</p>}
+  <div class="overlap-panel printed-panel">
+    {kicker && <p class="kicker">{kicker}</p>}
+    {headline && <Heading class="overlap-headline">{headline}</Heading>}
+    {subheadline && <p class="overlap-lede">{subheadline}</p>}
+    {buttons.length > 0 && (
+      <p class="actions">
+        {buttons.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
+      </p>
+    )}
+    {section.embed && <ModuleFrame embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="hero-signup" />}
+  </div>
+  <MotionToggle what="moving ring" moves=".np-mark-c" />
+</Band>

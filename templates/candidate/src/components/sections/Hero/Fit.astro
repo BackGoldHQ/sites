@@ -1,0 +1,86 @@
+---
+// The size at which the widest of `lines` just fills this box, for headlines
+// set by their longest word (sunburst.astro, name-across.astro). The slot is
+// drawn at the box's full width and reads:
+//   --fit-size   the font size at which the widest line is as wide as the box,
+//                less `--fit-inset` (a length the caller sets, 0 by default)
+//   --fit-width  how wide that line is at a font size of 1rem
+// CSS measures it, so it holds in whichever heading face the site wears and
+// is right in the first paint. A hidden copy of the lines (drawn from an
+// attribute, so the words are in the page once) sits beside the slot at 1rem;
+// the slot's own box gets the room left over, and the widest line is the
+// whole box less that room. tan(atan2()) divides one length by the other. The
+// copy is set as those headlines are: the display face, 800, in capitals.
+interface Props {
+  /** Each measured on a line of its own; `scale` is its size against the headline's, a CSS number. */
+  lines: { text: string; scale?: string }[]
+}
+
+const { lines } = Astro.props
+---
+<div class="fit">
+  <div class="fit-room"><div class="fit-body"><slot /></div></div>
+  <div class="fit-measure" aria-hidden="true">
+    {lines.map((line) => <span data-line={line.text} style={line.scale ? `font-size: calc(${line.scale} * 1em)` : undefined}></span>)}
+  </div>
+</div>
+
+<style>
+  @property --fit-full {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+  }
+  @property --fit-rest {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+  }
+  @property --fit-width {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+  }
+  @property --fit-size {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 16px;
+  }
+  .fit {
+    display: flex;
+    align-items: flex-start;
+    container-type: inline-size;
+  }
+  .fit-room {
+    flex: 1 1 0;
+    min-width: 0;
+    container-type: inline-size;
+    --fit-full: 100cqi;
+  }
+  .fit-body {
+    width: var(--fit-full);
+    --fit-rest: 100cqi;
+    --fit-width: calc(var(--fit-full) - var(--fit-rest));
+    /* A hundredth under, for a face whose letters do not scale exactly. */
+    --fit-size: calc(0.99rem * tan(atan2(var(--fit-full) - var(--fit-inset, 0px), var(--fit-full) - var(--fit-rest))));
+  }
+  .fit-measure {
+    flex: none;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    text-rendering: geometricPrecision;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .fit-measure span {
+    display: block;
+  }
+  .fit-measure span::before {
+    content: attr(data-line);
+  }
+</style>

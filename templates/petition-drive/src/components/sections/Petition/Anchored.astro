@@ -11,6 +11,8 @@ import PetitionNone from '@backgold/template-kit/components/sections/Petition/in
 import PetitionImage from '@backgold/template-kit/components/sections/Petition/image.astro'
 import PetitionMap from '@backgold/template-kit/components/sections/Petition/map.astro'
 import PetitionCoverage from '@backgold/template-kit/components/sections/Petition/coverage.astro'
+import PetitionLanding from '@backgold/template-kit/components/sections/Petition/landing.astro'
+import PetitionCount from '@backgold/template-kit/components/sections/Petition/count.astro'
 
 interface Props {
   section: Section
@@ -18,7 +20,7 @@ interface Props {
 }
 
 const { section, variant } = Astro.props
-const LAYOUTS = { image: PetitionImage, map: PetitionMap, coverage: PetitionCoverage } as const
+const LAYOUTS = { image: PetitionImage, map: PetitionMap, coverage: PetitionCoverage, landing: PetitionLanding, count: PetitionCount } as const
 const Layout = variant && Object.hasOwn(LAYOUTS, variant) ? LAYOUTS[variant as keyof typeof LAYOUTS] : PetitionNone
 const anchored: Section = { ...section, options: { anchorId: 'petition', ...section.options } }
 ---

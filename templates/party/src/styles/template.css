@@ -1,6 +1,24 @@
 /*
   What the party template draws differently from the kit's stylesheet
-  (@backgold/template-kit's src/styles/site.css and entries.css). Nothing:
-  the kit's values are the party's, boards A1, A12 and A13. A template that
-  restyles sets its own here; this file loads after the kit's on every page.
+  (@backgold/template-kit's src/styles/site.css and entries.css); this file
+  loads after the kit's on every page. The kit's values are the party's,
+  boards A1, A12 and A13, so all it adds is the room under the party's own
+  Hero layouts. Their own look is in src/components/sections/Hero/.
 */
+
+/*
+  The kit joins two full-width bands of the same ground with no gap between.
+  These two Heroes end in a floor or in solid ink, not on that ground, so the
+  band after them, and the two columns under them on a page with a sidebar,
+  keep their own top padding.
+*/
+.bg-section.bg-bleed-full:is(.hero-colonnade, .hero-inks) + .bg-section.bg-bleed-full,
+.bg-section.bg-bleed-full:is(.hero-colonnade, .hero-inks) + .layout-split > .layout-main > .bg-section.bg-bleed-full:first-of-type {
+  padding-top: var(--space);
+}
+/* The repeated classes outweigh the kit's rule for the same rail. */
+@media (min-width: 48rem) {
+  .bg-section.bg-bleed-full:is(.hero-colonnade, .hero-inks) + .layout-split > .layout-main.layout-main.layout-main ~ .layout-rail.layout-rail {
+    padding-top: var(--space);
+  }
+}

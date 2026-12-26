@@ -1,0 +1,94 @@
+---
+// The words of the two shop heroes (Hero · tag and Hero · shop_front): the
+// kicker, the headline set as a shop sign with its second sentence in the
+// accent (src/lib/sign.ts), the line under it, the calls, and BackGold's own
+// signup form when the section carries one. A headline past 40 characters is
+// set a size down. The section around it is the container its sizes read.
+import type { ComponentProps } from 'astro/types'
+import type Default from '@backgold/template-kit/components/sections/Hero/index.astro'
+import ModuleFrame from '@backgold/template-kit/components/sections/modules/ModuleFrame.astro'
+import { text } from '@backgold/template-kit/lib/format'
+import { links } from '@backgold/template-kit/lib/section'
+import { signLines } from '../../../lib/sign.ts'
+import { isLongSign } from './sizes.ts'
+
+type Props = Pick<ComponentProps<typeof Default>, 'section' | 'level'>
+
+const { section, level = 2 } = Astro.props
+const Heading = level === 1 ? 'h1' : 'h2'
+const kicker = text(section.copy.kicker)
+const headline = text(section.copy.headline)
+const [sign, second] = headline ? signLines(headline) : []
+const subheadline = text(section.copy.subheadline)
+const buttons = links(section)
+---
+<div class:list={['sign-words', headline && isLongSign(headline) && 'sign-words-long']}>
+  {kicker && <p class="kicker">{kicker}</p>}
+  {sign && <Heading class="sign-line">{sign}{second && <>{' '}<span class="sign-second">{second}</span></>}</Heading>}
+  {subheadline && <p class="sign-lede">{subheadline}</p>}
+  {buttons.length > 0 && (
+    <p class="actions">
+      {buttons.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
+    </p>
+  )}
+  {section.embed && <ModuleFrame embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="sign-signup" />}
+</div>
+
+<style>
+  .sign-words {
+    position: relative;
+    z-index: 2;
+    min-width: 0;
+  }
+  .sign-words > * {
+    margin: 0;
+  }
+  .sign-line {
+    font-size: 2.8125rem;
+    line-height: 1.02;
+  }
+  .sign-words-long .sign-line {
+    font-size: 2.25rem;
+    line-height: 1.05;
+  }
+  .sign-second {
+    display: block;
+    color: var(--accent);
+  }
+  .sign-words > .kicker + .sign-line {
+    margin-top: 1rem;
+  }
+  .sign-words > .sign-lede {
+    max-width: 26em;
+    margin-top: 1.375rem;
+    color: var(--muted);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+  .sign-words > .actions {
+    margin-top: 1.75rem;
+  }
+  .sign-words > :global(.sign-signup) {
+    max-width: 36rem;
+    margin-top: 1.5rem;
+  }
+  @container (max-width: 47.99rem) {
+    .actions .button {
+      flex: 1 0 100%;
+    }
+  }
+  @container (min-width: 48rem) {
+    .sign-line {
+      font-size: clamp(2.8125rem, 5.7cqi, 5.125rem);
+    }
+    .sign-words-long .sign-line {
+      font-size: clamp(2.25rem, 3.9cqi, var(--sign-long, 3.5rem));
+    }
+    .sign-words > .kicker + .sign-line {
+      margin-top: 1.375rem;
+    }
+    .sign-words > .sign-lede {
+      font-size: 1.25rem;
+    }
+  }
+</style>

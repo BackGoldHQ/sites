@@ -14,7 +14,7 @@ the header and footer, restyling, the legal line).
 In the operator app, start a new site from the Academy template. That makes a
 site in template mode and writes the starter from `template.json` into it:
 
-- **Home**: Hero · Cover ("Learn to lead where you live.", See the courses,
+- **Home**: Hero · Marked ("Learn to lead where you live.", See the courses,
   About the Academy), then Classroom · Grid under "The classroom".
 - **About**, **Join** (one Cta · Card to the membership page) and
   **Contact** (the message form and where to find you).
@@ -64,11 +64,15 @@ parchment (an ivory ground in night ink, with a paper grain, its calls
 filled in night), `panel` is smoke (the card ground) and `contrast` is the
 hearth (a deep ember-brown with a glow of the ember at a corner). Every
 color is mixed from the organization's theme (`src/styles/template.css` § 1;
-`src/lib/kindling.ts` for BackGold's frames on parchment), never pinned.
+`src/lib/kindling.ts` for BackGold's frames on parchment), never pinned. The
+Marked and Press play heroes (`src/styles/heroes.css`) sit on the brand's own
+band colors instead, and step a headline past 40 characters down a size.
 
 | Where | What the academy draws |
 | --- | --- |
 | Hero · Field | The kit's field on the night, burning three times as bright, the headline up to 7.5rem, the second call as a link, and under the calls the proof line: "{courses} courses · {lessons} lessons · {videos} conversations and clips", each number counted from the Content API when the page is drawn (`src/lib/counts.ts`), never typed. A Hero with a photo is a split: the words at the left and the photo at the right in an ember rim light (under the words on a phone). Under the page's opening hero, a strip of the ten newest conversations (`NEW · <title> · <length>`), carried across at reading pace, stopping for the pointer and the focus, still for reduced motion. |
+| Hero · Marked | The starter Home's hero. The band is a ruled sheet with a margin line; a marker fills in once over the headline's last words (the clause after a colon, else the last three words, or the last one of a headline under five words); the photo is a printed handout beside the words, in one ink, with its caption. With no photo the headline steps up to fill the sheet. The marker is the brand sheet's `--mark`, and its ink `--mark-ink`. |
+| Hero · Press play (`press_play`) | The photo in one ink, cut to the shape of a play mark, and a lesson's progress line along the foot of the band: it runs for 3 seconds and holds for 3, with a Pause button. The shape is a picture, not a button. With no photo it is a flat tone of the band. |
 | Course · Outline | The free course as a feature card: "Start here", the course's title and summary, its cover with its facts (lessons, who can watch), its first four lessons (Free, the locks and what opens them), Play lesson 1 and See the syllabus. |
 | Collection (cards) | Conversations: the chapter mark (the site's icon on a hairline), "Watch", the heading, a line about who talks in them and "All conversations", then each entry's 16:9 still with a play mark, its title, its guest line, its length and date: the newest across two thirds, the next two stacked beside it; one under another on a phone. |
 | Pathways · Doors | A ruled list: each pathway's number in the gold, its title, its line, and its link at the right: "Start with <course>" when it opens a course, "Apply" when it opens `/join`, else the section's link label or "Start here". |

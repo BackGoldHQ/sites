@@ -19,13 +19,17 @@ interface Props {
   head?: boolean
   /** The width the module keeps on a wide screen; none is the full content width. */
   narrow?: boolean
+  /** The frame runs to the band's own edges, for a layout that draws its own margins inside (a petition's landing and count). */
+  edge?: boolean
 }
 
-const { section, layout, card = false, height, head = true, narrow = false } = Astro.props
+const { section, layout, card = false, height, head = true, narrow = false, edge = false } = Astro.props
+// A module with nothing to frame draws its head and its one line in the band's margins.
+const toEdge = edge && !!section.embed
 const kicker = text(section.copy.kicker)
 const heading = text(section.copy.heading)
 ---
-<Band section={section} class:list={['headed-module', narrow && 'headed-module-narrow']}>
+<Band section={section} class:list={['headed-module', narrow && 'headed-module-narrow', toEdge && 'headed-module-edge']}>
   {(head || !section.embed) && <SectionHead kicker={kicker} heading={heading} more={[]} />}
   <ModuleFrame embed={section.embed} band={section.band} type={section.type} layout={layout} card={card} title={heading ?? section.type} height={height} />
 </Band>
@@ -35,5 +39,29 @@ const heading = text(section.copy.heading)
   :global(.headed-module-narrow .module) {
     max-width: 40rem;
     margin-inline: auto;
+  }
+  /*
+    `!important`: the rules that space one band from the next (site.css, and a
+    template's own) are longer selectors, and here the frame holds the space.
+    BackGold's frame keeps 4px clear on every side for its focus rings: it is
+    drawn that much past the band and clipped there, so what it draws meets
+    the edges and its text the site's column. The clip also keeps it inside a
+    contained band's corners.
+  */
+  :global(.bg-section.headed-module-edge) {
+    padding: 0 !important;
+    overflow: clip;
+  }
+  :global(.headed-module-edge > .bg-section-inner) {
+    max-width: none;
+  }
+  :global(.headed-module-edge .module) {
+    display: flow-root;
+  }
+  :global(.bg-section.headed-module-edge .module .bg-embed) {
+    width: calc(100% + 8px);
+    max-width: none;
+    margin: -4px;
+    border-radius: 0;
   }
 </style>
