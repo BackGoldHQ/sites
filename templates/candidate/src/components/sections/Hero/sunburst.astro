@@ -305,12 +305,15 @@ const buttons = links(section)
     .sb-portrait {
       left: 20%;
       right: 10%;
+      max-width: 34rem;
       height: 88%;
+      margin-inline: auto;
     }
     .sb-sun-half::after {
-      width: 35rem;
-      height: 35rem;
-      margin: -17.5rem;
+      --disc: min(35rem, 82.8cqw);
+      width: var(--disc);
+      height: var(--disc);
+      margin: calc(-0.5 * var(--disc));
     }
     .sb-toggle {
       top: 1.5rem;
