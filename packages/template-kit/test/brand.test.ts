@@ -75,6 +75,26 @@ describe('the marker', () => {
     expect(marker(brick, 'dark')).toEqual(['#c0462b', '#ffffff'])
   })
 
+  it('comes from the theme the site wears, in each mode, and from the brand with none', () => {
+    const brand = brandOf('#1c2b4a', '#f5efe4', '#c9482b')
+    const base = { bg: '#ffffff', surface: '#ffffff', surface_2: '#eef4f2', ink: '#14201d', line: '#d5dfdc', line_strong: '#b3c4bf', accent_text: '#0b6b57' }
+    const night = { bg: '#0c1412', surface: '#13201c', surface_2: '#182823', ink: '#eaf2ef', line: '#24352f', line_strong: '#3a5149', accent_text: '#7fd9c2' }
+    // Light: the accent is the more colorful. Dark: the hero ground is.
+    const theme = {
+      light: { tokens: { ...base, accent_1: '#0f8f74', hero_1: '#1d2b27' } },
+      dark: { tokens: { ...night, accent_1: '#8fa39c', hero_1: '#5b21b6' } },
+    } as unknown as Parameters<typeof brandCss>[3]
+    // Dark ink misses 5:1 on the teal itself, so it goes toward the tint; white reads on the violet as it is.
+    expect(marker(brand, 'light', theme)).toEqual(['#309e87', '#16191f'])
+    expect(marker(brand, 'dark', theme)).toEqual(['#5b21b6', '#ffffff'])
+    for (const mode of ['light', 'dark'] as const) {
+      const [mark, ink] = marker(brand, mode, theme)
+      expect(contrast(mark!, ink!), mode).toBeGreaterThanOrEqual(5)
+    }
+    expect(marker(brand, 'light', null)).toEqual(['#d26f55', '#16191f'])
+    expect(marker(brand, 'dark', null)).toEqual(['#c0462b', '#ffffff'])
+  })
+
   it('carries its ink at 5:1 whatever the brand is, a tint no ink reads on included', () => {
     const colors = ['#000000', '#ffffff', '#808080', '#ff0000', '#00a000', '#7a7aff', '#ffd100', '#757575']
     const hold = (pair: Array<string | undefined>, name: string) => expect(contrast(pair[0]!, pair[1]!), name).toBeGreaterThanOrEqual(5)

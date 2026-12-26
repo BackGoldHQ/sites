@@ -54,8 +54,9 @@
 //             the ground (WCAG 1.4.11); past half way, the band's ink.
 //   mark      a marker run over words, one for every band, with the ink on
 //             it (`--mark`, `--mark-ink`): the more colorful of the brand's
-//             primary and accent, taken toward the tint a twentieth at a
-//             time, only until an ink reads on it at 5:1.
+//             primary and accent (of the theme's accent and hero ground
+//             when the site wears a theme), taken toward the tint a
+//             twentieth at a time, only until an ink reads on it at 5:1.
 //
 // A section's `band` is a ground, never a colour. The grounds:
 //   plain     the page
@@ -254,6 +255,8 @@ interface Palette {
   secondary: string
   accent: string
   page: string
+  /** The two colors the marker is picked from, from where the bands' colors come: the brand, or the theme. */
+  markers: readonly [string, string]
   bands: Record<BandName, Band>
 }
 
@@ -298,6 +301,7 @@ function lightPalette(brand: BrandColors | null | undefined): Palette {
     secondary,
     accent,
     page,
+    markers: [primary, accent],
     bands: {
       plain: band(page, m),
       tint: band(deepen(page, 1.7), m),
@@ -358,6 +362,7 @@ function themePalette(t: ThemeTokens, brand: BrandColors | null | undefined, mod
     secondary,
     accent,
     page,
+    markers: [t.hero_1, t.accent_1],
     bands: {
       plain: band(page, m),
       tint: band(t.surface_2, m),
@@ -409,6 +414,7 @@ function darkPalette(brand: BrandColors | null | undefined): Palette {
     secondary,
     accent,
     page,
+    markers: [primary, accent],
     bands: {
       plain: band(page, m),
       tint: band(mix(deep, BLACK, 0.55), m),
@@ -429,8 +435,8 @@ const MARKER = 5
 const chroma = (color: string) => Math.max(...parse(color)) - Math.min(...parse(color))
 
 /** The marker and the ink on it: see `mark` above. White under the dark ink when no step toward the tint carries an ink. */
-function markerOf({ primary, accent, bands }: Palette): { mark: string; ink: string } {
-  const color = chroma(primary) > chroma(accent) ? primary : accent
+function markerOf({ markers: [first, second], bands }: Palette): { mark: string; ink: string } {
+  const color = chroma(first) > chroma(second) ? first : second
   for (let step = 0; step <= 20; step++) {
     const mark = mix(bands.tint.ground, color, step / 20)
     const ink = [INK, LIGHT_INK].find((candidate) => contrast(candidate, mark) >= MARKER)
