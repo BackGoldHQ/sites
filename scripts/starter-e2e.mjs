@@ -5133,9 +5133,9 @@ function petitionStubFrame(search) {
     "function h(){parent.postMessage({type:'givegold:resize',height:document.querySelector('.stub').offsetHeight+8},'*')}addEventListener('load',h);h()"
   return (
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Petition (fixture stand-in)</title><style>${css}</style></head>` +
-    `<body><div class="stub" data-petition-stub data-layout="${params.get('layout') === 'map' ? 'map' : 'other'}"><b>BackGold's petition frame</b>` +
-    '<h2 style="margin:0">The live map band and the sign sheet draw here</h2>' +
-    '<p>The legend, the count badge, the asks, Addressed to, the form, its goal meter and the three stat tiles are the api&rsquo;s frame. This is the e2e fixture&rsquo;s stand-in: it has no map.</p>' +
+    `<body><div class="stub" data-petition-stub data-layout="${['map', 'landing', 'count'].includes(params.get('layout')) ? params.get('layout') : 'other'}"><b>BackGold's petition frame</b>` +
+    '<h2 style="margin:0">The petition, its map and the sign form draw here</h2>' +
+    '<p>The title, the count and its goal, the map, the asks, Addressed to and the form are the api&rsquo;s frame. This is the e2e fixture&rsquo;s stand-in: it has no map.</p>' +
     `</div><script>${script}</script></body></html>`
   )
 }
@@ -5329,9 +5329,12 @@ async function checkPetitionDrive(origin, fixture, chrome) {
     check(/<html lang="en" data-gg-opens="dark">/.test(html) && /<style>:root\{color-scheme:dark;/.test(html), 'the page opens in the dark set (data-gg-opens, the dark set on :root)')
     const frame = tags(html, 'iframe').find((t) => t.includes('/embed/petition/')) ?? ''
     check(
-      /src="[^"]+\/embed\/petition\/lp_home\/Petition-home\?layout=map&amp;look=[0-9a-f.]+&amp;look_dark=[0-9a-f.]+&amp;radius=12&amp;font=inter"/.test(frame),
-      "the Petition section frames BackGold's petition in its map layout, wearing the site's look in the drive's face (font=inter)",
+      /src="[^"]+\/embed\/petition\/lp_home\/Petition-home\?layout=landing&amp;look=[0-9a-f.]+&amp;look_dark=[0-9a-f.]+&amp;radius=12&amp;font=inter"/.test(frame) &&
+        /<section id="petition"[^>]*data-variant="landing"/.test(html),
+      "the Petition section frames BackGold's petition in its landing layout, wearing the site's look in the drive's face (font=inter)",
     )
+    const petitionBand = sectionWith(html, 'Petition', '/embed/petition/')
+    check(/--bg-embed-height:\s*var\(--petition-landing-height\)/.test(petitionBand) && !/<h2/.test(petitionBand), "it starts at the landing's own height and leaves the title to the frame")
     check(/<section id="petition"[^>]*data-type="Petition"[^>]*data-band="plain"/.test(html), 'the Petition section is anchored at #petition, on the page (plain)')
     check(
       /<section id="get-involved"[^>]*data-type="Issues"/.test(html) && /<section id="events"[^>]*data-type="EventsList"/.test(html),
@@ -5372,10 +5375,37 @@ async function checkPetitionDrive(origin, fixture, chrome) {
     const light = await browser.evaluate(`(${driveLook})()`)
     check(light.mode === 'light' && light.page > 0.5, `the switch turns it light (data-gg-mode ${light.mode}, page luminance ${light.page.toFixed(3)})`)
     check(light.minRatio >= 4.5, `and light mode still reads at AA (lowest ${light.minRatio.toFixed(2)}: ${light.worst})`)
-    await browser.width(375)
+    const measure = `(() => {
+      const band = document.getElementById('petition')
+      const frame = band.querySelector('iframe').getBoundingClientRect()
+      const height = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--petition-' + band.dataset.variant + '-height'))
+      return { scroll: document.documentElement.scrollWidth, width: innerWidth, column: document.documentElement.clientWidth, left: frame.left, right: frame.right, bandLeft: band.getBoundingClientRect().left, bandRight: band.getBoundingClientRect().right, height }
+    })()`
+    const edgeToEdge = (m) => m.bandLeft === 0 && m.bandRight === m.column && m.left <= 0 && m.right >= m.column
+    const starts = {}
+    for (const width of [1440, 375]) {
+      await browser.width(width)
+      await browser.open(`${origin}/`, 'light')
+      const m = await browser.evaluate(measure)
+      starts[width] = m.height
+      check(edgeToEdge(m), `the landing's frame runs the window's width at ${width} (${m.left} to ${m.right} in ${m.column})`)
+      check(m.scroll <= m.width, `no sideways scroll at ${width} (${m.scroll} wide in ${m.width})`)
+    }
+    check(starts[375] > starts[1440] && starts[1440] > 100, `it starts taller on a phone, where its columns stack (${starts[375]}rem, ${starts[1440]}rem)`)
+
+    // The Count layout: the same section with `count` picked.
+    drive.page.sections.find((s) => s.type === 'Petition').variant = 'count'
+    await publish()
+    const count = await (await get(origin, '/')).text()
+    const countFrame = tags(count, 'iframe').find((t) => t.includes('/embed/petition/')) ?? ''
+    check(
+      /Petition-home\?layout=count&amp;look=/.test(countFrame) && /<section id="petition"[^>]*data-variant="count"/.test(count) && /--bg-embed-height:\s*var\(--petition-count-height\)/.test(count),
+      "a Petition set to count frames BackGold's petition in that layout, at its own starting height",
+    )
+    await browser.width(1440)
     await browser.open(`${origin}/`, 'light')
-    const phone = await browser.evaluate('({ scroll: document.documentElement.scrollWidth, width: innerWidth })')
-    check(phone.scroll <= phone.width, `no sideways scroll at 375 (${phone.scroll} wide in ${phone.width})`)
+    const wide = await browser.evaluate(measure)
+    check(edgeToEdge(wide), `and runs the window's width (${wide.left} to ${wide.right} in ${wide.column})`)
   } finally {
     await browser.close()
     fixture.data.page = own.page

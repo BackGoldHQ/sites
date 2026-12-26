@@ -27,7 +27,7 @@
     "CandidateRoster": ["cards", "ballot", "compact"],
     "TeamGrid": ["grid", "board", "list"],
     "Donate": ["form", "story"],
-    "Petition": ["none", "image", "map", "coverage"],
+    "Petition": ["none", "image", "map", "coverage", "landing", "count"],
     "FormBlock": ["card", "wide"],
     "SignupCapture": ["card", "band", "inline"],
     "Store": ["grid", "featured"],

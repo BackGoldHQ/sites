@@ -1,8 +1,8 @@
 ---
-// Petition, every layout, Unlabeled's (board U6). The image, map and coverage
-// layouts are the kit's (their header, the photo, the live map or the county
-// coverage, carries the title, and BackGold's frame draws the rest in her
-// look). The default layout, `none`, is hers: the section's kicker and its
+// Petition, every layout, Unlabeled's (board U6). The image, map, coverage,
+// landing and count layouts are the kit's (their header, the photo, the live
+// map, the county coverage, the map in dots or the count, carries the title,
+// and BackGold's frame draws the rest in her look). The default layout, `none`, is hers: the section's kicker and its
 // heading set large at the left with the figures the organization typed for
 // it as huge numerals under it, and BackGold's sign sheet on a hairline box at
 // the right (under it on a phone), where the frame draws the live count, the
@@ -27,6 +27,8 @@ import ModuleFrame from '@backgold/template-kit/components/sections/modules/Modu
 import PetitionImage from '@backgold/template-kit/components/sections/Petition/image.astro'
 import PetitionMap from '@backgold/template-kit/components/sections/Petition/map.astro'
 import PetitionCoverage from '@backgold/template-kit/components/sections/Petition/coverage.astro'
+import PetitionLanding from '@backgold/template-kit/components/sections/Petition/landing.astro'
+import PetitionCount from '@backgold/template-kit/components/sections/Petition/count.astro'
 import { rows } from '@backgold/template-kit/lib/section'
 import { literalStat, text } from '@backgold/template-kit/lib/format'
 import { petitionText } from '@backgold/template-kit/lib/petition-text'
@@ -37,7 +39,7 @@ interface Props {
 }
 
 const { section, variant } = Astro.props
-const LAYOUTS = { image: PetitionImage, map: PetitionMap, coverage: PetitionCoverage } as const
+const LAYOUTS = { image: PetitionImage, map: PetitionMap, coverage: PetitionCoverage, landing: PetitionLanding, count: PetitionCount } as const
 const Kit = variant && Object.hasOwn(LAYOUTS, variant) ? LAYOUTS[variant as keyof typeof LAYOUTS] : null
 const anchored: Section = { ...section, options: { anchorId: 'petition', ...section.options } }
 const kicker = text(section.copy.kicker)

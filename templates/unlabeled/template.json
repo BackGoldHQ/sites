@@ -48,7 +48,9 @@
     "Petition": [
       "none",
       "map",
-      "coverage"
+      "coverage",
+      "landing",
+      "count"
     ],
     "StatCards": [
       "row",

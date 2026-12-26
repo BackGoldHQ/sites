@@ -27,7 +27,7 @@
     "CandidateRoster": ["cards", "ballot", "compact"],
     "TeamGrid": ["grid", "board", "list"],
     "Donate": ["form", "story"],
-    "Petition": ["none", "image", "map", "coverage"],
+    "Petition": ["none", "image", "map", "coverage", "landing", "count"],
     "FormBlock": ["card", "wide"],
     "SignupCapture": ["card", "band", "inline"],
     "Store": ["grid", "featured"],
@@ -82,7 +82,7 @@
             "type": "Petition",
             "band": "plain",
             "bleed": "full",
-            "variant": "map",
+            "variant": "landing",
             "copy": {
               "heading": "Add your name: put it on the record",
               "addressedTo": "Your city council, its oversight committees, and the agencies that answer to them.",

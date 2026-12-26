@@ -36,6 +36,8 @@ export const drawn: Record<string, AstroComponent> = {
   'Petition:image': Petition,
   'Petition:map': Petition,
   'Petition:coverage': Petition,
+  'Petition:landing': Petition,
+  'Petition:count': Petition,
   ...archiveSections,
 }
 
@@ -49,6 +51,9 @@ export const OWN_HEAD = new Set([
   'MovementTicker',
   'MovementTicker:ticker',
   'Cta:strip',
+  // BackGold's frame opens on the petition's own title.
+  'Petition:landing',
+  'Petition:count',
   'ConventionHero',
   'ConventionFacts',
   'ConventionPackages',
