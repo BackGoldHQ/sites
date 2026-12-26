@@ -1920,6 +1920,8 @@ function fixtureData(ex, kitchenSections) {
     unwired('Petition-unwired', 'Petition', null, { heading: 'Sign the ballot petition' }),
     unwired('SignupCapture-unwired', 'SignupCapture', 'band', { heading: 'Get the weekly letter' }),
   ]
+  // The party template's own two Hero layouts, on one page: the A1 hero's words and photo in each.
+  const ownHeroes = ['colonnade', 'two_inks'].map((variant) => ({ ...a1Sections[0], id: `Hero-${variant}`, variant, copy: { ...a1Sections[0].copy, imageAlt: 'County chapter chairs' } }))
   const boardPage = (id, slug, title, sections) => ({
     page: { ...ex.PageResponse.page, id, slug, title, url: `/${slug}`, is_home: false, meta: { title: null, description: null, image_url: null } },
     sections,
@@ -1972,7 +1974,8 @@ function fixtureData(ex, kitchenSections) {
         : []),
       ...(PARTY ? [{ id: 'lp_news', slug: 'news', title: 'News', url: '/news', is_home: false, published_at: '2026-10-02T14:00:00.000Z', updated_at: '2026-10-02T14:00:00.000Z' }] : []),
       ...(PARTY ? [{ id: 'lp_coverage', slug: 'coverage', title: 'Coverage', url: '/coverage', is_home: false, published_at: '2026-10-13T14:00:00.000Z', updated_at: '2026-10-13T14:00:00.000Z' }] : []),
-      ...(PARTY ? [{ id: 'lp_unwired', slug: 'unwired', title: 'Unwired', url: '/unwired', is_home: false, published_at: '2026-10-13T14:00:00.000Z', updated_at: '2026-10-13T14:00:00.000Z' }] : []),
+      ...(PARTY ? [{ id: 'lp_heroes', slug: 'party-heroes', title: 'Party heroes', url: '/party-heroes', is_home: false, published_at: '2026-12-26T14:00:00.000Z', updated_at: '2026-12-26T14:00:00.000Z' }] : []),
+      ...(PARTY ? [{ id: 'lp_unwired',slug: 'unwired', title: 'Unwired', url: '/unwired', is_home: false, published_at: '2026-10-13T14:00:00.000Z', updated_at: '2026-10-13T14:00:00.000Z' }] : []),
     ],
     page: (slug, headline) =>
       slug === 'home'
@@ -1987,6 +1990,8 @@ function fixtureData(ex, kitchenSections) {
             ])
         : slug === 'coverage' && PARTY
           ? boardPage('lp_coverage', 'coverage', 'Coverage', coverageSections)
+        : slug === 'party-heroes' && PARTY
+          ? boardPage('lp_heroes', 'party-heroes', 'Party heroes', ownHeroes)
         : slug === 'unwired' && PARTY
           ? boardPage('lp_unwired', 'unwired', 'Unwired', unwiredSections)
         : slug === 'issues'
@@ -4894,6 +4899,23 @@ async function checkPartyChrome(origin) {
   check(
     /^<p class="kicker"[^>]*>The party letter<\/p>\s*<h2[^>]*>One email a week\.[^<]*<\/h2>\s*<p class="lede"[^>]*>Where the chapters met, what passed, and the next night to come along\.<\/p>$/.test(words.trim()),
     `and C1's words beside it: the kicker in small capitals over the heading, the lede under it (${plain(words)})`,
+  )
+  res = await get(origin, '/party-heroes')
+  html = await res.text()
+  const colonnade = sectionWith(html, 'Hero', 'colonnade-words')
+  const arches = tags(colonnade, 'img')
+  check(
+    /<h1 class="colonnade-headline"[^>]*>More freedom\. Fewer <em[^>]*>excuses\.<\/em><\/h1>/.test(colonnade) &&
+      arches.length === 7 &&
+      arches.every((t) => /fetchpriority="high"/.test(t)) &&
+      arches.filter((t) => /alt="County chapter chairs"/.test(t)).length === 1,
+    `Hero · colonnade: the headline is the <h1>, the photo stands in seven arches, one of them with its alt text (${arches.length})`,
+  )
+  const inks = sectionWith(html, 'Hero', 'inks-words')
+  const printed = tags(inks, 'img')
+  check(
+    /<h2 class="inks-headline"[^>]*>/.test(inks) && printed.length === 1 && /alt="County chapter chairs"/.test(printed[0]) && /loading="lazy"/.test(printed[0]),
+    `Hero · two_inks, second on the page: its headline is an <h2> and the photo one lazy image with its alt text (${printed.length})`,
   )
   res = await get(origin, '/kitchen-sink')
   const sinkSignup = sectionsOf(await res.text()).find((s) => s.type === 'SignupCapture')?.html ?? ''

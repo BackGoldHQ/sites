@@ -54,8 +54,11 @@ directory holds only what is the party's:
 | File | What it is |
 | --- | --- |
 | `template.json` | The manifest (below). |
-| `src/template.ts` | The template's config for the kit: `template.json` parsed with the contract's schema (so a bad manifest fails the build), the kit's sections and entry layouts, and the party's two faces, Fraunces and Public Sans. A layout of the party's own would live under this directory's `src/components/` and be registered here. |
-| `src/styles/template.css` | What the party draws differently from the kit's stylesheet: nothing, since the kit's values are the party's. It loads after the kit's on every page. |
+| `src/template.ts` | The template's config for the kit: `template.json` parsed with the contract's schema (so a bad manifest fails the build), the kit's sections and entry layouts, the party's own Hero layouts, and its two faces, Fraunces and Public Sans. |
+| `src/components/sections/Hero/colonnade.astro` | Hero · colonnade, which the starter Home opens with: the words on the page, and the photo under them through a row of seven arches (five on a phone), which rise into place once. With no photo the arches take the brand's colors. |
+| `src/components/sections/Hero/two_inks.astro` | Hero · two_inks: the photo printed as coarse dots in the brand's dark ink and its paper color, closing into solid ink under the words. The dots slide into register once. With no photo the dots are printed alone. |
+| `src/lib/headline.ts` | How those two set a headline: its last word in the accent, and a size smaller past 40 characters. |
+| `src/styles/template.css` | What the party draws differently from the kit's stylesheet: only the room under its own two Heroes, since the kit's values are the party's. It loads after the kit's on every page. |
 | `astro.config.mjs` | Astro on Workers, with `@backgold/astro`'s integration and the kit's, `templateKit({ template: './src/template.ts' })`, which serves the kit's routes (`/preview`, `/backgold-setup`, the 404 and every other address) with this config. The template has no `src/pages`. |
 | `wrangler.jsonc`, `package.json` | The Worker and its dependencies. |
 
@@ -159,7 +162,7 @@ plan names and no pictures (a section without its picture draws without
 one).
 
 - **Pages**, as sections in the contract's shape:
-  - Home (`""`): Hero · Full photo, Stat cards · Ribbon, Key issues ·
+  - Home (`""`): Hero · colonnade, Stat cards · Ribbon, Key issues ·
     Numbered, Upcoming events · Cards, Blog · Lead story, Candidate roster ·
     Compact, Call to action · With photo.
   - About (`about`): Hero · Split, About · Letter, Stat cards · Row,
