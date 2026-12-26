@@ -52,6 +52,10 @@
 //             item's dot): taken darker on light grounds, lighter on dark
 //             ones, a twentieth at a time, only until it holds 3:1 against
 //             the ground (WCAG 1.4.11); past half way, the band's ink.
+//   mark      a marker run over words, one for every band, with the ink on
+//             it (`--mark`, `--mark-ink`): the more colorful of the brand's
+//             primary and accent, taken toward the tint a twentieth at a
+//             time, only until an ink reads on it at 5:1.
 //
 // A section's `band` is a ground, never a colour. The grounds:
 //   plain     the page
@@ -418,7 +422,25 @@ function darkPalette(brand: BrandColors | null | undefined): Palette {
   }
 }
 
+/** What an ink must reach on the marker: a step over AA, since its stroke crosses other rules and grounds. */
+const MARKER = 5
+
+/** How colorful a color is: its strongest channel less its weakest, 0 (a gray) to 255. */
+const chroma = (color: string) => Math.max(...parse(color)) - Math.min(...parse(color))
+
+/** The marker and the ink on it: see `mark` above. White under the dark ink when no step toward the tint carries an ink. */
+function markerOf({ primary, accent, bands }: Palette): { mark: string; ink: string } {
+  const color = chroma(primary) > chroma(accent) ? primary : accent
+  for (let step = 0; step <= 20; step++) {
+    const mark = mix(bands.tint.ground, color, step / 20)
+    const ink = [INK, LIGHT_INK].find((candidate) => contrast(candidate, mark) >= MARKER)
+    if (ink) return { mark, ink }
+  }
+  return { mark: LIGHT_INK, ink: INK }
+}
+
 function lines(p: Palette): string[] {
+  const marker = markerOf(p)
   const out = [
     `--bg-brand-primary:${p.primary}`,
     `--bg-brand-secondary:${p.secondary}`,
@@ -426,6 +448,8 @@ function lines(p: Palette): string[] {
     `--page:${p.page}`,
     // A shadow is the page's ink on a light page and black on a dark one (a light shadow reads as a glow).
     `--shadow-ink:${isLight(p.page) ? p.bands.plain.ink : BLACK}`,
+    `--mark:${marker.mark}`,
+    `--mark-ink:${marker.ink}`,
   ]
   for (const [name, b] of Object.entries(p.bands)) {
     out.push(

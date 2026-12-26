@@ -9,7 +9,9 @@
       "cover",
       "field",
       "split",
-      "statement"
+      "statement",
+      "marked",
+      "press_play"
     ],
     "Classroom": [
       "grid",
@@ -159,7 +161,7 @@
             "type": "Hero",
             "band": "tint",
             "bleed": "full",
-            "variant": "cover",
+            "variant": "marked",
             "copy": {
               "kicker": "Your Academy",
               "headline": "Learn to lead where you live.",

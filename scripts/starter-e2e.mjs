@@ -8207,7 +8207,13 @@ function withAcademy(data, ex) {
   }
   const letter = starter.sections.find((r) => r.rules.some((rule) => rule.area_key === 'above_footer'))
   const areas = { top_banner: [], sidebar: [], above_footer: letter ? [{ key: letter.key, label: letter.label, from: null, until: null, sections: letter.document.map(fill) }] : [] }
-  const pages = starter.pages.map((p) => {
+  // The starter Home's hero with a photo, as each of the template's two photo layouts, on a page of its own.
+  const heroPage = (variant, band) => {
+    const [hero] = starter.pages[0].sections
+    const media = { imageUrl: { url: 'https://api.backgold.com/api/lp-assets/a1/hero.webp' } }
+    return { slug: `hero-${variant.replace('_', '-')}`, title: variant, sections: [{ ...hero, id: `Hero-${variant}`, variant, band, media, copy: { ...hero.copy, imageAlt: 'A crew at work on a trail', caption: 'A work day' } }] }
+  }
+  const pages = [...starter.pages, heroPage('marked', 'tint'), heroPage('press_play', 'contrast')].map((p) => {
     const slug = p.slug || 'home'
     const url = p.slug ? `/${p.slug}` : '/'
     const id = `lp_academy_${slug}`
@@ -8327,6 +8333,17 @@ async function checkAcademy(origin, fixture) {
   check(!/\bheader-button\b/.test(html), 'and the header has no button: Join is a menu item (board D1)')
   const footer = /<footer[\s\S]*?<\/footer>/.exec(html)?.[0] ?? ''
   check(['Academy', 'The organization', 'Courses', 'Newsletter', 'Contact'].every((w) => footer.includes(w)), 'the footer lists the Academy’s links and the organization’s')
+  const words = /<h1 class="ak-hero-headline"[^>]*>Learn to lead <em[^>]*>where you live\.<\/em><\/h1>/
+  check(/hero-marked[^"]*ak-hero-bare/.test(html) && words.test(html), 'home opens with Hero · marked, no photo, the headline’s last words marked')
+  for (const [path, variant, own] of [['/hero-marked', 'marked', 'mk-sheet'], ['/hero-press-play', 'press_play', 'data-pp-toggle']]) {
+    res = await get(origin, path)
+    const hero = sectionsOf(await res.text()).find((s) => s.type === 'Hero')?.html ?? ''
+    const images = hero.match(/<img\b[^>]*>/g) ?? []
+    check(
+      hero.includes(`data-variant="${variant}"`) && hero.includes(own) && words.test(hero) && images.length === 1 && /alt="A crew at work on a trail"/.test(images[0]) && /fetchpriority="high"/.test(images[0]),
+      `Hero · ${variant} draws its headline as the <h1> and its photo once, first, with its alt text (${images.join(' ')})`,
+    )
+  }
 
   res = await get(origin, '/courses')
   html = await res.text()

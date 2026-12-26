@@ -1,0 +1,471 @@
+/*
+  The marked and press play heroes (src/components/sections/Hero/). Both size
+  themselves from the band (cqi), so a contained band draws as a narrow one.
+  Every color is a token of the brand sheet or a mix of them.
+
+  1. The grounds   2. The words   3. The ink   4. Marked   5. Press play
+  § Motion
+*/
+
+/* ── 1. The grounds ── */
+
+.bg-section.ak-hero {
+  container: ak-hero / inline-size;
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  background: var(--bg-band-background);
+  color: var(--bg-band-color);
+}
+.bg-section.ak-hero > .bg-section-inner {
+  position: relative;
+  max-width: none;
+}
+/* The sheet and the progress line end the hero: the band after it keeps its own top padding. */
+.bg-section.bg-bleed-full.ak-hero + .bg-section.bg-bleed-full {
+  padding-top: var(--space);
+}
+/* These two sit on the brand's own bands, not on the parchment and the hearth template.css draws them as. */
+.ak-hero.bg-band-tint {
+  --bg-band-background: var(--band-tint);
+  --bg-band-color: var(--band-tint-ink);
+  --ink: var(--band-tint-ink);
+  --muted: var(--band-tint-muted);
+  --accent: var(--band-tint-accent);
+  --link: var(--band-tint-link);
+  --button: var(--band-tint-button);
+  --button-ink: var(--band-tint-button-ink);
+  --line-strong: var(--band-tint-line-strong);
+}
+.ak-hero.bg-band-wash {
+  --bg-band-background: var(--band-wash);
+  --bg-band-color: var(--band-wash-ink);
+  --ink: var(--band-wash-ink);
+  --muted: var(--band-wash-muted);
+  --accent: var(--band-wash-accent);
+  --link: var(--band-wash-link);
+  --button: var(--band-wash-button);
+  --button-ink: var(--band-wash-button-ink);
+  --line-strong: var(--band-wash-line-strong);
+}
+.ak-hero.bg-band-contrast {
+  --bg-band-background: var(--band-contrast);
+}
+
+/* ── 2. The words ── */
+
+.ak-hero .ak-hero-words {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+.ak-hero .ak-hero-words .kicker {
+  margin: 0;
+  font-size: 0.8125rem;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+}
+main .bg-section.ak-hero .ak-hero-words .kicker::after {
+  content: none;
+}
+.ak-hero .ak-hero-headline {
+  margin: 0;
+  font-weight: 800;
+  /* A theme's face with one weight is never thickened. */
+  font-synthesis-weight: none;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+  overflow-wrap: break-word;
+}
+.ak-hero .kicker + .ak-hero-headline {
+  margin-top: 0.875rem;
+}
+.ak-hero .ak-hero-headline em {
+  font-style: italic;
+  font-weight: 500;
+}
+.ak-hero .ak-hero-lede {
+  margin: 1.5rem 0 0;
+  max-width: 30em;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+.ak-hero .actions {
+  margin: 1.875rem 0 0;
+  gap: 0.75rem;
+}
+.ak-hero .actions .button {
+  padding: 0 1.5rem;
+  border: 2px solid var(--button);
+  background: var(--button);
+}
+.ak-hero .actions .button.button-quiet {
+  border-color: var(--ink);
+  background: transparent;
+}
+.ak-hero .hero-signup {
+  max-width: 34rem;
+  margin-top: 1.5rem;
+}
+
+/* ── 3. The ink: the photo averaged with a grid of dots, then pushed to two tones, --ink-lo and --ink-hi ── */
+
+.ak-ink {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--ink-hi);
+}
+.ak-ink-dots {
+  position: absolute;
+  inset: 0;
+  background-color: white;
+  background-image: radial-gradient(circle closest-side, black, white), radial-gradient(circle closest-side, black, white);
+  background-position: 0 0, calc(var(--ink-dot) / 2) calc(var(--ink-dot) / 2);
+  background-size: var(--ink-dot) var(--ink-dot);
+  background-blend-mode: multiply;
+  filter: grayscale(1) contrast(9);
+  mix-blend-mode: multiply;
+}
+.ak-ink-dots img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--ink-at, 50% 50%);
+  opacity: 0.56;
+  filter: brightness(var(--ink-bright, 1.2));
+}
+.ak-ink-dots img.ak-ink-whole {
+  object-fit: contain;
+}
+.ak-ink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--ink-lo);
+  mix-blend-mode: lighten;
+}
+
+/* ── 4. Marked ── */
+
+.hero-marked > .bg-section-inner {
+  --mk-rule: 30px;
+  --mk-first: 8px;
+  --mk-left: 2.75rem;
+  --mk-margin: 1.125rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: center;
+  padding: 2.5rem 1.25rem 2.75rem var(--mk-left);
+  background: repeating-linear-gradient(transparent 0 var(--mk-rule), color-mix(in srgb, var(--ink) 15%, var(--bg-band-background)) var(--mk-rule) calc(var(--mk-rule) + 2px)) 0 var(--mk-first);
+}
+/* The margin line, double. */
+.hero-marked > .bg-section-inner::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--mk-left) - var(--mk-margin));
+  width: 3px;
+  background: linear-gradient(90deg, var(--mark) 0 1px, transparent 1px 2px, var(--mark) 2px);
+}
+.hero-marked .ak-hero-headline {
+  font-size: clamp(2.8125rem, 7.5cqi, 4rem);
+}
+.hero-marked.ak-hero-long .ak-hero-headline {
+  font-size: clamp(2.3125rem, 6cqi, 3.25rem);
+  line-height: 1.12;
+}
+.hero-marked .ak-hero-headline em {
+  margin-left: -0.16em;
+  padding: 0 0.2em 0.1em 0.16em;
+  border-radius: 0.06em 0.16em 0.08em 0.2em;
+  background: linear-gradient(var(--mark), var(--mark)) 0 100% / 100% 91% no-repeat;
+  color: var(--mark-ink);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* The kicker may cross a rule, so it is taken a little toward the ink. */
+.hero-marked .ak-hero-words .kicker {
+  color: color-mix(in srgb, var(--accent) 80%, var(--ink));
+}
+.hero-marked .ak-hero-lede {
+  color: var(--ink);
+}
+/* The handout: paper whatever the band is, the photo printed on it and the caption under the print. */
+.mk-sheet {
+  --mk-paper: color-mix(in srgb, var(--band-photo-ink) 96%, var(--mark));
+  min-width: 0;
+  max-width: 29.375rem;
+  margin: 0 0.875rem 0 0;
+  padding: 0.625rem 0.625rem 0;
+  background: var(--mk-paper);
+  box-shadow:
+    0 22px 40px -26px var(--shadow-ink),
+    0 0 0 1px var(--line-strong);
+  transform: rotate(2.2deg);
+}
+.mk-sheet::after {
+  content: '';
+  display: block;
+  height: 3rem;
+}
+.mk-sheet:has(figcaption)::after {
+  content: none;
+}
+.mk-print {
+  --ink-lo: color-mix(in srgb, var(--band-photo) 90%, var(--mark));
+  --ink-hi: var(--mk-paper);
+  --ink-dot: 6px;
+  --ink-at: 72% 60%;
+  --ink-bright: 1.12;
+  position: relative;
+  aspect-ratio: 4 / 4.3;
+}
+.mk-sheet figcaption {
+  padding: 0.4125rem 0.5rem 1.2875rem;
+  color: var(--band-photo);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+@container ak-hero (min-width: 56rem) {
+  .hero-marked > .bg-section-inner {
+    --mk-rule: 38px;
+    --mk-first: 12px;
+    --mk-left: max(5rem, (100cqi - 65rem) / 2);
+    --mk-margin: 2.5rem;
+    grid-template-columns: minmax(0, 1fr) min(32.64cqi, 29.375rem);
+    gap: min(4.17cqi, 3.75rem);
+    min-height: 43.75rem;
+    padding: 2rem max(var(--gutter), (100cqi - 65rem) / 2 - 4.375rem) 2rem var(--mk-left);
+  }
+  .hero-marked.ak-hero-bare > .bg-section-inner {
+    grid-template-columns: minmax(0, 66.25rem);
+  }
+  .hero-marked .ak-hero-headline {
+    font-size: min(6.39cqi, 5.75rem);
+  }
+  .hero-marked.ak-hero-long .ak-hero-headline {
+    font-size: min(4.17cqi, 3.75rem);
+  }
+  .hero-marked.ak-hero-bare .ak-hero-headline {
+    font-size: min(8.89cqi, 8rem);
+  }
+  .hero-marked.ak-hero-bare.ak-hero-long .ak-hero-headline {
+    font-size: min(5.42cqi, 4.875rem);
+  }
+  .hero-marked .ak-hero-lede {
+    font-size: 1.1875rem;
+    line-height: 1.6;
+  }
+  .mk-sheet {
+    margin: 0;
+    padding: 1rem 1rem 0;
+  }
+  .mk-sheet::after {
+    height: 3.5rem;
+  }
+  .mk-print {
+    --ink-dot: 8px;
+  }
+  .mk-sheet figcaption {
+    padding: 0.6rem 0.125rem 1.6rem;
+  }
+}
+
+/* ── 5. Press play ── */
+
+.hero-press-play > .bg-section-inner {
+  /* The shape's width; its height is 580 to 640. */
+  --pp-shape: min(85.34cqi, 26rem);
+  padding: calc(var(--pp-shape) * 0.90625 + 2.25rem) 1.25rem 3.125rem;
+}
+.hero-press-play .ak-hero-words .kicker {
+  color: var(--ink);
+}
+.hero-press-play .ak-hero-headline {
+  font-size: clamp(3.0625rem, 7.5cqi, 4rem);
+}
+.hero-press-play.ak-hero-long .ak-hero-headline {
+  font-size: clamp(2.3125rem, 6cqi, 3.25rem);
+}
+.hero-press-play .ak-hero-headline em {
+  color: var(--accent);
+}
+.hero-press-play .ak-hero-lede {
+  margin-top: 1.375rem;
+  max-width: 28em;
+  color: var(--muted);
+}
+.hero-press-play .actions {
+  margin-top: 1.75rem;
+}
+.pp-shape {
+  --ink-lo: var(--band-photo);
+  --ink-hi: var(--band-photo-ink);
+  --ink-dot: 7.5px;
+  --ink-at: 60% 60%;
+  --pp-play: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 580' preserveAspectRatio='none'%3E%3Cpath d='M58 22C58 -2 84 -8 106 4L608 262C634 276 634 304 608 318L106 576C84 588 58 582 58 558Z'/%3E%3C/svg%3E");
+  position: absolute;
+  top: 0.6875rem;
+  right: 0.5rem;
+  width: var(--pp-shape);
+  aspect-ratio: 640 / 580;
+  background: color-mix(in srgb, var(--ink) 16%, var(--bg-band-background));
+  -webkit-mask: var(--pp-play) 0 0 / 100% 100% no-repeat;
+  mask: var(--pp-play) 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+.pp-line {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 10px;
+  background: color-mix(in srgb, var(--ink) 24%, var(--bg-band-background));
+}
+.pp-line i {
+  display: block;
+  width: 62%;
+  height: 100%;
+  background: var(--ink);
+  transform-origin: 0 0;
+}
+.pp-toggle {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.375rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.pp-toggle[hidden] {
+  display: none;
+}
+.pp-toggle:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: -4px;
+}
+.pp-toggle svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: currentColor;
+}
+.pp-toggle[data-paused='true'] .pp-icon-pause,
+.pp-toggle:not([data-paused='true']) .pp-icon-play {
+  display: none;
+}
+@container ak-hero (min-width: 56rem) {
+  .hero-press-play > .bg-section-inner {
+    --pp-shape: min(44.44cqi, 40rem);
+    --pp-left: max(var(--gutter), (100cqi - 65rem) / 2);
+    --pp-right: max(1rem, (100cqi - 65rem) / 2 - 10rem);
+    display: flex;
+    align-items: center;
+    min-height: 43.75rem;
+    padding: 2.625rem 0 2.625rem var(--pp-left);
+  }
+  /* The words end where the shape's upright side starts, 58 in 640 from its left. */
+  .hero-press-play .ak-hero-words {
+    width: calc(100cqi - var(--pp-left) - var(--pp-right) - var(--pp-shape) * 0.909 - 1.125rem);
+  }
+  .hero-press-play .ak-hero-headline {
+    font-size: min(6.39cqi, 5.75rem);
+  }
+  .hero-press-play.ak-hero-long .ak-hero-headline {
+    font-size: min(3.89cqi, 3.5rem);
+  }
+  .hero-press-play .ak-hero-lede {
+    font-size: 1.125rem;
+    line-height: 1.6;
+  }
+  .pp-shape {
+    --ink-dot: 10px;
+    top: calc(50% - 20px);
+    right: var(--pp-right);
+    translate: 0 -50%;
+  }
+  .pp-toggle {
+    top: 1.5rem;
+    right: 1.5rem;
+  }
+}
+
+/* ── § Motion ── */
+
+@media (prefers-reduced-motion: no-preference) {
+  /*
+    The marker grows from an underline up over the words. While it does, the
+    letters are painted by two backgrounds clipped to them, the marker's ink
+    as high as the marker and the band's ink above it, so each part of a
+    letter is always in the ink that reads where it is.
+  */
+  @supports (background-clip: text) {
+    .hero-marked .ak-hero-headline em {
+      background-image: linear-gradient(var(--mark-ink), var(--mark-ink)), linear-gradient(var(--ink), var(--ink)), linear-gradient(var(--mark), var(--mark));
+      background-position: 0 100%;
+      background-size: 100% 91%, 100% 100%, 100% 91%;
+      background-clip: text, text, border-box;
+      animation: ak-mark 1s cubic-bezier(0.5, 0, 0.2, 1) 0.4s backwards;
+    }
+  }
+  .pp-line i {
+    animation: ak-run 6s infinite;
+  }
+  .hero-press-play:has(.pp-toggle[data-paused='true']) .pp-line i {
+    animation-play-state: paused;
+  }
+}
+/* With no script there is no Pause button, so the line runs once. */
+@media (prefers-reduced-motion: no-preference) and (scripting: none) {
+  .pp-line i {
+    animation-iteration-count: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp-toggle {
+    display: none;
+  }
+}
+@keyframes ak-mark {
+  from {
+    background-size: 100% 22%, 100% 100%, 100% 22%;
+    color: transparent;
+  }
+  to {
+    background-size: 100% 91%, 100% 100%, 100% 91%;
+    color: transparent;
+  }
+}
+@keyframes ak-run {
+  0% {
+    transform: scaleX(0.12);
+    animation-timing-function: linear;
+  }
+  50%,
+  100% {
+    transform: none;
+  }
+}
+
+/* The visitor's own colors: no marker under the words. */
+@media (forced-colors: active) {
+  .hero-marked .ak-hero-headline em {
+    background: none;
+    animation: none;
+  }
+}
