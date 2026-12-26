@@ -1,4 +1,4 @@
-import { SITE_KEY_PREFIXES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-CNDBKT4T.js';
+import { SITE_KEY_PREFIXES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-7YXME2IE.js';
 
 // src/safe-href.ts
 function isSafeContentHref(href) {
@@ -52,8 +52,39 @@ var SECTION_LAYOUTS = {
   // candidate template's name-first hero (2026-10-15, proposed, C-1). field
   // is the academy template's kindling field (2026-10-21): the words centered
   // over a canvas of motes that fire moves through; `note` is the small line
-  // under the buttons.
-  Hero: ["centered", "split", "overlap", "cover", "statement", "donate", "video", "rotating", "portrait", "field"],
+  // under the buttons. The other ten are the site templates' own heroes, two
+  // each (2026-12-26). party: colonnade, the words over a row of arches the
+  // photo shows through, and two_inks, the photo printed as dots that close
+  // into the solid ink under the words. candidate: sunburst, the portrait on a
+  // slanted field of rays, and name_across, the surname at the band's full
+  // width in front of the portrait. academy: marked, a ruled sheet with a
+  // marker over the headline's last words, and press_play, the photo cut to a
+  // play mark. nonprofit: printed, the photo in one ink behind a taped sheet,
+  // and cut_paper, the photo cut to a soft shape over a scrap of paper.
+  // business: tag, the photo on a hanging tag, and shop_front, the photo in a
+  // shop window under a striped awning.
+  Hero: [
+    "centered",
+    "split",
+    "overlap",
+    "cover",
+    "statement",
+    "donate",
+    "video",
+    "rotating",
+    "portrait",
+    "field",
+    "colonnade",
+    "two_inks",
+    "sunburst",
+    "name_across",
+    "marked",
+    "press_play",
+    "printed",
+    "cut_paper",
+    "tag",
+    "shop_front"
+  ],
   // portrait and books: the services sections (2026-10-14), a bio with its
   // credentials and a writer with their books.
   About: ["right", "left", "letter", "portrait", "books"],
@@ -135,7 +166,11 @@ var SECTION_LAYOUTS = {
   SignupCapture: ["card", "band", "inline"],
   FormBlock: ["card", "wide"],
   PollBlock: ["card"],
-  Petition: ["none", "image", "map", "coverage"],
+  // landing and count: the petition drive's landing (2026-12-26). landing is
+  // the drive's map as coarse dots in the brand's color with the count and
+  // the call to sign, then the sign form beside the same map; count is the
+  // same landing with no map, a wall of dots that fills as people sign.
+  Petition: ["none", "image", "map", "coverage", "landing", "count"],
   Store: ["grid", "featured"],
   Event: ["detail", "card"],
   // split: the month grid with the agenda beside it (2026-10-22), first asked

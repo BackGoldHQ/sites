@@ -34,7 +34,7 @@ import { S as SiteNavItemType } from './constants-DstQ1Pt8.js';
  * tenant (Engineering-Decision, 2026-10-20); a second one-of-one template is
  * when to revisit it.
  */
-declare const SITE_TEMPLATE_KEYS: readonly ["party", "candidate", "petition-drive", "academy", "nonprofit", "unlabeled"];
+declare const SITE_TEMPLATE_KEYS: readonly ["party", "candidate", "petition-drive", "academy", "nonprofit", "business", "unlabeled"];
 type SiteTemplateKey = (typeof SITE_TEMPLATE_KEYS)[number];
 /** The manifest `audience` of a template that is registered but never offered in the gallery (SITE_TEMPLATE_KEYS). */
 declare const HIDDEN_SITE_TEMPLATE_AUDIENCE = "hidden";
