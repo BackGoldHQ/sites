@@ -1975,7 +1975,7 @@ function fixtureData(ex, kitchenSections) {
       ...(PARTY ? [{ id: 'lp_news', slug: 'news', title: 'News', url: '/news', is_home: false, published_at: '2026-10-02T14:00:00.000Z', updated_at: '2026-10-02T14:00:00.000Z' }] : []),
       ...(PARTY ? [{ id: 'lp_coverage', slug: 'coverage', title: 'Coverage', url: '/coverage', is_home: false, published_at: '2026-10-13T14:00:00.000Z', updated_at: '2026-10-13T14:00:00.000Z' }] : []),
       ...(PARTY ? [{ id: 'lp_heroes', slug: 'party-heroes', title: 'Party heroes', url: '/party-heroes', is_home: false, published_at: '2026-12-26T14:00:00.000Z', updated_at: '2026-12-26T14:00:00.000Z' }] : []),
-      ...(PARTY ? [{ id: 'lp_unwired',slug: 'unwired', title: 'Unwired', url: '/unwired', is_home: false, published_at: '2026-10-13T14:00:00.000Z', updated_at: '2026-10-13T14:00:00.000Z' }] : []),
+      ...(PARTY ? [{ id: 'lp_unwired', slug: 'unwired', title: 'Unwired', url: '/unwired', is_home: false, published_at: '2026-10-13T14:00:00.000Z', updated_at: '2026-10-13T14:00:00.000Z' }] : []),
     ],
     page: (slug, headline) =>
       slug === 'home'
