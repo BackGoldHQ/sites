@@ -131,6 +131,35 @@ h2 {
   border-radius: var(--radius);
 }
 
+/*
+  On a phone the drive's button ("Sign the petition") is a long one, so the
+  bar's Menu keeps its glyph alone, its word for screen readers, and the
+  controls sit closer: the name has the room it needs beside them.
+*/
+@media (max-width: 30rem) {
+  .site-header-inner {
+    column-gap: 0.5rem;
+  }
+  .header-sheet:not([open]) > summary {
+    justify-content: center;
+    gap: 0;
+    width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+  }
+  .header-sheet:not([open]) > summary::before {
+    display: block;
+  }
+  .header-sheet:not([open]) .sheet-open {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 /* ── The bands ── */
 
 /* Section heads read tighter on a drive: the heading carries the claim. */

@@ -5421,6 +5421,16 @@ async function checkPetitionDrive(origin, fixture, chrome) {
       check(edgeToEdge(m), `the landing's frame runs the window's width at ${width} (${m.left} to ${m.right} in ${m.column})`)
       check(m.scroll <= m.width, `no sideways scroll at ${width} (${m.scroll} wide in ${m.width})`)
     }
+    for (const width of [390, 320]) {
+      await browser.width(width)
+      await browser.open(`${origin}/`, 'light')
+      const bar = await browser.evaluate(`(() => {
+        const brand = document.querySelector('.site-header .brand').getBoundingClientRect()
+        const menu = document.querySelector('.site-header .header-sheet > summary')
+        return { brand: brand.width, menu: menu.getBoundingClientRect().width, glyph: getComputedStyle(menu, '::before').display, name: menu.textContent }
+      })()`)
+      check(bar.brand >= 48 && bar.menu >= 44 && bar.glyph !== 'none' && /Menu/.test(bar.name), `the phone header at ${width} leaves the name room beside the menu's glyph and the button (${Math.round(bar.brand)}px, the menu ${Math.round(bar.menu)}px)`)
+    }
     check(starts[375] === 896 && starts[1440] === 848, `it starts at the hero's height (${starts[375]}px at 375, ${starts[1440]}px at 1440)`)
 
     // The petition's own page: the map layout, alone.
