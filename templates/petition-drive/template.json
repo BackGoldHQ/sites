@@ -84,10 +84,7 @@
             "bleed": "full",
             "variant": "landing",
             "copy": {
-              "heading": "Add your name: put it on the record",
-              "addressedTo": "Your city council, its oversight committees, and the agencies that answer to them.",
-              "goalNote": "Goal set for the next public hearing.",
-              "volunteerPrompt": "I'd also like to help."
+              "heading": "Add your name: put it on the record"
             },
             "media": {},
             "links": [],
@@ -95,13 +92,22 @@
               "datasetPreset": "alpr",
               "datasetArea": "US-TX",
               "badgeNoun": "ALPRs",
-              "uncategorizedLabel": "Unattributed",
-              "volunteerAsk": "on",
-              "recognition": true,
+              "signPath": "/petition",
               "anchorId": "petition"
-            },
+            }
+          },
+          {
+            "id": "Issues-asks",
+            "type": "Issues",
+            "band": "panel",
+            "bleed": "full",
+            "variant": "numbered",
+            "copy": {"heading": "What we are asking for"},
+            "media": {},
+            "links": [],
+            "options": {"anchorId": "asks"},
             "data": {
-              "source": "petition",
+              "source": "issues",
               "items": [
                 {
                   "title": "Publish a full inventory.",
@@ -118,14 +124,6 @@
                 {
                   "title": "Publish an independent audit",
                   "body": "every year — who accessed what, under what authority, and whether it was justified."
-                },
-                {"group": "tile", "label": "Sites mapped", "value": "auto:total", "note": ""},
-                {"group": "tile", "label": "Signatures", "value": "auto:signatures", "note": ""},
-                {
-                  "group": "tile",
-                  "label": "Public votes taken",
-                  "value": "0",
-                  "note": "On the decisions that put this network here. That is what we are changing."
                 }
               ]
             }
@@ -149,7 +147,7 @@
                 "url": "https://maps.deflock.org",
                 "style": "primary"
               },
-              {"label": "Sign the petition", "target": {"kind": "section", "slug": "", "anchor": "petition"}, "url": "/#petition", "style": "outline"},
+              {"label": "Sign the petition", "target": {"kind": "page", "slug": "petition"}, "url": "/petition", "style": "outline"},
               {"label": "Join a mapping walk", "target": {"kind": "section", "slug": "", "anchor": "events"}, "url": "/#events", "style": "outline"}
             ],
             "options": {"anchorId": "get-involved"},
@@ -223,14 +221,73 @@
             ]
           }
         ]
+      },
+      {
+        "slug": "petition",
+        "title": "The petition",
+        "sections": [
+          {
+            "id": "Petition-petition",
+            "type": "Petition",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "map",
+            "copy": {
+              "heading": "Add your name: put it on the record",
+              "addressedTo": "Your city council, its oversight committees, and the agencies that answer to them.",
+              "goalNote": "Goal set for the next public hearing.",
+              "volunteerPrompt": "I'd also like to help."
+            },
+            "media": {},
+            "links": [],
+            "options": {
+              "datasetPreset": "alpr",
+              "datasetArea": "US-TX",
+              "badgeNoun": "ALPRs",
+              "uncategorizedLabel": "Unattributed",
+              "volunteerAsk": "on",
+              "recognition": true,
+              "anchorId": "petition"
+            },
+            "data": {
+              "source": "petition",
+              "items": [
+                {
+                  "title": "Publish a full inventory.",
+                  "body": "Everything in operation — what it is, who runs it, and what it costs — in a public dataset, updated on a regular schedule."
+                },
+                {
+                  "title": "Require a public vote",
+                  "body": "before any new deployment, contract, or renewal. No more decisions made by purchase order, out of public view."
+                },
+                {
+                  "title": "Cap how long data is kept",
+                  "body": "and end bulk sharing with outside agencies for anything not tied to an active, named investigation."
+                },
+                {
+                  "title": "Publish an independent audit",
+                  "body": "every year — who accessed what, under what authority, and whether it was justified."
+                },
+                {"group": "tile", "label": "Sites mapped", "value": "auto:total", "note": ""},
+                {"group": "tile", "label": "Signatures", "value": "auto:signatures", "note": ""},
+                {
+                  "group": "tile",
+                  "label": "Public votes taken",
+                  "value": "0",
+                  "note": "On the decisions that put this network here. That is what we are changing."
+                }
+              ]
+            }
+          }
+        ]
       }
     ],
     "menus": {
       "primary": [
         {
           "label": "The petition",
-          "kind": "section",
-          "target": {"slug": "", "anchor": "petition"},
+          "kind": "page",
+          "target": {"slug": "petition"},
           "shows_on": {"rule": "every_page"},
           "header_button": false,
           "children": []
@@ -253,8 +310,8 @@
         },
         {
           "label": "Sign the petition",
-          "kind": "section",
-          "target": {"slug": "", "anchor": "petition"},
+          "kind": "page",
+          "target": {"slug": "petition"},
           "shows_on": {"rule": "every_page"},
           "header_button": true,
           "children": []
@@ -263,8 +320,8 @@
       "footer": [
         {
           "label": "The petition",
-          "kind": "section",
-          "target": {"slug": "", "anchor": "petition"},
+          "kind": "page",
+          "target": {"slug": "petition"},
           "shows_on": {"rule": "every_page"},
           "header_button": false,
           "children": []

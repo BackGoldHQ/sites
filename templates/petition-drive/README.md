@@ -1,9 +1,10 @@
 # BackGold petition drive template
 
-The website template for a petition drive on BackGold: one page that puts a
-live map of what an organization is documenting beside the petition that
-asks for it to be put on the record, then shows a neighbor how to help, where
-to show up, and who has signed. It is an [Astro](https://astro.build) site on
+The website template for a petition drive on BackGold: a Home that opens on
+the petition's count and a map of what an organization is documenting, says
+what it is asking for, and shows a neighbor how to help, where to show up, and
+who has signed; and the petition's own page, with the live map beside the
+sign form. It is an [Astro](https://astro.build) site on
 Cloudflare Workers, built on the same two public packages as BackGold's
 starter: [`@backgold/content`](https://www.npmjs.com/package/@backgold/content),
 the typed client for the Content API, and
@@ -24,8 +25,8 @@ opens dark, as those pages do.
 | `variants` | For each section type the kit draws, its layouts, the default first, each a subset of the contract's catalogue. Every type is listed, money sections included, because a page composed for one template renders on another; it is the starter that carries no money. |
 | `areas` | Top banner above the header, Sidebar beside the page, Above the footer over it; any other area after the page. |
 | `entryLayouts` | The kit's post, podcast, video and newsletter layouts, as the party template's. |
-| `chrome` | The header `bar`, the footer `columns` (the brand, the anchors, the legal line and the bottom row: no donate strip), the takeover banner and the legal line. |
-| `starter` | One page, its header and footer menus, no reusable sections. |
+| `chrome` | The header `bar`, the footer `columns` (the brand, the menu, the legal line and the bottom row: no donate strip), the takeover banner and the legal line. |
+| `starter` | Two pages, Home and The petition, the header and footer menus, no reusable sections. |
 
 `node scripts/check-manifests.mjs` parses it with the contract's schema. After
 a change merges here, refresh the platform's copy
@@ -49,33 +50,41 @@ only what is the drive's:
 | `src/styles/template.css` | The faces, the compact rhythm, the 13px corners, the mono labels, the band seams and the footer on the page's ground. |
 | `astro.config.mjs`, `wrangler.jsonc`, `package.json` | The Worker (`template-petition-drive` in BackGold's namespaces) and its dependencies. |
 
-## The starter page
+## The starter pages
 
-A new site on this template begins with one page, Home (`""`), whose
-sections are, top to bottom:
+A new site on this template begins with two pages.
+
+**Home** (`""`), whose sections are, top to bottom:
 
 1. **Petition · Landing**, on the page (`plain`), edge to edge: BackGold's
-   petition opening on its title, its live count and the drive's map gathered
-   into dots, with *Sign the petition* under them; then the map, the sign
-   form, the petition's text and the asks. It is seeded with the camera
-   dataset (`datasetPreset` `alpr` over `datasetArea` `US-TX`, the hosted
-   seed's choice), the badge noun *ALPRs*, four asks, the *Addressed to*
-   line, the goal note, the volunteer box and signer recognition. Until the
-   map is gathered, or with no dataset, it opens on the count, as the Count
-   layout does. Its three tiles (sites mapped and signatures counted live,
-   public votes taken typed as 0) show when the section is set to Map.
-2. **Key issues · Steps** (`#get-involved`), on the tint band: the four
+   hero for the petition, its title, its live count and the drive's map
+   gathered into dots, with *Sign the petition* under them. The button opens
+   `/petition` (`options.signPath`). It is seeded with the camera dataset
+   (`datasetPreset` `alpr` over `datasetArea` `US-TX`, the hosted seed's
+   choice) and the badge noun *ALPRs*. Until the map is gathered, or with no
+   dataset, it opens on the count, as the Count layout does.
+2. **Key issues · Numbered** (`#asks`), on the panel band: *What we are
+   asking for*, the petition's four asks, in one row on a wide screen.
+3. **Key issues · Steps** (`#get-involved`), on the tint band: the four
    steps of documenting what the drive maps, and three actions: the global
    map (filled), Sign the petition and Join a mapping walk (outlined, to
-   `#petition` and `#events`).
-3. **Upcoming events · List** (`#events`), on the page: up to three.
-4. **Movement ticker** (`#signers`), a contained card on the panel band.
-5. **Call to action · Banner**, a contained card on the panel band: *Put
+   `/petition` and `#events`).
+4. **Upcoming events · List** (`#events`), on the page: up to three.
+5. **Movement ticker** (`#signers`), a contained card on the panel band.
+6. **Call to action · Banner**, a contained card on the panel band: *Put
    it on the record*, its one button *Add to the map* to `#get-involved`.
 
-The header menu is The petition, Get involved and Events, each an anchor on
-Home, with **Sign the petition** as the header button on every page. The
-footer menu repeats the three anchors.
+**The petition** (`/petition`) is one section, **Petition · Map**, edge to
+edge: the title and the count, the live map beside the sign form, then the
+petition's text and the asks. It carries the same dataset, the four asks, the
+*Addressed to* line, the goal note, the volunteer box, signer recognition and
+three figures (sites mapped and signatures counted live, public votes taken
+typed as 0), which this layout does not draw.
+
+The header menu is The petition (its page), Get involved and Events (anchors
+on Home), with **Sign the petition**, to `/petition`, as the header button on
+every page. The footer menu repeats the first three. The asks are written
+twice, on Home and on the petition's page: change both.
 
 **No money anywhere.** A petition drive's job is signatures: the starter has
 no donate section, chip-in or donate link, the closing call's donate button
@@ -86,22 +95,28 @@ All of it is starter copy in the voice of a local accountability drive,
 naming no person and no place, and BackGold flags every starter word until
 the organization replaces it.
 
-## The landing is BackGold's frame
+## The petition is BackGold's frame
 
 On a template site the Petition section is BackGold's own module. The Content
 API sends it as an embed of the api's `/embed/petition/<page>/<block>`, and
-the kit's `Petition/landing.astro` frames it (`ModuleFrame`), asking it to
-wear this site: the layout (`landing`), the colours of the band it sits on,
-light and dark, the radius and the type (`frameFont: 'inter'` in
-`src/template.ts`, the drive's text face). That frame draws the whole
-section: the title, the count and its goal, the map in dots and the live
-map, the makers' list, the sign form with its volunteer box, the text, the
-asks and the *Addressed to* line. The template draws none of it twice, and
-never a field of its own.
+the kit's `Petition/landing.astro` and `Petition/map.astro` frame it
+(`ModuleFrame`), asking it to wear this site: the layout (`landing` on Home,
+`map` on the petition's page), the colours of the band it sits on, light and
+dark, the radius and the type (`frameFont: 'inter'` in `src/template.ts`, the
+drive's text face). The map frame draws the whole petition: the title, the
+count and its goal, the live map and its makers' list, the sign form with its
+volunteer box, the text, the asks and the *Addressed to* line. The template
+never draws a field of its own.
 
-`count` (the count and a wall of a hundred dots filling toward the goal),
-`map`, `coverage`, `image` and `none` are the section's other layouts, each
-the kit's.
+The landing takes the page its button opens as `sign_path`, from the
+section's `signPath`: a path on this site, one leading `/`. With one, the
+frame draws the hero alone. Without one, the petition's text and the sign form
+follow the hero on Home. Each frame starts at about the height it will report
+at that width, then follows what it reports.
+
+`count` (the count and a wall of a hundred dots filling toward the goal)
+takes `signPath` the same way. `coverage`, `image` and `none` are the
+section's other layouts. All are the kit's.
 
 ## Dark first
 
@@ -110,7 +125,7 @@ visitor's system says (`defaultAppearance: 'dark'` in `src/template.ts`,
 which the kit's `Site.astro` and `brandCss` honour for a site whose appearance
 is `auto`). The header's switch still turns it light, and remembers the
 choice. No starter band uses `contrast`, the one ground the dark set draws
-light, so the whole page opens dark. To pin it, set the site's appearance in BackGold: **light** keeps it
+light, so both pages open dark. To pin it, set the site's appearance in BackGold: **light** keeps it
 light for everyone (and drops the switch), **dark** keeps it dark.
 
 The colours are the organization's: the template names none. A drive that
@@ -119,12 +134,13 @@ a gold accent as its brand.
 
 ## What to change first
 
-1. **The petition.** Pick which petition the landing signs (BackGold's
-   Petition section), and rewrite its heading and asks for your fight.
+1. **The petition.** Pick which petition both pages sign (BackGold's
+   Petition section, on Home and on The petition), and rewrite its heading
+   for your fight.
 2. **The state or county.** The map starts on cameras across Texas; choose
-   your own area (`datasetArea`), or your own dataset.
-3. **The asks, Addressed to and the goal note.** Then the Get involved
-   steps and the closing call.
+   your own area (`datasetArea`), or your own dataset, on both pages.
+3. **The asks**, on both pages, then Addressed to and the goal note on The
+   petition, then the Get involved steps and the closing call.
 4. **Events.** Post a mapping walk or the next public hearing; the list
    fills itself.
 
@@ -145,5 +161,5 @@ As the party template (its README has the settings table and the commands):
 from the repository root, `pnpm install`, build `@backgold/content` and
 `@backgold/astro`, then `pnpm --filter backgold-template-petition-drive run dev`.
 `node scripts/starter-e2e.mjs --template petition-drive` builds and checks it
-against the fixture Content API; with `--serve` it keeps the starter page
+against the fixture Content API; with `--serve` it keeps the starter pages
 running (`PETITION_DRIVE_BRAND` swaps in another organization's colours).

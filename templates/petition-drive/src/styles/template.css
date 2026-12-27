@@ -6,11 +6,11 @@
   a footer on the page's own ground. Colours stay the band tokens the layout
   writes from the organization's brand (the kit's src/lib/brand.ts); nothing
   here names a colour. The drive opens in the dark set (src/template.ts
-  `defaultAppearance`). The starter page's bands, top to bottom: the
-  petition on the page (`plain`: BackGold's sheet draws its own dark map
-  band and card, as on a hosted petition-drive page), Get involved on the
-  tint, the events on the page, then two contained cards in the page's
-  gutter, the signers and the closing call, both on the panel. Every
+  `defaultAppearance`). The starter Home's bands, top to bottom: the
+  petition's landing on the page (`plain`), the four asks on the panel, Get
+  involved on the tint, the events on the page, then two contained cards in
+  the page's gutter, the signers and the closing call, both on the panel. The
+  petition's own page is its one band, on the page. Every
   full-width band changes ground from the one before, and the kit's dark
   set keeps every one of them dark (its `contrast` band is the light one).
 */
@@ -89,7 +89,7 @@ h2 {
   box-shadow: inset 0 1px 0 var(--line);
 }
 
-/* ── The header: the name as a wordmark, the three anchors quiet, the one button loud ── */
+/* ── The header: the name as a wordmark, the menu quiet, the one button loud ── */
 
 .site-header {
   background: var(--page);
@@ -137,6 +137,13 @@ h2 {
 .bg-section-inner > h2,
 .section-head h2 {
   margin-bottom: 0.875rem;
+}
+/* Four numbered points (the starter's asks) share one row on a wide screen, as the four steps do. */
+@media (min-width: 64rem) {
+  .bg-section.issues .numbered:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: 1.75rem;
+  }
 }
 /* The closing call's heading, a step under the section heading's size. */
 .bg-section.cta .banner-words h2 {
