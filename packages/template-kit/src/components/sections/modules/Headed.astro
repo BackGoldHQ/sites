@@ -19,11 +19,13 @@ interface Props {
   head?: boolean
   /** The width the module keeps on a wide screen; none is the full content width. */
   narrow?: boolean
-  /** The frame runs to the band's own edges, for a layout that draws its own margins inside (a petition's landing and count). */
+  /** The frame runs to the band's own edges, for a layout that draws its own margins inside (a petition's landing, count and map). */
   edge?: boolean
+  /** The frame's own options (ModuleFrame `params`). */
+  params?: Record<string, string>
 }
 
-const { section, layout, card = false, height, head = true, narrow = false, edge = false } = Astro.props
+const { section, layout, card = false, height, head = true, narrow = false, edge = false, params } = Astro.props
 // A module with nothing to frame draws its head and its one line in the band's margins.
 const toEdge = edge && !!section.embed
 const kicker = text(section.copy.kicker)
@@ -31,7 +33,7 @@ const heading = text(section.copy.heading)
 ---
 <Band section={section} class:list={['headed-module', narrow && 'headed-module-narrow', toEdge && 'headed-module-edge']}>
   {(head || !section.embed) && <SectionHead kicker={kicker} heading={heading} more={[]} />}
-  <ModuleFrame embed={section.embed} band={section.band} type={section.type} layout={layout} card={card} title={heading ?? section.type} height={height} />
+  <ModuleFrame embed={section.embed} band={section.band} type={section.type} layout={layout} card={card} title={heading ?? section.type} height={height} params={params} />
 </Band>
 
 <style>
