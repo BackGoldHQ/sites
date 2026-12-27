@@ -215,7 +215,9 @@ made) deletes both `env` blocks and deploys with `npx backgold deploy`; the
   muted grey and button ink are the kit's derivation from that theme.
 - **Photos at upload**: the halftone and greyscale are drawn at render time;
   the full dot screen only where the template draws the photo's box (the
-  cover). Other images are greyscaled and contrasted.
+  cover). Other images are greyscaled and contrasted, except a store
+  listing's photos (its card, its page, its thumbnails), which keep their
+  colors.
 
 ## License
 

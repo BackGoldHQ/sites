@@ -709,6 +709,12 @@ main img,
 .site-footer img:not(.brand-logo) {
   filter: grayscale(1) contrast(1.35);
 }
+/* A store listing's own photographs keep their colors: a buyer has to see the item as it is. */
+main .product-photo,
+main .product-thumbs img,
+main .product-card-photo img {
+  filter: none;
+}
 /*
   The halftone screen (U-cat §5): a box holding a photograph, the photograph
   greyscaled and softened, a 45° 7px dot field over it at half strength, and
