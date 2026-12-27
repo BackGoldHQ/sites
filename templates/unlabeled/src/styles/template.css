@@ -164,6 +164,11 @@
   --band-contrast-line-strong: var(--u-ground);
 }
 
+/* BackGold's frames are dark as the skin (src/lib/frame-skin.ts) sets them: a frame whose scheme differs from its element's paints an opaque ground. */
+:root:root:root .bg-embed {
+  color-scheme: dark;
+}
+
 /* ── 2. Type, rhythm, shape ── */
 
 :root {
