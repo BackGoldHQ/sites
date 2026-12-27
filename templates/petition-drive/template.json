@@ -110,20 +110,20 @@
               "source": "issues",
               "items": [
                 {
-                  "title": "Publish a full inventory.",
+                  "title": "Publish a full inventory",
                   "body": "Everything in operation — what it is, who runs it, and what it costs — in a public dataset, updated on a regular schedule."
                 },
                 {
                   "title": "Require a public vote",
-                  "body": "before any new deployment, contract, or renewal. No more decisions made by purchase order, out of public view."
+                  "body": "Before any new deployment, contract, or renewal. No more decisions made by purchase order, out of public view."
                 },
                 {
                   "title": "Cap how long data is kept",
-                  "body": "and end bulk sharing with outside agencies for anything not tied to an active, named investigation."
+                  "body": "And end bulk sharing with outside agencies for anything not tied to an active, named investigation."
                 },
                 {
                   "title": "Publish an independent audit",
-                  "body": "every year — who accessed what, under what authority, and whether it was justified."
+                  "body": "Every year — who accessed what, under what authority, and whether it was justified."
                 }
               ]
             }
