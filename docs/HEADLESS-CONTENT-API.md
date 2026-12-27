@@ -679,11 +679,11 @@ from these hosts (production shown):
 | Module | `embed.iframe` | Min-height used by BackGold's own snippets | `allow` |
 | --- | --- | --- | --- |
 | Donate | `https://secure.backgold.com/embed/d/<form>` | 600px | `payment` |
-| Petition | `https://secure.backgold.com/embed/p/<org>/<petition>` under the `none` and `image` headers; `https://api.backgold.com/embed/petition/<page>/<block>` under `map` and `coverage`, where the frame draws the section's own band (the live map and its data source, the asks, the goal note and the stat tiles, or the county coverage map) | 600px (the block frame reports its height) | `layout`, the look |
+| Petition | `https://secure.backgold.com/embed/p/<org>/<petition>` under the `none` and `image` headers; `https://api.backgold.com/embed/petition/<page>/<block>` under `map`, `coverage`, `landing` and `count`, where the frame draws the section's own: `map` the petition's page (its map beside the sign form, then its text and asks), `coverage` the sheet under the county map, `landing` and `count` a home page's hero. Add `sign_path=/petition`, a path on your site, to a `landing` or `count` address and its button opens that page of yours; without one the sign form follows the hero | 600px (the block frame reports its height) | `layout`, the look |
 | MovementMap | `https://api.backgold.com/embed/movement-map/<page>/<block>`, sent as the section's `embed` when it names a data source: the live map a visitor zooms and explores, with the legend, the count badge and the stat tiles; draw the kicker and heading beside it | 44rem (reports its height) | `layout`, the look |
 | Event (RSVP and tickets) | `https://secure.backgold.com/embed/e/<org>/<event>` | 640px | `payment` |
 | Store | `https://secure.backgold.com/embed/s/<org>` | 640px | (none) |
-| Events list | `https://api.backgold.com/embed/events/<org>` | 480px | (none) |
+| Events list | `https://api.backgold.com/embed/events/<org>` | 480px (reports its height) | `layout`, the look |
 | Calendar | `https://api.backgold.com/embed/calendar/<org>` | (not set) | (none) |
 | Form, Poll | `https://api.backgold.com/f/<page>/<block>` | (not set) | (none) |
 | Sign-up (a `SignupCapture`, or a `Hero` with its form on) | `https://api.backgold.com/embed/signup/<page>/<block>` | (not set) | (none) |

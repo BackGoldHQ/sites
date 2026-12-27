@@ -156,7 +156,9 @@ var contentShape = {
    */
   access_tag: tagNameSchema.nullable().optional(),
   /** A video's running time in whole seconds; null when unknown. */
-  duration_seconds: z.number().int().min(0).max(CONTENT_LIMITS.DURATION_SECONDS_MAX).nullable().optional()
+  duration_seconds: z.number().int().min(0).max(CONTENT_LIMITS.DURATION_SECONDS_MAX).nullable().optional(),
+  /** A video's number in its show, 1 or more, as the author typed it; null when it has none. */
+  episode_number: z.number().int().min(1).nullable().optional()
 };
 var contentBaseSchema = z.strictObject(contentShape);
 function refineAccess(data, ctx) {

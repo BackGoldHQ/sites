@@ -12,6 +12,10 @@
 // (`?src=`) off it, so a signature made through the frame counts for the
 // link the signer arrived by, and frames that address their height message
 // to the referrer's origin still have it.
+//
+// A frame starts at `--bg-embed-height` (600px) and takes each height it
+// reports, never under 100px unless it started shorter, and then never under
+// its start: a one-line module is given a one-line start.
 import type { SectionEmbed } from '@backgold/content'
 import { embedPlan, firstOnPage } from '../dist/render.js'
 
@@ -44,7 +48,8 @@ const moduleScript = plan?.kind === 'mount' && firstOnPage(Astro.request, `backg
         var origin
         try { origin = new URL(frame.src).origin } catch (e) { return }
         if (event.origin !== origin) return
-        frame.style.height = Math.min(20000, Math.max(100, Math.round(height))) + 'px'
+        var floor = frame.bgFloor || (frame.bgFloor = Math.min(100, frame.offsetHeight))
+        frame.style.height = Math.min(20000, Math.max(floor, Math.round(height))) + 'px'
         return
       }
     })

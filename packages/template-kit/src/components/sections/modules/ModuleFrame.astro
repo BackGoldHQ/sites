@@ -28,8 +28,9 @@
 //
 // `params` adds the frame's own options to its address beside the look, the
 // allowlisted keys only (FRAME_PARAMS: `text`, `full` or `collapsed`, a
-// petition sheet's text drawn whole or as a closed disclosure); any other key
-// or value is never sent.
+// petition sheet's text drawn whole or as a closed disclosure; `sign_path`,
+// the page of this site a petition landing's button opens, a path on it,
+// lib/site-path.ts); any other key or value is never sent.
 //
 // `packageId` (a convention's registration, components/convention) names the
 // package chosen on the convention's pages as `package=<id>`, an id the page
@@ -50,6 +51,7 @@ import type { SectionEmbed } from '@backgold/content'
 import { Embed } from '@backgold/astro/components'
 import { SECTION_BANDS, appearanceOf, moduleLook, type SectionBand } from '../../../lib/brand'
 import { isDonateFrame, isFormFrame, withDonateQuery, withPickQuery } from '../../../lib/donate-frame'
+import { isSitePath } from '../../../lib/site-path'
 
 interface Props {
   /** The section's (or the event page's) embed, as BackGold sends it. */
@@ -73,8 +75,11 @@ interface Props {
 }
 
 const { embed: sent, band: sectionBand, type, layout, card = false, title, height = '32rem', class: className, params = {}, packageId = null } = Astro.props
-/** The frame options a template may send, each with the values the frame takes. */
-const FRAME_PARAMS: Record<string, readonly string[]> = { text: ['full', 'collapsed'] }
+/** The frame options a template may send, each with the check for the values the frame takes. */
+const FRAME_PARAMS: Record<string, (value: string) => boolean> = {
+  text: (value) => value === 'full' || value === 'collapsed',
+  sign_path: isSitePath,
+}
 const bg = Astro.locals.backgold
 const brand = bg.setup === null ? bg.site.brand : null
 const theme = bg.setup === null ? bg.site.theme : null
@@ -120,7 +125,7 @@ function framed(iframe: string | null): string | null {
   url.searchParams.set('radius', String(radius))
   url.searchParams.set('font', font)
   if (skin) url.searchParams.set('skin', skin)
-  for (const [key, value] of Object.entries(params)) if (Object.hasOwn(FRAME_PARAMS, key) && FRAME_PARAMS[key]!.includes(value)) url.searchParams.set(key, value)
+  for (const [key, value] of Object.entries(params)) if (Object.hasOwn(FRAME_PARAMS, key) && FRAME_PARAMS[key]!(value))url.searchParams.set(key, value)
   if (packageId) url.searchParams.set('package', packageId)
   return url.toString()
 }

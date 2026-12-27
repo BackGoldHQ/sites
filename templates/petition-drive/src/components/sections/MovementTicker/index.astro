@@ -2,7 +2,8 @@
 // MovementTicker, the petition drive's "Neighbors signing on" card: the
 // heading as a live label (a dot beside it in the mono face), then the live
 // feed BackGold frames when the api sends one (the people signing, giving
-// and RSVPing, with its count), else the figures the organization wrote for
+// and RSVPing, with its count, on one line, the height the frame starts at),
+// else the figures the organization wrote for
 // it, each a large mono numeral over its label. A figure BackGold fills in
 // live is left out of that list (literalStat), and a ticker with neither a
 // frame nor a typed figure draws nothing, as the kit's does. The dot pulses
@@ -36,7 +37,7 @@ const stats = framed
       </h2>
     )}
     {framed && (
-      <ModuleFrame embed={section.embed} band={section.band} type={section.type} layout="ticker" title={heading || 'Activity'} height="28rem" />
+      <ModuleFrame embed={section.embed} band={section.band} type={section.type} layout="ticker" title={heading || 'Activity'} height="2.75rem" />
     )}
     {stats.length > 0 && (
       <ul class="drive-ticker-figures" role="list">

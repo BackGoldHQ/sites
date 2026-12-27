@@ -5,7 +5,7 @@
   the site asks (TemplateConfig `frameSkin`) and BackGold honors it. The
   contract is the platform's docs/FRAME-SKINS.md: every rule sits under
   html[data-bg-look], targets only its `bg-fr-*` parts, their states and the
-  `--bg-look-*` variables, and draws the organization's colors from those
+  `--bg-look-*` and `--bg-fr-box-*` variables, and draws the organization's colors from those
   variables, light and dark alike.
 
   - Faces: titles, card heads and counts in Bricolage Grotesque; labels,
@@ -82,8 +82,10 @@ html[data-bg-look] .bg-fr .bg-fr-choice:is([aria-pressed='true'], :checked, :has
   border-color: var(--bg-look-ink);
   box-shadow: inset 0 0 0 1px var(--bg-look-ink);
 }
-html[data-bg-look] .bg-fr .bg-fr-check input {
-  accent-color: var(--bg-look-button-2);
+/* The checkboxes and radios the frame draws: the second color in every frame, as the main call is. */
+html[data-bg-look] .bg-fr :is(.bg-fr-check, .bg-fr-choice) {
+  --bg-fr-box-fill: var(--bg-look-button-2);
+  --bg-fr-box-mark: var(--bg-look-button-2-ink);
 }
 
 /* ── Buttons ── */

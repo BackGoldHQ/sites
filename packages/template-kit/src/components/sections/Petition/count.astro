@@ -1,12 +1,17 @@
 ---
 // Petition · Count: BackGold's landing for a petition drive that opens on its
-// count (the number, the title and a wall of a hundred dots filling toward
-// the goal, then the text and the sign form). The frame draws the title, so
-// no heading here, and its own margins, so it runs to the band's edges. It
-// opens at about the height the frame reports at each width; the petition's
-// text and its asks set the rest.
+// count, a Home's hero (the number, the title and a wall of a hundred dots
+// filling toward the goal). As the Landing layout does, it sends the section's
+// `signPath` to the frame as `sign_path`, whose page the hero's button opens;
+// with no such page the petition's words and the sign form follow the hero.
+// The frame draws the title, so no heading here, and its own margins, so it
+// runs to the band's edges. It starts at about the height the frame reports at
+// each width, then follows what the frame reports. 761px is where the frame
+// sets the words beside the wall; from there the hero grows with the window to
+// 1440px.
 import type { Section } from '@backgold/content'
 import Headed from '../modules/Headed.astro'
+import { signPathOf } from '../../../lib/site-path'
 
 interface Props {
   section: Section
@@ -14,21 +19,32 @@ interface Props {
 }
 
 const { section } = Astro.props
+const signPath = signPathOf(section)
 ---
-<Headed section={section} layout="count" height="var(--petition-count-height)" head={false} edge />
+<Headed
+  section={section}
+  layout="count"
+  height={signPath ? 'var(--petition-count-height)' : 'var(--petition-count-form-height)'}
+  head={false}
+  edge
+  params={signPath ? { sign_path: signPath } : {}}
+/>
 
 <style is:global>
   :root {
-    --petition-count-height: 172rem;
+    --petition-count-height: 59rem;
+    --petition-count-form-height: 180rem;
   }
-  @media (min-width: 48rem) {
+  @media (min-width: 37.5rem) {
     :root {
-      --petition-count-height: 126rem;
+      --petition-count-height: 62.25rem;
+      --petition-count-form-height: 159rem;
     }
   }
-  @media (min-width: 64rem) {
+  @media (min-width: 47.5625rem) {
     :root {
-      --petition-count-height: 110rem;
+      --petition-count-height: clamp(34rem, 58.3vw + 0.5rem, 53rem);
+      --petition-count-form-height: calc(var(--petition-count-height) + 65.75rem);
     }
   }
 </style>

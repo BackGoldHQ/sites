@@ -11,6 +11,10 @@ function isSafeContentHref(href) {
     return false;
   }
 }
+var SITE_PATH_MAX = 300;
+function isSitePath(value) {
+  return typeof value === "string" && value.length <= SITE_PATH_MAX && /^\/(?!\/)[^\\\s\p{Cc}]*$/u.test(value);
+}
 
 // src/map-status.ts
 var MAP_ROWS_MAX_LINES = 500;
@@ -166,10 +170,11 @@ var SECTION_LAYOUTS = {
   SignupCapture: ["card", "band", "inline"],
   FormBlock: ["card", "wide"],
   PollBlock: ["card"],
-  // landing and count: the petition drive's landing (2026-12-26). landing is
-  // the drive's map as coarse dots in the brand's color with the count and
-  // the call to sign, then the sign form beside the same map; count is the
-  // same landing with no map, a wall of dots that fills as people sign.
+  // map: the petition's own page, its map in dots beside the sign form, then
+  // its words. landing and count: a Home's hero (2026-12-26), the count and the
+  // call to sign beside that map as a picture, or beside a wall of dots that
+  // fills as people sign; the call goes to the block's sign page (`signPath`),
+  // and with none the form and the words follow the hero.
   Petition: ["none", "image", "map", "coverage", "landing", "count"],
   Store: ["grid", "featured"],
   Event: ["detail", "card"],
@@ -354,13 +359,28 @@ function signupEmbed(p, ctx) {
   const target = formTarget(p);
   return iframeEmbed(target && ctx.embedUrls.signup(target.pageId, target.blockId), ctx);
 }
-var PETITION_BLOCK_HEADERS = /* @__PURE__ */ new Set(["map", "coverage"]);
+var PETITION_MAP_HEADERS = /* @__PURE__ */ new Set(["map", "landing"]);
+var PETITION_LANDING_HEADERS = /* @__PURE__ */ new Set(["landing", "count"]);
+var PETITION_DRAWN_HEADERS = /* @__PURE__ */ new Set(["map", "landing", "count"]);
+var PETITION_BLOCK_HEADERS = /* @__PURE__ */ new Set(["map", "coverage", "landing", "count"]);
+function petitionHeaderHasMap(header) {
+  return typeof header === "string" && PETITION_MAP_HEADERS.has(header);
+}
+function petitionHeaderIsLanding(header) {
+  return typeof header === "string" && PETITION_LANDING_HEADERS.has(header);
+}
+function petitionHeaderIsDrawn(header) {
+  return typeof header === "string" && PETITION_DRAWN_HEADERS.has(header);
+}
+function petitionHeaderFramesBlock(header) {
+  return typeof header === "string" && PETITION_BLOCK_HEADERS.has(header);
+}
 function petitionEmbed(p, ctx) {
   const slug = str(p.petitionSlug);
   if (!slug) return null;
   const pageId = str(p.pageId);
   const blockId = str(p.id);
-  if (typeof p.header === "string" && PETITION_BLOCK_HEADERS.has(p.header) && pageId && blockId) {
+  if (petitionHeaderFramesBlock(p.header) && pageId && blockId) {
     return iframeEmbed(ctx.embedUrls.petitionBlock(pageId, blockId), ctx);
   }
   return iframeEmbed(ctx.embedUrls.petition(ctx.orgSlug, slug), ctx);
@@ -1535,11 +1555,12 @@ var CONTENT_API_BLOCKS = {
     }
   },
   // Under the plain and image headers the frame is the petition's own (the
-  // record carries everything it draws). Under the map and coverage headers
-  // the band is the BLOCK's — its data source and legend, asks, goal note and
-  // stat tiles, or its county coverage rows — so the frame is addressed by
-  // the page's block (the bake stamps `pageId`), the way a form's is, and
-  // draws the hosted sheet with that band.
+  // record carries everything it draws). Under the other headers it is the
+  // BLOCK's — its data source, asks and goal note, or its county coverage rows
+  // — so the frame is addressed by the page's block (the bake stamps
+  // `pageId`), the way a form's is, and draws what the hosted page draws.
+  // `signPath` is the site path of the page a landing's button opens; the site
+  // hands it to the frame as `sign_path`.
   // The petition's own words, switches and lists frame the sign sheet: the
   // asks, then the stat tiles (`group: 'tile'`), a tile's value a typed figure
   // or `auto:total` / `auto:signatures` / `auto:category:<value>`. The
@@ -1550,7 +1571,7 @@ var CONTENT_API_BLOCKS = {
     role: "compliance",
     copy: ["heading", "addressedTo", "goalNote", "volunteerPrompt"],
     variant: "header",
-    options: ["datasetPreset", "datasetArea", "badgeNoun", "uncategorizedLabel", "volunteerAsk", "recognition", "anchorId"],
+    options: ["datasetPreset", "datasetArea", "badgeNoun", "uncategorizedLabel", "volunteerAsk", "recognition", "signPath", "anchorId"],
     data: {
       source: "petition",
       lists: [
@@ -1558,7 +1579,7 @@ var CONTENT_API_BLOCKS = {
         { prop: "statTiles", group: "tile", fields: { label: "label", value: "value", note: "note" } }
       ]
     },
-    hosted: ["pageId"],
+    hosted: ["pageId", "landing"],
     embed: (p, ctx) => petitionEmbed(p, ctx)
   },
   Store: { role: "compliance", copy: HEADING_ONLY, variant: "layout", embed: (_p, ctx) => iframeEmbed(ctx.embedUrls.store(ctx.orgSlug), ctx) },
@@ -1709,8 +1730,11 @@ function linkOf(label, href, ctx) {
   const first = slug.split("/")[0];
   if (BACKGOLD_SURFACE_PATHS.includes(first)) {
     const surface = first;
-    const target = { kind: "surface", surface, path, ...written };
     const resolved = slug === first ? ctx.surfaceUrls?.[surface] : void 0;
+    if (surface !== "join" && resolved !== `/${slug}` && ctx.sitePages?.includes(slug)) {
+      return { label, target: { kind: "page", slug, ...written }, url: path };
+    }
+    const target = { kind: "surface", surface, path, ...written };
     if (resolved) {
       const at = path.search(/[?#]/);
       const tail = at < 0 ? "" : path.slice(at);
@@ -1922,4 +1946,4 @@ function projectedBlockProps(block, ctx) {
   return props;
 }
 
-export { BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, EVENTS_WINDOW_MAX_DAYS, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_RETURN_PATH_RE, TEMPLATE_SECTION_TYPES, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, maskSiteKey, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };
+export { BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, EVENTS_WINDOW_MAX_DAYS, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_PATH_MAX, SITE_RETURN_PATH_RE, TEMPLATE_SECTION_TYPES, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, isSitePath, maskSiteKey, petitionHeaderFramesBlock, petitionHeaderHasMap, petitionHeaderIsDrawn, petitionHeaderIsLanding, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };

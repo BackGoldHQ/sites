@@ -657,7 +657,9 @@ Each page is its own edge-cache entry (see [Caching](#caching)).
   sent the page's whole address as its referrer so a petition signed in it
   counts for the link the signer arrived by, `?src=`), sized from its
   `givegold:resize` message by one script per page that trusts only the
-  page's own frames at their own origin; or, for a
+  page's own frames at their own origin (it starts at `--bg-embed-height`,
+  600px, and is never sized under 100px, or under its start when that is
+  shorter); or, for a
   script-only module, the `mount` container and its script once. An address
   that is not https renders nothing, except plain http on `localhost` or
   `127.0.0.1`, for an api running on your own machine.

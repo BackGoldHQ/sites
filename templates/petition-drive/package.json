@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "description": "BackGold's petition drive template: a one-page Astro site on Cloudflare Workers that draws an organization's petition drive (the live map, the sign sheet, the ways to help) through the Content API.",
+  "description": "BackGold's petition drive template: an Astro site on Cloudflare Workers that draws an organization's petition drive (the live map, the sign sheet, the ways to help) through the Content API.",
   "type": "module",
   "scripts": {
     "dev": "astro dev",

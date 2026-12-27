@@ -99,8 +99,8 @@
 // --template party needs Chrome at $CHROME_BIN too: the party template's look
 // (the header button's contrast, the accent, the faces, light and dark) is
 // read in a headless Chrome, driven over the DevTools protocol. So does
-// --template petition-drive: its starter page (dark first, the anchors, no
-// money, light after the switch) is read the same way.
+// --template petition-drive: its two starter pages (dark first, the menus, no
+// money, light after the switch) are read the same way.
 // --template candidate, for its own layouts' look (its block, near the end).
 //   node scripts/starter-e2e.mjs --template candidate
 //                                         the candidate template's checks, its
@@ -5134,51 +5134,66 @@ function petitionStubFrame(search) {
   return (
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Petition (fixture stand-in)</title><style>${css}</style></head>` +
     `<body><div class="stub" data-petition-stub data-layout="${['map', 'landing', 'count'].includes(params.get('layout')) ? params.get('layout') : 'other'}"><b>BackGold's petition frame</b>` +
-    '<h2 style="margin:0">The petition, its map and the sign form draw here</h2>' +
-    '<p>The title, the count and its goal, the map, the asks, Addressed to and the form are the api&rsquo;s frame. This is the e2e fixture&rsquo;s stand-in: it has no map.</p>' +
+    (params.has('sign_path')
+      ? '<h2 style="margin:0">The petition&rsquo;s hero draws here</h2><p>The title, the count and its goal, the map in dots and a button to the page where people sign'
+      : '<h2 style="margin:0">The petition, its map and the sign form draw here</h2><p>The title, the count and its goal, the map, the asks, Addressed to and the form') +
+    ' are the api&rsquo;s frame. This is the e2e fixture&rsquo;s stand-in: it has no map.</p>' +
     `</div><script>${script}</script></body></html>`
   )
 }
 
 /**
- * The petition drive's one starter page as the Content API sends it: the
- * template.json starter sections, the Petition framed (the fixture's
- * stand-in, above), three of the fixture's events in the events list, typed
- * figures on the ticker; and its menus as BackGold projects the starter's.
+ * The petition drive's starter pages as the Content API sends them, by slug
+ * (`home`, `petition`): the template.json starter sections, each Petition
+ * framed (the fixture's stand-in, above), three of the fixture's events in
+ * the events list, typed figures on the ticker; and its menus as BackGold
+ * projects the starter's.
  */
 function petitionDriveFixture(fixture) {
   const manifest = JSON.parse(readFileSync(join(TEMPLATE, 'template.json'), 'utf8'))
   const home = fixture.data.page('home', fixture.state.headline)
   // Three of the fixture's upcoming events (none of them a fundraiser): one with registration closed.
   const events = fixture.data.events.upcoming.filter((e) => e.type !== 'fundraiser')
-  const sections = manifest.starter.pages[0].sections.map((s) => {
+  const fill = (pageId) => (s) => {
     const section = { id: s.id, type: s.type, band: s.band, bleed: s.bleed, variant: s.variant, copy: s.copy, media: s.media, links: s.links, options: s.options ?? {} }
     if (s.data) section.data = s.data
     if (s.type === 'Petition') {
       // The api sends the asks and tiles inside the frame, not as rows a site draws.
       delete section.data
-      section.embed = { iframe: `${fixture.origin}/embed/petition/lp_home/${s.id}`, script: 'https://secure.backgold.com/embed.js' }
+      section.embed = { iframe: `${fixture.origin}/embed/petition/${pageId}/${s.id}`, script: 'https://secure.backgold.com/embed.js' }
     }
     if (s.type === 'EventsList') section.data = { source: 'events', items: events.slice(0, 3) }
     if (s.type === 'MovementTicker') {
       section.data = { source: 'movement', items: [{ value: '1,204', label: 'neighbors signed' }, { value: '38', label: 'mapping walks' }, { value: 'auto:signatures', label: 'signatures (live)' }] }
     }
     return section
-  })
+  }
+  const pages = new Map(
+    manifest.starter.pages.map((p) => {
+      const slug = p.slug || 'home'
+      const page = { ...home.page, id: `lp_${slug}`, slug, title: p.title, url: slug === 'home' ? '/' : `/${slug}`, is_home: slug === 'home', ...(slug === 'home' ? {} : { meta: { title: null, description: null, image_url: null } }) }
+      return [slug, { ...home, page, sections: p.sections.map(fill(`lp_${slug}`)), areas: { top_banner: [], sidebar: [], above_footer: [] } }]
+    }),
+  )
   let n = 0
   const item = (m) => ({
     id: `nav_pd_${++n}`,
     label: m.label,
     kind: m.kind,
-    target: { kind: m.kind, page_id: 'lp_home', slug: 'home', anchor: m.target.anchor },
-    url: `/#${m.target.anchor}`,
+    target: m.kind === 'page' ? { kind: 'page', page_id: `lp_${m.target.slug}`, slug: m.target.slug } : { kind: m.kind, page_id: 'lp_home', slug: 'home', anchor: m.target.anchor },
+    url: m.kind === 'page' ? `/${m.target.slug}` : `/#${m.target.anchor}`,
     external: false,
     header_button: m.header_button,
     shows_on: { rule: 'every_page' },
     children: [],
   })
   return {
-    page: { ...home, sections, areas: { top_banner: [], sidebar: [], above_footer: [] } },
+    pages,
+    /** `GET /pages` with the drive's own in place of the fixture's at their slugs. */
+    list: (all) => [
+      ...all.filter((p) => !pages.has(p.slug)),
+      ...[...pages.values()].map(({ page }) => ({ id: page.id, slug: page.slug, title: page.title, url: page.url, is_home: page.is_home, published_at: '2026-10-20T14:00:00.000Z', updated_at: '2026-10-20T14:00:00.000Z' })),
+    ],
     menus: {
       primary: { menu: { key: 'primary' }, items: manifest.starter.menus.primary.map(item) },
       footer: { menu: { key: 'footer' }, items: manifest.starter.menus.footer.map(item) },
@@ -5297,23 +5312,25 @@ function unlabeledFixture(fixture) {
 // ── unlabeled (end) ──
 
 /**
- * The petition drive's starter page on the Worker, in a headless Chrome:
- * the order of its bands, the framed petition, no money anywhere, the header
- * button, the three anchors, dark on first open whatever the visitor's
- * system says, light after the switch and still readable, and no sideways
- * scroll on a phone. The fixture's home and menus are put back after, and
+ * The petition drive's two starter pages on the Worker, in a headless Chrome:
+ * Home's bands in order, its framed hero that opens the petition's page, the
+ * four asks, no money anywhere, the header button, the anchors, dark on first
+ * open whatever the visitor's system says, light after the switch and still
+ * readable; the petition's page with the map frame alone; and no sideways
+ * scroll on a phone. The fixture's pages and menus are put back after, and
  * home read once under them, as Lighthouse expects to find it.
  */
 async function checkPetitionDrive(origin, fixture, chrome) {
-  log('\nPetition drive: the starter page (headless Chrome, dark first, light after the switch)')
-  const own = { page: fixture.data.page, menus: fixture.data.menus }
+  log('\nPetition drive: the starter pages (headless Chrome, dark first, light after the switch)')
+  const own = { page: fixture.data.page, pages: fixture.data.pages, menus: fixture.data.menus }
   const drive = petitionDriveFixture(fixture)
   const publish = async () => {
     const version = fixture.bump(fixture.state.headline)
     const hook = await signedWebhook(origin, version, WEBHOOK_SECRET)
     if (hook.status !== 204) throw new Error(`the webhook for content version ${version} answered ${hook.status}`)
   }
-  fixture.data.page = (slug, headline) => (slug === 'home' ? drive.page : own.page(slug, headline))
+  fixture.data.page = (slug, headline) => drive.pages.get(slug) ?? own.page(slug, headline)
+  fixture.data.pages = drive.list(own.pages)
   fixture.data.menus = { ...own.menus, ...drive.menus }
   await publish()
   const browser = await headlessChrome(chrome)
@@ -5323,15 +5340,15 @@ async function checkPetitionDrive(origin, fixture, chrome) {
     check(res.status === 200, `the drive's home renders (got ${res.status})`)
     const types = [...html.matchAll(/<section\b[^>]*data-type="([A-Za-z]+)"/g)].map((m) => m[1])
     check(
-      types.join(' ') === 'Petition Issues EventsList MovementTicker Cta',
-      `its bands run Petition, Issues, EventsList, MovementTicker, Cta (${types.join(', ')})`,
+      types.join(' ') === 'Petition Issues Issues EventsList MovementTicker Cta',
+      `its bands run Petition, Issues (the asks), Issues (get involved), EventsList, MovementTicker, Cta (${types.join(', ')})`,
     )
     check(/<html lang="en" data-gg-opens="dark">/.test(html) && /<style>:root\{color-scheme:dark;/.test(html), 'the page opens in the dark set (data-gg-opens, the dark set on :root)')
     const frame = tags(html, 'iframe').find((t) => t.includes('/embed/petition/')) ?? ''
     check(
-      /src="[^"]+\/embed\/petition\/lp_home\/Petition-home\?layout=landing&amp;look=[0-9a-f.]+&amp;look_dark=[0-9a-f.]+&amp;radius=12&amp;font=inter"/.test(frame) &&
-        /<section id="petition"[^>]*data-variant="landing"/.test(html),
-      "the Petition section frames BackGold's petition in its landing layout, wearing the site's look in the drive's face (font=inter)",
+      /src="[^"]+\/embed\/petition\/lp_home\/Petition-home\?layout=landing&amp;look=[0-9a-f.]+&amp;look_dark=[0-9a-f.]+&amp;radius=12&amp;font=inter&amp;sign_path=%2Fpetition"/.test(frame) &&
+        /<section id="petition"[^>]*data-variant="landing"/.test(html) && tags(html, 'iframe').length === 1,
+      "the Petition section frames BackGold's petition in its landing layout, the page's one frame, wearing the site's look in the drive's face (font=inter), its button to /petition (sign_path)",
     )
     const petitionBand = sectionWith(html, 'Petition', '/embed/petition/')
     check(/--bg-embed-height:\s*var\(--petition-landing-height\)/.test(petitionBand) && !/<h2/.test(petitionBand), "it starts at the landing's own height and leaves the title to the frame")
@@ -5341,15 +5358,24 @@ async function checkPetitionDrive(origin, fixture, chrome) {
       'Get involved and the events are anchored at #get-involved and #events',
     )
     const button = /<a\b[^>]*class="[^"]*header-button[^"]*"[^>]*>[\s\S]*?<\/a>/.exec(html)?.[0] ?? ''
-    check(/href="\/#petition"/.test(button) && />\s*Sign the petition\s*</.test(button), `the header button is Sign the petition, to #petition (${button.replace(/\s+/g, ' ').slice(0, 160)})`)
+    check(/href="\/petition"/.test(button) && />\s*Sign the petition\s*</.test(button), `the header button is Sign the petition, to /petition (${button.replace(/\s+/g, ' ').slice(0, 160)})`)
     const nav = /<nav class="header-bar-menu"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? ''
-    check(['/#petition', '/#get-involved', '/#events'].every((href) => nav.includes(`href="${href}"`)), 'the header menu links The petition, Get involved and Events to their anchors')
+    const footer = /<footer\b[\s\S]*?<\/footer>/.exec(html)?.[0] ?? ''
+    check(
+      ['/petition', '/#get-involved', '/#events'].every((href) => nav.includes(`href="${href}"`) && footer.includes(`href="${href}"`)) && !html.includes('href="/#petition"'),
+      'the header and footer menus link The petition to its page, Get involved and Events to their anchors, and nothing links to #petition',
+    )
+    const asks = /<section id="asks"[\s\S]*?<\/section>/.exec(html)?.[0] ?? ''
+    check(
+      /<h2[^>]*>What we are asking for<\/h2>/.test(asks) && (asks.match(/<li class="numbered-item"/g) ?? []).length === 4 && asks.includes('Publish an independent audit'),
+      'What we are asking for draws the four asks, numbered',
+    )
     const visible = html.replace(/<script\b[\s\S]*?<\/script>/g, '').replace(/<style\b[\s\S]*?<\/style>/g, '')
     check(
       !/data-bg-donate|\/donate\b|>\s*Donate\s*<|chip in/i.test(visible) && !/donate-strip/.test(visible),
       'nothing on the page asks for money (no Donate link, button or strip)',
     )
-    const steps = /<section\b[^>]*data-type="Issues"[\s\S]*?<\/section>/.exec(html)?.[0] ?? ''
+    const steps = /<section id="get-involved"[\s\S]*?<\/section>/.exec(html)?.[0] ?? ''
     check((steps.match(/<li class="drive-step"/g) ?? []).length === 4 && /Step 01/.test(steps) && /<path d="M9\.663/.test(steps), 'Get involved draws four numbered steps, each with its icon')
     check(
       /<a class="button"[^>]*href="https:\/\/maps\.deflock\.org"/.test(steps) && (steps.match(/<a class="button button-quiet"/g) ?? []).length === 2,
@@ -5367,18 +5393,22 @@ async function checkPetitionDrive(origin, fixture, chrome) {
       await browser.open(`${origin}/`, scheme)
       const look = await browser.evaluate(`(${driveLook})()`)
       check(look.mode === 'dark' && look.page < 0.06, `a visitor whose system is ${scheme} opens the page dark (data-gg-mode ${look.mode}, page luminance ${look.page.toFixed(3)})`)
-      check(look.bands.length === 5 && look.bands.every((b) => b.ground < 0.06), `every band is dark, none a light slab (${look.bands.map((b) => `${b.type} ${b.ground.toFixed(3)}`).join(', ')})`)
+      check(look.bands.length === 6 && look.bands.every((b) => b.ground < 0.06), `every band is dark, none a light slab (${look.bands.map((b) => `${b.type} ${b.ground.toFixed(3)}`).join(', ')})`)
       check(look.minRatio >= 4.5, `every heading, lede and step reads at AA on its band in the dark set (lowest ${look.minRatio.toFixed(2)}: ${look.worst})`)
-      check(look.anchors.every((a) => a.found), `the three anchors reach their sections (${look.anchors.map((a) => `${a.href}${a.found ? '' : ' missing'}`).join(', ')})`)
+      check(look.anchors.length === 2 && look.anchors.every((a) => a.found), `the header's two anchors reach their sections (${look.anchors.map((a) => `${a.href}${a.found ? '' : ' missing'}`).join(', ')})`)
     }
     await browser.evaluate(`document.querySelector('[data-mode-toggle]').click()`)
     const light = await browser.evaluate(`(${driveLook})()`)
     check(light.mode === 'light' && light.page > 0.5, `the switch turns it light (data-gg-mode ${light.mode}, page luminance ${light.page.toFixed(3)})`)
     check(light.minRatio >= 4.5, `and light mode still reads at AA (lowest ${light.minRatio.toFixed(2)}: ${light.worst})`)
+    // The frame's starting height is read off a box sized by the layout's own variable.
     const measure = `(() => {
       const band = document.getElementById('petition')
       const frame = band.querySelector('iframe').getBoundingClientRect()
-      const height = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--petition-' + band.dataset.variant + '-height'))
+      const probe = document.body.appendChild(document.createElement('div'))
+      probe.style.cssText = 'position:absolute;height:var(--petition-' + band.dataset.variant + '-height)'
+      const height = probe.offsetHeight
+      probe.remove()
       return { scroll: document.documentElement.scrollWidth, width: innerWidth, column: document.documentElement.clientWidth, left: frame.left, right: frame.right, bandLeft: band.getBoundingClientRect().left, bandRight: band.getBoundingClientRect().right, height }
     })()`
     const edgeToEdge = (m) => m.bandLeft === 0 && m.bandRight === m.column && m.left <= 0 && m.right >= m.column
@@ -5391,15 +5421,56 @@ async function checkPetitionDrive(origin, fixture, chrome) {
       check(edgeToEdge(m), `the landing's frame runs the window's width at ${width} (${m.left} to ${m.right} in ${m.column})`)
       check(m.scroll <= m.width, `no sideways scroll at ${width} (${m.scroll} wide in ${m.width})`)
     }
-    check(starts[375] > starts[1440] && starts[1440] > 100, `it starts taller on a phone, where its columns stack (${starts[375]}rem, ${starts[1440]}rem)`)
+    for (const width of [390, 320]) {
+      await browser.width(width)
+      await browser.open(`${origin}/`, 'light')
+      const bar = await browser.evaluate(`(() => {
+        const brand = document.querySelector('.site-header .brand').getBoundingClientRect()
+        const menu = document.querySelector('.site-header .header-sheet > summary')
+        return { brand: brand.width, menu: menu.getBoundingClientRect().width, glyph: getComputedStyle(menu, '::before').display, name: menu.textContent }
+      })()`)
+      check(bar.brand >= 48 && bar.menu >= 44 && bar.glyph !== 'none' && /Menu/.test(bar.name), `the phone header at ${width} leaves the name room beside the menu's glyph and the button (${Math.round(bar.brand)}px, the menu ${Math.round(bar.menu)}px)`)
+    }
+    check(starts[375] === 896 && starts[1440] === 848, `it starts at the hero's height (${starts[375]}px at 375, ${starts[1440]}px at 1440)`)
+
+    // The petition's own page: the map layout, alone.
+    const petitionRes = await get(origin, '/petition')
+    const petition = await petitionRes.text()
+    const mapFrame = tags(petition, 'iframe').find((t) => t.includes('/embed/petition/')) ?? ''
+    check(
+      petitionRes.status === 200 && /<title>The petition\b/.test(petition) && [...petition.matchAll(/<section\b[^>]*data-type="([A-Za-z]+)"/g)].map((m) => m[1]).join(' ') === 'Petition',
+      `/petition is the petition's page, its one section the Petition (got ${petitionRes.status})`,
+    )
+    check(
+      /src="[^"]+\/embed\/petition\/lp_petition\/Petition-petition\?layout=map&amp;look=[0-9a-f.]+&amp;look_dark=[0-9a-f.]+&amp;radius=12&amp;font=inter"/.test(mapFrame) && /--bg-embed-height:\s*var\(--petition-map-height\)/.test(petition),
+      "it frames BackGold's petition in its map layout, with no sign_path, at that layout's starting height",
+    )
+    check(/href="\/#get-involved"/.test(petition) && /href="\/#events"/.test(petition), "its menus lead back to Home's anchors")
+    for (const width of [1440, 375]) {
+      await browser.width(width)
+      await browser.open(`${origin}/petition`, 'light')
+      const m = await browser.evaluate(measure)
+      check(edgeToEdge(m) && m.scroll <= m.width, `the petition's frame runs the window's width at ${width}, with no sideways scroll (${m.left} to ${m.right} in ${m.column}, ${m.scroll} wide)`)
+    }
+
+    // A landing with no page to open: the form follows the hero in the frame, so it starts taller.
+    const landing = drive.pages.get('home').sections.find((s) => s.type === 'Petition')
+    const { signPath, ...rest } = landing.options
+    for (const bad of [undefined, '//evil.example']) {
+      landing.options = bad === undefined ? rest : { ...rest, signPath: bad }
+      await publish()
+      const whole = await (await get(origin, '/')).text()
+      check(!whole.includes('sign_path') && /--bg-embed-height:\s*var\(--petition-landing-form-height\)/.test(whole), `a landing whose signPath is ${bad ?? 'not set'} sends none and starts at the height with the form`)
+    }
+    landing.options = { ...rest, signPath }
 
     // The Count layout: the same section with `count` picked.
-    drive.page.sections.find((s) => s.type === 'Petition').variant = 'count'
+    landing.variant = 'count'
     await publish()
     const count = await (await get(origin, '/')).text()
     const countFrame = tags(count, 'iframe').find((t) => t.includes('/embed/petition/')) ?? ''
     check(
-      /Petition-home\?layout=count&amp;look=/.test(countFrame) && /<section id="petition"[^>]*data-variant="count"/.test(count) && /--bg-embed-height:\s*var\(--petition-count-height\)/.test(count),
+      /Petition-home\?layout=count&amp;look=[^"]+&amp;sign_path=%2Fpetition"/.test(countFrame) && /<section id="petition"[^>]*data-variant="count"/.test(count) && /--bg-embed-height:\s*var\(--petition-count-height\)/.test(count),
       "a Petition set to count frames BackGold's petition in that layout, at its own starting height",
     )
     await browser.width(1440)
@@ -5409,6 +5480,7 @@ async function checkPetitionDrive(origin, fixture, chrome) {
   } finally {
     await browser.close()
     fixture.data.page = own.page
+    fixture.data.pages = own.pages
     fixture.data.menus = own.menus
     await publish()
     await (await get(origin, '/')).text()
@@ -8626,7 +8698,7 @@ async function main() {
   }
   if (SERVE && process.env.CONVENTION_PAGES_JSON) withWrittenPages(fixture, examples, JSON.parse(readFileSync(process.env.CONVENTION_PAGES_JSON, 'utf8')))
   // ── petition-drive (begin) ──
-  // --serve: home is the drive's starter page, under its menus; a JSON brand
+  // --serve: home and /petition are the drive's starter pages, under its menus; a JSON brand
   // in PETITION_DRIVE_BRAND ({ primary_color, secondary_color, accent_color,
   // logo_url }) replaces the fixture's brand, and the fixture's saved theme is
   // dropped so the template's own faces show: the drive in another
@@ -8634,7 +8706,8 @@ async function main() {
   if (PETITION_DRIVE && SERVE) {
     const drive = petitionDriveFixture(fixture)
     const own = fixture.data.page
-    fixture.data.page = (slug, headline) => (slug === 'home' ? drive.page : own(slug, headline))
+    fixture.data.page = (slug, headline) => drive.pages.get(slug) ?? own(slug, headline)
+    fixture.data.pages = drive.list(fixture.data.pages)
     fixture.data.menus = { ...fixture.data.menus, ...drive.menus }
     if (process.env.PETITION_DRIVE_BRAND) {
       fixture.data.site.brand = { ...fixture.data.site.brand, ...JSON.parse(process.env.PETITION_DRIVE_BRAND) }
