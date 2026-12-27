@@ -11,10 +11,12 @@
 // the events page (/events, /events/<type>) a line under the rows names their
 // one zone and offers every event as one calendar file (CalendarLine, as the
 // Agenda draws it). With no events listed, the section places BackGold's own
-// events-list frame instead, when it has one, else says so.
+// events-list frame instead, in the site's look (ModuleFrame), when it has
+// one, else says so. The frame starts one line tall, the height of its own
+// empty line, and grows to the rows it reports.
 import type { Section } from '@backgold/content'
-import { Embed } from '@backgold/astro/components'
 import Band from '../Band.astro'
+import ModuleFrame from '../modules/ModuleFrame.astro'
 import EventRows from './EventRows.astro'
 import LiveCounts from './LiveCounts.astro'
 import CalendarLine from './CalendarLine.astro'
@@ -41,6 +43,6 @@ const zone = calendarLine ? sharedZone(events) : null
   {events.length > 0 && <EventRows events={events} buttons={buttons} level={3} zoneless={zone !== null} />}
   {calendarLine && <CalendarLine zone={zone} />}
   {events.length > 0 && <LiveCounts />}
-  {events.length === 0 && section.embed && <Embed embed={section.embed} title={heading ?? 'Upcoming events'} />}
+  {events.length === 0 && section.embed && <ModuleFrame embed={section.embed} band={section.band} type={section.type} layout="list" title={heading ?? 'Upcoming events'} height="3.5rem" />}
   {events.length === 0 && !section.embed && <p class="empty">No upcoming events right now.</p>}
 </Band>

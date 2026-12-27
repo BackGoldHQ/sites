@@ -196,6 +196,24 @@ describe('Embed', () => {
     expect(scripts(html)).toBe(1)
   })
 
+  it('sizes a frame to the height it reports, under 100px only when it started shorter', async () => {
+    const html = await render(Embed, { props: { embed: donateEmbed } })
+    const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? ''
+    const sized = (start: number, ...heights: number[]) => {
+      const source = {}
+      const frame = { src: donateEmbed.iframe, contentWindow: source, offsetHeight: start, style: { height: '' } }
+      let listener: (event: unknown) => void = () => {}
+      new Function('addEventListener', 'document', script)((_: string, fn: typeof listener) => (listener = fn), { querySelectorAll: () => [frame] })
+      return heights.map((height) => {
+        listener({ data: { type: 'givegold:resize', height }, source, origin: 'https://secure.backgold.com' })
+        frame.offsetHeight = parseInt(frame.style.height, 10)
+        return frame.style.height
+      })
+    }
+    expect(sized(600, 164, 900, 20, 30000)).toEqual(['164px', '900px', '100px', '20000px'])
+    expect(sized(44, 44, 300, 52, 0)).toEqual(['44px', '300px', '52px', '44px'])
+  })
+
   it('refuses a frame that is not https', async () => {
     for (const iframe of ['http://secure.backgold.com/embed/d/df_general', 'javascript:alert(1)', '//secure.backgold.com/embed/d/x', '/embed/d/x']) {
       const html = await render(Embed, { props: { embed: { ...donateEmbed, iframe } } })

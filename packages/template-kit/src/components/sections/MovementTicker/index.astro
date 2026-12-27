@@ -1,6 +1,7 @@
 ---
 // MovementTicker: a heading and the live feed BackGold frames when the api
-// sends one — the people signing, giving and RSVPing, with its count. A
+// sends one — the people signing, giving and RSVPing, with its count, on one
+// line, the height the frame starts at. A
 // section with no frame draws the figures the organization wrote instead; a
 // figure BackGold fills in live is left out of that list (see literalStat).
 import type { Section } from '@backgold/content'
@@ -27,7 +28,7 @@ const stats = framed
   <Band section={section} class="ticker">
     {heading && <h2>{heading}</h2>}
     {framed && (
-      <ModuleFrame embed={section.embed} band={section.band} type={section.type} layout="ticker" title={heading || 'Activity'} height="28rem" />
+      <ModuleFrame embed={section.embed} band={section.band} type={section.type} layout="ticker" title={heading || 'Activity'} height="2.75rem" />
     )}
     {stats.length > 0 && (
       <ul class="grid grid-3 stat-list" role="list">
