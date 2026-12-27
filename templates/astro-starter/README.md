@@ -344,10 +344,12 @@ nothing.
 On the `/preview` page every section is preceded by an empty, hidden marker
 (`<span id="bg-section-<id>" data-bg-section hidden>`) and the head carries
 `<meta name="backgold-preview" content="sections">`, so the BackGold editor
-can scroll the preview to the section being edited. Published pages carry
-neither. Keep drawing sections with the package's `<Section>` and the markers
-come with it; if you write your own loop, write the same marker before each
-section and keep the package's `<Seo>` (or the meta) in the head.
+can scroll the preview to the section being edited; `<Seo>` also writes the
+small script that does the scrolling and keeps your place from one change to
+the next. Published pages carry none of them. Keep drawing sections with the
+package's `<Section>` and the markers come with it; if you write your own
+loop, write the same marker before each section and keep the package's
+`<Seo>` in the head.
 
 ## Your own content types
 

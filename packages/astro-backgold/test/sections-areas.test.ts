@@ -2,6 +2,7 @@ import { experimental_AstroContainer as AstroContainer } from 'astro/container'
 import { CONTENT_API_EXAMPLES } from '@backgold/contract/content-api-examples'
 import type { AreaItem, Areas, PageResponse, Section as SectionData } from '@backgold/content'
 import { beforeAll, describe, expect, it } from 'vitest'
+import type { BackgoldLocals } from '../src/server/context.js'
 import Area from '../components/Area.astro'
 import Section from '../components/Section.astro'
 import HeroBold from './components/HeroBold.astro'
@@ -47,6 +48,16 @@ describe('Section markers', () => {
       expect(html, url).not.toContain('bg-section-Donate-1')
     }
     expect(await render(Section, { props: { section: donate } })).not.toContain('data-bg-section')
+  })
+
+  it('marks the sections of a whole-site preview, which a route draws at the path’s own address', async () => {
+    const request = new Request('https://pinevalleyliberty.org/issues')
+    const drawn = (backgold: object) => render(Section, { props: { section: donate }, request, locals: { backgold: backgold as BackgoldLocals } })
+    const sitePreview = { token: 'tok_site', eventDraft: false }
+    expect(await drawn({ setup: null, preview: sitePreview })).toMatch(/^<span id="bg-section-Donate-1" data-bg-section hidden><\/span><section/)
+    for (const backgold of [{ setup: null }, { setup: { missing: ['BACKGOLD_SITE_KEY'] }, preview: sitePreview }]) {
+      expect(await drawn(backgold)).not.toContain('data-bg-section')
+    }
   })
 
   it('marks a site component’s section too, under /preview/ as well', async () => {

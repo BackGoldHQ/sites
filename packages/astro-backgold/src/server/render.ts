@@ -362,10 +362,77 @@ export function pagerOf(resolved: Resolved, pathname: string): Pager {
 
 export { isPreviewPath }
 
+/**
+ * Whether the page being drawn is a preview the BackGold editor may frame:
+ * the preview page itself, or any path of a whole-site preview (which a
+ * route draws at the path's own address, `locals.backgold.preview` set).
+ */
+export function drawsPreview(pathname: string, bg: BackgoldLocals | undefined): boolean {
+  return isPreviewPath(pathname) || (bg?.setup === null && !!bg.preview)
+}
+
 /** A section's preview marker id: `bg-section-` and the section id, each character outside `[A-Za-z0-9_-]` as `-`. */
 export function sectionMarkerId(sectionId: string): string {
   return `bg-section-${sectionId.replace(/[^A-Za-z0-9_-]/g, '-')}`
 }
+
+/**
+ * What the preview page does in the BackGold editor's frame. It runs in the
+ * browser, written into the page by `<Seo>` as PREVIEW_FOLLOW_SCRIPT, so it
+ * reads nothing outside its own body.
+ *
+ * The address's `#` part says where the page stands: `#bg-section-<id>` puts
+ * the section after that marker under the preview bar (the marker itself is
+ * hidden, so a browser cannot scroll to it), and a trailing `@<pixels>`
+ * (`#bg-section-<id>@1240`, `#@1240`) puts the page at that offset instead.
+ * It is read when the page has loaded and each time it changes. Any other
+ * `#` is the browser's.
+ *
+ * Framed, the page tells the frame's owner how far down it is each time it
+ * scrolls (`{ backgoldPreview: 'place', y }`), so the editor can open the
+ * next draft at the same place.
+ */
+export function previewFollow(win: Window): void {
+  const doc = win.document
+  const follow = (): void => {
+    let hash: string
+    try {
+      hash = decodeURIComponent(win.location.hash.slice(1))
+    } catch {
+      return
+    }
+    const parts = /^(.*?)(?:@(\d+))?$/.exec(hash)
+    if (!parts) return
+    if (parts[2] !== undefined) {
+      win.scrollTo(0, Number(parts[2]))
+      return
+    }
+    const id = parts[1] ?? ''
+    if (!id.startsWith('bg-section-')) return
+    const marker = doc.getElementById(id.replace(/[^A-Za-z0-9_-]/g, '-'))
+    if (!marker) return
+    // The first thing drawn after the marker, before the next marker: a
+    // section's own element, or what a wrapper with no box of its own holds.
+    const walker = doc.createTreeWalker(doc.body, 1)
+    walker.currentNode = marker
+    let drawn = walker.nextNode() as Element | null
+    while (drawn && !drawn.hasAttribute('data-bg-section') && drawn.getClientRects().length === 0) {
+      drawn = walker.nextNode() as Element | null
+    }
+    if (!drawn || drawn.hasAttribute('data-bg-section')) return
+    const bar = doc.querySelector<HTMLElement>('[data-backgold-preview-bar]')
+    win.scrollTo(0, Math.max(drawn.getBoundingClientRect().top + win.scrollY - (bar?.offsetHeight ?? 0), 0))
+  }
+  if (doc.readyState === 'complete') follow()
+  else win.addEventListener('load', follow)
+  win.addEventListener('hashchange', follow)
+  if (win.parent !== win) {
+    win.addEventListener('scroll', () => win.parent.postMessage({ backgoldPreview: 'place', y: Math.round(win.scrollY) }, '*'), { passive: true })
+  }
+}
+
+/** `previewFollow` as the body of the preview page's inline script. */
+export const PREVIEW_FOLLOW_SCRIPT = `(${previewFollow.toString()})(window)`
 
 // ── Analytics ────────────────────────────────────────────────────────────────
 
