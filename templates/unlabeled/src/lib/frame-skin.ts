@@ -5,8 +5,9 @@
 // by each frame when the kit sends `skin` (src/template.ts `frameSkin`),
 // written to BackGold's frame-skin contract (the platform's
 // docs/FRAME-SKINS.md): every rule under `html[data-bg-look]`, only the
-// `bg-fr-*` parts, their states and the `--bg-look-*` variables, which carry
-// her colours (src/template.ts `frameColors`). What it draws, as boards
+// `bg-fr-*` parts, their states, the `--bg-look-*` variables, which carry
+// her colours (src/template.ts `frameColors`), and the `--bg-fr-box-*` ones a
+// skin sets for the checkboxes and radios. What it draws, as boards
 // U6–U9 draw the frames: labels in small tracked capitals in the grey;
 // square fields on the field edge, white when focused; the white block
 // submit in capitals that inverts on hover; choices and items as hairline
@@ -103,9 +104,14 @@ html[data-bg-look] .bg-fr-item:has(input:checked) {
   color: var(--bg-look-surface);
 }
 
-/* Checkbox and consent rows: the box ticked in white; the words stay whole. */
+/* Checkbox and consent rows: the words stay whole. */
 html[data-bg-look] .bg-fr-check { color: var(--bg-look-muted); font-size: 12px; line-height: 1.5; }
-html[data-bg-look] .bg-fr-check input { accent-color: var(--bg-look-ink); border-radius: 0; }
+/* The checkboxes and radios in those rows and the choices: square, picked in white with a black mark. */
+html[data-bg-look] :is(.bg-fr-check, .bg-fr-choice) {
+  --bg-fr-box-fill: var(--bg-look-ink);
+  --bg-fr-box-mark: var(--bg-look-surface);
+  --bg-fr-box-radius: 0;
+}
 
 /* The message line: a failure in the status red with a rule before it. */
 html[data-bg-look] .bg-fr-error { font-size: 12px; letter-spacing: 0.04em; }

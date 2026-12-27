@@ -7,8 +7,8 @@
   last in its <head> when the site asks (TemplateConfig `frameSkin`) and
   BackGold honours it. The contract is the platform's docs/FRAME-SKINS.md:
   every rule sits under html[data-bg-look], targets only its `bg-fr-*`
-  parts, its states and the `--bg-look-*` variables, and draws the
-  organization's colours from those variables, light and dark alike. The
+  parts, its states and the `--bg-look-*` and `--bg-fr-box-*` variables, and
+  draws the organization's colours from those variables, light and dark alike. The
   shapes and faces below are the template's own (template.css keeps the
   originals; a frame cannot read the page's variables).
 
@@ -145,8 +145,10 @@ html[data-bg-look] .bg-fr .bg-fr-choice:has(input:focus-visible) {
   outline: 3px dashed var(--bg-look-accent);
   outline-offset: 3px;
 }
-html[data-bg-look] .bg-fr .bg-fr-check input {
-  accent-color: var(--bg-look-button-2);
+/* The checkboxes and radios the frame draws: the second colour in every frame, as the picked chip is. */
+html[data-bg-look] .bg-fr :is(.bg-fr-check, .bg-fr-choice) {
+  --bg-fr-box-fill: var(--bg-look-button-2);
+  --bg-fr-box-mark: var(--bg-look-button-2-ink);
 }
 
 /* ── Buttons: stickers ── */
