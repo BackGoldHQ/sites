@@ -6,12 +6,13 @@
 // frame that has the window (the street map, full screen) covers it.
 //
 // `href`, the petition's own page, is Home's: a link, always there. Without
-// one the form is in this page's own frame. The page cannot see into the
-// frame, so it does not know where the sign card is until the frame says
-// (the `top` of its full-screen message, lib/full-screen.ts). So this bar
-// stays away while any of the frame is in the window, where it could cover
-// the form it leads to, and shows in the sections past it; its button goes to
-// the sign card when that is known, else to the top of the petition.
+// one the form is in this page's own frame, which says where its sign card is
+// (lib/sign-card.ts): the bar leads there, leaves while the card is on
+// screen, and comes back once it is passed. Until the frame has said, the bar
+// shows only with the whole frame behind the reader, and leads to its top.
+//
+// While the bar is on the page a phone's header drops its own button to the
+// same place, so the page has one; the menu's sheet keeps it.
 interface Props {
   count: number
   href: string | null
@@ -27,24 +28,38 @@ const { count, href, anchor } = Astro.props
 </div>
 
 <script>
-  import { fullScreenNews, scrollToSign } from '@backgold/template-kit/lib/full-screen'
+  import { FULL_SCREEN_ATTRIBUTE, scrollToSign } from '@backgold/template-kit/lib/full-screen'
+  import { signCardInView, signCardOf, type SignCard } from '@backgold/template-kit/lib/sign-card'
 
   const bar = document.querySelector<HTMLElement>('[data-drive-bar="frame"]')
   const frame = bar?.closest('.drive-petition')?.querySelector<HTMLIFrameElement>('iframe[data-bg-embed]')
-  if (bar && frame && 'IntersectionObserver' in window) {
-    let signTop = 0
+  if (bar && frame) {
+    /** The bar's own height, which it has only while it shows. */
+    const BAR = 76
+    let card: SignCard | null = null
+    let asked = 0
+    const place = () => {
+      asked = 0
+      if (frame.hasAttribute(FULL_SCREEN_ATTRIBUTE)) return
+      const { top, bottom } = frame.getBoundingClientRect()
+      const hide = card ? signCardInView(card, top, innerHeight - BAR) : bottom > 0
+      if (bar.hidden !== hide) bar.hidden = hide
+    }
+    const soon = () => {
+      asked ||= requestAnimationFrame(place)
+    }
+    addEventListener('scroll', soon, { passive: true })
+    addEventListener('resize', soon)
     addEventListener('message', (event) => {
-      const news = event.source === frame.contentWindow && event.origin === new URL(frame.src).origin ? fullScreenNews(event.data) : null
-      if (news && !news.on && news.to === 'sign') signTop = news.top
+      if (event.source !== frame.contentWindow || event.origin !== new URL(frame.src).origin) return
+      card = signCardOf(event.data) ?? card
+      soon()
     })
     bar.querySelector('a')?.addEventListener('click', (event) => {
       event.preventDefault()
-      scrollToSign(frame, signTop)
+      scrollToSign(frame, card?.top ?? 0)
     })
-    new IntersectionObserver((entries) => {
-      const last = entries.at(-1)
-      if (last) bar.hidden = last.isIntersecting || last.boundingClientRect.top > 0
-    }).observe(frame)
+    soon()
   }
 </script>
 

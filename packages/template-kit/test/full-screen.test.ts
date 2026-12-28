@@ -24,7 +24,7 @@ describe('fullScreenNews', () => {
 function frameAt(docTop: number, src: string) {
   const attributes = new Set<string>()
   const place = { style: { minHeight: '', removeProperty: (_name: string) => void (place.style.minHeight = '') }, getBoundingClientRect: () => ({ height: 1292 }) }
-  const contentWindow = { location: { replace: vi.fn() } }
+  const contentWindow = { location: { replace: vi.fn() }, postMessage: vi.fn() }
   return {
     src,
     contentWindow,
@@ -121,6 +121,18 @@ describe('initFullScreen', () => {
     say(second, { on: true })
     say(second, { on: false, to: 'back' })
     expect([map.full(), second.full()]).toEqual([true, false])
+    say(map, { on: false, to: 'back' })
+    expect(map.full()).toBe(false)
+  })
+
+  it('asks the open frame to close when Escape is pressed on the page, and waits for its answer', () => {
+    page.on.keydown!({ key: 'Escape' })
+    expect(map.contentWindow.postMessage).not.toHaveBeenCalled()
+    say(map, { on: true })
+    page.on.keydown!({ key: 'a' })
+    page.on.keydown!({ key: 'Escape' })
+    expect(map.contentWindow.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'givegold:fullscreen', on: false }, API)
+    expect(map.full()).toBe(true)
     say(map, { on: false, to: 'back' })
     expect(map.full()).toBe(false)
   })

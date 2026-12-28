@@ -24,12 +24,13 @@
 // whole page is drawn.
 //
 // A template's `sectionPairs` names sections it sets side by side: two of a
-// pair that follow one another, both full width on one band, share that band.
+// pair that follow one another on the same band share it, full width, whether
+// or not either is a contained card on its own.
 import type { PageResponse, Section as PageSection } from '@backgold/content'
 import { Section } from '@backgold/astro/components'
 import LeadingHero from './LeadingHero.astro'
 import { text } from '../lib/format'
-import { bandOf, bleedOf, leadsWithHero } from '../lib/section'
+import { bandOf, leadsWithHero } from '../lib/section'
 import { leadsWithConvention, markLead, markPageSections, siteConvention } from '../lib/convention'
 import type { TemplateConfig } from '../template'
 
@@ -60,12 +61,7 @@ for (const section of heroLeads ? rest : page.sections) {
 }
 function pairs(a: PageSection, b: PageSection): boolean {
   const is = (section: PageSection, key: string) => key === section.type || key === `${section.type}:${section.variant}`
-  return (
-    bandOf(a) === bandOf(b) &&
-    bleedOf(a) === 'full' &&
-    bleedOf(b) === 'full' &&
-    (template.sectionPairs ?? []).some(([first, second]) => is(a, first) && is(b, second))
-  )
+  return bandOf(a) === bandOf(b) && (template.sectionPairs ?? []).some(([first, second]) => is(a, first) && is(b, second))
 }
 ---
 {only !== 'rest' && !conventionLeads && (heroLeads && first ? <Section section={first} components={{ Hero: LeadingHero }} /> : (
@@ -90,8 +86,12 @@ function pairs(a: PageSection, b: PageSection): boolean {
   }
   /* The band is the pair's: each section keeps its content alone. */
   .section-pair section.bg-section {
+    width: auto;
     min-width: 0;
+    margin: 0;
     padding: 0;
+    border: 0;
+    border-radius: 0;
     background: none;
     box-shadow: none;
   }

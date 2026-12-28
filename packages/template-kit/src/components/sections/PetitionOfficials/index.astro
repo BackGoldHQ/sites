@@ -1,7 +1,8 @@
 ---
 // PetitionOfficials: who decides on a petition (the petition drive's board
-// 01): the kicker and heading beside the next event the petition sends people
-// to, then the officials grouped by where they stand (supports, opposes, has
+// 01): the kicker, the heading and the lede beside the next event the petition
+// sends people to (with no lede the event is a row of its own under them, since
+// its card is tall beside a heading alone), then the officials grouped by where they stand (supports, opposes, has
 // not said), each group with its count and a mark that is a shape and a word,
 // never a color alone, and beside every position the link it rests on. A
 // group with nobody in it is not drawn. "How we mark positions" folds out
@@ -27,6 +28,7 @@ const view = officialsView(section)
 const event = view?.event ?? null
 const kicker = text(section.copy.kicker)
 const heading = text(section.copy.heading)
+const lede = text(section.copy.lede)
 const standHeading = text(section.copy.standHeading)
 const EventName = heading ? 'h3' : 'h2'
 const GroupName = standHeading ? 'h4' : 'h3'
@@ -34,12 +36,15 @@ const GroupName = standHeading ? 'h4' : 'h3'
 {view && (
   <Band section={section} class="officials">
     <div class="officials-in">
-      {(kicker || heading || event) && (
-        <div class="officials-who">
-          <div>
-            {kicker && <p class="kicker">{kicker}</p>}
-            {heading && <h2>{heading}</h2>}
-          </div>
+      {(kicker || heading || lede || event) && (
+        <div class="officials-who" data-event={event ? (lede ? 'beside' : 'row') : undefined}>
+          {(kicker || heading || lede) && (
+            <div>
+              {kicker && <p class="kicker">{kicker}</p>}
+              {heading && <h2>{heading}</h2>}
+              {lede && <p class="officials-lede">{lede}</p>}
+            </div>
+          )}
           {event && (
             <div class="officials-event" data-officials-event data-starts={event.startsAt} data-zone={event.timeZone}>
               <p class="officials-event-top"><b>{event.label}</b> <span class="officials-soon" data-officials-soon hidden></span></p>
@@ -151,6 +156,13 @@ const GroupName = standHeading ? 'h4' : 'h3'
     grid-template-columns: minmax(0, 1fr);
     gap: 2rem;
     align-items: start;
+  }
+  .officials-in .officials-lede {
+    max-width: 34em;
+    margin-top: 1.125rem;
+    color: var(--muted);
+    font-size: var(--text-lg);
+    line-height: 1.6;
   }
   .officials-event {
     padding: 1.25rem 1.125rem;
@@ -421,7 +433,7 @@ const GroupName = standHeading ? 'h4' : 'h3'
     }
   }
   @media (min-width: 56rem) {
-    .officials-who:has(> .officials-event:not([hidden])) {
+    .officials-who[data-event='beside']:has(> .officials-event:not([hidden])) {
       grid-template-columns: minmax(0, 1fr) minmax(0, 28.25rem);
       gap: 4rem;
     }
@@ -436,6 +448,23 @@ const GroupName = standHeading ? 'h4' : 'h3'
     }
     .officials-in .officials-cal {
       width: 6.5rem;
+    }
+    .officials-who[data-event='row'] .officials-event:not([hidden]) {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
+      gap: 1rem 2.25rem;
+      align-items: center;
+    }
+    .officials-who[data-event='row'] .officials-event-top {
+      grid-column: 1 / -1;
+      justify-content: flex-start;
+    }
+    .officials-who[data-event='row'] :is(.officials-event-day, .button) {
+      margin: 0;
+    }
+    .officials-in .officials-who[data-event='row'] ul {
+      padding: 0;
+      border: 0;
     }
     .officials-groups[data-columns='2'] {
       grid-template-columns: repeat(2, minmax(0, 1fr));

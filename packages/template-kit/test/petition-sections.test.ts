@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import PageSections from '../src/components/PageSections.astro'
 import { sections } from '../src/components/sections'
 import { countdown } from '../src/lib/countdown'
+import { signCardInView, signCardOf } from '../src/lib/sign-card'
 import { officialsView, pagePetition, recruiterRows, sharePictures } from '../src/lib/petition'
 import type { TemplateConfig } from '../src/template'
 
@@ -103,7 +104,14 @@ describe('PetitionOfficials', () => {
     expect(words).toContain('Thursday, January 21, 2027, 1:00 PM CST')
     expect(words).toContain('City Hall · Pine Valley, TX')
     expect(html).toContain('href="https://app.backgold.com/e/pine-valley/hearing"')
+    expect(html).toContain('data-event="row"')
     for (const over of [{ options: { showHearing: false }, ...row([official('1', null)]) }, row([official('1', null)], { event: null })]) expect((await draw('PetitionOfficials', { copy, ...over })).html).not.toContain('officials-event')
+  })
+
+  it('sets the event beside a lede', async () => {
+    const { html, words } = await draw('PetitionOfficials', { copy: { ...copy, lede: 'The council votes in January.' }, ...row([official('1', null)]) })
+    expect(words).toContain('Three council members The council votes in January.')
+    expect(html).toContain('data-event="beside"')
   })
 
   it('draws nothing with no officials', async () => {
@@ -150,6 +158,21 @@ describe('a petition’s share pictures', () => {
   })
 })
 
+describe("a petition frame's sign card", () => {
+  const card = { top: 1100, height: 700 }
+
+  it('is placed by its message, and by no other', () => {
+    expect(signCardOf({ type: 'givegold:sign-card', ...card })).toEqual(card)
+    for (const data of [null, 'card', { type: 'givegold:resize', height: 700 }, { type: 'givegold:sign-card', top: 1100 }, { type: 'givegold:sign-card', top: -1, height: 700 }, { type: 'givegold:sign-card', top: '1100', height: 700 }]) expect(signCardOf(data)).toBeNull()
+  })
+
+  it('is on screen once enough of it shows to read its heading, until as little is left', () => {
+    const seen = (frameTop: number) => signCardInView(card, frameTop, 768)
+    expect([65, -400, -452, -453, -1100, -1680, -1681].map(seen)).toEqual([false, false, true, true, true, true, false])
+    expect(signCardInView({ top: 0, height: 60 }, 700, 768)).toBe(true)
+  })
+})
+
 describe("a template's section pairs", () => {
   const page = async (list: Section[], sectionPairs?: TemplateConfig['sectionPairs']) =>
     (await container.renderToString(PageSections, { props: { template: { sections, sectionPairs } as unknown as TemplateConfig, page: { page: { is_home: true, title: 'Home' }, sections: list } as unknown as PageResponse, siteName: 'Pine Valley' }, locals: locals(), request: new Request('https://pinevalley.org/') })).replace(/<(style|script)[\s\S]*?<\/\1>/g, '')
@@ -162,6 +185,10 @@ describe("a template's section pairs", () => {
     expect(html.match(/section-pair/g)).toHaveLength(1)
     expect(html.indexOf('section-pair')).toBeLessThan(html.indexOf('data-type="MovementTicker"'))
     expect(html).toContain('data-type="PetitionRecruiters"')
+  })
+
+  it('share it when one is a contained card on its own', async () => {
+    expect(await page([{ ...list, bleed: 'contained' }, recruiters], PAIRS)).toContain('section-pair')
   })
 
   it('stay apart in another order, on two bands, or on a template that names none', async () => {

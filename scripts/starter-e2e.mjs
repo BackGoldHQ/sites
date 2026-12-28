@@ -5153,6 +5153,8 @@ function petitionStubFrame(search) {
     "addEventListener('message',function(e){var d=e.data;if(d&&d.type==='backgold:mode'&&(d.mode==='light'||d.mode==='dark'))document.documentElement.setAttribute('data-mode',d.mode)});" +
     // `stub:say`: post what the page's test asks, as the frame's own message.
     "addEventListener('message',function(e){if(e.data&&e.data.type==='stub:say')parent.postMessage(e.data.say,'*')});" +
+    // Asked by its page to close the full-screen map, it answers as the api's frame does.
+    "addEventListener('message',function(e){if(e.source===parent&&e.data&&e.data.type==='givegold:fullscreen'&&e.data.on===false)parent.postMessage({type:'givegold:fullscreen',on:false,to:'back'},'*')});" +
     "function h(){parent.postMessage({type:'givegold:resize',height:document.querySelector('.stub').offsetHeight+8},'*')}addEventListener('load',h);h()"
   return (
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Petition (fixture stand-in)</title><style>${css}</style></head>` +
@@ -5226,7 +5228,7 @@ function petitionDriveFixture(fixture) {
     if (s.data) section.data = s.data
     if (s.type === 'Petition') {
       // The api sends the asks and tiles inside the frame, not as rows a site draws.
-      section.data = { source: 'petition', items: [], petition: { slug: 'record', title: s.copy.heading, text_html: null, addressed_to: 'City Council', signature_count: 3413, goal: 5000, share_pictures: { square: `${fixture.origin}/picture/square.png?count=3413`, story: `${fixture.origin}/picture/story.png?count=3413` } } }
+      section.data = { source: 'petition', items: [], petition: { slug: 'record', title: s.copy.heading, text_html: null, addressed_to: 'City Council', signature_count: 3413, open: true, goal: 5000, share_pictures: { square: `${fixture.origin}/picture/square.png?count=3413`, story: `${fixture.origin}/picture/story.png?count=3413` } } }
       section.embed = { iframe: `${fixture.origin}/embed/petition/${pageId}/${s.id}`, script: 'https://secure.backgold.com/embed.js' }
     }
     if (s.type === 'EventsList') section.data = { source: 'events', items: events.slice(0, 3) }
@@ -5551,33 +5553,61 @@ async function checkPetitionDrive(origin, fixture, chrome) {
           return { box: [box.left, box.top, box.width, box.height].join(), locked: getComputedStyle(document.documentElement).overflowY === 'hidden', top: Math.round(box.top), y: scrollY, tall: document.documentElement.scrollHeight }
         }
         const tall = document.documentElement.scrollHeight
-        return { window: [0, 0, innerWidth, innerHeight].join(), tall, open: await say({ on: true }), back: await say({ on: false, to: 'back' }), again: await say({ on: true }), sign: await say({ on: false, to: 'sign', top: 900 }) }
+        return { window: [0, 0, innerWidth, innerHeight].join(), tall, open: await say({ on: true }), back: await say({ on: false, to: 'back' }), again: await say({ on: true }), sign: await say({ on: false, to: 'sign', top: 900 }), escape: await (async () => {
+          scrollTo({ top: 300, behavior: 'instant' })
+          await say({ on: true })
+          dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+          await new Promise((done) => setTimeout(done, 200))
+          return { locked: getComputedStyle(document.documentElement).overflowY === 'hidden', y: scrollY }
+        })() }
       })()`)
       check(full.open.box === full.window && full.open.locked && full.open.tall === full.tall, `full screen at ${width}, the frame fills the window over a page that is locked and as tall as it was (${JSON.stringify(full.open)} in ${full.window}, ${full.tall} tall)`)
       check(full.back.y === 300 && !full.back.locked, `and back, the page is where it was (${JSON.stringify(full.back)})`)
+      check(!full.escape.locked && full.escape.y === 300, `and Escape on the page closes it, back where it was (${JSON.stringify(full.escape)})`)
       check(full.sign.top === 16 - 900 && !full.sign.locked, `and to the sign card, it is 1rem under the window's top (${JSON.stringify(full.sign)})`)
     }
 
-    // The docked bar, at phone width: Home's is always there; the petition page's waits until its frame is behind.
+    // The docked bar, at phone width: Home's is always there, the petition page's follows the sign card its frame places. The header's own button gives way to it.
     await browser.width(390)
-    const bar = `(() => { const b = document.querySelector('.drive-bar'); const r = b.getBoundingClientRect(); return { shown: getComputedStyle(b).display !== 'none', foot: Math.round(innerHeight - r.bottom), wide: r.width === document.documentElement.clientWidth } })()`
+    const bar = `(() => { const b = document.querySelector('.drive-bar'); const r = b?.getBoundingClientRect(); const shown = (el) => !!el && getComputedStyle(el).display !== 'none'; return { shown: shown(b), foot: b && Math.round(innerHeight - r.bottom), wide: r?.width === document.documentElement.clientWidth, header: shown(document.querySelector('.site-header-inner > .header-button')) } })()`
+    const settle = `new Promise((done) => setTimeout(done, 400))`
     await browser.open(`${origin}/`, 'dark')
     const home = await browser.evaluate(bar)
-    check(home.shown && home.foot === 0 && home.wide, `on a phone Home's bar is fixed to the foot of the window (${JSON.stringify(home)})`)
+    check(home.shown && home.foot === 0 && home.wide && !home.header, `on a phone Home's bar is fixed to the foot of the window, and the header has no button of its own (${JSON.stringify(home)})`)
     await browser.open(`${origin}/petition`, 'dark')
-    const settle = `new Promise((done) => setTimeout(done, 400))`
     await browser.evaluate(settle)
-    const atTop = await browser.evaluate(bar)
-    await browser.evaluate(`scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })`)
-    await browser.evaluate(settle)
-    const past = await browser.evaluate(bar)
+    const unknown = await browser.evaluate(bar)
+    const at = {}
+    await browser.evaluate(`(() => { const f = document.querySelector('iframe[data-bg-embed]'); f.style.height = '2500px'; f.contentWindow.postMessage({ type: 'stub:say', say: { type: 'givegold:sign-card', top: 1100, height: 700 } }, '*') })()`)
+    for (const [name, top] of [['first', 0], ['card', 900], ['past', 2100]]) {
+      await browser.evaluate(`scrollTo({ top: ${top}, behavior: 'instant' })`)
+      await browser.evaluate(settle)
+      at[name] = (await browser.evaluate(bar)).shown
+    }
     await browser.evaluate(`document.querySelector('.drive-bar a').click()`)
     await browser.evaluate(settle)
-    const back = await browser.evaluate(`Math.round(document.querySelector('iframe[data-bg-embed]').getBoundingClientRect().top)`)
-    check(!atTop.shown && past.shown && back === 16, `the petition page's stays away from its frame, shows past it, and goes back to it (${atTop.shown}, ${past.shown}, ${back}px from the top)`)
+    const card = await browser.evaluate(`Math.round(document.querySelector('iframe[data-bg-embed]').getBoundingClientRect().top + 1100)`)
+    check(
+      !unknown.shown && !unknown.header && at.first && !at.card && at.past && card === 16 && !(await browser.evaluate(bar)).shown,
+      `the petition page's waits to hear where the sign card is, shows before it and past it, leaves while it is on screen, and leads to it (${unknown.shown}; ${JSON.stringify(at)}; the card ${card}px from the top)`,
+    )
     await browser.width(1440)
     await browser.open(`${origin}/`, 'dark')
-    check(!(await browser.evaluate(bar)).shown, 'and there is no bar on a wide screen')
+    const wideBar = await browser.evaluate(bar)
+    check(!wideBar.shown && wideBar.header, 'on a wide screen there is no bar, and the header keeps its button')
+
+    // A closed petition asks nobody to sign it.
+    const petitions = ['home', 'petition'].map((slug) => drive.pages.get(slug).sections.find((s) => s.type === 'Petition').data.petition)
+    for (const petition of petitions) petition.open = false
+    await publish()
+    for (const [path, width] of [['/', 390], ['/petition', 390], ['/', 1440], ['/petition', 1440]]) {
+      await browser.width(width)
+      await browser.open(`${origin}${path}`, 'dark')
+      const closed = await browser.evaluate(bar)
+      check(!closed.shown && !closed.header, `with the petition closed, ${path} at ${width} has neither the bar nor the header's button`)
+    }
+    for (const petition of petitions) petition.open = true
+    await publish()
 
     // A landing with no page to open: the form follows the hero in the frame, so it starts taller.
     const landing = drive.pages.get('home').sections.find((s) => s.type === 'Petition')

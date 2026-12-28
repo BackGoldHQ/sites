@@ -6,7 +6,8 @@
 // BackGold sends that this template does not list draws as the default,
 // `none`. The first Petition of a page whose petition BackGold sends has the
 // docked bar with it (SignBar): to the page its hero's button opens, or to
-// the form in its own frame.
+// the form in its own frame. On a page whose petition is closed there is no
+// bar, and the header's button to that petition is gone too (`headerCss`).
 import type { Section } from '@backgold/content'
 import PetitionNone from '@backgold/template-kit/components/sections/Petition/index.astro'
 import PetitionImage from '@backgold/template-kit/components/sections/Petition/image.astro'
@@ -32,10 +33,18 @@ const anchored: Section = { ...section, options: { anchorId: 'petition', ...sect
 const petition = section.embed ? petitionOf(section) : null
 const first = pageSectionsOf(Astro.locals).find((other) => other.type === 'Petition')
 const signPath = variant === 'landing' || variant === 'count' ? signPathOf(section) : null
+const leads = !!petition && first === section
+const open = petition?.open !== false
+/** The header's button when it leads to this petition: to its page, or, on that page, marked current. */
+const toPetition = signPath ? `[href="${encodeURI(signPath)}"]` : '[aria-current="page"]'
+const headerCss = open
+  ? `@media (max-width:40rem){.site-header .site-header-inner>.header-button${toPetition}{display:none}}`
+  : `.site-header :is(.header-button,.header-sheet-button)${toPetition}{display:none}`
 ---
 <div class="drive-petition">
   <Layout section={anchored} variant={variant} />
-  {petition && first === section && <SignBar count={petition.signature_count} href={signPath} anchor={anchorIdOf(anchored) ?? 'petition'} />}
+  {leads && open && <SignBar count={petition.signature_count} href={signPath} anchor={anchorIdOf(anchored) ?? 'petition'} />}
+  {leads && <style is:inline set:html={headerCss} />}
 </div>
 
 <style>

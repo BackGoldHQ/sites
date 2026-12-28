@@ -11,6 +11,9 @@
 //     the page is as it was, scrolled to the sign card, `top` pixels down the
 //     frame's document.
 //
+// Escape pressed on the page, outside the frame, asks the frame to close with
+// `{ type: 'givegold:fullscreen', on: false }`; it answers with `to: 'back'`.
+//
 // `data-bg-full-screen` on the frame is the whole state: styles/site.css
 // places the frame and locks the page while it is there, so taking it off
 // undoes both. As with the frame's height (@backgold/astro's Embed), a message
@@ -91,6 +94,12 @@ export function initFullScreen(): void {
       else if (open?.frame === frame) end(news.to === 'sign' ? news.top : null)
       return
     }
+  })
+
+  // A key pressed on the page does not reach the frame, which closes its overlay itself and says so.
+  addEventListener('keydown', (event) => {
+    const origin = event.key === 'Escape' && open ? answeredOrigin(open.frame) : null
+    if (origin) open?.frame.contentWindow?.postMessage({ type: 'givegold:fullscreen', on: false }, origin)
   })
 
   // A frame that loads another document has no overlay open any more. `load` does not bubble: capture.

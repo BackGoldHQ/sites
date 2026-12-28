@@ -127,7 +127,7 @@
             "band": "panel",
             "bleed": "full",
             "variant": null,
-            "copy": {"kicker": "Who decides", "heading": "The people who can say yes", "standHeading": "Where they stand on a public vote"},
+            "copy": {"kicker": "Who decides", "heading": "The people who can say yes", "lede": "These are the officials this petition is addressed to. Where one has taken a position, it is shown with its source.", "standHeading": "Where they stand on a public vote"},
             "media": {},
             "links": [],
             "options": {"showHearing": true, "anchorId": "who-decides"}

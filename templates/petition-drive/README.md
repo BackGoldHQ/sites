@@ -44,7 +44,7 @@ only what is the drive's:
 | `template.json` | The manifest. |
 | `src/template.ts` | The config for the kit: the manifest, the kit's sections with the drive's own added, the pair drawn side by side (`sectionPairs`), the kit's entry layouts, the faces, `defaultAppearance: 'dark'` and `frameFont: 'inter'`. |
 | `src/components/sections/Petition/Anchored.astro` | Every Petition layout as the kit draws it, anchored at `#petition` when the section names no anchor (a hosted page's Petition is). |
-| `src/components/sections/Petition/SignBar.astro` | On a phone, the bar at the foot of the window: how many have signed and *Sign the petition*. On Home it leads to the petition's page. On that page it shows once the petition's frame is behind the reader, and goes back to it. |
+| `src/components/sections/Petition/SignBar.astro` | On a phone, the bar at the foot of the window: how many have signed and *Sign the petition*. On Home it leads to the petition's page. On that page it leads to the sign card in the frame, and is away while the card is on screen. The phone header leaves its own button out. A closed petition has neither the bar nor the header's button. |
 | `src/components/sections/StatCards/index.astro` | The numbers: one ruled sheet, four across, two on a phone. |
 | `src/components/sections/ShareKit/index.astro` | Put it in front of a neighbor: the petition's share picture, Square or Story, and its download, for a Share kit section with no posts of its own; one with posts is the kit's cards. |
 | `src/components/sections/Issues/steps.astro` | Get involved: the kicker, the claim and the lead over numbered step cards (icon, "Step 01" in mono, title, line), then one action row with one filled button. |
