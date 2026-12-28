@@ -45,7 +45,7 @@ only what is the drive's:
 | `src/template.ts` | The config for the kit: the manifest, the kit's sections with the drive's four layouts added, the kit's entry layouts, the faces, `defaultAppearance: 'dark'` and `frameFont: 'inter'`. |
 | `src/components/sections/Petition/Anchored.astro` | Every Petition layout as the kit draws it, anchored at `#petition` when the section names no anchor (a hosted page's Petition is). |
 | `src/components/sections/Issues/steps.astro` | Get involved: the kicker, the claim and the lead over numbered step cards (icon, "Step 01" in mono, title, line), then one action row with one filled button. |
-| `src/components/sections/EventsList/list.astro` | Show up in person: a row per event with its date block, type, time and place, live counts, and its RSVP and Details buttons. |
+| `src/components/sections/EventsList/list.astro` | Show up in person: a row per event with its date block, type and title, one line of facts (time and place, live counts, Add to calendar), and its RSVP and Details buttons level with them. |
 | `src/components/sections/MovementTicker/index.astro` | Neighbors signing on: a live label over the figures the organization typed, in large mono numerals. |
 | `src/styles/template.css` | The faces, the compact rhythm, the 13px corners, the mono labels, the band seams and the footer on the page's ground. |
 | `astro.config.mjs`, `wrangler.jsonc`, `package.json` | The Worker (`template-petition-drive` in BackGold's namespaces) and its dependencies. |
@@ -75,8 +75,11 @@ A new site on this template begins with two pages.
    it on the record*, its one button *Add to the map* to `#get-involved`.
 
 **The petition** (`/petition`) is one section, **Petition · Map**, edge to
-edge: the title and the count, the live map beside the sign form, then the
-petition's text and the asks. It carries the same dataset, the four asks, the
+edge, on the street map (`options.mapStyle` `streets`; `dots`, or none, is
+the map in dots): the title and the count, the live map with the sign form on
+it, then the petition's text and the asks. The words of the heading to box
+(`emphasis`) and the line over the map's legend (`legendHeading`) are the
+organization's to write, so the starter carries neither. It carries the same dataset, the four asks, the
 *Addressed to* line, the goal note, the volunteer box, signer recognition and
 three figures (sites mapped and signatures counted live, public votes taken
 typed as 0), which this layout does not draw.
@@ -113,6 +116,12 @@ section's `signPath`: a path on this site, one leading `/`. With one, the
 frame draws the hero alone. Without one, the petition's text and the sign form
 follow the hero on Home. Each frame starts at about the height it will report
 at that width, then follows what it reports.
+
+The street map can open full screen. The frame offers that only on an address
+with `fullscreen=1`, which `Petition/map.astro` adds; the kit's
+`lib/full-screen.ts` then gives the frame the window, locks the page behind
+it, and puts the page back where it was, or at the sign card, when the frame
+says so.
 
 `count` (the count and a wall of a hundred dots filling toward the goal)
 takes `signPath` the same way. `coverage`, `image` and `none` are the

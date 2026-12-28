@@ -5130,6 +5130,8 @@ function petitionStubFrame(search) {
     '.stub b{color:var(--accent);font:600 11px/1.2 ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase}.stub p{margin:0;color:var(--muted)}'
   const script =
     "addEventListener('message',function(e){var d=e.data;if(d&&d.type==='backgold:mode'&&(d.mode==='light'||d.mode==='dark'))document.documentElement.setAttribute('data-mode',d.mode)});" +
+    // `stub:say`: post what the page's test asks, as the frame's own message.
+    "addEventListener('message',function(e){if(e.data&&e.data.type==='stub:say')parent.postMessage(e.data.say,'*')});" +
     "function h(){parent.postMessage({type:'givegold:resize',height:document.querySelector('.stub').offsetHeight+8},'*')}addEventListener('load',h);h()"
   return (
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Petition (fixture stand-in)</title><style>${css}</style></head>` +
@@ -5387,6 +5389,10 @@ async function checkPetitionDrive(origin, fixture, chrome) {
       (eventsBand.match(/<li class="drive-event"/g) ?? []).length === 3 && />RSVP<span/.test(eventsBand) && />Details<span/.test(eventsBand),
       'Show up in person lists three events, each with its button to its page (RSVP, or Details once closed)',
     )
+    check(
+      (eventsBand.match(/<p class="drive-event-meta"[\s\S]*?<\/p>/g) ?? []).filter((line) => /data-bg-live="/.test(line) && /href="\/events\/[^"]+\.ics"/.test(line)).length === 3,
+      'its time and place, its live counts and Add to calendar on one line under the title',
+    )
 
     for (const scheme of ['light', 'dark']) {
       await browser.width(1440)
@@ -5442,8 +5448,8 @@ async function checkPetitionDrive(origin, fixture, chrome) {
       `/petition is the petition's page, its one section the Petition (got ${petitionRes.status})`,
     )
     check(
-      /src="[^"]+\/embed\/petition\/lp_petition\/Petition-petition\?layout=map&amp;look=[0-9a-f.]+&amp;look_dark=[0-9a-f.]+&amp;radius=12&amp;font=inter"/.test(mapFrame) && /--bg-embed-height:\s*var\(--petition-map-height\)/.test(petition),
-      "it frames BackGold's petition in its map layout, with no sign_path, at that layout's starting height",
+      /src="[^"]+\/embed\/petition\/lp_petition\/Petition-petition\?layout=map&amp;look=[0-9a-f.]+&amp;look_dark=[0-9a-f.]+&amp;radius=12&amp;font=inter&amp;fullscreen=1"/.test(mapFrame) && /--bg-embed-height:\s*var\(--petition-streets-height\)/.test(petition),
+      "it frames BackGold's petition in its map layout, with no sign_path, answering its full-screen button, at the street map's starting height",
     )
     check(/href="\/#get-involved"/.test(petition) && /href="\/#events"/.test(petition), "its menus lead back to Home's anchors")
     for (const width of [1440, 375]) {
@@ -5451,6 +5457,24 @@ async function checkPetitionDrive(origin, fixture, chrome) {
       await browser.open(`${origin}/petition`, 'light')
       const m = await browser.evaluate(measure)
       check(edgeToEdge(m) && m.scroll <= m.width, `the petition's frame runs the window's width at ${width}, with no sideways scroll (${m.left} to ${m.right} in ${m.column}, ${m.scroll} wide)`)
+      // The frame asks for the window and gives it back. The stand-in is short, so the page is made tall enough to scroll.
+      const full = await browser.evaluate(`(async () => {
+        const frame = document.querySelector('iframe[data-bg-embed]')
+        frame.style.height = '3000px'
+        scrollTo({ top: 300, behavior: 'instant' })
+        const say = async (news) => {
+          const heard = new Promise((done) => addEventListener('message', (e) => e.data?.type === 'givegold:fullscreen' && setTimeout(done, 50)))
+          frame.contentWindow.postMessage({ type: 'stub:say', say: { type: 'givegold:fullscreen', ...news } }, '*')
+          await heard
+          const box = frame.getBoundingClientRect()
+          return { box: [box.left, box.top, box.width, box.height].join(), locked: getComputedStyle(document.documentElement).overflowY === 'hidden', top: Math.round(box.top), y: scrollY, tall: document.documentElement.scrollHeight }
+        }
+        const tall = document.documentElement.scrollHeight
+        return { window: [0, 0, innerWidth, innerHeight].join(), tall, open: await say({ on: true }), back: await say({ on: false, to: 'back' }), again: await say({ on: true }), sign: await say({ on: false, to: 'sign', top: 900 }) }
+      })()`)
+      check(full.open.box === full.window && full.open.locked && full.open.tall === full.tall, `full screen at ${width}, the frame fills the window over a page that is locked and as tall as it was (${JSON.stringify(full.open)} in ${full.window}, ${full.tall} tall)`)
+      check(full.back.y === 300 && !full.back.locked, `and back, the page is where it was (${JSON.stringify(full.back)})`)
+      check(full.sign.top === 16 - 900 && !full.sign.locked, `and to the sign card, it is 1rem under the window's top (${JSON.stringify(full.sign)})`)
     }
 
     // A landing with no page to open: the form follows the hero in the frame, so it starts taller.

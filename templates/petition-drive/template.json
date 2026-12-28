@@ -241,6 +241,7 @@
             "media": {},
             "links": [],
             "options": {
+              "mapStyle": "streets",
               "datasetPreset": "alpr",
               "datasetArea": "US-TX",
               "badgeNoun": "ALPRs",

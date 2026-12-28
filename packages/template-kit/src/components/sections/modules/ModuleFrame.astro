@@ -30,7 +30,9 @@
 // allowlisted keys only (FRAME_PARAMS: `text`, `full` or `collapsed`, a
 // petition sheet's text drawn whole or as a closed disclosure; `sign_path`,
 // the page of this site a petition landing's button opens, a path on it,
-// lib/site-path.ts); any other key or value is never sent.
+// lib/site-path.ts; `fullscreen`, `1` on a page that answers the full-screen
+// button of a petition's street map, lib/full-screen.ts); any other key or
+// value is never sent.
 //
 // `packageId` (a convention's registration, components/convention) names the
 // package chosen on the convention's pages as `package=<id>`, an id the page
@@ -79,6 +81,7 @@ const { embed: sent, band: sectionBand, type, layout, card = false, title, heigh
 const FRAME_PARAMS: Record<string, (value: string) => boolean> = {
   text: (value) => value === 'full' || value === 'collapsed',
   sign_path: isSitePath,
+  fullscreen: (value) => value === '1',
 }
 const bg = Astro.locals.backgold
 const brand = bg.setup === null ? bg.site.brand : null

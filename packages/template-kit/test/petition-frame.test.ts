@@ -1,9 +1,11 @@
 // A petition's landing and count open the page their `signPath` names: the
 // frame is sent the path only when it is a path on this site, and starts at
-// the height of what it will draw.
+// the height of what it will draw. A petition's map says its page answers the
+// full-screen button, and starts at the height of the map it draws.
 import { experimental_AstroContainer as AstroContainer } from 'astro/container'
 import type { Section } from '@backgold/content'
 import { beforeAll, describe, expect, it } from 'vitest'
+import drive from '../../../templates/petition-drive/template.json'
 import { sections } from '../src/components/sections'
 import { isSitePath } from '../src/lib/site-path'
 
@@ -37,7 +39,7 @@ beforeAll(async () => {
 const locals = { backgold: { setup: null, preview: null, siteUrl: null, site: { brand: null, theme: null, style: { appearance: 'dark' } } } } as unknown as App.Locals
 
 /** The Petition's frame address and its starting height, drawn in `variant` with `signPath`. */
-async function drawn(variant: 'landing' | 'count' | 'map', signPath?: unknown) {
+async function drawn(variant: 'landing' | 'count' | 'map', signPath?: unknown, options: Record<string, unknown> = {}) {
   const section = {
     id: 'Petition-home',
     type: 'Petition',
@@ -47,7 +49,7 @@ async function drawn(variant: 'landing' | 'count' | 'map', signPath?: unknown) {
     copy: { heading: 'Add your name' },
     media: {},
     links: [],
-    options: signPath === undefined ? {} : { signPath },
+    options: signPath === undefined ? options : { ...options, signPath },
     embed: { iframe: 'https://api.backgold.com/embed/petition/lp_home/Petition-home', script: 'https://secure.backgold.com/embed.js' },
   } as unknown as Section
   const html = await container.renderToString(sections[`Petition:${variant}`], { props: { section }, locals })
@@ -80,5 +82,28 @@ describe("a petition's frame", () => {
     expect(src.searchParams.has('sign_path')).toBe(false)
     expect(height).toBe('var(--petition-map-height)')
     expect(edge).toBe(true)
+  })
+
+  it("starts the street map at its own height, and leaves the look to the page's own settings", async () => {
+    const { src, height } = await drawn('map', undefined, { mapStyle: 'streets' })
+    expect(height).toBe('var(--petition-streets-height)')
+    expect([...src.searchParams.keys()].sort()).toEqual(['font', 'fullscreen', 'layout', 'look', 'look_dark', 'radius'])
+    expect((await drawn('map', undefined, { mapStyle: 'dots' })).height).toBe('var(--petition-map-height)')
+  })
+
+  it('says the page answers the full-screen button on the map alone', async () => {
+    expect((await drawn('map')).src.searchParams.get('fullscreen')).toBe('1')
+    for (const variant of ['landing', 'count'] as const) expect((await drawn(variant)).src.searchParams.has('fullscreen'), variant).toBe(false)
+  })
+})
+
+describe("the petition drive's starter", () => {
+  it('opens its petition page on the street map', () => {
+    const petition = drive.starter.pages.find((page) => page.slug === 'petition')?.sections.find((section) => section.type === 'Petition')
+    expect(petition?.variant).toBe('map')
+    expect(petition?.options).toMatchObject({ mapStyle: 'streets' })
+    // The organization's own words: BackGold does not flag starter copy in these two, so the starter carries none.
+    expect(petition?.copy).not.toHaveProperty('emphasis')
+    expect(petition?.copy).not.toHaveProperty('legendHeading')
   })
 })

@@ -1,11 +1,21 @@
 ---
 // Petition · Map: the petition's own page, as BackGold draws it: the title and
-// the count, the map in dots beside the sign form with what it maps ranked
-// under it, then the petition's words and its asks. The frame draws the title,
-// so no heading here, and its own margins, so it runs to the band's edges. It
-// starts at about the height the frame reports at each width, then follows
-// what the frame reports. 761px is where the frame sets the form beside the
-// map.
+// the count, the map beside the sign form with what it maps ranked under it,
+// then the petition's words and its asks. The map is in dots, or, where the
+// section's `mapStyle` is `streets`, a street map across the page with the
+// words and the sign card on it. The frame reads that, and the words it sets
+// apart (`emphasis`, `legendHeading`), from the page itself; the kit sends
+// none of them. The frame draws the title, so no heading here, and its own
+// margins, so it runs to the band's edges. It starts at about the height the
+// frame reports for that map at each width, then follows what the frame
+// reports. 761px is where the frame sets the form beside the map; the street
+// map's page then shortens as the window widens, to 1200px. The street map
+// starts a few pixels over what it reports there and on a phone, so the frame
+// opens with no scrollbar of its own.
+//
+// `fullscreen` tells the frame that this page gives its street map the window
+// when its full-screen button is pressed, which the script here does
+// (lib/full-screen.ts, styles/site.css).
 import type { Section } from '@backgold/content'
 import Headed from '../modules/Headed.astro'
 
@@ -15,21 +25,38 @@ interface Props {
 }
 
 const { section } = Astro.props
+const streets = section.options?.mapStyle === 'streets'
 ---
-<Headed section={section} layout="map" height="var(--petition-map-height)" head={false} edge />
+<Headed
+  section={section}
+  layout="map"
+  height={streets ? 'var(--petition-streets-height)' : 'var(--petition-map-height)'}
+  head={false}
+  edge
+  params={{ fullscreen: '1' }}
+/>
+
+<script>
+  import { initFullScreen } from '../../../lib/full-screen'
+
+  initFullScreen()
+</script>
 
 <style is:global>
   :root {
     --petition-map-height: 162.5rem;
+    --petition-streets-height: 158.5rem;
   }
   @media (min-width: 37.5rem) {
     :root {
       --petition-map-height: 132.5rem;
+      --petition-streets-height: 135rem;
     }
   }
   @media (min-width: 47.5625rem) {
     :root {
       --petition-map-height: 100.625rem;
+      --petition-streets-height: clamp(91.5rem, 152.25rem - 81vw, 120rem);
     }
   }
 </style>
