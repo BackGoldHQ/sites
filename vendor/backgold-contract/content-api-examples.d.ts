@@ -1,5 +1,5 @@
 import { Areas, AreasResponse, AuthorResponse, AuthorsResponse, SiteBillResponse, PublicBillsResponse, CollectionResponse, CollectionsResponse, CourseResponse, CoursesResponse, EntriesResponse, EntryResponse, EventConventionResponse, EventResponse, EventsResponse, EventsLiveResponse, LessonResponse, LessonProgressResponse, LiveResponse, MenuResponse, PageResponse, PagesResponse, ProductResponse, ProductsResponse, ProductsLiveResponse, RedirectsResponse, SectionsResponse, ShiftsResponse, ShiftsLiveResponse, SiteResponse, SitemapResponse, TermsResponse, TypesResponse, VisitorResponse, VisitorExchangeResponse } from './content-api.js';
-import './constants-DstQ1Pt8.js';
+import './constants-DXdNJoG1.js';
 
 /**
  * One example of every headless Content API response, in the contract's own

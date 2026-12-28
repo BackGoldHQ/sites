@@ -259,11 +259,142 @@ var pageExample = {
           text_html: '<p>We, the undersigned residents of Pine Valley, ask the county board to hold the property levy at this year\u2019s rate.</p><p>Read the budget: <a href="https://pinevalley.example.gov/budget" target="_blank" rel="noopener noreferrer">https://pinevalley.example.gov/budget</a></p>',
           addressed_to: "The Pine Valley County Board",
           signature_count: 1284,
-          goal: 2e3
+          goal: 2e3,
+          share_pictures: {
+            square: "https://api.backgold.com/api/petition-pages/pine-valley/freeze-the-levy/picture/square.png?count=1284",
+            story: "https://api.backgold.com/api/petition-pages/pine-valley/freeze-the-levy/picture/story.png?count=1284"
+          }
         }
       },
       embed: {
         iframe: "https://secure.backgold.com/embed/p/pine-valley/freeze-the-levy",
+        script: "https://secure.backgold.com/embed.js"
+      }
+    },
+    {
+      id: "StatCards-1",
+      type: "StatCards",
+      band: "plain",
+      bleed: "full",
+      variant: "row",
+      copy: {},
+      media: {},
+      links: [],
+      options: {},
+      data: {
+        source: "stats",
+        items: [
+          { label: "Signatures", value: "1,284", note: "Residents of Pine Valley.", accent: true, live: "signatures" },
+          { label: "Public votes taken", value: "0", note: null, accent: false }
+        ]
+      }
+    },
+    {
+      id: "PetitionDistricts-1",
+      type: "PetitionDistricts",
+      band: "plain",
+      bleed: "full",
+      variant: null,
+      copy: { kicker: "Who has signed", heading: "Every council member has constituents on this list" },
+      media: {},
+      links: [],
+      options: {},
+      data: {
+        source: "petition_districts",
+        items: [
+          {
+            place: { geoid: "4800001", name: "Pine Valley" },
+            label_kind: "district",
+            districts: [
+              { key: "4800001-1", label: "1", count: 520, few: false },
+              { key: "4800001-2", label: "2", count: null, few: true },
+              { key: "4800001-3", label: "3", count: 371, few: false }
+            ],
+            elsewhere: 386,
+            total: 1284
+          }
+        ]
+      },
+      embed: {
+        iframe: "https://api.backgold.com/embed/petition-districts/page_1/PetitionDistricts-1",
+        script: "https://secure.backgold.com/embed.js"
+      }
+    },
+    {
+      id: "PetitionRecruiters-1",
+      type: "PetitionRecruiters",
+      band: "plain",
+      bleed: "full",
+      variant: null,
+      copy: { heading: "Top recruiters" },
+      media: {},
+      links: [],
+      options: { max: 5 },
+      data: {
+        source: "petition_recruiters",
+        items: [
+          { rank: 1, name: "James T.", count: 34 },
+          { rank: 2, name: "Marisol R.", count: 28 },
+          { rank: 3, name: "A neighbor", count: 1 }
+        ]
+      },
+      embed: {
+        iframe: "https://api.backgold.com/embed/petition-recruiters/page_1/PetitionRecruiters-1",
+        script: "https://secure.backgold.com/embed.js"
+      }
+    },
+    {
+      id: "PetitionOfficials-1",
+      type: "PetitionOfficials",
+      band: "plain",
+      bleed: "full",
+      variant: null,
+      copy: { kicker: "Who decides", heading: "Three council members", standHeading: "Where they stand on a public vote" },
+      media: {},
+      links: [],
+      options: { showHearing: true },
+      data: {
+        source: "petition_officials",
+        items: [
+          {
+            officials: [
+              {
+                id: "official_1",
+                name: "Theo Brandt",
+                title: "District 1",
+                stance: "supports",
+                source_url: "https://example.org/minutes/oct-14",
+                source_label: "Oct 14 minutes",
+                noted_at: "2026-10-15T15:00:00.000Z"
+              },
+              { id: "official_2", name: "Renata Holloway", title: "District 2", stance: null, source_url: null, source_label: null, noted_at: null },
+              {
+                id: "official_3",
+                name: "Paul Merrin",
+                title: "District 3",
+                stance: "opposes",
+                source_url: "https://example.org/statement",
+                source_label: null,
+                noted_at: "2026-10-20T15:00:00.000Z"
+              }
+            ],
+            positions: { org_name: "Pine Valley Liberty" },
+            event: {
+              name: "Public Safety Committee",
+              label: "The hearing",
+              starts_at: "2027-01-21T19:00:00.000Z",
+              timezone: "America/Chicago",
+              venue_name: "City Hall",
+              city: "Pine Valley",
+              state: "TX",
+              is_online: false,
+              page_url: "https://app.backgold.com/e/pine-valley/public-safety-committee"
+            }
+          }
+        ]
+      },
+      embed: {
+        iframe: "https://api.backgold.com/embed/petition-officials/page_1/PetitionOfficials-1",
         script: "https://secure.backgold.com/embed.js"
       }
     },

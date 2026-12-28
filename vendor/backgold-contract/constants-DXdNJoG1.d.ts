@@ -44,6 +44,8 @@ declare const SITE_SECTION_ROLES: readonly ["header", "footer"];
 type SiteSectionRole = (typeof SITE_SECTION_ROLES)[number];
 declare const SITE_PAGE_MODULE_KINDS: readonly ["donation_form", "form", "signup", "petition", "poll", "event", "store", "advocacy"];
 type SitePageModuleKind = (typeof SITE_PAGE_MODULE_KINDS)[number];
+declare const OFFICIAL_STANCES: readonly ["supports", "opposes"];
+type OfficialStance = (typeof OFFICIAL_STANCES)[number];
 declare const BILL_STEP_KEYS: readonly ["introduced", "committee", "floor", "otherChamber", "governor"];
 type BillStepKey = (typeof BILL_STEP_KEYS)[number];
 declare const BILL_READ_ALIGNMENTS: readonly ["aligns", "opposes", "mixed", "no_bearing"];
@@ -54,6 +56,20 @@ declare const BILL_POSITION_KINDS: readonly ["support", "oppose", "read"];
 type BillPositionKind = (typeof BILL_POSITION_KINDS)[number];
 declare const BILL_PUBLIC_STEP_STATES: readonly ["done", "current", "later"];
 type BillPublicStepState = (typeof BILL_PUBLIC_STEP_STATES)[number];
+declare const AFTER_SIGN_EVENT_STATES: readonly ["open", "full", "closed", "past"];
+type AfterSignEventState = (typeof AFTER_SIGN_EVENT_STATES)[number];
+/**
+ * The live figures a StatCards tile can name as its value, written
+ * `auto:<figure>`, each read from the page's petition: how many have signed,
+ * how many points its map holds, and how many signed in the last seven days.
+ */
+declare const STAT_TILE_FIGURES: readonly ["signatures", "total", "signed_this_week"];
+type StatTileFigure = (typeof STAT_TILE_FIGURES)[number];
+/** The shapes of a petition's share picture: 1080 × 1080 and 1080 × 1920. */
+declare const PETITION_PICTURE_FORMATS: readonly ["square", "story"];
+type PetitionPictureFormat = (typeof PETITION_PICTURE_FORMATS)[number];
+declare const COUNCIL_LABEL_KINDS: readonly ["district", "ward"];
+type CouncilLabelKind = (typeof COUNCIL_LABEL_KINDS)[number];
 declare const PRODUCT_SHIP_TO: readonly ["buyer", "store", "third_party"];
 type ProductShipTo = (typeof PRODUCT_SHIP_TO)[number];
 declare const STORE_ATTRIBUTE_KINDS: readonly ["short_text", "long_text", "number", "boolean", "choice", "choices", "link", "date"];
@@ -91,4 +107,4 @@ type ContentWebhookEvent = (typeof CONTENT_WEBHOOK_EVENTS)[number];
 declare const BACKGOLD_SURFACE_PATHS: readonly ["donate", "join", "store", "events", "blog", "petition", "form", "poll", "frame", "run", "privacy", "sms-terms"];
 type BackgoldSurfacePath = (typeof BACKGOLD_SURFACE_PATHS)[number];
 
-export { type ContentWebhookEvent as A, type BackgoldSurfacePath as B, type ContentFieldKind as C, SITE_KEY_PREFIXES as D, type EventAddonSoldWith as E, type SitePageModuleKind as F, type BuiltInContentTypeKey as G, type ContentTypeIcon as H, type ItemQuestionScope as I, type BuiltInTaxonomyKey as J, type ContentReferenceTarget as K, type LiveStreamStatus as L, type ProductAvailability as P, type SiteNavItemType as S, type EventEntitlementKind as a, type EventSessionKind as b, type EventSessionReservationMode as c, type EventPackageSaleState as d, type EventSaleWindowKind as e, type EventTrackColor as f, type EventSponsorBenefitKind as g, type ContentAccessLevel as h, type BylineRoleLabel as i, type EventPhase as j, type SiteNavShowsOn as k, type SiteMenuKey as l, type StoreAttributeKind as m, type ProductShipTo as n, type BillStepKey as o, type BillPublicStepState as p, type BillPositionKind as q, type BillReadAlignment as r, type BillCitationBearing as s, type SiteSectionKind as t, type SiteSectionRole as u, type ShiftPublicState as v, type ShiftPublicSubjectKind as w, type SiteMode as x, type SitemapUrlKind as y, type SiteApiKeyKind as z };
+export { type SitemapUrlKind as A, type BackgoldSurfacePath as B, type ContentFieldKind as C, type StatTileFigure as D, type EventAddonSoldWith as E, type AfterSignEventState as F, type SiteApiKeyKind as G, type ContentWebhookEvent as H, type ItemQuestionScope as I, SITE_KEY_PREFIXES as J, type SitePageModuleKind as K, type LiveStreamStatus as L, type BuiltInContentTypeKey as M, type ContentTypeIcon as N, type OfficialStance as O, type PetitionPictureFormat as P, type BuiltInTaxonomyKey as Q, type ContentReferenceTarget as R, type SiteNavItemType as S, type ProductAvailability as a, type EventEntitlementKind as b, type EventSessionKind as c, type EventSessionReservationMode as d, type EventPackageSaleState as e, type EventSaleWindowKind as f, type EventTrackColor as g, type EventSponsorBenefitKind as h, type ContentAccessLevel as i, type BylineRoleLabel as j, type EventPhase as k, type SiteNavShowsOn as l, type SiteMenuKey as m, type CouncilLabelKind as n, type StoreAttributeKind as o, type ProductShipTo as p, type BillStepKey as q, type BillPublicStepState as r, type BillPositionKind as s, type BillReadAlignment as t, type BillCitationBearing as u, type SiteSectionKind as v, type SiteSectionRole as w, type ShiftPublicState as x, type ShiftPublicSubjectKind as y, type SiteMode as z };

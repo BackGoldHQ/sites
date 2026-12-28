@@ -1,4 +1,4 @@
-import { SITE_KEY_PREFIXES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-WZFRKG6T.js';
+import { SITE_KEY_PREFIXES, STAT_TILE_FIGURES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-7GBPROB3.js';
 
 // src/safe-href.ts
 function isSafeContentHref(href) {
@@ -138,6 +138,9 @@ var SECTION_LAYOUTS = {
   // cohorts: the services sections (2026-10-14), a course's start dates.
   // map: sections batch 3 (2026-10-14), the list beside a pin per event that has a location.
   EventsList: ["list", "cards", "agenda", "compact", "calendar", "shifts", "week", "cohorts", "map"],
+  // ticker: the rows in motion, today's feed. list: a still card of the latest
+  // rows, one under another with how long ago each was (2026-12-27).
+  MovementTicker: ["ticker", "list"],
   Blog: ["cards", "list", "feature"],
   // library, shelves and outline: the services sections (2026-10-14), a course catalog and a syllabus.
   Collection: ["cards", "list", "compact", "feature", "library", "shelves", "outline"],
@@ -293,6 +296,9 @@ function contentApiEmbedUrls(origins) {
     petitionBlock: (pageId, blockId) => `${api}/embed/petition/${seg(pageId)}/${seg(blockId)}`,
     movementMapBlock: (pageId, blockId) => `${api}/embed/movement-map/${seg(pageId)}/${seg(blockId)}`,
     movementTickerBlock: (pageId, blockId) => `${api}/embed/movement-ticker/${seg(pageId)}/${seg(blockId)}`,
+    petitionDistrictsBlock: (pageId, blockId) => `${api}/embed/petition-districts/${seg(pageId)}/${seg(blockId)}`,
+    petitionRecruitersBlock: (pageId, blockId) => `${api}/embed/petition-recruiters/${seg(pageId)}/${seg(blockId)}`,
+    petitionOfficialsBlock: (pageId, blockId) => `${api}/embed/petition-officials/${seg(pageId)}/${seg(blockId)}`,
     event: (orgSlug, slug) => `${donor}/embed/e/${seg(orgSlug)}/${seg(slug)}`,
     events: (orgSlug) => `${api}/embed/events/${seg(orgSlug)}`,
     calendar: (orgSlug) => `${api}/embed/calendar/${seg(orgSlug)}`,
@@ -311,6 +317,46 @@ function advocacyEmbed(urls, orgSlug, setSlug) {
 }
 function str(value) {
   return typeof value === "string" && value.trim() !== "" ? value : null;
+}
+var LIVE_STAT_PREFIX = "auto:";
+function statTileFigure(value) {
+  if (typeof value !== "string" || !value.startsWith(LIVE_STAT_PREFIX)) return null;
+  const name = value.slice(LIVE_STAT_PREFIX.length);
+  return STAT_TILE_FIGURES.find((figure) => figure === name) ?? null;
+}
+function statFigureText(figure, figures) {
+  const n = figures?.[figure];
+  return typeof n === "number" ? n.toLocaleString("en-US") : null;
+}
+function petitionDistrictsShow(counts) {
+  return !!counts?.place && counts.districts.length > 0 && counts.total > counts.elsewhere;
+}
+var UNNAMED_RECRUITER = "A neighbor";
+var PETITION_RECRUITER_ROWS = { min: 3, max: 10, default: 5 };
+function topRecruiters(answer, max) {
+  const rows = typeof max === "number" && max > 0 ? max : PETITION_RECRUITER_ROWS.default;
+  return answer?.recruiters.slice(0, rows) ?? [];
+}
+function petitionOfficialsOf(roster) {
+  return roster.flatMap(
+    ({ officeholders }) => officeholders.map((o) => {
+      const sourced = o.stance !== null && !!o.stance_source_url && /^https:\/\//i.test(o.stance_source_url);
+      return {
+        id: o.id,
+        name: o.fullName,
+        title: o.roleTitle,
+        stance: sourced ? o.stance : null,
+        source_url: sourced ? o.stance_source_url : null,
+        source_label: sourced ? o.stance_source_label : null,
+        noted_at: sourced ? o.stance_noted_at : null
+      };
+    })
+  );
+}
+function petitionOfficialsEventOf(event, timezone) {
+  if (!event?.starts_at || event.status === "past") return null;
+  const { name, label, starts_at, venue_name, city, state, is_online, page_url } = event;
+  return { name, label, starts_at, timezone: event.timezone ?? timezone, venue_name, city, state, is_online, page_url };
 }
 function list(value) {
   return Array.isArray(value) ? value.filter((v) => !!v && typeof v === "object" && !Array.isArray(v)) : [];
@@ -397,6 +443,39 @@ function movementTickerEmbed(p, ctx) {
   const blockId = str(p.id);
   if (!pageId || !blockId) return null;
   return iframeEmbed(ctx.embedUrls.movementTickerBlock(pageId, blockId), ctx);
+}
+function petitionDistrictRows(p) {
+  const figures = p.figures;
+  if (!petitionDistrictsShow(figures)) return [];
+  const { place, label_kind, districts, elsewhere, total } = figures;
+  return [{ place, label_kind, districts, elsewhere, total }];
+}
+function petitionDistrictsEmbed(p, ctx) {
+  const pageId = str(p.pageId);
+  const blockId = str(p.id);
+  if (!pageId || !blockId || petitionDistrictRows(p).length === 0) return null;
+  return iframeEmbed(ctx.embedUrls.petitionDistrictsBlock(pageId, blockId), ctx);
+}
+function petitionRecruiterRows(p) {
+  return topRecruiters(p.figures, p.max).map(({ rank, name, count }) => ({ rank, name, count }));
+}
+function petitionRecruitersEmbed(p, ctx) {
+  const pageId = str(p.pageId);
+  const blockId = str(p.id);
+  if (!pageId || !blockId || petitionRecruiterRows(p).length === 0) return null;
+  return iframeEmbed(ctx.embedUrls.petitionRecruitersBlock(pageId, blockId), ctx);
+}
+function petitionOfficialRows(p) {
+  const figures = p.figures;
+  if (!figures?.officials.length) return [];
+  const { officials, positions, event } = figures;
+  return [{ officials, positions: { org_name: positions.org_name }, event }];
+}
+function petitionOfficialsEmbed(p, ctx) {
+  const pageId = str(p.pageId);
+  const blockId = str(p.id);
+  if (!pageId || !blockId || petitionOfficialRows(p).length === 0) return null;
+  return iframeEmbed(ctx.embedUrls.petitionOfficialsBlock(pageId, blockId), ctx);
 }
 var HEADING_ONLY = ["heading"];
 var CONTENT_API_BLOCKS = {
@@ -491,14 +570,33 @@ var CONTENT_API_BLOCKS = {
       ]
     }
   },
+  // A tile whose value names a live figure (`auto:signatures`, `auto:total`,
+  // `auto:signed_this_week`) travels as the figure itself, read when the page
+  // was, with `live` naming which it is; a typed tile carries no `live`. A
+  // figure the page's petition does not have leaves its tile out.
   StatCards: {
     role: "presentational",
     copy: ["heading"],
     variant: "layout",
     options: ["anchorId"],
+    hosted: ["figures"],
     data: {
       source: "stats",
-      lists: [{ prop: "tiles", fields: { label: "label", value: "value", note: "note", accent: { prop: "accent", as: "flag" } } }]
+      lists: [
+        {
+          prop: "tiles",
+          fields: { label: "label", value: "value", note: "note", accent: { prop: "accent", as: "flag" } },
+          live: {
+            read: (row, p) => {
+              const live = statTileFigure(row.value);
+              if (!live) return row;
+              const value = statFigureText(live, p.figures);
+              return value === null ? null : { ...row, value, live };
+            },
+            write: ({ live, ...row }) => typeof live === "string" ? { ...row, value: `${LIVE_STAT_PREFIX}${live}` } : row
+          }
+        }
+      ]
     }
   },
   Cta: {
@@ -1072,14 +1170,55 @@ var CONTENT_API_BLOCKS = {
   },
   // The stat tiles travel as rows for a site to draw; the live feed of the
   // people signing, giving and RSVPing, with its count, is BackGold's, framed
-  // by the page's block (`embed`) whenever the bake stamped `pageId`.
+  // by the page's block (`embed`) whenever the bake stamped `pageId`. Its
+  // `list` layout frames a card that draws the block's heading itself.
   MovementTicker: {
     role: "data",
     copy: HEADING_ONLY,
+    variant: "layout",
     options: ["kinds", "showTotal", "anchorId"],
     hosted: ["orgSlug", "petitionSlug", "eventSlug", "pageId"],
     embed: (p, ctx) => movementTickerEmbed(p, ctx),
     data: { source: "movement", lists: [{ prop: "statTiles", fields: { value: "value", label: "label" } }] }
+  },
+  // How many of the page's petition's signers live in each city council
+  // district, as of the read: one row, the same shape as the public
+  // `/api/petition-pages/<org>/<petition>/districts`, for a site to draw; or
+  // none, and no `embed`, when the petition's city has no districts here or no
+  // signer is in one. The frame draws the kicker and heading with the figures.
+  PetitionDistricts: {
+    role: "data",
+    copy: ["kicker", "heading"],
+    options: ["anchorId"],
+    hosted: ["petitionSlug", "figures", "pageId"],
+    embed: (p, ctx) => petitionDistrictsEmbed(p, ctx),
+    data: { source: "petition_districts", rows: { read: petitionDistrictRows, write: () => ({}) } }
+  },
+  // The signers whose own link brought the most others to the page's petition,
+  // as of the read: at most `max` rows (else five) of the public
+  // `/api/petition-pages/<org>/<petition>/recruiters`, for a site to draw; or
+  // none, and no `embed`, while nobody has brought anyone. The frame draws the
+  // heading with the rows.
+  PetitionRecruiters: {
+    role: "data",
+    copy: HEADING_ONLY,
+    options: ["max", "anchorId"],
+    hosted: ["petitionSlug", "figures", "pageId"],
+    embed: (p, ctx) => petitionRecruitersEmbed(p, ctx),
+    data: { source: "petition_recruiters", rows: { read: petitionRecruiterRows, write: () => ({}) } }
+  },
+  // Who decides on the page's petition, as of the read: the officials of the
+  // advocacy page its After they sign list names, where each stands with the
+  // link that says so, who marks them, and the event the petition sends people
+  // to. One row; or none, and no `embed`, when there are no officials. The
+  // frame draws the kicker and headings with them.
+  PetitionOfficials: {
+    role: "data",
+    copy: ["kicker", "heading", "standHeading"],
+    options: ["showHearing", "anchorId"],
+    hosted: ["petitionSlug", "figures", "pageId"],
+    embed: (p, ctx) => petitionOfficialsEmbed(p, ctx),
+    data: { source: "petition_officials", rows: { read: petitionOfficialRows, write: () => ({}) } }
   },
   // The org's upcoming events as the bake listed them, as many as the block
   // shows (its `max`). Each row links to the event's own page, which is where
@@ -1652,6 +1791,9 @@ var BLOCK_BAND_INTRINSICS = {
   Store: { role: "plain", bleed: "full" },
   Map: { role: "plain", bleed: "full" },
   Petition: { role: "plain", bleed: "full" },
+  PetitionDistricts: { role: "plain", bleed: "full" },
+  PetitionRecruiters: { role: "plain", bleed: "full" },
+  PetitionOfficials: { role: "plain", bleed: "full" },
   QuickDonate: { role: "plain", bleed: "full" },
   VoterTools: { role: "plain", bleed: "full" },
   SampleBallot: { role: "plain", bleed: "full" },
@@ -1815,8 +1957,9 @@ function dataOf(spec, props) {
   const items = spec.rows ? spec.rows.read(props) : [];
   for (const l of spec.lists ?? []) {
     list(props[l.prop]).forEach((entry, i) => {
-      const row = l.fields === "*" ? entry : readRow(l.fields, entry, i);
-      items.push(l.group ? { group: l.group, ...row } : row);
+      const authored = l.fields === "*" ? entry : readRow(l.fields, entry, i);
+      const row = l.live ? l.live.read(authored, props) : authored;
+      if (row) items.push(l.group ? { group: l.group, ...row } : row);
     });
   }
   return { source, items: spec.cap ? items.slice(0, spec.cap(props)) : items };
@@ -1828,7 +1971,7 @@ function dataProps(spec, data) {
     const rows = items.filter((row) => l.group ? row.group === l.group : row.group === void 0).map((row) => {
       if (l.fields === "*") return row;
       const { group: _group, ...rest } = row;
-      return writeRow(l.fields, rest);
+      return writeRow(l.fields, l.live ? l.live.write(rest) : rest);
     });
     props[l.prop] = rows;
   }
@@ -1949,4 +2092,4 @@ function projectedBlockProps(block, ctx) {
   return props;
 }
 
-export { BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, EVENTS_WINDOW_MAX_DAYS, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_PATH_MAX, SITE_RETURN_PATH_RE, TEMPLATE_SECTION_TYPES, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, isSitePath, maskSiteKey, petitionHeaderFramesBlock, petitionHeaderHasMap, petitionHeaderIsDrawn, petitionHeaderIsLanding, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };
+export { BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, EVENTS_WINDOW_MAX_DAYS, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, PETITION_RECRUITER_ROWS, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_PATH_MAX, SITE_RETURN_PATH_RE, TEMPLATE_SECTION_TYPES, UNNAMED_RECRUITER, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, isSitePath, maskSiteKey, petitionDistrictsShow, petitionHeaderFramesBlock, petitionHeaderHasMap, petitionHeaderIsDrawn, petitionHeaderIsLanding, petitionOfficialsEventOf, petitionOfficialsOf, projectDocument, projectedBlockProps, sectionProps, siteKeyKind, statFigureText, statTileFigure, topRecruiters };
