@@ -1,4 +1,4 @@
-import { SITE_KEY_PREFIXES, STAT_TILE_FIGURES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-7GBPROB3.js';
+import { SITE_KEY_PREFIXES, STAT_TILE_FIGURES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-YQ7VYVSB.js';
 
 // src/safe-href.ts
 function isSafeContentHref(href) {
@@ -1214,7 +1214,7 @@ var CONTENT_API_BLOCKS = {
   // frame draws the kicker and headings with them.
   PetitionOfficials: {
     role: "data",
-    copy: ["kicker", "heading", "standHeading"],
+    copy: ["kicker", "heading", "lede", "standHeading"],
     options: ["showHearing", "anchorId"],
     hosted: ["petitionSlug", "figures", "pageId"],
     embed: (p, ctx) => petitionOfficialsEmbed(p, ctx),

@@ -273,6 +273,8 @@ describe('llmsFullTxt', () => {
         '',
         'Three council members',
         '',
+        'Each of them votes on the levy in January.',
+        '',
         'Where they stand on a public vote',
         '',
         'Where we are organized',

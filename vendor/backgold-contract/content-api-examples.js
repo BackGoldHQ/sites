@@ -259,6 +259,7 @@ var pageExample = {
           text_html: '<p>We, the undersigned residents of Pine Valley, ask the county board to hold the property levy at this year\u2019s rate.</p><p>Read the budget: <a href="https://pinevalley.example.gov/budget" target="_blank" rel="noopener noreferrer">https://pinevalley.example.gov/budget</a></p>',
           addressed_to: "The Pine Valley County Board",
           signature_count: 1284,
+          open: true,
           goal: 2e3,
           share_pictures: {
             square: "https://api.backgold.com/api/petition-pages/pine-valley/freeze-the-levy/picture/square.png?count=1284",
@@ -349,7 +350,7 @@ var pageExample = {
       band: "plain",
       bleed: "full",
       variant: null,
-      copy: { kicker: "Who decides", heading: "Three council members", standHeading: "Where they stand on a public vote" },
+      copy: { kicker: "Who decides", heading: "Three council members", lede: "Each of them votes on the levy in January.", standHeading: "Where they stand on a public vote" },
       media: {},
       links: [],
       options: { showHearing: true },

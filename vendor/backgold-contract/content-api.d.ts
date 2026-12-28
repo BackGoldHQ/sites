@@ -549,7 +549,8 @@ interface SectionData {
  * beside the sign sheet: never who signed. `text_html` is the petition's
  * text as the sheet draws it (packages/site statementHtml: a <p> per
  * paragraph, links in a new tab, everything typed escaped); '' when it has
- * none. `signature_count` is the count when the page was read.
+ * none. `signature_count` is the count when the page was read. `open` is false once
+ * it is closed: its frame then draws the closed card, with no form.
  */
 interface SectionPetition {
     slug: string;
@@ -557,6 +558,8 @@ interface SectionPetition {
     text_html: string;
     addressed_to: string | null;
     signature_count: number;
+    /** Whether it takes signatures. */
+    open: boolean;
     goal: number | null;
     /** The petition's share picture in each shape (routes/petitions-public.ts): a PNG with the count and the title on it, at an address that changes with the count. */
     share_pictures: Record<PetitionPictureFormat, string>;
@@ -2973,7 +2976,7 @@ declare const CONTENT_API_BLOCKS: {
     };
     readonly PetitionOfficials: {
         readonly role: "data";
-        readonly copy: readonly ["kicker", "heading", "standHeading"];
+        readonly copy: readonly ["kicker", "heading", "lede", "standHeading"];
         readonly options: readonly ["showHearing", "anchorId"];
         readonly hosted: readonly ["petitionSlug", "figures", "pageId"];
         readonly embed: (p: Props, ctx: ProjectDocumentContext) => SectionEmbed | null;
