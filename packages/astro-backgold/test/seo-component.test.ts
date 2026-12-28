@@ -4,6 +4,7 @@ import { CONTENT_API_EXAMPLES } from '@backgold/contract/content-api-examples'
 import type { SiteResponse } from '@backgold/content'
 import { describe, expect, it } from 'vitest'
 import type { BackgoldLocals } from '../src/server/context.js'
+import { PREVIEW_FOLLOW_SCRIPT } from '../src/server/render.js'
 import { SITE_URL } from './seo-api.js'
 
 // <Seo> imports the built server entry, as the shipped component does.
@@ -81,6 +82,18 @@ describe.skipIf(!BUILT)('<Seo> (container API; needs `pnpm build`)', () => {
       expect(await render({ canonicalPath: '/' }, ready(), url), url).not.toContain('backgold-preview')
     }
     expect(await render({ canonicalPath: '/' })).not.toContain('backgold-preview')
+  })
+
+  it('writes the script that follows the editor’s frame on the preview page only', async () => {
+    const script = `<script>${PREVIEW_FOLLOW_SCRIPT}</script>`
+    expect(await render({ canonicalPath: '/' }, ready(), `${SITE_URL}/preview?bg_preview=tok_good&path=%2F`)).toContain(script)
+    const sitePreview = { ...ready(), preview: { token: 'tok_site', eventDraft: false } } as BackgoldLocals
+    const drawn = await render({ canonicalPath: '/issues' }, sitePreview, `${SITE_URL}/issues`)
+    expect(drawn).toContain(script)
+    expect(drawn).toContain('<meta name="backgold-preview" content="sections">')
+    for (const url of [`${SITE_URL}/`, `${SITE_URL}/previews`, `${SITE_URL}/issues?bg_preview=tok_good`]) {
+      expect(await render({ canonicalPath: '/' }, ready(), url), url).not.toContain('previewFollow')
+    }
   })
 
   it('renders the canonical alone while the site is in setup', async () => {

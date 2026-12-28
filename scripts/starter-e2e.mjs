@@ -7080,6 +7080,23 @@ async function checkSitePreview(origin, fixture, chrome) {
         const stray = own.filter((url) => !forwarded(url))
         check(stray.length === 0, `in Chrome, the preview of ${path} asks its own host for nothing but /preview and /_astro/ build assets (${stray.map((u) => u.pathname).join(' ') || `${own.length} requests`})`)
       }
+      // The editor's frame names a place in the `#` part: the kitchen sink's third section, then an offset.
+      const place = `(() => {
+        const marker = document.querySelectorAll('[data-bg-section]')[2]
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT)
+        walker.currentNode = marker
+        let drawn = walker.nextNode()
+        while (drawn && drawn.getClientRects().length === 0) drawn = walker.nextNode()
+        return { id: marker.id, y: Math.round(scrollY), top: Math.round(drawn.getBoundingClientRect().top), bar: document.querySelector('[data-backgold-preview-bar]').offsetHeight }
+      })()`
+      const { id } = await browser.evaluate(place)
+      await browser.open('about:blank', 'light')
+      await browser.open(`${origin}${link('/kitchen-sink')}#${id}`, 'light')
+      let at = await browser.evaluate(place)
+      check(at.y > 0 && Math.abs(at.top - at.bar) <= 1, `in Chrome, a preview opened at #${id} stands with that section under the preview bar (scrolled ${at.y}, the section ${at.top} from the top, the bar ${at.bar} tall)`)
+      await browser.evaluate(`location.hash = '#${id}@120'`)
+      at = await browser.evaluate(`new Promise((done) => requestAnimationFrame(() => done(${place})))`)
+      check(at.y === 120, `in Chrome, @120 at the end of the # part puts the preview 120 down (got ${at.y})`)
     } finally {
       await browser.close()
     }

@@ -613,12 +613,13 @@ Each page is its own edge-cache entry (see [Caching](#caching)).
   value is an instant (`Z` or an offset) and `Intl` knows the zone; otherwise
   it is the day written in the value. Restyle it through
   the `--bg-*` custom properties or the classes.
-- On the preview page only (`/preview` and below), `<Section>` writes an
-  empty marker before each section, `<span id="bg-section-<section id>"
+- On a preview only (`/preview` and below, and every path a whole-site
+  preview draws), `<Section>` writes an empty marker before each section, `<span id="bg-section-<section id>"
   data-bg-section hidden></span>` (every character of the id outside
   `[A-Za-z0-9_-]` written as `-`), and `<Seo>` writes `<meta
-  name="backgold-preview" content="sections">`. Published pages carry
-  neither.
+  name="backgold-preview" content="sections">` and the inline script that
+  scrolls the page for the editor (Section markers, below). Published pages
+  carry none of the three.
 - `<Area name="sidebar" areas={page.areas} components={sections} class="rail" />`
   draws one area of a page, entry or list (`areas` from the response, or
   from `client.areas({ holds })` on a route with no BackGold page). An empty
@@ -680,12 +681,21 @@ Each page is its own edge-cache entry (see [Caching](#caching)).
 
 The BackGold editor shows your preview page in a frame and scrolls it to the
 section being edited, by the `#bg-section-<id>` marker; the
-`backgold-preview` meta tells it the page carries them. If you draw sections
-with a loop of your own instead of `<Section>`, write the same empty
-`<span id="bg-section-<id>" data-bg-section hidden></span>` before each
-section on the preview page, and keep `<Seo>` (or write the meta yourself),
-so the editor can still scroll to a section. Without them the preview works,
-it just opens at the top.
+`backgold-preview` meta tells it the page carries them. The marker is
+hidden, so a browser cannot scroll to it by itself: on the preview page
+`<Seo>` writes a small inline script that puts the section after the marker
+under the preview bar, when the page loads and each time the `#` part
+changes. The same script keeps your place while you edit. Framed, the page
+tells the editor how far down it is as it scrolls
+(`postMessage({ backgoldPreview: 'place', y })`), and the editor opens the
+next draft with `@<pixels>` at the end of the `#` part
+(`#bg-section-<id>@1240`), which puts the page at that offset.
+
+If you draw sections with a loop of your own instead of `<Section>`, write
+the same empty `<span id="bg-section-<id>" data-bg-section hidden></span>`
+before each section on the preview page, and keep `<Seo>` in the head: it
+writes the meta and the script. Without them the preview works, it just
+opens at the top after each change.
 
 ## The bot check on a form of your own
 

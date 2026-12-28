@@ -835,8 +835,10 @@ What you must keep true:
 - **Sections go through `<Section>`**, and the head through `<Seo>`. On
   `/preview` they write the hidden marker before each section
   (`<span id="bg-section-<id>" data-bg-section hidden>`) and the
-  `<meta name="backgold-preview" content="sections">` the editor looks for.
-  If you loop over sections yourself, write the same marker and meta.
+  `<meta name="backgold-preview" content="sections">` the editor looks for,
+  with the script that scrolls the page to the section being edited and
+  keeps your place from one change to the next. If you loop over sections
+  yourself, write the same marker and keep `<Seo>`.
 - **The page may be framed by BackGold.** Send no `X-Frame-Options` and no
   `frame-ancestors` policy that forbids it, in a `_headers` file or
   anywhere else. When one does, the editor shows no frame and says "Your
