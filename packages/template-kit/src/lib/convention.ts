@@ -575,15 +575,18 @@ export function markLead(locals: object, sectionId: string): void {
 /** Whether `section` is the one this request's page opens with (markLead): its heading is then the <h1>. */
 export const isLead = (locals: object, section: Pick<Section, 'id'>): boolean => leads.get(locals) === section.id
 
-const pageSections = new WeakMap<object, Pick<Section, 'type' | 'options'>[]>()
+/** What a section may read of the others on its page. */
+type PageSection = Pick<Section, 'type' | 'options' | 'data'>
 
-/** Mark the sections of the page this request draws (PageSections), for a section that links to another on the same page (seePackagesHref). */
-export function markPageSections(locals: object, sections: Pick<Section, 'type' | 'options'>[]): void {
+const pageSections = new WeakMap<object, PageSection[]>()
+
+/** Mark the sections of the page this request draws (PageSections), for a section that links to another on the same page (seePackagesHref) or draws from it (lib/petition.ts pagePetition). */
+export function markPageSections(locals: object, sections: PageSection[]): void {
   pageSections.set(locals, sections)
 }
 
 /** The sections of the page this request draws (markPageSections); none off a page. */
-export const pageSectionsOf = (locals: object): Pick<Section, 'type' | 'options'>[] => pageSections.get(locals) ?? []
+export const pageSectionsOf = (locals: object): PageSection[] => pageSections.get(locals) ?? []
 
 /**
  * Where a convention section's hero sends "See the packages" (and "See what

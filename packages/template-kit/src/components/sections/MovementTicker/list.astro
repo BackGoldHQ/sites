@@ -1,0 +1,73 @@
+---
+// MovementTicker · List: the latest people to sign, to say they are coming
+// and to reach a mark, one under another in a card BackGold frames, the
+// heading inside it. The frame starts at the height of a full card, six rows. With
+// no activity the card takes itself out of the frame, which then reports a
+// height of nothing: after a moment the section gives its room up
+// (`data-quiet`), and takes it back when the frame has a row to show. It keeps
+// one pixel, since a browser does not lay out a frame that has no place in the
+// window. Nothing is drawn without a frame.
+import type { Section } from '@backgold/content'
+import Band from '../Band.astro'
+import ModuleFrame from '../modules/ModuleFrame.astro'
+import { text } from '../../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+---
+{section.embed && (
+  <Band section={section} class="ticker ticker-list">
+    <ModuleFrame embed={section.embed} band={section.band} type={section.type} layout="list" title={text(section.copy.heading) ?? 'Activity'} height="var(--ticker-list-height)" />
+  </Band>
+)}
+
+<script>
+  /** Taller than an empty frame's own margins, shorter than any card. */
+  const CARD = 40
+  /** How long an empty frame has to read its rows before the section closes. */
+  const WAIT = 2500
+  const waiting = new WeakMap<Element, number>()
+  addEventListener('message', (event) => {
+    if (event.data?.type !== 'givegold:resize' || typeof event.data.height !== 'number') return
+    for (const frame of document.querySelectorAll<HTMLIFrameElement>('.ticker-list iframe[data-bg-embed]')) {
+      const section = frame.closest('.ticker-list')
+      if (!section || event.source !== frame.contentWindow || event.origin !== new URL(frame.src).origin) continue
+      clearTimeout(waiting.get(section))
+      if (event.data.height >= CARD) section.removeAttribute('data-quiet')
+      else waiting.set(section, window.setTimeout(() => section.setAttribute('data-quiet', ''), WAIT))
+    }
+  })
+</script>
+
+<style is:global>
+  :root {
+    --ticker-list-height: 37.5rem;
+  }
+  @media (min-width: 30rem) {
+    :root {
+      --ticker-list-height: 33rem;
+    }
+  }
+  /* BackGold's frame keeps 4px clear on every side for its focus rings: drawn that much past the column, the card's edge meets it. */
+  .ticker-list .module {
+    max-width: 45rem;
+    margin-inline: auto;
+  }
+  .ticker-list .module .bg-embed {
+    width: calc(100% + 8px);
+    max-width: none;
+    margin: -4px;
+    border-radius: 0;
+  }
+  .bg-section.ticker-list[data-quiet] {
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    box-shadow: none;
+    opacity: 0;
+  }
+</style>

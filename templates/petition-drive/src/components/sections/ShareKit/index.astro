@@ -1,0 +1,146 @@
+---
+// ShareKit in the petition drive: a section with no posts of its own is "Put
+// it in front of a neighbor" (board 01), the share picture BackGold makes for
+// the petition the page's Petition section names, with the count of the day
+// on it: the kicker, the heading and the words, a choice of shape, the
+// picture, and a button that keeps it. The choice is two radio buttons and
+// CSS, so it works without script, and the shape not chosen is never
+// fetched. A section with posts is the kit's cards; one with neither posts
+// nor a petition on its page draws nothing.
+import type { Section } from '@backgold/content'
+import Band from '@backgold/template-kit/components/sections/Band.astro'
+import KitShareKit from '@backgold/template-kit/components/sections/ShareKit/index.astro'
+import Prose from '@backgold/template-kit/components/Prose.astro'
+import { pageSectionsOf } from '@backgold/template-kit/lib/convention'
+import { pagePetition, sharePictures } from '@backgold/template-kit/lib/petition'
+import { rows } from '@backgold/template-kit/lib/section'
+import { text } from '@backgold/template-kit/lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section, variant } = Astro.props
+const petition = pagePetition(pageSectionsOf(Astro.locals))
+const pictures = rows(section).length === 0 ? sharePictures(petition) : []
+const kicker = text(section.copy.kicker)
+const heading = text(section.copy.heading)
+const group = `picture-${section.id}`
+---
+{pictures.length === 0 ? <KitShareKit section={section} variant={variant} /> : (
+  <Band section={section} class="sharekit drive-share">
+    <div class="drive-share-cols">
+      <div class="drive-share-words">
+        {kicker && <p class="kicker">{kicker}</p>}
+        {heading && <h2>{heading}</h2>}
+        <Prose value={section.copy.body} class="lede" />
+        {pictures.length > 1 && (
+          <fieldset>
+            <legend>Format</legend>
+            <div class="drive-share-formats">
+              {pictures.map((picture, i) => (
+                <label>
+                  <input class="visually-hidden" type="radio" name={group} value={picture.format} checked={i === 0} />
+                  <span>{picture.label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {pictures.map((picture) => (
+          <a class="button button-2" data-picture={picture.format} href={picture.download} download>Download the picture<span class="visually-hidden">, {picture.label.toLowerCase()}</span></a>
+        ))}
+      </div>
+      {pictures.map((picture) => (
+        <figure data-picture={picture.format}>
+          <img src={picture.src} width={picture.width} height={picture.height} alt={petition?.title ? `A picture to share: ${petition.title}` : 'A picture to share'} loading="lazy" decoding="async" />
+          <figcaption>Preview, {picture.size}</figcaption>
+        </figure>
+      ))}
+    </div>
+  </Band>
+)}
+
+<style>
+  .drive-share-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
+    align-items: center;
+  }
+  .drive-share-words > * {
+    margin-top: 0;
+  }
+  fieldset {
+    min-width: 0;
+    margin: 1.625rem 0 1.375rem;
+    padding: 0;
+    border: 0;
+  }
+  legend {
+    margin-bottom: 0.5rem;
+    padding: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .drive-share-formats {
+    display: inline-flex;
+    padding: 3px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+  }
+  .drive-share-formats span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 1.125rem;
+    border-radius: calc(var(--radius) - 3px);
+    color: var(--muted);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .drive-share-formats input:checked + span {
+    background: var(--button-2);
+    color: var(--button-2-ink);
+  }
+  .drive-share-formats input:focus-visible + span {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+  }
+  figure {
+    margin: 0;
+    padding: 1.125rem 1.125rem 0.75rem;
+    border-radius: calc(var(--radius-card) + 0.3125rem);
+    background: color-mix(in srgb, var(--ink) 7%, var(--bg-band-background));
+  }
+  figure img {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 32rem;
+    margin-inline: auto;
+  }
+  figcaption {
+    padding-top: 0.75rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+    text-align: center;
+  }
+  /* The shape not chosen: its picture and its button. */
+  .drive-share-cols:has(input[value='story']:checked) [data-picture='square'],
+  .drive-share-cols:has(input[value='square']:checked) [data-picture='story'] {
+    display: none;
+  }
+  @media (min-width: 56rem) {
+    .drive-share-cols {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 27.5rem);
+      gap: 5rem;
+    }
+    figure {
+      padding: 1.75rem 1.75rem 0.875rem;
+    }
+  }
+</style>

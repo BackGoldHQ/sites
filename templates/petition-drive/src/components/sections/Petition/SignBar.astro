@@ -1,0 +1,95 @@
+---
+// The drive's docked bar (boards 01 and 02, the phone frames): on a phone,
+// how many have signed and one button, "Sign the petition", fixed to the foot
+// of the window over the screen's safe area. The footer ends with the bar's
+// height of room, so nothing at the foot of the page is ever under it. A
+// frame that has the window (the street map, full screen) covers it.
+//
+// `href`, the petition's own page, is Home's: a link, always there. Without
+// one the form is in this page's own frame. The page cannot see into the
+// frame, so it does not know where the sign card is until the frame says
+// (the `top` of its full-screen message, lib/full-screen.ts). So this bar
+// stays away while any of the frame is in the window, where it could cover
+// the form it leads to, and shows in the sections past it; its button goes to
+// the sign card when that is known, else to the top of the petition.
+interface Props {
+  count: number
+  href: string | null
+  /** The petition's anchor on this page, where the bar with no `href` leads. */
+  anchor: string
+}
+
+const { count, href, anchor } = Astro.props
+---
+<div class="drive-bar" data-drive-bar={href ? 'link' : 'frame'} hidden={!href}>
+  {count > 0 && <p><b>{count.toLocaleString('en-US')}</b> signed</p>}
+  <a class="button" href={href ?? `#${anchor}`}>Sign the petition</a>
+</div>
+
+<script>
+  import { fullScreenNews, scrollToSign } from '@backgold/template-kit/lib/full-screen'
+
+  const bar = document.querySelector<HTMLElement>('[data-drive-bar="frame"]')
+  const frame = bar?.closest('.drive-petition')?.querySelector<HTMLIFrameElement>('iframe[data-bg-embed]')
+  if (bar && frame && 'IntersectionObserver' in window) {
+    let signTop = 0
+    addEventListener('message', (event) => {
+      const news = event.source === frame.contentWindow && event.origin === new URL(frame.src).origin ? fullScreenNews(event.data) : null
+      if (news && !news.on && news.to === 'sign') signTop = news.top
+    })
+    bar.querySelector('a')?.addEventListener('click', (event) => {
+      event.preventDefault()
+      scrollToSign(frame, signTop)
+    })
+    new IntersectionObserver((entries) => {
+      const last = entries.at(-1)
+      if (last) bar.hidden = last.isIntersecting || last.boundingClientRect.top > 0
+    }).observe(frame)
+  }
+</script>
+
+<style>
+  .drive-bar {
+    display: none;
+  }
+  @media (max-width: 40rem) {
+    .drive-bar:not([hidden]) {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 0.875rem;
+      padding: 0.625rem 1rem calc(0.875rem + env(safe-area-inset-bottom, 0px));
+      border-top: 1px solid var(--band-panel-line-strong);
+      background: var(--band-panel);
+      color: var(--band-panel-muted);
+      font-size: 0.875rem;
+      line-height: 1.3;
+      --button: var(--band-panel-button);
+      --button-ink: var(--band-panel-button-ink);
+      --ink: var(--band-panel-ink);
+    }
+    .drive-bar p {
+      margin: 0;
+    }
+    .drive-bar b {
+      display: block;
+      color: var(--ink);
+      font-family: var(--font-display);
+      font-size: 1.1875rem;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+    .drive-bar .button {
+      flex: 1 1 auto;
+      min-height: 3.125rem;
+      font-size: 1rem;
+    }
+    :global(body:has(.drive-bar) .site-footer)::after {
+      content: '';
+      display: block;
+      height: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+</style>

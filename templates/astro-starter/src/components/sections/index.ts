@@ -43,6 +43,7 @@ import MovementMap from './MovementMap.astro'
 import MovementTicker from './MovementTicker.astro'
 import Pathways from './Pathways.astro'
 import PdfEmbed from './PdfEmbed.astro'
+import PetitionFrame from './PetitionFrame.astro'
 import PlatformPlanks from './PlatformPlanks.astro'
 import Portfolio from './Portfolio.astro'
 import Progress from './Progress.astro'
@@ -84,6 +85,9 @@ export const sections = {
   Leaderboard,
   SocialFeed,
   MovementTicker,
+  PetitionDistricts: PetitionFrame,
+  PetitionRecruiters: PetitionFrame,
+  PetitionOfficials: PetitionFrame,
   TakeoverBanner,
   Services,
   Booking,

@@ -1,8 +1,8 @@
 // The petition drive template, as the kit (@backgold/template-kit) draws it:
-// its manifest, the kit's sections with four of the drive's own (every
+// its manifest, the kit's sections with six of the drive's own (every
 // Petition layout anchored at `petition` as a hosted page's is, the Get
-// involved funnel, the event rows, the signers card), the kit's entry
-// layouts, its faces (the module frames' too) and its dark-first look. astro.config.mjs names this
+// involved funnel, the event rows, the signers card, the numbers on one
+// sheet, the share picture), the kit's entry layouts, its faces (the module frames' too) and its dark-first look. astro.config.mjs names this
 // file to the kit's integration, whose routes draw every page with it.
 //
 // The faces, from Google Fonts: Bricolage Grotesque for headings, Inter for
@@ -20,6 +20,8 @@ import EventsListList from './components/sections/EventsList/list.astro'
 import IssuesSteps from './components/sections/Issues/steps.astro'
 import MovementTicker from './components/sections/MovementTicker/index.astro'
 import Petition from './components/sections/Petition/Anchored.astro'
+import ShareKit from './components/sections/ShareKit/index.astro'
+import StatCards from './components/sections/StatCards/index.astro'
 import './styles/template.css'
 
 export default defineTemplate({
@@ -36,7 +38,11 @@ export default defineTemplate({
     EventsList: EventsListList,
     'EventsList:list': EventsListList,
     MovementTicker,
+    StatCards,
+    ShareKit,
   },
+  // Live activity and Top recruiters are one band, side by side (board 01).
+  sectionPairs: [['MovementTicker:list', 'PetitionRecruiters']],
   entries: kitEntries,
   fonts: {
     heading: 'Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800',

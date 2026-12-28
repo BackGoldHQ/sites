@@ -47,6 +47,12 @@ function pinnedHeader(): number {
   return header && ['sticky', 'fixed'].includes(getComputedStyle(header).position) ? header.offsetHeight : 0
 }
 
+/** Scroll the page to a petition frame's sign card, `top` pixels down the frame's document: under a pinned header, with the frame's scroll margin over it. */
+export function scrollToSign(frame: HTMLIFrameElement, top: number): void {
+  const margin = pinnedHeader() + (Number.parseFloat(getComputedStyle(frame).scrollMarginTop) || 0)
+  scrollTo({ left: scrollX, top: frame.getBoundingClientRect().top + scrollY + top - margin, behavior: 'instant' })
+}
+
 /** Answer the full-screen messages of the petition frames on this page. Call once. */
 export function initFullScreen(): void {
   /** The frame that has the window, and what to put back. */
@@ -72,9 +78,7 @@ export function initFullScreen(): void {
     frame.style.height = height
     frame.parentElement?.style.removeProperty('min-height')
     scrollTo({ left, top, behavior: 'instant' })
-    if (signTop === null) return
-    const margin = pinnedHeader() + (Number.parseFloat(getComputedStyle(frame).scrollMarginTop) || 0)
-    scrollTo({ left, top: frame.getBoundingClientRect().top + scrollY + signTop - margin, behavior: 'instant' })
+    if (signTop !== null) scrollToSign(frame, signTop)
   }
 
   addEventListener('message', (event) => {

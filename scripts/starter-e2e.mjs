@@ -1078,6 +1078,10 @@ function kitchenSinkDocument() {
           { title: 'Vote in public', body: 'Put any increase to a recorded vote at an evening meeting.' },
         ],
       }),
+      // What surrounds a petition, from figures baked as the platform bakes them.
+      block('PetitionDistricts', { kicker: 'Who has signed', heading: 'Signers in every district', pageId: 'lp_ks', figures: { orgSlug: 'pine-valley', petitionSlug: 'freeze-the-levy', ...DRIVE_DISTRICTS } }),
+      block('PetitionRecruiters', { heading: 'Top recruiters', max: 5, pageId: 'lp_ks', figures: { orgSlug: 'pine-valley', petitionSlug: 'freeze-the-levy', recruiters: DRIVE_RECRUITERS, total_referred: 101 } }),
+      block('PetitionOfficials', { kicker: 'Who decides', heading: 'Ten council members and the mayor', standHeading: 'Where they stand', pageId: 'lp_ks', figures: { orgSlug: 'pine-valley', petitionSlug: 'freeze-the-levy', setSlug: 'council', timezone: 'America/Chicago', ...DRIVE_OFFICIALS, positions: { org_name: 'Pine Valley Liberty', corrections_email: 'fix@pinevalley.org' }, event: driveHearing() } }),
       block('Store', { heading: 'Gear', maxProducts: 6 }),
       block('Event', { eventSlug: 'budget-night', heading: 'Come to budget night', showDescription: true, eventName: 'Budget night', startsAt: '2026-10-15T23:00:00.000Z' }),
       block('Calendar', { heading: 'Calendar', opensOn: 'month', actions: 'link', orgSlug: 'pine-valley', pageId: 'lp_ks', events: [] }),
@@ -2572,6 +2576,15 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
       return res.end(petitionStubFrame(url.search))
     }
+    if (PETITION_DRIVE && url.pathname.startsWith('/embed/movement-ticker/')) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+      return res.end(tickerStubFrame(url.search))
+    }
+    if (PETITION_DRIVE && url.pathname.startsWith('/picture/')) {
+      const height = url.pathname.includes('story') ? 1920 : 1080
+      res.writeHead(200, { 'Content-Type': 'image/svg+xml' })
+      return res.end(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="${height}"><rect width="1080" height="${height}" fill="#0e1012"/><text x="80" y="${height - 160}" fill="#fff" font-family="sans-serif" font-size="72">3,413 have signed</text></svg>`)
+    }
     // ── petition-drive (end) ──
     if (path === null) {
       res.writeHead(404, { 'Content-Type': 'application/json' })
@@ -3966,6 +3979,10 @@ const ROW_TEXT = {
   Countdown: () => [],
   Leaderboard: () => [],
   SocialFeed: () => [],
+  // The starter places BackGold's frame for these three; the kit draws the rows.
+  PetitionDistricts: (i) => (ON_KIT ? [...i.districts.flatMap((d) => [`${i.label_kind === 'ward' ? 'Ward' : 'District'} ${d.label}`, d.few ? 'Fewer than 10' : d.count.toLocaleString('en-US')]), 'Elsewhere'] : []),
+  PetitionRecruiters: (i) => (ON_KIT ? [i.name, `${i.count.toLocaleString('en-US')} ${i.count === 1 ? 'signer' : 'signers'}`] : []),
+  PetitionOfficials: (i) => (ON_KIT ? [...i.officials.flatMap((o) => [o.name, o.title, o.stance && (o.source_label ?? 'Source')]), i.event?.name, i.event?.label] : []),
   Blog: () => [],
 }
 /**
@@ -3973,6 +3990,7 @@ const ROW_TEXT = {
  * in BackGold); the starter renders nothing for them rather than an empty shell.
  */
 const ALWAYS_EMPTY = ['Leaderboard', 'SocialFeed']
+const PETITION_FRAMES = ['PetitionDistricts', 'PetitionRecruiters', 'PetitionOfficials']
 
 async function checkKitchenSink(origin, kitchen, disclaimer) {
   log('\nKitchen sink: one section of every type, made by the api projection')
@@ -4005,7 +4023,10 @@ async function checkKitchenSink(origin, kitchen, disclaimer) {
     const bad = /\b(undefined|null|NaN)\b|\[object Object\]/.exec(text) ?? /="(undefined|null|NaN|\[object Object\])"/.exec(markup)
     if (bad) failures.push(`${type}: renders the literal ${JSON.stringify(bad[0])}`)
     const heading = section.copy.heading ?? section.copy.title ?? section.copy.headline
-    if (heading && !text.includes(heading)) failures.push(`${type}: heading ${JSON.stringify(heading)} missing`)
+    // The starter's three petition sections are the frame alone, which draws the heading.
+    const framed = !ON_KIT && PETITION_FRAMES.includes(type)
+    if (framed && !(tags(markup, 'iframe')[0] ?? '').includes(section.embed.iframe)) failures.push(`${type}: expected BackGold's frame, ${section.embed.iframe}`)
+    if (heading && !framed && !text.includes(heading)) failures.push(`${type}: heading ${JSON.stringify(heading)} missing`)
 
     if (spec.role === 'compliance') {
       const frames = tags(markup, 'iframe')
@@ -5144,11 +5165,55 @@ function petitionStubFrame(search) {
   )
 }
 
+/** The stand-in for BackGold's live list (`/embed/movement-ticker/<page>/<block>`, `layout=list`): a card on the look it was sent, its height reported. `?quiet` stands for a list with nothing on it. */
+function tickerStubFrame(search) {
+  const params = new URLSearchParams(search)
+  const colors = (params.get('look') ?? '').split('.').map((c) => `#${c}`)
+  const dark = (params.get('look_dark') ?? '').split('.').map((c) => `#${c}`)
+  const vars = (c) => `--ink:${c[0]};--muted:${c[1]};--surface:${c[8]};--line:${c[9]}`
+  return (
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Live activity (fixture stand-in)</title><style>:root{color-scheme:light dark;${vars(colors)}}` +
+    (dark.length === 11 ? `:root[data-mode="dark"]{${vars(dark)}}` : '') +
+    'html,body{margin:0;background:transparent;font:15px/1.5 system-ui,sans-serif;color:var(--ink)}.card{box-sizing:border-box;margin:4px;height:480px;padding:20px 24px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}h2{margin:0 0 12px;font-size:21px}p{margin:0;color:var(--muted)}</style></head>' +
+    `<body>${params.has('quiet') ? '' : `<div class="card" data-layout="${params.get('layout') === 'list' ? 'list' : 'other'}"><h2>Live activity</h2><p>BackGold's live list draws here.</p></div>`}` +
+    "<script>addEventListener('message',function(e){var d=e.data;if(d&&d.type==='backgold:mode')document.documentElement.setAttribute('data-mode',d.mode)});addEventListener('load',function(){var c=document.querySelector('.card');parent.postMessage({type:'givegold:resize',height:c?c.offsetHeight+8:0},'*')})</script></body></html>"
+  )
+}
+
+/** The board's petition as the Content API sends it on the sections around it (docs/design/petition-drive-2026-12, board 01; every name is invented). */
+const DRIVE_FIGURES = { 'auto:total': '704', 'auto:signatures': '3,413', 'auto:signed_this_week': '143' }
+const DRIVE_DISTRICTS = {
+  place: { geoid: '4800001', name: 'Pine Valley' },
+  label_kind: 'district',
+  districts: [520, 312, 101, null, 247, 291, 371, 272, 222, null].map((count, i) => ({ key: `4800001-${i + 1}`, label: String(i + 1), count, few: count === null })),
+  elsewhere: 1063,
+  total: 3413,
+}
+const DRIVE_RECRUITERS = [['James T.', 34], ['Marisol R.', 28], ['Devon L.', 21], ['A neighbor', 17], ['Kwame H.', 1]].map(([name, count], i) => ({ rank: i + 1, name, count }))
+const DRIVE_OFFICIALS = {
+  officials: [['Mayor', 'Lena Farrow'], ['District 1', 'Theo Brandt', 'supports', 'Oct 14 minutes'], ['District 2', 'Renata Holloway'], ['District 3', 'Paul Merrin'], ['District 4', 'Carmen Doyle', 'opposes'], ['District 5', 'Victor Landry', 'supports'], ['District 6', 'Ada Munsell'], ['District 7', 'Dana Whitlock'], ['District 8', 'Grant Osei', 'supports', 'Letter, Nov 20'], ['District 9', 'Helen Prather', 'opposes'], ['District 10', 'Miles Tran']].map(
+    ([title, name, stance = null, label = null], i) => ({ id: `official_${i}`, name, title, stance, source_url: stance ? `https://example.org/minutes/${i}` : null, source_label: label, noted_at: stance ? '2026-12-26T18:00:00.000Z' : null }),
+  ),
+  positions: { org_name: 'Pine Valley Liberty' },
+}
+/** The hearing, 25 days from now, at 1:00 PM in Chicago in winter. */
+const driveHearing = () => ({
+  name: 'Public Safety Committee: ALPR contract renewal',
+  label: 'Next hearing',
+  starts_at: `${new Date(Date.now() + 25 * 86_400_000).toISOString().slice(0, 10)}T19:00:00.000Z`,
+  timezone: 'America/Chicago',
+  venue_name: 'Municipal Plaza Building, Main Plaza',
+  city: 'Pine Valley',
+  state: 'TX',
+  is_online: false,
+  page_url: 'https://app.backgold.com/e/pine-valley/public-safety-committee',
+})
+
 /**
  * The petition drive's starter pages as the Content API sends them, by slug
  * (`home`, `petition`): the template.json starter sections, each Petition
  * framed (the fixture's stand-in, above), three of the fixture's events in
- * the events list, typed figures on the ticker; and its menus as BackGold
+ * the events list, the board's figures, officials, recruiters and districts; and its menus as BackGold
  * projects the starter's.
  */
 function petitionDriveFixture(fixture) {
@@ -5161,13 +5226,16 @@ function petitionDriveFixture(fixture) {
     if (s.data) section.data = s.data
     if (s.type === 'Petition') {
       // The api sends the asks and tiles inside the frame, not as rows a site draws.
-      delete section.data
+      section.data = { source: 'petition', items: [], petition: { slug: 'record', title: s.copy.heading, text_html: null, addressed_to: 'City Council', signature_count: 3413, goal: 5000, share_pictures: { square: `${fixture.origin}/picture/square.png?count=3413`, story: `${fixture.origin}/picture/story.png?count=3413` } } }
       section.embed = { iframe: `${fixture.origin}/embed/petition/${pageId}/${s.id}`, script: 'https://secure.backgold.com/embed.js' }
     }
     if (s.type === 'EventsList') section.data = { source: 'events', items: events.slice(0, 3) }
-    if (s.type === 'MovementTicker') {
-      section.data = { source: 'movement', items: [{ value: '1,204', label: 'neighbors signed' }, { value: '38', label: 'mapping walks' }, { value: 'auto:signatures', label: 'signatures (live)' }] }
-    }
+    if (s.type === 'MovementTicker') section.embed = { iframe: `${fixture.origin}/embed/movement-ticker/${pageId}/${s.id}`, script: 'https://secure.backgold.com/embed.js' }
+    if (s.type === 'StatCards') section.data = { source: 'stats', items: s.data.items.map((row) => (Object.hasOwn(DRIVE_FIGURES, row.value) ? { ...row, value: DRIVE_FIGURES[row.value], live: row.value.slice(5) } : row)) }
+    if (s.type === 'PetitionDistricts') section.data = { source: 'petition_districts', items: [DRIVE_DISTRICTS] }
+    if (s.type === 'PetitionRecruiters') section.data = { source: 'petition_recruiters', items: DRIVE_RECRUITERS }
+    if (s.type === 'PetitionOfficials') section.data = { source: 'petition_officials', items: [{ ...DRIVE_OFFICIALS, event: driveHearing() }] }
+    if (s.type === 'ShareKit') section.data = { source: 'share', items: [] }
     return section
   }
   const pages = new Map(
@@ -5342,15 +5410,15 @@ async function checkPetitionDrive(origin, fixture, chrome) {
     check(res.status === 200, `the drive's home renders (got ${res.status})`)
     const types = [...html.matchAll(/<section\b[^>]*data-type="([A-Za-z]+)"/g)].map((m) => m[1])
     check(
-      types.join(' ') === 'Petition Issues Issues EventsList MovementTicker Cta',
-      `its bands run Petition, Issues (the asks), Issues (get involved), EventsList, MovementTicker, Cta (${types.join(', ')})`,
+      types.join(' ') === 'Petition StatCards PetitionOfficials Issues Issues EventsList MovementTicker PetitionRecruiters ShareKit Cta',
+      `its bands run Petition, StatCards, PetitionOfficials, Issues (the asks), Issues (get involved), EventsList, MovementTicker with PetitionRecruiters, ShareKit, Cta (${types.join(', ')})`,
     )
     check(/<html lang="en" data-gg-opens="dark">/.test(html) && /<style>:root\{color-scheme:dark;/.test(html), 'the page opens in the dark set (data-gg-opens, the dark set on :root)')
     const frame = tags(html, 'iframe').find((t) => t.includes('/embed/petition/')) ?? ''
     check(
       /src="[^"]+\/embed\/petition\/lp_home\/Petition-home\?layout=landing&amp;look=[0-9a-f.]+&amp;look_dark=[0-9a-f.]+&amp;radius=12&amp;font=inter&amp;sign_path=%2Fpetition"/.test(frame) &&
-        /<section id="petition"[^>]*data-variant="landing"/.test(html) && tags(html, 'iframe').length === 1,
-      "the Petition section frames BackGold's petition in its landing layout, the page's one frame, wearing the site's look in the drive's face (font=inter), its button to /petition (sign_path)",
+        /<section id="petition"[^>]*data-variant="landing"/.test(html) && tags(html, 'iframe').length === 2,
+      "the Petition section frames BackGold's petition in its landing layout, one of the page's two frames, wearing the site's look in the drive's face (font=inter), its button to /petition (sign_path)",
     )
     const petitionBand = sectionWith(html, 'Petition', '/embed/petition/')
     check(/--bg-embed-height:\s*var\(--petition-landing-height\)/.test(petitionBand) && !/<h2/.test(petitionBand), "it starts at the landing's own height and leaves the title to the frame")
@@ -5383,7 +5451,20 @@ async function checkPetitionDrive(origin, fixture, chrome) {
       /<a class="button"[^>]*href="https:\/\/maps\.deflock\.org"/.test(steps) && (steps.match(/<a class="button button-quiet"/g) ?? []).length === 2,
       'and one filled action (the global map) beside two outlined ones',
     )
-    check(!html.includes('auto:signatures') && html.includes('1,204'), "the ticker shows its typed figures and leaves the live one out")
+    const sheet = /<ul class="drive-sheet"[\s\S]*?<\/ul>/.exec(html)?.[0] ?? ''
+    check((sheet.match(/<li/g) ?? []).length === 4 && ['>704<', '>3,413<', '>143<', '>0<'].every((figure) => sheet.includes(figure)) && !html.includes('auto:'), 'the numbers are one sheet of four, the live ones as BackGold sent them')
+    check(
+      /\/embed\/movement-ticker\/lp_home\/MovementTicker-home\?layout=list&amp;/.test(html) && /<div class="[^"]*section-pair[^"]*"[^>]*>(?:(?!section-pair)[\s\S])*data-type="MovementTicker"[\s\S]*?data-type="PetitionRecruiters"/.test(html) && !/<h2[^>]*>Live activity/.test(html),
+      'Live activity is BackGold\'s list, its heading inside the frame, in one band with Top recruiters',
+    )
+    const decides = /<section id="who-decides"[\s\S]*?<\/section>/.exec(html)?.[0] ?? ''
+    check(
+      [...decides.matchAll(/<h4 class="officials-count" data-stance="(\w+)"[^>]*>\s*<b[^>]*>(\d+)<\/b>/g)].map((m) => m[1] + m[2]).join(' ') === 'supports3 opposes2 unsaid6' && (decides.match(/href="https:\/\/example\.org\/minutes\/\d+"/g) ?? []).length === 5 && !/correction/i.test(decides),
+      'Who decides groups three who support, two who oppose and six who have not said, a source on each position and no correction link',
+    )
+    const share = /<section id="share"[\s\S]*?<\/section>/.exec(html)?.[0] ?? ''
+    check((share.match(/<img [^>]*\/picture\/(square|story)\.png\?count=3413"/g) ?? []).length === 2 && (share.match(/\?count=3413&amp;download=1"/g) ?? []).length === 2, 'the share section draws the petition\'s picture in both shapes, each with its download')
+    check(/<div class="drive-bar" data-drive-bar="link"[^>]*>[\s\S]*?3,413[\s\S]*?href="\/petition"[^>]*>Sign the petition</.test(html), 'the docked bar carries the count and leads to /petition')
     const eventsBand = /<section\b[^>]*data-type="EventsList"[\s\S]*?<\/section>/.exec(html)?.[0] ?? ''
     check(
       (eventsBand.match(/<li class="drive-event"/g) ?? []).length === 3 && />RSVP<span/.test(eventsBand) && />Details<span/.test(eventsBand),
@@ -5399,7 +5480,7 @@ async function checkPetitionDrive(origin, fixture, chrome) {
       await browser.open(`${origin}/`, scheme)
       const look = await browser.evaluate(`(${driveLook})()`)
       check(look.mode === 'dark' && look.page < 0.06, `a visitor whose system is ${scheme} opens the page dark (data-gg-mode ${look.mode}, page luminance ${look.page.toFixed(3)})`)
-      check(look.bands.length === 6 && look.bands.every((b) => b.ground < 0.06), `every band is dark, none a light slab (${look.bands.map((b) => `${b.type} ${b.ground.toFixed(3)}`).join(', ')})`)
+      check(look.bands.length === 10 && look.bands.every((b) => b.ground < 0.06), `every band is dark, none a light slab (${look.bands.map((b) => `${b.type} ${b.ground.toFixed(3)}`).join(', ')})`)
       check(look.minRatio >= 4.5, `every heading, lede and step reads at AA on its band in the dark set (lowest ${look.minRatio.toFixed(2)}: ${look.worst})`)
       check(look.anchors.length === 2 && look.anchors.every((a) => a.found), `the header's two anchors reach their sections (${look.anchors.map((a) => `${a.href}${a.found ? '' : ' missing'}`).join(', ')})`)
     }
@@ -5444,8 +5525,8 @@ async function checkPetitionDrive(origin, fixture, chrome) {
     const petition = await petitionRes.text()
     const mapFrame = tags(petition, 'iframe').find((t) => t.includes('/embed/petition/')) ?? ''
     check(
-      petitionRes.status === 200 && /<title>The petition\b/.test(petition) && [...petition.matchAll(/<section\b[^>]*data-type="([A-Za-z]+)"/g)].map((m) => m[1]).join(' ') === 'Petition',
-      `/petition is the petition's page, its one section the Petition (got ${petitionRes.status})`,
+      petitionRes.status === 200 && /<title>The petition\b/.test(petition) && [...petition.matchAll(/<section\b[^>]*data-type="([A-Za-z]+)"/g)].map((m) => m[1]).join(' ') === 'Petition PetitionDistricts',
+      `/petition is the petition's page, the Petition, then its signers by district (got ${petitionRes.status})`,
     )
     check(
       /src="[^"]+\/embed\/petition\/lp_petition\/Petition-petition\?layout=map&amp;look=[0-9a-f.]+&amp;look_dark=[0-9a-f.]+&amp;radius=12&amp;font=inter&amp;fullscreen=1"/.test(mapFrame) && /--bg-embed-height:\s*var\(--petition-streets-height\)/.test(petition),
@@ -5476,6 +5557,27 @@ async function checkPetitionDrive(origin, fixture, chrome) {
       check(full.back.y === 300 && !full.back.locked, `and back, the page is where it was (${JSON.stringify(full.back)})`)
       check(full.sign.top === 16 - 900 && !full.sign.locked, `and to the sign card, it is 1rem under the window's top (${JSON.stringify(full.sign)})`)
     }
+
+    // The docked bar, at phone width: Home's is always there; the petition page's waits until its frame is behind.
+    await browser.width(390)
+    const bar = `(() => { const b = document.querySelector('.drive-bar'); const r = b.getBoundingClientRect(); return { shown: getComputedStyle(b).display !== 'none', foot: Math.round(innerHeight - r.bottom), wide: r.width === document.documentElement.clientWidth } })()`
+    await browser.open(`${origin}/`, 'dark')
+    const home = await browser.evaluate(bar)
+    check(home.shown && home.foot === 0 && home.wide, `on a phone Home's bar is fixed to the foot of the window (${JSON.stringify(home)})`)
+    await browser.open(`${origin}/petition`, 'dark')
+    const settle = `new Promise((done) => setTimeout(done, 400))`
+    await browser.evaluate(settle)
+    const atTop = await browser.evaluate(bar)
+    await browser.evaluate(`scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })`)
+    await browser.evaluate(settle)
+    const past = await browser.evaluate(bar)
+    await browser.evaluate(`document.querySelector('.drive-bar a').click()`)
+    await browser.evaluate(settle)
+    const back = await browser.evaluate(`Math.round(document.querySelector('iframe[data-bg-embed]').getBoundingClientRect().top)`)
+    check(!atTop.shown && past.shown && back === 16, `the petition page's stays away from its frame, shows past it, and goes back to it (${atTop.shown}, ${past.shown}, ${back}px from the top)`)
+    await browser.width(1440)
+    await browser.open(`${origin}/`, 'dark')
+    check(!(await browser.evaluate(bar)).shown, 'and there is no bar on a wide screen')
 
     // A landing with no page to open: the form follows the hero in the frame, so it starts taller.
     const landing = drive.pages.get('home').sections.find((s) => s.type === 'Petition')
@@ -5532,7 +5634,7 @@ async function driveLook() {
   }
   let minRatio = 21
   let worst = ''
-  for (const el of document.querySelectorAll('main h2, main h3, main .kicker, main .lede p, main .drive-step-body p, main .drive-ticker-name, main .drive-event-meta, footer .disclaimer p')) {
+  for (const el of document.querySelectorAll('main h2, main h3, main .kicker, main .lede p, main .drive-step-body p, main .drive-figure-value, main .drive-figure-label, main .drive-event-meta, main .officials-count > *, main .officials-groups li *, main .officials-soon:not([hidden]), main .recruiters-card li *, main .recruiters-note, main .districts-cols p, main .districts-rows span, main .districts-rows b, main .drive-share figcaption, footer .disclaimer p')) {
     const ink = channels(getComputedStyle(el).color)
     if (!ink) continue
     const [hi, lo] = [luminance(ink.rgb), luminance(ground(el))].sort((a, b) => b - a)

@@ -1,0 +1,98 @@
+---
+// StatCards, the petition drive's numbers (board 01): one ruled sheet, a
+// figure to a cell with its label over it and its note under it, four across
+// on a wide screen and two on a phone. A last row that is short fills the
+// sheet. A figure BackGold keeps current arrives already read (`live` marks
+// it) and is drawn as sent; one marked `accent` is in the accent color. On
+// the page's own ground after a section on the same ground (the hero), the
+// sheet sits close under it with no rule between. Nothing is drawn without a
+// figure.
+import type { Section } from '@backgold/content'
+import Band from '@backgold/template-kit/components/sections/Band.astro'
+import { rows } from '@backgold/template-kit/lib/section'
+import { literalStat, text } from '@backgold/template-kit/lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const heading = text(section.copy.heading)
+const figures = rows(section)
+  .map((row) => ({ value: literalStat(row.value), label: text(row.label), note: text(row.note), accent: row.accent === true }))
+  .filter((figure) => figure.value !== null)
+---
+{figures.length > 0 && (
+  <Band section={section} class="stats drive-figures">
+    {heading && <h2>{heading}</h2>}
+    <ul class="drive-sheet" role="list">
+      {figures.map((figure) => (
+        <li>
+          {figure.label && <p class="drive-figure-label">{figure.label}</p>}
+          <p class:list={['drive-figure-value', figure.accent && 'drive-figure-accent']}>{figure.value}</p>
+          {figure.note && <p class="drive-figure-note">{figure.note}</p>}
+        </li>
+      ))}
+    </ul>
+  </Band>
+)}
+
+<style>
+  /* The rules are the sheet's own ground showing through a 1px gap. */
+  .drive-sheet {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: calc(var(--radius-card) + 0.3125rem);
+    background: var(--line-strong);
+    list-style: none;
+    overflow: hidden;
+  }
+  .drive-sheet li {
+    flex: 1 1 calc(50% - 1px);
+    min-width: 0;
+    padding: 1.125rem 0.875rem 1rem;
+    background: var(--surface);
+  }
+  .drive-sheet p {
+    margin: 0;
+  }
+  .drive-figure-label {
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  .drive-figure-value {
+    padding: 0.375rem 0 0.5rem;
+    font-family: var(--font-display);
+    font-size: clamp(1.875rem, 1.35rem + 2.2vw, 3.125rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.035em;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .drive-figure-accent {
+    color: var(--accent);
+  }
+  .drive-figure-note {
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+  @media (max-width: 30rem) {
+    .drive-figure-note {
+      font-size: 0.875rem;
+    }
+  }
+  @media (min-width: 56rem) {
+    .drive-sheet li {
+      flex-basis: calc(25% - 1px);
+      padding: 1.625rem 1.5rem 1.375rem;
+    }
+  }
+</style>

@@ -4,7 +4,9 @@
 // (packages/site urls.ts sectionAnchorId), so a link to `#petition` on a page
 // that holds one lands on it. The layout picks the kit's component; one
 // BackGold sends that this template does not list draws as the default,
-// `none`.
+// `none`. The first Petition of a page whose petition BackGold sends has the
+// docked bar with it (SignBar): to the page its hero's button opens, or to
+// the form in its own frame.
 import type { Section } from '@backgold/content'
 import PetitionNone from '@backgold/template-kit/components/sections/Petition/index.astro'
 import PetitionImage from '@backgold/template-kit/components/sections/Petition/image.astro'
@@ -12,6 +14,11 @@ import PetitionMap from '@backgold/template-kit/components/sections/Petition/map
 import PetitionCoverage from '@backgold/template-kit/components/sections/Petition/coverage.astro'
 import PetitionLanding from '@backgold/template-kit/components/sections/Petition/landing.astro'
 import PetitionCount from '@backgold/template-kit/components/sections/Petition/count.astro'
+import { pageSectionsOf } from '@backgold/template-kit/lib/convention'
+import { petitionOf } from '@backgold/template-kit/lib/petition'
+import { anchorIdOf } from '@backgold/template-kit/lib/section'
+import { signPathOf } from '@backgold/template-kit/lib/site-path'
+import SignBar from './SignBar.astro'
 
 interface Props {
   section: Section
@@ -22,5 +29,17 @@ const { section, variant } = Astro.props
 const LAYOUTS = { image: PetitionImage, map: PetitionMap, coverage: PetitionCoverage, landing: PetitionLanding, count: PetitionCount } as const
 const Layout = variant && Object.hasOwn(LAYOUTS, variant) ? LAYOUTS[variant as keyof typeof LAYOUTS] : PetitionNone
 const anchored: Section = { ...section, options: { anchorId: 'petition', ...section.options } }
+const petition = section.embed ? petitionOf(section) : null
+const first = pageSectionsOf(Astro.locals).find((other) => other.type === 'Petition')
+const signPath = variant === 'landing' || variant === 'count' ? signPathOf(section) : null
 ---
-<Layout section={anchored} variant={variant} />
+<div class="drive-petition">
+  <Layout section={anchored} variant={variant} />
+  {petition && first === section && <SignBar count={petition.signature_count} href={signPath} anchor={anchorIdOf(anchored) ?? 'petition'} />}
+</div>
+
+<style>
+  .drive-petition {
+    display: contents;
+  }
+</style>

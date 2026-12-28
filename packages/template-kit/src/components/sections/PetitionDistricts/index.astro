@@ -1,0 +1,142 @@
+---
+// PetitionDistricts: how many of a petition's signers live in each city
+// council district (the petition drive's board 02). At the left the kicker,
+// the heading, how many signers are placed in a district and one row for
+// everyone else; at the right a bar per district, in the city's order, scaled
+// to the largest count shown. A district with fewer than ten signers says so
+// in words beside a stub of one fixed length, so nothing drawn tells its
+// number. Nothing is drawn, the heading included, until a signer is in a
+// district.
+import type { Section } from '@backgold/content'
+import Band from '../Band.astro'
+import { districtsView } from '../../../lib/petition'
+import { text } from '../../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const view = districtsView(section)
+const kicker = text(section.copy.kicker)
+const heading = text(section.copy.heading)
+---
+{view && (
+  <Band section={section} class="districts">
+    <div class="districts-cols">
+      <div>
+        {kicker && <p class="kicker">{kicker}</p>}
+        {heading && <h2>{heading}</h2>}
+        <p class="districts-total"><strong>{view.placed}</strong> {view.sentence}</p>
+        {view.elsewhere && <p class="districts-else"><span>Elsewhere</span> <b>{view.elsewhere}</b></p>}
+      </div>
+      <div>
+        <ol class="districts-rows" role="list" aria-label="Signers by council district">
+          {view.rows.map((row) => (
+            <li class:list={[row.bar === null && 'districts-few']}>
+              <span>{row.name}<span class="visually-hidden">, </span></span>
+              <span class="districts-track" aria-hidden="true"><i style={row.bar ? `width:${row.bar}` : undefined}></i></span>
+              <b>{row.count}<span class="visually-hidden"> signers</span></b>
+            </li>
+          ))}
+        </ol>
+        {view.anyFew && <p class="districts-note">We show a district’s number once it has ten signers.</p>}
+      </div>
+    </div>
+  </Band>
+)}
+
+<style>
+  .districts-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.875rem;
+  }
+  .districts-total {
+    margin: 0;
+    font-size: var(--text-lg);
+  }
+  .districts-total strong {
+    display: block;
+    margin-bottom: 0.625rem;
+    font-family: var(--font-display);
+    font-size: clamp(3.875rem, 3rem + 2.5vw, 4.75rem);
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+  }
+  .districts-else {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 1.5rem 0 0;
+    padding: 0.6875rem 0;
+    border-block: 1px solid var(--line-strong);
+    color: var(--muted);
+  }
+  .districts-cols b {
+    color: var(--ink);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  /* The rows share the list's three columns, so every bar is drawn to one scale. */
+  .districts-rows {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    column-gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .districts-rows li {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    min-height: 2.4375rem;
+  }
+  .districts-rows li > * {
+    grid-row: 1;
+  }
+  .districts-track {
+    grid-column: 2;
+    height: 1.125rem;
+  }
+  .districts-track i {
+    display: block;
+    min-width: 4px;
+    height: 100%;
+    border-radius: 0 4px 4px 0;
+    background: var(--accent);
+  }
+  .districts-rows b {
+    grid-column: 3;
+    text-align: right;
+  }
+  .districts-few i {
+    width: 10px;
+    background: color-mix(in srgb, var(--ink) 45%, transparent);
+  }
+  /* The words run back over the bar's column, so they do not widen the numbers'. */
+  .districts-few b {
+    grid-column: 2 / -1;
+    justify-self: end;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .districts-note {
+    margin: 0.875rem 0 0;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+  @media (min-width: 56rem) {
+    .districts-cols {
+      grid-template-columns: minmax(0, 22.25rem) minmax(0, 1fr);
+      gap: 4.5rem;
+    }
+    .districts-rows {
+      column-gap: 1rem;
+    }
+  }
+</style>
