@@ -77,10 +77,11 @@ A new site on this template begins with two pages.
 **The petition** (`/petition`) is one section, **Petition · Map**, edge to
 edge, on the street map (`options.mapStyle` `streets`; `dots`, or none, is
 the map in dots): the title and the count, the live map with the sign form on
-it, then the petition's text and the asks. The words of the heading to box
-(`emphasis`) and the line over the map's legend (`legendHeading`) are the
-organization's to write, so the starter carries neither. It carries the same dataset, the four asks, the
-*Addressed to* line, the goal note, the volunteer box, signer recognition and
+it, then the petition's text and the asks. On both pages the line over the
+map's legend (`legendHeading`) is *Who's watching*, for the cameras the
+starter maps: change it with the dataset. The words of the heading to box
+(`emphasis`) wait for the organization's own heading, so the starter sets
+none. The page carries the same dataset, the four asks, the *Addressed to* line, the goal note, the volunteer box, signer recognition and
 three figures (sites mapped and signatures counted live, public votes taken
 typed as 0), which this layout does not draw.
 

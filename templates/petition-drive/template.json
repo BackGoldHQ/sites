@@ -84,7 +84,8 @@
             "bleed": "full",
             "variant": "landing",
             "copy": {
-              "heading": "Add your name: put it on the record"
+              "heading": "Add your name: put it on the record",
+              "legendHeading": "Who's watching"
             },
             "media": {},
             "links": [],
@@ -234,6 +235,7 @@
             "variant": "map",
             "copy": {
               "heading": "Add your name: put it on the record",
+              "legendHeading": "Who's watching",
               "addressedTo": "Your city council, its oversight committees, and the agencies that answer to them.",
               "goalNote": "Goal set for the next public hearing.",
               "volunteerPrompt": "I'd also like to help."

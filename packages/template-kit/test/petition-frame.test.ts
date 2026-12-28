@@ -102,8 +102,14 @@ describe("the petition drive's starter", () => {
     const petition = drive.starter.pages.find((page) => page.slug === 'petition')?.sections.find((section) => section.type === 'Petition')
     expect(petition?.variant).toBe('map')
     expect(petition?.options).toMatchObject({ mapStyle: 'streets' })
-    // The organization's own words: BackGold does not flag starter copy in these two, so the starter carries none.
-    expect(petition?.copy).not.toHaveProperty('emphasis')
-    expect(petition?.copy).not.toHaveProperty('legendHeading')
+  })
+
+  it("heads both maps' legend for the cameras it maps, and boxes no words of a heading the organization has yet to write", () => {
+    const petitions = drive.starter.pages.flatMap((page) => page.sections).filter((section) => section.type === 'Petition')
+    expect(petitions.map((section) => section.variant)).toEqual(['landing', 'map'])
+    for (const { copy } of petitions) {
+      expect(copy).toMatchObject({ legendHeading: "Who's watching" })
+      expect(copy).not.toHaveProperty('emphasis')
+    }
   })
 })
