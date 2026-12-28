@@ -3236,9 +3236,9 @@ declare const CONTENT_API_BLOCKS: {
     };
     readonly Petition: {
         readonly role: "compliance";
-        readonly copy: readonly ["heading", "addressedTo", "goalNote", "volunteerPrompt"];
+        readonly copy: readonly ["heading", "emphasis", "legendHeading", "addressedTo", "goalNote", "volunteerPrompt"];
         readonly variant: "header";
-        readonly options: readonly ["datasetPreset", "datasetArea", "badgeNoun", "uncategorizedLabel", "volunteerAsk", "recognition", "signPath", "anchorId"];
+        readonly options: readonly ["mapStyle", "datasetPreset", "datasetArea", "badgeNoun", "uncategorizedLabel", "volunteerAsk", "recognition", "signPath", "anchorId"];
         readonly data: {
             readonly source: "petition";
             readonly lists: readonly [{

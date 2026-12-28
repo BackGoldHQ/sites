@@ -1,4 +1,4 @@
-import { SITE_KEY_PREFIXES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-7YXME2IE.js';
+import { SITE_KEY_PREFIXES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-WZFRKG6T.js';
 
 // src/safe-href.ts
 function isSafeContentHref(href) {
@@ -1561,6 +1561,9 @@ var CONTENT_API_BLOCKS = {
   // `pageId`), the way a form's is, and draws what the hosted page draws.
   // `signPath` is the site path of the page a landing's button opens; the site
   // hands it to the frame as `sign_path`.
+  // `mapStyle` is the `map` header's look (PETITION_MAP_STYLES), and
+  // `emphasis` the words of the heading that look, and a landing, set in a box;
+  // `legendHeading` is the line over the list of what the map's marks are.
   // The petition's own words, switches and lists frame the sign sheet: the
   // asks, then the stat tiles (`group: 'tile'`), a tile's value a typed figure
   // or `auto:total` / `auto:signatures` / `auto:category:<value>`. The
@@ -1569,9 +1572,9 @@ var CONTENT_API_BLOCKS = {
   // count and goal), so a template can draw the text beside the frame.
   Petition: {
     role: "compliance",
-    copy: ["heading", "addressedTo", "goalNote", "volunteerPrompt"],
+    copy: ["heading", "emphasis", "legendHeading", "addressedTo", "goalNote", "volunteerPrompt"],
     variant: "header",
-    options: ["datasetPreset", "datasetArea", "badgeNoun", "uncategorizedLabel", "volunteerAsk", "recognition", "signPath", "anchorId"],
+    options: ["mapStyle", "datasetPreset", "datasetArea", "badgeNoun", "uncategorizedLabel", "volunteerAsk", "recognition", "signPath", "anchorId"],
     data: {
       source: "petition",
       lists: [
