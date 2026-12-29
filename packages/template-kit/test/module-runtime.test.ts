@@ -49,6 +49,9 @@ function fakePage({ config = true, focused = false, observer = true } = {}) {
   return { listeners, scripts, seen, module, elsewhere, fire }
 }
 
+/** A form's attributes, as its markup gives them. */
+const attributes = (given: Record<string, string>) => ({ getAttribute: (name: string) => given[name] ?? null })
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('startModules', () => {
@@ -86,13 +89,29 @@ describe('startModules', () => {
     const { scripts, seen, listeners, fire, module, elsewhere } = fakePage()
     startModules()
     expect(fire('submit', elsewhere).preventDefault).not.toHaveBeenCalled()
-    const form = { ...module, isConnected: true, requestSubmit: vi.fn() }
+    const form = { ...module, ...attributes({ method: 'post' }), isConnected: true, requestSubmit: vi.fn() }
     expect(fire('submit', form).preventDefault).toHaveBeenCalledOnce()
     expect(form.requestSubmit).not.toHaveBeenCalled()
     scripts[0]!.onload()
     expect(form.requestSubmit).toHaveBeenCalledOnce()
     expect(listeners.size).toBe(0)
     expect(seen.disconnected).toBe(true)
+  })
+
+  it('lets the browser send a form that posts to an address of its own, once', () => {
+    const { scripts, fire, module } = fakePage()
+    startModules()
+    const form = { ...module, ...attributes({ method: 'post', action: '/volunteer/cancel/tok_1' }), isConnected: true, requestSubmit: vi.fn() }
+    expect(fire('submit', form).preventDefault).not.toHaveBeenCalled()
+    fire('focusin', form)
+    scripts[0]!.onload()
+    expect(form.requestSubmit).not.toHaveBeenCalled()
+  })
+
+  it('holds a form with an address but no post, whose answers would be in the address', () => {
+    const { fire, module } = fakePage()
+    startModules()
+    expect(fire('submit', { ...module, ...attributes({ action: '/somewhere' }) }).preventDefault).toHaveBeenCalledOnce()
   })
 
   it('asks again after a load that failed', () => {

@@ -7,7 +7,9 @@
 //
 // A form sent before the runtime is there would leave the page, some with
 // their answers in its address, so the send is held, and made again once the
-// runtime has the form. A runtime that fails to load is asked for again at
+// runtime has the form. A form that says where it goes (`method="post"` and an
+// `action`: a donor's missing details, a shift's cancel) needs no runtime, so
+// the browser sends it. A runtime that fails to load is asked for again at
 // the next of those moments.
 
 /** The id the runtime reads its page-level config from. */
@@ -16,6 +18,9 @@ export const MODULE_CONFIG_ID = '__gg-config'
 /** How far outside the viewport a module starts the load: about a screen. */
 const NEAR = '800px 0px'
 const MODULE = '.bg-module'
+
+/** A plain form with an address of its own to post to. Read from its attributes: a field named `action` or `method` hides the form's property. */
+const sendsItself = (form: HTMLFormElement): boolean => form.getAttribute('method')?.toLowerCase() === 'post' && !!form.getAttribute('action')
 
 /** Waits for the page's modules to be wanted. Called once, by the page's one ModuleRuntime. */
 export function startModules(): void {
@@ -50,8 +55,10 @@ export function startModules(): void {
   }
   const hold = (event: Event): void => {
     if (!inModule(event.target)) return
+    const form = event.target as HTMLFormElement
+    if (sendsItself(form)) return
     event.preventDefault()
-    held = event.target as HTMLFormElement
+    held = form
     load()
   }
 
