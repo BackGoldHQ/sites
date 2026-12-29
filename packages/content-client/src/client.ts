@@ -25,9 +25,11 @@
 //     `productsLive()` (GET /products/live) and `eventConvention(slug)`
 //     (GET /events/:slug/convention) are outside it too: never stored and
 //     never held, every call one request.
-//   - The surface reads that open one person's link (`runApplicationSurface`,
-//     `completeInfoSurface`, `volunteerCancelSurface`) are never stored and
-//     never held either: their token never reaches a store's key.
+//   - The surface reads are never stored and never held either. What the run
+//     door and a policy show (the door's settings, the organization's name and
+//     contact) changes without moving the content version, and the three that
+//     open one person's link (`runApplicationSurface`, `completeInfoSurface`,
+//     `volunteerCancelSurface`) keep its token out of every store's key.
 //   - Reads carry only Authorization, Accept and If-None-Match (the api's
 //     CORS allows no other request header) and go only to apiOrigin. A
 //     first-party client (a site Worker in BackGold's namespace, reaching the
@@ -607,9 +609,9 @@ export const createClient: CreateClient = (opts) => {
   const seg = encodeURIComponent
 
   /** A read outside the content version: never stored and never held, its version trusted but not persisted. A 404 is null, from an api without the route too. */
-  const uncached = async <T>(path: string): Promise<T | null> => {
+  const uncached = async <T>(path: string, qs = ''): Promise<T | null> => {
     checkPath(path)
-    const res = await send(path, '')
+    const res = await send(path, qs)
     const answered = answeredVersion(res)
     if (answered !== null) await learn(answered, false)
     if (res.status === 404) return null
@@ -669,7 +671,7 @@ export const createClient: CreateClient = (opts) => {
     shifts: async (shiftsOpts = {}) =>
       (await read<ShiftsResponse>(
         '/shifts',
-        { cursor: shiftsOpts.cursor, limit: shiftsOpts.limit === undefined ? undefined : String(shiftsOpts.limit) },
+        { cursor: shiftsOpts.cursor, limit: shiftsOpts.limit === undefined ? undefined : String(shiftsOpts.limit), signup_module: shiftsOpts.signupModule },
         undefined,
         'throw',
       ))!,
@@ -749,11 +751,12 @@ export const createClient: CreateClient = (opts) => {
       await visitorCall<void>('/visitor', '', { token: checkVisitorToken(token), onRenew: undefined }, 'throw', { method: 'DELETE' })
     },
     live,
-    runSurface: () => read<RunSurfaceResponse>('/surfaces/run', {}, undefined, 'null'),
+    runSurface: () => uncached<RunSurfaceResponse>('/surfaces/run'),
     runApplicationSurface: (token) => uncached<RunApplicationSurfaceResponse>(`/surfaces/run/${seg(token)}`),
-    policySurface: (policy) => read<PolicySurfaceResponse>(`/surfaces/policy/${seg(policy)}`, {}, undefined, 'null'),
+    policySurface: (policy) => uncached<PolicySurfaceResponse>(`/surfaces/policy/${seg(policy)}`),
     completeInfoSurface: (token) => uncached<CompleteInfoSurfaceResponse>(`/surfaces/complete-info/${seg(token)}`),
-    volunteerCancelSurface: (token) => uncached<VolunteerCancelSurfaceResponse>(`/surfaces/volunteer-cancel/${seg(token)}`),
+    volunteerCancelSurface: (token, cancelOpts = {}) =>
+      uncached<VolunteerCancelSurfaceResponse>(`/surfaces/volunteer-cancel/${seg(token)}`, cancelOpts.done ? 'done=1' : ''),
     preview: (token) => read<PreviewResponse>(`/preview/${seg(token)}`, {}, undefined, 'null'),
     raw: <T = unknown>(path: string, query: Query = {}, opts?: ReadOptions) => read<T>(path, query, opts, 'null'),
 

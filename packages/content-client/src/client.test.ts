@@ -1226,15 +1226,32 @@ describe('createClient: surfaces', () => {
     ['volunteerCancelSurface', '/surfaces/volunteer-cancel', volunteerCancelSurfaceExample],
   ] as const
 
-  it('reads the run door and a policy, and serves both from the store', async () => {
-    const { api, client } = setup(FIRST_PARTY)
+  it('reads the run door and a policy, one request every call, never from or into the store', async () => {
+    const { api, rec, client } = setup(FIRST_PARTY)
     for (let i = 0; i < 2; i++) {
       assert.deepEqual(await client.runSurface(), runSurfaceExample)
       assert.deepEqual(await client.policySurface('privacy'), policySurfaceExample)
     }
-    assert.equal(api.callsTo('/surfaces/run').length, 1)
-    assert.equal(api.callsTo('/surfaces/policy/privacy').length, 1)
+    assert.equal(api.callsTo('/surfaces/run').length, 2)
+    assert.equal(api.callsTo('/surfaces/policy/privacy').length, 2)
     assert.equal(api.callsTo('/surfaces/run')[0]!.headers.get('X-BackGold-Site'), 'cd_site_0001')
+    assert.deepEqual(rec.ops, [])
+  })
+
+  it('passes on that a cancel was just sent, and nothing otherwise', async () => {
+    const { api, client } = setup(FIRST_PARTY)
+    await client.volunteerCancelSurface('tok_1', { done: true })
+    await client.volunteerCancelSurface('tok_1', { done: false })
+    await client.volunteerCancelSurface('tok_1')
+    assert.deepEqual(api.callsTo('/surfaces/volunteer-cancel/tok_1').map((call) => call.url.search), ['?done=1', '', ''])
+  })
+
+  it("asks for one shift's signup card by its slug, stored apart from the plain list", async () => {
+    const { api, client } = setup(FIRST_PARTY)
+    await client.shifts({ limit: 50 })
+    await client.shifts({ limit: 50, signupModule: 'phone-bank' })
+    await client.shifts({ limit: 50, signupModule: 'phone-bank' })
+    assert.deepEqual(api.callsTo('/shifts').map((call) => call.url.search), ['?limit=50', '?limit=50&signup_module=phone-bank'])
   })
 
   it('answers null where the api serves the reader no surface', async () => {

@@ -217,7 +217,7 @@ if (found) {
 }
 ```
 
-**`shifts({ cursor?, limit? })`**: the organization's open volunteer shifts,
+**`shifts({ cursor?, limit?, signupModule? })`**: the organization's open volunteer shifts,
 soonest first, one page at a time (1 to 50, default 20), with `next_cursor`.
 Each row has its title, `starts_at` and `ends_at` (show them in `timezone`),
 `location`, `capacity` (`null` for no limit), `signed_up`, `waitlisted`, its
@@ -225,7 +225,9 @@ Each row has its title, `starts_at` and `ends_at` (show them in `timezone`),
 signup card for it: link there. The counts move between publishes, so, as
 for events, ask `GET /api/content/v1/shifts/live?ids=<id>,<id>` from the
 browser for `{ shifts: [{ id, signed_up, waitlisted, state }] }` (cached 30
-seconds, never by version).
+seconds, never by version). `signupModule` is for BackGold's own templates:
+the slug of the one shift on this page of the list whose signup card to send
+rendered, as its `signup_module`.
 
 ```ts
 const { shifts } = await bg.shifts({ limit: 10 })
@@ -331,7 +333,7 @@ An api that has no `GET /live` answers `null`; any other failure throws.
 
 **`runSurface()`**, **`runApplicationSurface(token)`**,
 **`policySurface(kind)`**, **`completeInfoSurface(token)`** and
-**`volunteerCancelSurface(token)`**: the pages at addresses BackGold prints
+**`volunteerCancelSurface(token, { done? })`**: the pages at addresses BackGold prints
 or mails (`/run`, an applicant's link, `/privacy` and `/sms-terms`, a donor's
 missing details, a shift's cancel link), for one of BackGold's own templates
 to draw in the site's look. The api answers them only to such a template on
@@ -339,8 +341,10 @@ BackGold hosting: a client with a site key, and a custom site, get `null`.
 Each answers the page's `title` and, but for a policy, the `state` the page
 is in. The run door and an application carry their form as a `SiteModule`
 (`module`) while they are open; a policy (`privacy` or `sms-terms`) is its
-`html`. The three that take a token are one person's: never stored and never
-held, so every call is one request.
+`html`. None is stored or held, so every call is one request: the three that
+take a token are one person's, and what the other two show changes without
+moving the content version. `done` says the cancel was just sent (the page's
+address carries `?done=1`), so the answer thanks the volunteer.
 
 ```ts
 const stream = await bg.live()

@@ -20,7 +20,7 @@ import { notFoundLayoutFor } from '../components/not-found'
 import { volunteerLayoutFor } from '../components/entries'
 import { eventPage } from '../lib/events'
 import { linkOf, type Link } from '../lib/section'
-import { openShifts, shiftPath, volunteerAreas } from '../lib/shifts'
+import { openShift, shiftPath, volunteerAreas } from '../lib/shifts'
 import template from 'virtual:backgold-template'
 
 Astro.locals.template = template
@@ -30,8 +30,7 @@ if (bg.setup !== null) return new Response(null, { status: 503 })
 const { client, site } = bg
 const siteName = site.name ?? site.domain
 const slug = Astro.params.slug ?? ''
-const [shifts, areas] = await Promise.all([openShifts(client), volunteerAreas(client)])
-const shift = shifts?.find((s) => s.slug === slug) ?? null
+const [shift, areas] = await Promise.all([openShift(client, slug, bg.firstParty), volunteerAreas(client)])
 if (!shift) Astro.response.status = 404
 
 /** The public event the shift belongs to, by its title; null for a standalone shift or an event the site cannot read. */

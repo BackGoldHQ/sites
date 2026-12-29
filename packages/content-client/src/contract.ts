@@ -358,6 +358,19 @@ export interface ShiftsOptions {
   cursor?: string
   /** 1–50; the api's default (20) when omitted. */
   limit?: number
+  /**
+   * The slug of the one shift on this page of the list whose signup card to
+   * send rendered, as its `signup_module` (`?signup_module=`). For BackGold's
+   * own templates only; any other reader's rows carry none. Each slug is an
+   * answer of its own to store, so name only one the list holds.
+   */
+  signupModule?: string
+}
+
+/** What `volunteerCancelSurface()` takes. */
+export interface VolunteerCancelOptions {
+  /** The page was reached from the cancel just sent (its address carries `?done=1`), so a canceled signup is thanked for. */
+  done?: boolean
 }
 
 /** What `bills()` takes. */
@@ -647,7 +660,8 @@ export interface BackgoldContent {
    * `GET /surfaces/run`: the run-for-office door for the site to draw at
    * `/run`: its title, whether the organization is taking applications, and
    * the form as a `SiteModule` while it is, or the sentence to show in its
-   * place. Cached and versioned like every published read.
+   * place. Never stored, so every call is one request: what the door shows
+   * changes without moving the content version.
    *
    * This read and the four below are for one of BackGold's own templates on
    * BackGold hosting (a first-party client of a site in template mode): the
@@ -664,8 +678,8 @@ export interface BackgoldContent {
   /**
    * `GET /surfaces/policy/:kind`: the organization's `privacy` policy or
    * `sms-terms` as BackGold writes it, the body's HTML with no page around
-   * it. Cached and versioned like every published read. For BackGold's own
-   * templates only; null to any other reader.
+   * it. Never stored, as the run door. For BackGold's own templates only;
+   * null to any other reader.
    */
   policySurface(kind: SurfacePolicyKind): Promise<PolicySurfaceResponse | null>
   /**
@@ -682,7 +696,7 @@ export interface BackgoldContent {
    * answers the state `invalid`. For BackGold's own templates only; null to
    * any other reader.
    */
-  volunteerCancelSurface(token: string): Promise<VolunteerCancelSurfaceResponse | null>
+  volunteerCancelSurface(token: string, opts?: VolunteerCancelOptions): Promise<VolunteerCancelSurfaceResponse | null>
   /** `GET /preview/:token` — a secret key; never cached. Throws BAD_PREVIEW_TOKEN on a bad or expired token. */
   preview(token: string): Promise<PreviewResponse | null>
   /**
