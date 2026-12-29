@@ -28,9 +28,9 @@
 // and `copy.note` as a small line ("Move through the field. Something
 // catches."). The page-opening Hero's headline is the page's
 // <h1> (`level={1}`); any other Hero's is an <h2>. A Hero with its signup
-// form on carries an `embed`: BackGold's own form, framed under the buttons.
+// form on carries an `embed`: BackGold's own form, placed under the buttons.
 import type { ComponentProps } from 'astro/types'
-import { Embed } from '@backgold/astro/components'
+import Module from '../modules/Module.astro'
 import Band from '../Band.astro'
 import type Default from './index.astro'
 import { links } from '../../../lib/section'
@@ -64,7 +64,7 @@ const aside = Astro.slots.has('aside')
     )}
     <slot />
     {note && <p class="field-note">{note}</p>}
-    {section.embed && <Embed embed={section.embed} title="Sign up" />}
+    {section.embed && <Module module={section.module} embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="hero-signup" />}
   </div>
   {aside && <div class="field-aside"><slot name="aside" /></div>}
   <script is:inline>
@@ -335,7 +335,8 @@ const aside = Astro.slots.has('aside')
     font-size: var(--text-sm);
     letter-spacing: 0.01em;
   }
-  .field-words > :global(.bg-embed) {
+  .field-words > :global(.hero-signup) {
+    width: 100%;
     margin-top: 1.5rem;
   }
   /* The split: the words at the left, left-aligned, the aside at the right (under the words at 60% on a phone). */

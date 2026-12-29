@@ -53,7 +53,7 @@ import type { SectionEmbed } from '@backgold/content'
 import { Embed } from '@backgold/astro/components'
 import { appearanceOf, moduleLook } from '../../../lib/brand'
 import { isDonateFrame, isFormFrame, withDonateQuery, withPickQuery } from '../../../lib/donate-frame'
-import { moduleGround, moduleName, moduleRadius } from '../../../lib/module'
+import { moduleGround, moduleName, moduleRadius, wearsSkin } from '../../../lib/module'
 import { isSitePath } from '../../../lib/site-path'
 
 interface Props {
@@ -93,14 +93,9 @@ const FRAME_FONTS = ['public-sans', 'inter', 'system-sans', 'system-serif', 'ubu
 const frameFont = Astro.locals.template?.frameFont
 const font = frameFont && FRAME_FONTS.includes(frameFont) ? frameFont : 'public-sans'
 const radius = moduleRadius(Astro.locals.template?.frameRadius)
-/**
- * The site's own https origin for a template that serves the frames its
- * stylesheet; null otherwise (an http dev server cannot be one), and in a
- * whole-site preview, whose host may be the preview address, which serves
- * the Worker nothing but /preview and /_astro/.
- */
+/** The site's own https origin when its frames wear the template's stylesheet; null otherwise (an http dev server cannot be one). */
 function skinOrigin(): string | null {
-  if (!Astro.locals.template?.frameSkin || (bg.setup === null && bg.preview)) return null
+  if (!wearsSkin(Astro.locals.template, bg)) return null
   const site = bg.setup === null && bg.siteUrl ? bg.siteUrl : Astro.url.origin
   try {
     const url = new URL(site)

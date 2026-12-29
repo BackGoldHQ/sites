@@ -1399,6 +1399,11 @@ body::before {
     border-radius: var(--blob-1);
     background: var(--surface);
   }
+  /* A frame keeps 4px clear around what it draws; a module in the page has the same room from the pen line. */
+  .bg-section .module-card:has(> .bg-module),
+  .bg-section.signup .module:has(> .bg-module) {
+    padding: clamp(1.25rem, 0.75rem + 1.5vw, 2.125rem);
+  }
   .bg-section.signup .module {
     position: relative;
   }

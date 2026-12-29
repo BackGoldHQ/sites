@@ -7,7 +7,7 @@
 // there is no caption. The sheet and its words are the overlap layout's own
 // (`.overlap-panel` and its parts in src/styles/template.css): the kicker,
 // the headline, the line under it, the buttons and, when the section carries
-// one, BackGold's signup form in its frame. The page-opening Hero's headline
+// one, BackGold's signup form. The page-opening Hero's headline
 // is the page's <h1> (`level={1}`); any other Hero's is an <h2>. A headline
 // past 40 characters steps down a size.
 //
@@ -19,7 +19,7 @@
 // without a starred word, nor in a Hero further down the page, whose word is
 // underlined. The ring also rests while the band is off screen.
 import type { ComponentProps } from 'astro/types'
-import ModuleFrame from '@backgold/template-kit/components/sections/modules/ModuleFrame.astro'
+import Module from '@backgold/template-kit/components/sections/modules/Module.astro'
 import MotionToggle from '@backgold/template-kit/components/MotionToggle.astro'
 import Band from '@backgold/template-kit/components/sections/Band.astro'
 import type Default from '@backgold/template-kit/components/sections/Hero/index.astro'
@@ -66,7 +66,7 @@ const long = (headline ?? '').replaceAll('*', '').length > 40
         {buttons.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
       </p>
     )}
-    {section.embed && <ModuleFrame embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="hero-signup" />}
+    {section.embed && <Module module={section.module} embed={section.embed} band={section.band} ground="contrast" type="SignupCapture" layout="card" title="Sign up" height="24rem" class="hero-signup" />}
   </div>
   <MotionToggle what="moving ring" moves=".np-mark-c" />
 </Band>

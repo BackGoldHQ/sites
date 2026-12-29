@@ -5,11 +5,11 @@
 // its caption (`copy.caption`) a chip at its lower left. Without a photo the
 // words take the full width, with no caption. The page-opening Hero's headline is the page's <h1>
 // (`level={1}`); any other Hero's is an <h2>. A Hero with its signup form on
-// carries an `embed`: BackGold's own form, framed under the buttons. The
+// carries an `embed`: BackGold's own form, placed under the buttons. The
 // photo crops to fill its frame; with the photo treatment 'badge' or 'plain'
 // (a logo, an illustration) it shows whole in it (lib/section.ts photoStyleOf).
 import type { ComponentProps } from 'astro/types'
-import ModuleFrame from '../modules/ModuleFrame.astro'
+import Module from '../modules/Module.astro'
 import Band from '../Band.astro'
 import type Default from './index.astro'
 import { heroPhoto, links, photoStyleOf } from '../../../lib/section'
@@ -36,7 +36,7 @@ const buttons = links(section)
           {buttons.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
         </p>
       )}
-      {section.embed && <ModuleFrame embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="hero-signup" />}
+      {section.embed && <Module module={section.module} embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="hero-signup" />}
     </div>
     {picture && (
       <div class="split-photo">

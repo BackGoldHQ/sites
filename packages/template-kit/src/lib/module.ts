@@ -14,7 +14,7 @@
 
 import { embedLookCss, type SiteModule } from '#contract/content-api'
 import type { TemplateConfig } from '../template'
-import { SECTION_BANDS, appearanceOf, pageModuleLook, type BrandColors, type SectionBand, type SiteThemeLike } from './brand'
+import { SECTION_BANDS, appearanceOf, pageModuleLook, type BrandColors, type ModuleGround, type SectionBand, type SiteThemeLike } from './brand'
 import { siteFontStacks } from './fonts'
 
 /** The ground a module sits on: the card colour (the panel band's) in a card, else its section's band, plain for a band BackGold does not name. */
@@ -33,6 +33,19 @@ export function moduleName(title: string): string {
   return title.replace(/\*([^*\n]+)\*/g, '$1')
 }
 
+/**
+ * Whether BackGold's modules wear the template's own stylesheet
+ * (`frameSkin`), in a frame or in the page: never in a whole-site preview,
+ * whose host may be the preview address, which serves the Worker nothing but
+ * /preview and /_astro/.
+ */
+export function wearsSkin(template: TemplateConfig | undefined, backgold: App.Locals['backgold']): boolean {
+  return !!template?.frameSkin && !(backgold.setup === null && backgold.preview)
+}
+
+/** That stylesheet for a module in the page: `page` leaves out the @font-face rules a frame needs, whose faces the page has. */
+export const PAGE_SKIN_HREF = '/_backgold/frame.css?page'
+
 /** What a look reads of the site (`/site`'s `site`). */
 export interface ModuleSite {
   brand: BrandColors | null
@@ -41,7 +54,7 @@ export interface ModuleSite {
 }
 
 /** The rule that dresses every module of a page sitting on `ground`. */
-export function moduleLookCss(site: ModuleSite, template: TemplateConfig | undefined, ground: SectionBand): string {
+export function moduleLookCss(site: ModuleSite, template: TemplateConfig | undefined, ground: ModuleGround): string {
   const mode = appearanceOf(site.style)
   const fonts = siteFontStacks(site.theme ?? undefined, template?.fonts)
   return embedLookCss(

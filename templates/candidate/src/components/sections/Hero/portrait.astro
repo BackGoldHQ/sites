@@ -17,13 +17,13 @@
 // sit, and the words read in the photo band's inks. The page-opening Hero's
 // headline is the page's <h1> (`level={1}`); any other Hero's is an <h2>. A
 // Hero with its signup form on carries an `embed`: BackGold's own form,
-// framed under the buttons in the site's own look (ModuleFrame), so it
+// placed under the buttons in the site's own look (Module), so it
 // draws no card, heading or platform footer of its own.
 import type { ComponentProps } from 'astro/types'
 import { safeSrc } from '@backgold/astro/server'
 import Band from '@backgold/template-kit/components/sections/Band.astro'
 import type Default from '@backgold/template-kit/components/sections/Hero/index.astro'
-import ModuleFrame from '@backgold/template-kit/components/sections/modules/ModuleFrame.astro'
+import Module from '@backgold/template-kit/components/sections/modules/Module.astro'
 import { heroPhoto, links } from '@backgold/template-kit/lib/section'
 import { text } from '@backgold/template-kit/lib/format'
 
@@ -63,7 +63,7 @@ const buttons = links(section)
             {buttons.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
           </p>
         )}
-        {section.embed && <ModuleFrame embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="hp-signup" />}
+        {section.embed && <Module module={section.module} embed={section.embed} band={section.band} ground={backdrop ? 'photo' : undefined} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="hp-signup" />}
       </div>
       {portrait && (
         <div class="hp-frame">

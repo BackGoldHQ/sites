@@ -87,7 +87,10 @@ export interface TemplateConfig {
    * frames at `/_backgold/frame.css` on the site's origin: the frames are
    * then asked to load it (the embed look's `skin`, the site's https
    * origin), and draw in the template's shapes and faces over the look's
-   * colours. Left out, the frames draw BackGold's own shapes in the look
+   * colours. A page that holds a module with no frame links the same file,
+   * as `/_backgold/frame.css?page`, which may leave out the @font-face rules
+   * a frame needs (sections/modules/ModuleRuntime.astro). Left out, the
+   * modules draw in BackGold's own shapes in the look
    * (sections/modules/ModuleFrame.astro).
    */
   frameSkin?: boolean

@@ -17,10 +17,12 @@
 //
 // BackGold's money and consent modules (Donate, FormBlock, PollBlock,
 // Petition, Store, Event, Calendar, SignupCapture, Advocacy) are listed for
-// their frame only: each draws its section's heading and its card around
-// BackGold's own frame (modules/ModuleFrame.astro),
-// which it asks to wear the site in the chosen layout. The fields, limits,
-// receipts and consent stay inside BackGold's frame; never draw them here.
+// their heading and card only: each draws them around BackGold's own module,
+// which wears the site in the chosen layout. A form, a poll and a sign-up
+// (a Hero's too) are placed in the page when BackGold sends their markup
+// (modules/Module.astro); the rest, and those without it, are BackGold's
+// frame (modules/ModuleFrame.astro). The fields, limits, receipts and
+// consent are BackGold's either way; never draw them here.
 // SocialFrame has no frame a site can place and stays unlisted.
 //
 // The academy's sections (Classroom, Course, Lesson) read their courses for

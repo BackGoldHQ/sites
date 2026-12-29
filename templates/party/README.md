@@ -312,19 +312,21 @@ sanitizer. Keep that in every component you write.
 **Money and consent never pass through template code.** Donate, forms,
 petitions, sign-ups, the store, events, the calendar, polls and contacting
 legislators arrive as BackGold's own module: a frame BackGold serves, placed
-through the package's `Embed`. The template draws only the frame around it,
-one component per layout like any section (`src/components/sections/Donate/`,
+through the package's `Embed`, or, for a form, a poll and a sign-up BackGold
+sends as markup (`section.module`), the module itself in the page
+(`modules/Module.astro`). The template draws only what is around it, one
+component per layout like any section (`src/components/sections/Donate/`,
 `FormBlock/`, `SignupCapture/`, …): the section's heading (and a sign-up's
 kicker and lede), the card and the story beside a donate form. BackGold is
 credited once, as "Powered by BackGold" in the footer's bottom row, never per
-module. Each goes through `modules/ModuleFrame.astro`, which asks BackGold's
+module. A frame goes through `modules/ModuleFrame.astro`, which asks BackGold's
 frame to wear the site (BackGold's embed look): the layout, the colours where
 the module sits (`moduleLook` in `src/lib/brand.ts`, light and dark), the
 radius and the type.
 The frame then draws no ground, card, heading or footer of its own, and
 follows the header's light and dark switch.
 
-Never cover, restyle or imitate what is inside the frame, and never collect
+Never cover, restyle or imitate what is inside the module, and never collect
 donations, signatures, sign-ups or consent in a form of your own. Profile
 frames (SocialFrame) have no frame a site can place and are not drawn.
 

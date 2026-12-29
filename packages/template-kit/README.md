@@ -35,6 +35,18 @@ puts every Module it renders in its output. The module takes its width from
 its parent, which must have one of its own. The component's header comment
 says the rest.
 
+Every form, poll and email sign-up goes through it, the band Above the footer
+and a Hero's own sign-up included: a template's layout for one passes
+`module={section.module}` beside `embed={section.embed}`. A layout that draws
+a ground of its own under the module (a photo's scrim, a sheet in another
+band's colours) names it as `ground`. What sizes a frame (`.bg-embed`,
+`--bg-embed-height`) does not reach a module.
+
+A template with `frameSkin` dresses a module in the page with the stylesheet
+its frames load: the page links it as `/_backgold/frame.css?page`, after the
+modules' own, and each rule names both roots, `html[data-bg-look]` for a
+frame and `.bg-module[data-bg-look]` for the page.
+
 ## The bill pages
 
 For an organization that publishes bills in BackGold (Bills), the kit draws

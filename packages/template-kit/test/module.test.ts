@@ -4,11 +4,12 @@
 import { experimental_AstroContainer as AstroContainer } from 'astro/container'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { siteModuleExample } from '#contract/content-api-examples'
+import { sections } from '../src/components/sections'
 import Module from '../src/components/sections/modules/Module.astro'
 import ModuleFrame from '../src/components/sections/modules/ModuleFrame.astro'
 import { SECTION_BANDS, moduleLook, type FrameColorsAdjust, type SiteThemeLike } from '../src/lib/brand'
 import { siteFontStacks } from '../src/lib/fonts'
-import { firstInPage, moduleConfigJson, moduleGround, moduleLookCss, moduleRadius } from '../src/lib/module'
+import { PAGE_SKIN_HREF, firstInPage, moduleConfigJson, moduleGround, moduleLookCss, moduleRadius } from '../src/lib/module'
 import type { TemplateConfig } from '../src/template'
 
 const brand = { primary_color: '#2b2f6b', secondary_color: '#f4efe6', accent_color: '#e8553d' }
@@ -48,6 +49,21 @@ describe('moduleLookCss', () => {
     expect(css).toContain('--bg-look-line-strong:#a0b0c0')
     expect(css).toContain('--bg-look-radius:10px')
     expect(moduleLookCss({ brand, style: null }, undefined, 'panel')).toContain('--bg-look-radius:12px')
+  })
+
+  it('wears the light inks over a photo in both schemes, the quieter words in the full ink', () => {
+    const [light, system] = rules(moduleLookCss({ brand, style: null }, template, 'photo'))
+    for (const rule of [light!, system!]) {
+      const [ink, muted] = lookOf(rule).split('.')
+      expect(Number.parseInt(ink!.slice(0, 2), 16)).toBeGreaterThan(200)
+      expect(muted).toBe(ink)
+    }
+  })
+
+  it("gives a template's colours a photo as the contrast band, the ground it knows nearest", () => {
+    const asked: string[] = []
+    moduleLookCss({ brand, style: style('light') }, { ...template, frameColors: (colors, _scheme, band) => (asked.push(band), colors) }, 'photo')
+    expect(asked).toEqual(['contrast'])
   })
 
   it("names the site's own faces, never a variable", () => {
@@ -142,6 +158,59 @@ describe('a module in the page', () => {
     expect(count(html, 'data-bg-module-look="tint"')).toBe(1)
     expect(count(html, 'data-bg-module-look="panel"')).toBe(1)
     expect(drawn[1]).not.toMatch(/<(style|script)/)
+  })
+})
+
+describe('the ground a layout draws of its own', () => {
+  const module = siteModuleExample
+
+  it('dresses a module in the page, and a card is still the panel', async () => {
+    const [over, card] = await page([{ module, ground: 'photo' }, { module, ground: 'photo', card: true }])
+    expect(over).toContain('data-bg-module-ground="photo"')
+    expect(card).toContain('data-bg-module-ground="panel"')
+  })
+
+  it("leaves a frame its band's colours", async () => {
+    const [named] = await page([{ module: null, ground: 'photo' }])
+    const [plain] = await page([{ module: null }])
+    expect(named).toBe(plain)
+  })
+})
+
+describe("the template's own stylesheet", () => {
+  const module = siteModuleExample
+  const skinned = (backgold: object = {}) => ({ backgold: { ...locals.backgold, ...backgold }, template: { ...template, frameSkin: true } }) as unknown as App.Locals
+  const draw = (locals: App.Locals) => container.renderToString(Module, { props: { ...props, module }, locals, request: new Request('https://pinevalleyliberty.org/contact') })
+
+  it("is linked once, after BackGold's", async () => {
+    const html = await draw(skinned())
+    expect(count(html, `href="${PAGE_SKIN_HREF}"`)).toBe(1)
+    expect(html.indexOf(PAGE_SKIN_HREF)).toBeGreaterThan(html.indexOf(module.css))
+  })
+
+  it('is not linked by a template without one, nor in a whole-site preview', async () => {
+    expect(await draw(locals)).not.toContain(PAGE_SKIN_HREF)
+    expect(await draw(skinned({ preview: { token: 't' } }))).not.toContain(PAGE_SKIN_HREF)
+  })
+})
+
+describe('every section that collects through BackGold', () => {
+  const module = siteModuleExample
+  const HEROES = ['Hero', ...Object.keys(sections).filter((key) => key.startsWith('Hero:'))]
+  const KEYS = ['FormBlock', 'FormBlock:wide', 'PollBlock', 'SignupCapture', 'SignupCapture:band', 'SignupCapture:inline', ...HEROES]
+  const draw = (key: string, module: unknown) => {
+    const [type, variant = null] = key.split(':')
+    const section = { id: `${type}-1`, type, variant, band: 'plain', bleed: 'full', copy: { headline: 'One line', heading: 'One line' }, media: { imageUrl: { url: 'https://api.backgold.com/a.webp' } }, links: [], options: {}, embed, module }
+    return container.renderToString(sections[key as keyof typeof sections]!, { props: { section }, locals, request: new Request('https://pinevalleyliberty.org/') })
+  }
+
+  it.each(KEYS)('%s places the module in the page, and frames it when there is none', async (key) => {
+    const placed = await draw(key, module)
+    expect(count(placed, 'class="bg-module"')).toBe(1)
+    expect(placed).not.toContain('<iframe')
+    const framed = await draw(key, null)
+    expect(framed).not.toContain('bg-module')
+    expect(new URL(/<iframe[^>]* src="([^"]+)"/.exec(framed)![1]!.replace(/&(amp|#38);/g, '&')).searchParams.get('look')).toBeTruthy()
   })
 })
 

@@ -526,6 +526,8 @@ export function brandCss(
 /** The grounds a section may sit on, as BackGold names them. */
 export const SECTION_BANDS = ['plain', 'tint', 'panel', 'wash', 'contrast'] as const
 export type SectionBand = (typeof SECTION_BANDS)[number]
+/** What a module in the page can sit on: a band, or a photo under a layout's scrim (the photo band). */
+export type ModuleGround = SectionBand | 'photo'
 
 /** One band's colours as a module frame wears them: the band, its ground included, as `#rrggbb`. */
 export type FrameColors = Readonly<Band>
@@ -545,11 +547,14 @@ export type FrameColorsAdjust = (
   bands: Readonly<Record<SectionBand, FrameColors>>,
 ) => FrameColors
 
-/** A band through a template's adjust; a colour it returns that is not `#rrggbb` keeps the band's, since the api drops a malformed look whole. */
-function adjusted(palette: Palette, band: SectionBand, scheme: 'light' | 'dark', adjust: FrameColorsAdjust | null): Band {
+/**
+ * A band through a template's adjust; a colour it returns that is not `#rrggbb` keeps the band's, since the api drops a malformed look whole.
+ * A photo is no band an adjust knows: it is given the photo's colours as the contrast band's, the dark ground nearest it.
+ */
+function adjusted(palette: Palette, band: ModuleGround, scheme: 'light' | 'dark', adjust: FrameColorsAdjust | null): Band {
   const b = palette.bands[band]
   if (!adjust) return b
-  const out = adjust(b, scheme, band, palette.bands)
+  const out = adjust(b, scheme, band === 'photo' ? 'contrast' : band, palette.bands)
   const keep = (key: keyof Band) => (/^#[0-9a-f]{6}$/i.test(out[key] ?? '') ? out[key] : b[key])
   return Object.fromEntries((Object.keys(b) as Array<keyof Band>).map((key) => [key, keep(key)])) as unknown as Band
 }
@@ -564,7 +569,7 @@ function lookValue(b: Band): string {
 /** One band's colours in the sets the page can show, each through the template's `adjust`: the pinned one alone, or light with dark beside it. */
 function moduleSets(
   brand: BrandColors | null | undefined,
-  band: SectionBand,
+  band: ModuleGround,
   appearance: Appearance,
   theme: SiteThemeLike | null | undefined,
   adjust: FrameColorsAdjust | null,
@@ -619,12 +624,14 @@ function lookColors(b: Band): EmbedLookColors {
  */
 export function pageModuleLook(
   brand: BrandColors | null | undefined,
-  band: SectionBand,
+  band: ModuleGround,
   appearance: Appearance,
   theme: SiteThemeLike | null | undefined,
   adjust: FrameColorsAdjust | null,
   radius: number,
 ): EmbedLook {
   const { base, dark } = moduleSets(brand, band, appearance, theme, adjust)
-  return { light: lookColors(base), dark: dark && lookColors(dark), radius, font: null }
+  // Over a photo the quieter words take the full ink, as the page's own do there (site.css .on-photo).
+  const colors = (b: Band): EmbedLookColors => (band === 'photo' ? { ...lookColors(b), muted: b.ink } : lookColors(b))
+  return { light: colors(base), dark: dark && colors(dark), radius, font: null }
 }

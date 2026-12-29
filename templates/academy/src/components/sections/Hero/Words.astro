@@ -2,11 +2,11 @@
 // The words of the marked and press play heroes: the kicker, the headline
 // with its last words apart in an <em> (src/lib/headline.ts), the line under
 // it, the buttons (the first the main call, the rest outlines) and, when the
-// Hero has its signup form on, BackGold's own form framed on a card, whose
+// Hero has its signup form on, BackGold's own form on a card, whose
 // colors are the panel band's whatever ground the hero is on.
 import type { ComponentProps } from 'astro/types'
 import type KitHero from '@backgold/template-kit/components/sections/Hero/index.astro'
-import ModuleFrame from '@backgold/template-kit/components/sections/modules/ModuleFrame.astro'
+import Module from '@backgold/template-kit/components/sections/modules/Module.astro'
 import { links } from '@backgold/template-kit/lib/section'
 import { text } from '@backgold/template-kit/lib/format'
 import { cutHeadline } from '../../../lib/headline'
@@ -30,5 +30,5 @@ const buttons = links(section)
       {buttons.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
     </p>
   )}
-  {section.embed && <ModuleFrame embed={section.embed} band={section.band} type="SignupCapture" layout="card" card title="Sign up" height="24rem" class="hero-signup" />}
+  {section.embed && <Module module={section.module} embed={section.embed} band={section.band} type="SignupCapture" layout="card" card title="Sign up" height="24rem" class="hero-signup" />}
 </div>

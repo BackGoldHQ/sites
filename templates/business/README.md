@@ -65,7 +65,7 @@ its own.
 | `src/components/entries/post/list.astro` | Its post list (below). |
 | `src/lib/sign.ts` | The sign headline's two lines. |
 | `src/lib/list-label.ts` | The post list's name from the header menu's link to it. |
-| `src/lib/frame-colors.ts`, `src/styles/frame.css`, `src/frame/` | BackGold's frames in the look (below). |
+| `src/lib/frame-colors.ts`, `src/styles/frame.css`, `src/frame/` | BackGold's modules in the look (below). |
 | `test/look.test.mjs` | `pnpm --filter backgold-template-business test`. |
 | `astro.config.mjs`, `wrangler.jsonc`, `package.json` | As the party template's. |
 
@@ -91,7 +91,9 @@ under `:is(body, #main)`, which counts as an id. A new rule goes inside.
 
 ## BackGold's frames
 
-The shop on a page, the forms and the letter's sign-up are BackGold's frames.
+The shop on a page, the forms and the letter's sign-up are BackGold's modules:
+the shop a frame, a form and the sign-up in the page when BackGold sends their
+markup, else frames.
 `frameColors` sends each the band's colors with its lines cut from the ink, so
 an empty field has an edge; `frameSkin` offers it the stylesheet at
 `/_backgold/frame.css`, written to the platform's `docs/FRAME-SKINS.md`, with
