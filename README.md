@@ -102,7 +102,11 @@ GitHub Actions, in `.github/workflows/` (`.gitlab-ci.yml` is the retired
 GitLab pipeline; nothing runs it). `ci.yml` runs on open pull requests that
 are marked ready (a draft runs nothing; `gh pr ready <n>` starts the run), and
 each check job runs only when the paths it covers changed; `gate`
-(`CI Passed`) is the one required check.
+(`CI Passed`) is the one required check. Only pull requests from a branch of
+this repository run the checks, on the owner's self-hosted runners; a pull
+request from a fork runs none of them, and its `gate` fails on a GitHub-hosted
+runner saying so. A maintainer pushes a fork's change to a branch here to
+check it.
 
 - **Each template deploys on push to `main`** (`deploy-staging.yml`). The
   templates share one deploy shape (`scripts/deploy-template.sh`): a template

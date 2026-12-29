@@ -532,7 +532,9 @@ gh pr ready <n>
 - CI (`.github/workflows/ci.yml`) runs only on open, ready PRs, on the
   self-hosted runners the BackGoldHQ org shares with the platform, the
   owner's own machines. A branch with no PR and a draft PR run nothing;
-  `gh pr ready <n>` starts the run. Each check job runs only when its paths
+  `gh pr ready <n>` starts the run. A PR from a fork runs no checks: its
+  `gate` fails saying so, and a maintainer pushes the change to a branch here
+  to check it. Each check job runs only when its paths
   changed; a red run that a local lint would have caught is a wasted run.
 - Lint and check before every push.
 - No AI attribution anywhere: no `Co-Authored-By`, no "Generated with".

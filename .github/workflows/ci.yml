@@ -52,6 +52,15 @@
 # Draft PRs run nothing: `changes` (and so every job) and `gate` skip while
 # the PR is a draft, and marking it ready (`ready_for_review`) starts the run.
 #
+# Forks run nothing on the fleet: every job that runs there requires the PR's
+# head repository to be this one (`changes` and each check job), and for a
+# fork's PR `gate` runs on a GitHub-hosted runner, checks out nothing, and
+# fails with the reason. A fork's change is checked by pushing it to a branch
+# here and opening the PR from that branch. This file is read from the PR's
+# own merge commit, so a fork that edits it can drop these conditions: the
+# repository's approval rule for outside contributors' workflow runs is what
+# stops that.
+#
 # Runners: the self-hosted fleet of the BackGoldHQ org, `[self-hosted,
 # docker]`: dockerized actions/runner containers with the Docker socket
 # mounted and `_work` bind-mounted at the same host path, so `container:` jobs
@@ -95,7 +104,7 @@ jobs:
   # =========================================================================
   changes:
     name: Detect changes
-    if: vars.BACKGOLD_GITHUB_CI == 'on' && github.event.pull_request.draft == false
+    if: vars.BACKGOLD_GITHUB_CI == 'on' && github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, docker]
     timeout-minutes: 5
     outputs:
@@ -108,7 +117,7 @@ jobs:
       # A JSON list of the templates whose paths changed, for the matrix.
       templates: ${{ steps.templates.outputs.templates }}
     steps:
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
         id: filter
         with:
           filters: |
@@ -212,14 +221,14 @@ jobs:
   content-client:
     name: Content client
     needs: changes
-    if: needs.changes.outputs.content_client == 'true'
+    if: needs.changes.outputs.content_client == 'true' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, docker]
     container: &node
       image: node:24
     timeout-minutes: 15
     steps:
       - &checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # The container runs as root over a workspace the runner's user owns;
       # without this every later git command stops at "dubious ownership".
       - &trust
@@ -227,7 +236,7 @@ jobs:
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - &pnpm-cache
         name: pnpm store cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .pnpm-store
           key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
@@ -251,7 +260,7 @@ jobs:
   astro-backgold:
     name: Astro integration
     needs: changes
-    if: needs.changes.outputs.astro_backgold == 'true'
+    if: needs.changes.outputs.astro_backgold == 'true' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, docker]
     container: *node
     timeout-minutes: 15
@@ -273,7 +282,7 @@ jobs:
   cli:
     name: CLI
     needs: changes
-    if: needs.changes.outputs.cli == 'true'
+    if: needs.changes.outputs.cli == 'true' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, docker]
     container: *node
     timeout-minutes: 15
@@ -298,7 +307,7 @@ jobs:
   template-kit:
     name: Template kit
     needs: changes
-    if: needs.changes.outputs.template_kit == 'true'
+    if: needs.changes.outputs.template_kit == 'true' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, docker]
     container: *node
     timeout-minutes: 15
@@ -342,7 +351,7 @@ jobs:
   starter:
     name: Starter e2e
     needs: changes
-    if: needs.changes.outputs.starter == 'true'
+    if: needs.changes.outputs.starter == 'true' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, docker]
     container: &playwright
       image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:7852dc5a7d72f5fe458a597d690f6c42fbc8e9e26ddfa95f8e6ef552558d9bbf
@@ -378,7 +387,7 @@ jobs:
   template:
     name: Template ${{ matrix.template }}
     needs: changes
-    if: needs.changes.outputs.templates != '[]'
+    if: needs.changes.outputs.templates != '[]' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, docker]
     container: *playwright
     timeout-minutes: 20
@@ -413,7 +422,7 @@ jobs:
   manifests:
     name: Manifests
     needs: changes
-    if: needs.changes.outputs.manifests == 'true'
+    if: needs.changes.outputs.manifests == 'true' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, docker]
     container: *node
     timeout-minutes: 10
@@ -434,6 +443,11 @@ jobs:
   # doesn't touch their paths. This job needs all of them, runs whatever they
   # did, and fails only when one of them failed or was cancelled. Skipped is a
   # pass.
+  #
+  # A pull request from a fork runs none of the jobs above (each one requires
+  # the head repository to be this one), so this job reports for it instead:
+  # on a GitHub-hosted runner, with no checkout, it fails with the reason,
+  # because every check skipped would otherwise read as a pass.
   gate:
     name: CI Passed
     needs:
@@ -446,10 +460,17 @@ jobs:
       - template
       - manifests
     if: always() && vars.BACKGOLD_GITHUB_CI == 'on' && github.event.pull_request.draft == false
-    runs-on: [self-hosted, docker]
+    runs-on: ${{ github.event.pull_request.head.repo.full_name == github.repository && fromJSON('["self-hosted","docker"]') || 'ubuntu-latest' }}
     container: *node
     timeout-minutes: 5
     steps:
+      - name: A fork's pull request is not checked here
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          echo "FAIL: this pull request comes from the fork $HEAD_REPO. CI runs only on branches of $GITHUB_REPOSITORY, on the owner's own runners, so none of its checks ran. A maintainer pushes the change to a branch here and opens the pull request from it." >&2
+          exit 1
       - name: Every job that ran passed
         env:
           NEEDS: ${{ toJSON(needs) }}

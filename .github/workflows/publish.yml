@@ -99,7 +99,7 @@ jobs:
       image: node:24
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # The container runs as root over a workspace the runner's user owns;
       # without this every git command stops at "dubious ownership".
       - name: Trust the workspace
@@ -117,7 +117,7 @@ jobs:
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
       - name: pnpm store cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .pnpm-store
           key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
@@ -190,7 +190,7 @@ jobs:
         run: |
           node scripts/check-packed-imports.mjs npm-tarball/*.tgz
           echo "The publish job runs next."
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: npm-tarball
           path: npm-tarball/*.tgz
@@ -213,7 +213,7 @@ jobs:
       # first (the 2026-10-29 @backgold/templates publish found the CLI's).
       - name: Empty the tarball directory
         run: rm -rf npm-tarball
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: npm-tarball
           path: npm-tarball
