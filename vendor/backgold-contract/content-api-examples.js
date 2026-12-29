@@ -1296,6 +1296,64 @@ var visitorExchangeExample = {
   expires_at: "2026-10-18T16:00:00.000Z",
   visitor: { first_name: "Dana", email: "dana.m@example.com", member: false }
 };
+var siteModuleExample = {
+  html: '<section class="gg-run" data-gg-island="rundoor" data-org="org_pv">\u2026</section>',
+  css: ".bg-module[data-bg-look]{\u2026}",
+  runtime: {
+    src: "/lp-runtime/9f2c41d07be35a68.js",
+    config: { portalOrigin: "https://giving.backgold.com", inline: true }
+  }
+};
+var moduleSectionExample = {
+  id: "FormBlock-1",
+  type: "FormBlock",
+  band: "plain",
+  bleed: "full",
+  variant: null,
+  copy: { heading: "Ask us anything" },
+  media: {},
+  links: [],
+  options: {},
+  embed: { iframe: "https://pinevalleyliberty.org/f/pg_contact/FormBlock-1", script: "https://secure.backgold.com/embed.js" },
+  module: { ...siteModuleExample, html: '<section id="form"><div class="gg-fb" data-gg-island="form">\u2026</div></section>' }
+};
+var runSurfaceExample = {
+  state: "open",
+  title: "Run for office with Pine Valley Liberty",
+  module: siteModuleExample,
+  notice: null
+};
+var runApplicationSurfaceExample = {
+  state: "submitted",
+  title: "Your application",
+  module: null,
+  notice: "We already have your application. If something has changed, reply to the email we sent you."
+};
+var policySurfaceExample = {
+  title: "Privacy policy",
+  html: "<p>This policy describes how Pine Valley Liberty handles the personal information supporters share through its pages.</p>"
+};
+var completeInfoSurfaceExample = {
+  state: "open",
+  title: "Two details for your gift",
+  first_name: "Dana",
+  gift_date: "2026-10-02",
+  fields: ["employer", "occupation"],
+  post: "/complete-info/4be1\u2026"
+};
+var volunteerCancelSurfaceExample = {
+  state: "open",
+  title: "Town hall greeters",
+  shift: {
+    title: "Town hall greeters",
+    starts_at: "2026-10-08T23:00:00.000Z",
+    ends_at: "2026-10-09T01:30:00.000Z",
+    timezone: "America/Chicago",
+    url: "/volunteer/town-hall-greeters",
+    waitlisted: false
+  },
+  post: "/volunteer/cancel/su_1.org_pv.3f9a\u2026"
+};
 var CONTENT_API_EXAMPLES = {
   SiteResponse: siteExample,
   SitePreviewResponse: { kind: "site", site: siteExample },
@@ -1334,4 +1392,4 @@ var CONTENT_API_EXAMPLES = {
   CollectionResponse: collectionExample
 };
 
-export { CONTENT_API_EXAMPLES, areasExample, areasResponseExample, authorExample, authorsExample, billExample, billWithoutPositionExample, billsExample, collectionExample, collectionsExample, courseExample, coursesExample, entriesExample, entryExample, eventConventionExample, eventExample, eventsExample, eventsLiveExample, legalExample, lessonExample, lessonProgressExample, liveExample, menuExample, pageExample, pagesExample, productExample, productsExample, productsLiveExample, redirectsExample, sectionsExample, shiftsExample, shiftsLiveExample, siteExample, sitemapExample, termsExample, typesExample, visitorExample, visitorExchangeExample };
+export { CONTENT_API_EXAMPLES, areasExample, areasResponseExample, authorExample, authorsExample, billExample, billWithoutPositionExample, billsExample, collectionExample, collectionsExample, completeInfoSurfaceExample, courseExample, coursesExample, entriesExample, entryExample, eventConventionExample, eventExample, eventsExample, eventsLiveExample, legalExample, lessonExample, lessonProgressExample, liveExample, menuExample, moduleSectionExample, pageExample, pagesExample, policySurfaceExample, productExample, productsExample, productsLiveExample, redirectsExample, runApplicationSurfaceExample, runSurfaceExample, sectionsExample, shiftsExample, shiftsLiveExample, siteExample, siteModuleExample, sitemapExample, termsExample, typesExample, visitorExample, visitorExchangeExample, volunteerCancelSurfaceExample };
