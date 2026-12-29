@@ -22,11 +22,15 @@
 // two-column layout (the Sidebar starts under the Hero, board C5): 'lead'
 // draws the opening alone, 'rest' every section after it. Left out, the
 // whole page is drawn.
-import type { PageResponse } from '@backgold/content'
+//
+// A template's `sectionPairs` names sections it sets side by side: two of a
+// pair that follow one another on the same band share it, full width, whether
+// or not either is a contained card on its own.
+import type { PageResponse, Section as PageSection } from '@backgold/content'
 import { Section } from '@backgold/astro/components'
 import LeadingHero from './LeadingHero.astro'
 import { text } from '../lib/format'
-import { leadsWithHero } from '../lib/section'
+import { bandOf, leadsWithHero } from '../lib/section'
 import { leadsWithConvention, markLead, markPageSections, siteConvention } from '../lib/convention'
 import type { TemplateConfig } from '../template'
 
@@ -48,6 +52,17 @@ const conventionLeads = !heroLeads && leadsWithConvention(page.sections) && (awa
 if (conventionLeads && first) markLead(Astro.locals, first.id)
 markPageSections(Astro.locals, page.sections)
 const quietTitle = first?.type === 'Donate' || first?.type === 'Petition' || first?.type === 'Membership' || (first?.type === 'Cta' && first.variant === 'card')
+/** The sections in order, a template's pairs (above) joined. */
+const drawn: PageSection[][] = []
+for (const section of heroLeads ? rest : page.sections) {
+  const before = drawn.at(-1)
+  if (before?.length === 1 && pairs(before[0]!, section)) before.push(section)
+  else drawn.push([section])
+}
+function pairs(a: PageSection, b: PageSection): boolean {
+  const is = (section: PageSection, key: string) => key === section.type || key === `${section.type}:${section.variant}`
+  return bandOf(a) === bandOf(b) && (template.sectionPairs ?? []).some(([first, second]) => is(a, first) && is(b, second))
+}
 ---
 {only !== 'rest' && !conventionLeads && (heroLeads && first ? <Section section={first} components={{ Hero: LeadingHero }} /> : (
   quietTitle ? <h1 class="visually-hidden">{title}</h1> : (
@@ -56,4 +71,46 @@ const quietTitle = first?.type === 'Donate' || first?.type === 'Petition' || fir
     </header>
   )
 ))}
-{only !== 'lead' && (heroLeads ? rest : page.sections).map((section) => <Section section={section} components={sections} />)}
+{only !== 'lead' && drawn.map((group) => group.length === 1 ? <Section section={group[0]!} components={sections} /> : (
+  <div class:list={['bg-section', `bg-band-${bandOf(group[0]!)}`, 'bg-bleed-full', 'section-pair']}>
+    <div class="bg-section-inner">
+      {group.map((section) => <Section section={section} components={sections} />)}
+    </div>
+  </div>
+))}
+
+<style is:global>
+  .section-pair > .bg-section-inner {
+    display: grid;
+    gap: 1rem;
+  }
+  /* The band is the pair's: each section keeps its content alone. */
+  .section-pair section.bg-section {
+    width: auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .section-pair section.bg-section > .bg-section-inner,
+  .section-pair .recruiters-card {
+    height: 100%;
+  }
+  .section-pair:not(:has(section.bg-section:not([data-quiet]))) {
+    padding: 0;
+    box-shadow: none;
+  }
+  /* A live list with nothing on it yet (MovementTicker/list.astro) leaves the band to the other. */
+  .section-pair > .bg-section-inner:has(> [data-quiet]) {
+    gap: 0;
+  }
+  @media (min-width: 56rem) {
+    .section-pair > .bg-section-inner:has(> section ~ section):not(:has(> [data-quiet])) {
+      grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+      gap: 1.5rem;
+    }
+  }
+</style>

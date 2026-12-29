@@ -222,6 +222,10 @@ import ConventionSponsors from './ConventionSponsors/index.astro'
 import ConventionRegister from './ConventionRegister/index.astro'
 import ConventionRegisterFrame from './ConventionRegister/frame.astro'
 import ConventionPages from './ConventionPages/index.astro'
+import MovementTickerList from './MovementTicker/list.astro'
+import PetitionDistricts from './PetitionDistricts/index.astro'
+import PetitionOfficials from './PetitionOfficials/index.astro'
+import PetitionRecruiters from './PetitionRecruiters/index.astro'
 
 export const sections = {
   Hero,
@@ -280,6 +284,10 @@ export const sections = {
   Leaderboard,
   SocialFeed,
   MovementTicker,
+  'MovementTicker:list': MovementTickerList,
+  PetitionDistricts,
+  PetitionRecruiters,
+  PetitionOfficials,
   EventsList,
   'EventsList:cards': EventsListCards,
   'EventsList:agenda': EventsListAgenda,

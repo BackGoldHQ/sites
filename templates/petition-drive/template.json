@@ -18,7 +18,7 @@
     "Countdown": ["banner"],
     "Leaderboard": ["table"],
     "SocialFeed": ["grid"],
-    "MovementTicker": ["ticker"],
+    "MovementTicker": ["ticker", "list"],
     "EventsList": ["list", "cards", "agenda", "compact", "calendar", "shifts", "week", "cohorts", "map"],
     "Blog": ["cards", "list", "feature"],
     "Collection": ["cards", "list", "compact", "feature", "library", "shelves", "outline"],
@@ -84,7 +84,8 @@
             "bleed": "full",
             "variant": "landing",
             "copy": {
-              "heading": "Add your name: put it on the record"
+              "heading": "Add your name: put it on the record",
+              "legendHeading": "Who's watching"
             },
             "media": {},
             "links": [],
@@ -97,9 +98,44 @@
             }
           },
           {
+            "id": "StatCards-home",
+            "type": "StatCards",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "row",
+            "copy": {"heading": ""},
+            "media": {},
+            "links": [],
+            "data": {
+              "source": "stats",
+              "items": [
+                {"label": "Sites mapped", "value": "auto:total", "note": "Each one found and added by a neighbor.", "accent": true},
+                {"label": "Signatures", "value": "auto:signatures", "note": "People who want this on the record.", "accent": false},
+                {"label": "Signed this week", "value": "auto:signed_this_week", "note": "New names in the last seven days.", "accent": false},
+                {
+                  "label": "Public votes taken",
+                  "value": "0",
+                  "note": "On the decisions that put this network here. That is what we are changing.",
+                  "accent": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "PetitionOfficials-home",
+            "type": "PetitionOfficials",
+            "band": "panel",
+            "bleed": "full",
+            "variant": null,
+            "copy": {"kicker": "Who decides", "heading": "The people who can say yes", "lede": "These are the officials this petition is addressed to. Where one has taken a position, it is shown with its source.", "standHeading": "Where they stand on a public vote"},
+            "media": {},
+            "links": [],
+            "options": {"showHearing": true, "anchorId": "who-decides"}
+          },
+          {
             "id": "Issues-asks",
             "type": "Issues",
-            "band": "panel",
+            "band": "plain",
             "bleed": "full",
             "variant": "numbered",
             "copy": {"heading": "What we are asking for"},
@@ -195,12 +231,38 @@
             "id": "MovementTicker-home",
             "type": "MovementTicker",
             "band": "panel",
-            "bleed": "contained",
-            "variant": null,
-            "copy": {"heading": "Neighbors signing on"},
+            "bleed": "full",
+            "variant": "list",
+            "copy": {"heading": "Live activity"},
             "media": {},
             "links": [],
-            "options": {"kinds": "signatures", "showTotal": true, "anchorId": "signers"}
+            "options": {"kinds": "people", "showTotal": false, "anchorId": "signers"}
+          },
+          {
+            "id": "PetitionRecruiters-home",
+            "type": "PetitionRecruiters",
+            "band": "panel",
+            "bleed": "full",
+            "variant": null,
+            "copy": {"heading": "Top recruiters"},
+            "media": {},
+            "links": [],
+            "options": {"max": 5, "anchorId": "recruiters"}
+          },
+          {
+            "id": "ShareKit-home",
+            "type": "ShareKit",
+            "band": "plain",
+            "bleed": "full",
+            "variant": "cards",
+            "copy": {
+              "kicker": "Spread the word",
+              "heading": "Put it in front of a neighbor",
+              "body": "A picture for your group chat, your story, or a printed flyer. It carries the count of the day."
+            },
+            "media": {},
+            "links": [],
+            "options": {"anchorId": "share"}
           },
           {
             "id": "Cta-home",
@@ -234,6 +296,7 @@
             "variant": "map",
             "copy": {
               "heading": "Add your name: put it on the record",
+              "legendHeading": "Who's watching",
               "addressedTo": "Your city council, its oversight committees, and the agencies that answer to them.",
               "goalNote": "Goal set for the next public hearing.",
               "volunteerPrompt": "I'd also like to help."
@@ -241,6 +304,7 @@
             "media": {},
             "links": [],
             "options": {
+              "mapStyle": "streets",
               "datasetPreset": "alpr",
               "datasetArea": "US-TX",
               "badgeNoun": "ALPRs",
@@ -278,6 +342,17 @@
                 }
               ]
             }
+          },
+          {
+            "id": "PetitionDistricts-petition",
+            "type": "PetitionDistricts",
+            "band": "panel",
+            "bleed": "full",
+            "variant": null,
+            "copy": {"kicker": "Who has signed", "heading": "Every council member has constituents on this list"},
+            "media": {},
+            "links": [],
+            "options": {"anchorId": "districts"}
           }
         ]
       }

@@ -1,0 +1,486 @@
+---
+// PetitionOfficials: who decides on a petition (the petition drive's board
+// 01): the kicker, the heading and the lede beside the next event the petition
+// sends people to (with no lede the event is a row of its own under them, since
+// its card is tall beside a heading alone), then the officials grouped by where they stand (supports, opposes, has
+// not said), each group with its count and a mark that is a shape and a word,
+// never a color alone, and beside every position the link it rests on. A
+// group with nobody in it is not drawn. "How we mark positions" folds out
+// under them. Nothing is drawn, the headings included, until BackGold sends
+// officials; `options.showHearing` false leaves the event out.
+//
+// How far off the event is, and whether its day is past, are the reader's to
+// say (the page may be read long after it was made): the script writes the
+// one and takes the card away for the other.
+import type { Section } from '@backgold/content'
+import { relFor } from '@backgold/astro/server'
+import Band from '../Band.astro'
+import { STANDINGS, officialsView } from '../../../lib/petition'
+import { text } from '../../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const view = officialsView(section)
+const event = view?.event ?? null
+const kicker = text(section.copy.kicker)
+const heading = text(section.copy.heading)
+const lede = text(section.copy.lede)
+const standHeading = text(section.copy.standHeading)
+const EventName = heading ? 'h3' : 'h2'
+const GroupName = standHeading ? 'h4' : 'h3'
+---
+{view && (
+  <Band section={section} class="officials">
+    <div class="officials-in">
+      {(kicker || heading || lede || event) && (
+        <div class="officials-who" data-event={event ? (lede ? 'beside' : 'row') : undefined}>
+          {(kicker || heading || lede) && (
+            <div>
+              {kicker && <p class="kicker">{kicker}</p>}
+              {heading && <h2>{heading}</h2>}
+              {lede && <p class="officials-lede">{lede}</p>}
+            </div>
+          )}
+          {event && (
+            <div class="officials-event" data-officials-event data-starts={event.startsAt} data-zone={event.timeZone}>
+              <p class="officials-event-top"><b>{event.label}</b> <span class="officials-soon" data-officials-soon hidden></span></p>
+              <div class="officials-event-day">
+                <p class="officials-cal" aria-hidden="true">{event.month}<strong>{event.day}</strong>{event.weekday}</p>
+                <EventName>{event.name}</EventName>
+              </div>
+              <ul role="list">
+                <li>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2" /></svg>
+                  <span><span class="visually-hidden">{event.date}, </span>{event.time}</span>
+                </li>
+                {event.place && (
+                  <li>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6-7-11a7 7 0 0114 0c0 5-7 11-7 11zM12 7.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z" /></svg>
+                    <span>{event.place}</span>
+                  </li>
+                )}
+              </ul>
+              {event.href && <a class="button button-small button-quiet" href={event.href} rel={relFor(event.href)}>Event details<span class="visually-hidden">: {event.name}</span></a>}
+            </div>
+          )}
+        </div>
+      )}
+      <div class="officials-stand">
+        {(standHeading || view.updated) && (
+          <div class="officials-stand-head">
+            {standHeading && <h3>{standHeading}</h3>}
+            {view.updated && <p>Updated {view.updated}</p>}
+          </div>
+        )}
+        <div class="officials-groups" data-columns={view.stacked ? 1 : view.groups.length}>
+          {view.groups.map((group) => (
+            <div>
+              <GroupName class="officials-count" data-stance={group.key}>
+                <b>{group.count}</b> <span>{group.words}</span>
+                <span class="officials-mark" data-stance={group.key}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={group.mark} /></svg></span>
+              </GroupName>
+              <ul role="list">
+                {group.members.map((official) => (
+                  <li>
+                    <span><b>{official.title ?? official.name}</b>{official.title && <span> {official.name}</span>}</span>
+                    {official.source && <a href={official.source.href} rel={relFor(official.source.href)}>{official.source.label}<span class="visually-hidden"> for {official.name}’s position</span></a>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <details class="officials-how">
+          <summary>How we mark positions</summary>
+          <p>Every mark links to its source: a vote, or something the official said on the record.{view.markedBy && ` Positions are marked by ${view.markedBy}.`}</p>
+          <ul role="list">
+            {STANDINGS.map((standing) => (
+              <li>
+                <b><span class="officials-mark" data-stance={standing.key}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={standing.mark} /></svg></span>{standing.one.charAt(0).toUpperCase() + standing.one.slice(1)}</b>
+                <span>{standing.means}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      </div>
+    </div>
+  </Band>
+)}
+
+<script>
+  import { countdown } from '../../../lib/countdown'
+
+  for (const card of document.querySelectorAll<HTMLElement>('[data-officials-event]')) {
+    const { starts = '', zone = '' } = card.dataset
+    const soon = card.querySelector<HTMLElement>('[data-officials-soon]')
+    const words = countdown(starts, zone, new Date())
+    card.hidden = words === null
+    if (!soon || !words) continue
+    soon.textContent = words
+    soon.hidden = false
+  }
+</script>
+
+<style>
+  .officials-in :is(h2, h3, h4, p, ul) {
+    margin: 0;
+  }
+  .officials-in .kicker {
+    margin-bottom: 0.625rem;
+  }
+  .officials-in ul {
+    padding: 0;
+    list-style: none;
+  }
+  .officials-in svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .officials-in a:not(.button) {
+    color: var(--ink);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+  .officials-who {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+    align-items: start;
+  }
+  .officials-in .officials-lede {
+    max-width: 34em;
+    margin-top: 1.125rem;
+    color: var(--muted);
+    font-size: var(--text-lg);
+    line-height: 1.6;
+  }
+  .officials-event {
+    padding: 1.25rem 1.125rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+  .officials-event[hidden] {
+    display: none;
+  }
+  .officials-event-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 1.625rem;
+    font-size: 0.875rem;
+  }
+  .officials-soon {
+    padding: 0.1875rem 0.625rem;
+    border-radius: var(--pill);
+    background: var(--button);
+    color: var(--button-ink);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .officials-soon[hidden] {
+    display: none;
+  }
+  .officials-event-day {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1rem;
+    align-items: center;
+    margin: 1.125rem 0;
+  }
+  .officials-event-day :is(h2, h3) {
+    font-size: 1.4375rem;
+    line-height: 1.2;
+  }
+  .officials-in .officials-cal {
+    width: 5.5rem;
+    padding: 0.75rem 0 0.8125rem;
+    border-radius: var(--radius);
+    background: var(--ink);
+    color: var(--bg-band-background);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.08em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+  .officials-cal strong {
+    display: block;
+    margin: 0.3125rem 0 0.375rem;
+    font-family: var(--font-display);
+    font-size: 3.125rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+  .officials-event ul {
+    display: grid;
+    gap: 0.5625rem;
+    padding: 1rem 0;
+    border-block: 1px solid var(--line);
+    font-size: 0.9375rem;
+  }
+  .officials-event li {
+    display: flex;
+    gap: 0.6875rem;
+  }
+  .officials-event li svg {
+    margin-top: 0.15em;
+    color: var(--accent);
+  }
+  .officials-event .button {
+    width: 100%;
+    margin-top: 1.25rem;
+  }
+  .officials-who + .officials-stand {
+    margin-top: 2.75rem;
+  }
+  .officials-stand-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+  .officials-stand-head h3 {
+    font-size: 1.3125rem;
+    line-height: 1.2;
+  }
+  .officials-stand-head p {
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+  .officials-groups {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem 1.5rem;
+    align-items: start;
+  }
+  /* A position's colors, each mixed from the band's ink so they read on a light ground and a dark one. */
+  .officials-in [data-stance] {
+    --mark: var(--muted);
+  }
+  .officials-in [data-stance='supports'] {
+    --mark: color-mix(in srgb, #2f8f63 72%, var(--ink));
+  }
+  .officials-in [data-stance='opposes'] {
+    --mark: color-mix(in srgb, #dc2626 66%, var(--ink));
+  }
+  .officials-in .officials-count {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid color-mix(in srgb, var(--mark) 42%, transparent);
+    border-radius: var(--radius-card);
+    background: color-mix(in srgb, var(--mark) 13%, transparent);
+    font-family: var(--font);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: normal;
+  }
+  .officials-count b {
+    color: var(--mark);
+    font-family: var(--font-display);
+    font-size: 2.375rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .officials-count[data-stance='unsaid'] {
+    border-color: var(--line-strong);
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
+  }
+  .officials-count[data-stance='unsaid'] b {
+    color: var(--ink);
+  }
+  .officials-mark {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 1.625rem;
+    height: 1.625rem;
+    border: 1px solid color-mix(in srgb, var(--mark) 60%, transparent);
+    border-radius: 50%;
+    color: var(--mark);
+  }
+  .officials-in .officials-mark svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    stroke-width: 2.6;
+  }
+  .officials-count .officials-mark {
+    margin-left: auto;
+  }
+  .officials-groups ul {
+    margin-top: 0.375rem;
+  }
+  .officials-groups li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 0.875rem;
+    padding: 0.8125rem 0;
+    color: var(--muted);
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+  .officials-groups li + li {
+    border-top: 1px solid var(--line-strong);
+  }
+  .officials-groups li > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .officials-groups li > span > * {
+    display: block;
+  }
+  .officials-groups li b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .officials-groups li a {
+    padding: 0.25rem 0;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+  .officials-groups[data-columns='1'] ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 1.25rem;
+    margin-top: 1.125rem;
+  }
+  .officials-groups[data-columns='1'] li {
+    display: block;
+    border-top: 1px solid var(--line-strong);
+  }
+  .officials-groups[data-columns='1'] li a {
+    display: inline-block;
+    margin-top: 0.1875rem;
+  }
+  .officials-how {
+    margin-top: 2.125rem;
+    border-top: 1px solid var(--line-strong);
+    font-size: 0.9375rem;
+  }
+  .officials-how summary {
+    display: flex;
+    align-items: center;
+    min-height: 3.5rem;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .officials-how summary::-webkit-details-marker {
+    display: none;
+  }
+  .officials-how summary::after {
+    content: '';
+    width: 0.5625rem;
+    height: 0.5625rem;
+    margin: -0.25rem 0.25rem 0 auto;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  .officials-how[open] summary::after {
+    margin-top: 0.25rem;
+    transform: rotate(225deg);
+  }
+  .officials-how p {
+    max-width: 44em;
+    color: var(--muted);
+  }
+  .officials-how ul {
+    margin-top: 0.875rem;
+  }
+  .officials-how li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem 1.125rem;
+    align-items: center;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--line);
+  }
+  .officials-how li b {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    font-weight: 600;
+  }
+  @media (min-width: 40rem) {
+    .officials-how li {
+      grid-template-columns: 11.875rem minmax(0, 1fr);
+    }
+    .officials-event .button {
+      width: auto;
+    }
+  }
+  @media (min-width: 56rem) {
+    .officials-who[data-event='beside']:has(> .officials-event:not([hidden])) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 28.25rem);
+      gap: 4rem;
+    }
+    .officials-who + .officials-stand {
+      margin-top: 4rem;
+    }
+    .officials-event {
+      padding: 1.625rem;
+    }
+    .officials-event-day {
+      gap: 1.375rem;
+    }
+    .officials-in .officials-cal {
+      width: 6.5rem;
+    }
+    .officials-who[data-event='row'] .officials-event:not([hidden]) {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
+      gap: 1rem 2.25rem;
+      align-items: center;
+    }
+    .officials-who[data-event='row'] .officials-event-top {
+      grid-column: 1 / -1;
+      justify-content: flex-start;
+    }
+    .officials-who[data-event='row'] :is(.officials-event-day, .button) {
+      margin: 0;
+    }
+    .officials-in .officials-who[data-event='row'] ul {
+      padding: 0;
+      border: 0;
+    }
+    .officials-groups[data-columns='2'] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .officials-groups[data-columns='3'] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .officials-groups[data-columns='1'] ul {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0 1.75rem;
+    }
+    .officials-in .officials-count {
+      padding: 1rem 1.25rem;
+    }
+    .officials-count b {
+      font-size: 2.75rem;
+    }
+  }
+</style>

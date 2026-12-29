@@ -1,0 +1,23 @@
+---
+// Signers by council district, top recruiters and who decides: each is drawn
+// by BackGold's own frame, heading and all, so this places the frame and
+// writes no heading over it. A section with nothing to show yet has no frame,
+// and nothing is drawn. To draw one yourself, read its rows from
+// `section.data.items` (the Content API guide lists each type's).
+import type { Section } from '@backgold/content'
+import { Embed } from '@backgold/astro/components'
+import Band from './Band.astro'
+import { text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+---
+{section.embed && (
+  <Band section={section}>
+    <Embed embed={section.embed} title={text(section.copy.heading) ?? 'About the petition'} />
+  </Band>
+)}

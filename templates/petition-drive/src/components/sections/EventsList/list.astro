@@ -2,18 +2,18 @@
 // EventsList · List, the petition drive's "Show up in person": the heading,
 // then one row per event (the hosted petition-drive page's event rows): its
 // date as a block (the month and weekday in the mono face around the day's
-// numeral), its type as a chip, the title, the time and the place, its live
-// counts ("12 going", filled in by the kit's LiveCounts after the page
-// loads; empty without scripts), and at the right its button to the event's
-// page on this site, which frames BackGold's RSVP and tickets ("RSVP", "Get
-// tickets", or "Details" once registration has closed) with a quiet
-// "Details" beside an RSVP. `options.actions` 'link' (or none) makes the
-// title the link and draws no button. Under the time and place, a quiet
-// "Add to calendar" link to the event's calendar file. With no events listed
-// the section places BackGold's own events-list frame when it sends one, in
-// the site's look (ModuleFrame) and one line tall until it reports rows, else
-// says nothing is on the calendar, in the section's own words when it has
-// them.
+// numeral), its type as a chip, the title, then one line of facts with a dot
+// between them: the time and the place, its live counts ("12 going", filled
+// in by the kit's LiveCounts after the page loads; empty without scripts) and
+// a quiet "Add to calendar" link to the event's calendar file. At the right,
+// level with the words, its button to the event's page on this site, which
+// frames BackGold's RSVP and tickets ("RSVP", "Get tickets", or "Details"
+// once registration has closed) with a quiet "Details" beside an RSVP.
+// `options.actions` 'link' (or none) makes the title the link and draws no
+// button. With no events listed the section places BackGold's own events-list
+// frame when it sends one, in the site's look (ModuleFrame) and one line tall
+// until it reports rows, else says nothing is on the calendar, in the
+// section's own words when it has them.
 import type { Section } from '@backgold/content'
 import Band from '@backgold/template-kit/components/sections/Band.astro'
 import LiveCounts from '@backgold/template-kit/components/sections/EventsList/LiveCounts.astro'
@@ -53,11 +53,15 @@ const events = eventsOf(section)
           <div class="drive-event-words">
             {event.type && <p class="drive-event-type"><span class="chip chip-accent">{event.type}</span></p>}
             <h3>{event.link && !buttons ? <a href={event.link.href} rel={event.link.rel}>{event.title}</a> : event.title}</h3>
-            {(event.when?.time || event.place) && <p class="drive-event-meta">{[event.when?.time, event.place].filter(Boolean).join(' · ')}</p>}
-            {event.id && <p class="drive-event-live" data-bg-live={event.id}></p>}
-            {event.calendar && (
-              <p class="drive-event-calendar">
-                <a href={event.calendar.href} rel={event.calendar.rel}>{event.calendar.label}<span class="visually-hidden">: {event.title}</span></a>
+            {(event.when?.time || event.place || event.id || event.calendar) && (
+              <p class="drive-event-meta">
+                {(event.when?.time || event.place) && <span>{[event.when?.time, event.place].filter(Boolean).join(' · ')}</span>}
+                {event.id && <span data-bg-live={event.id}></span>}
+                {event.calendar && (
+                  <span>
+                    <a href={event.calendar.href} rel={event.calendar.rel}>{event.calendar.label}<span class="visually-hidden">: {event.title}</span></a>
+                  </span>
+                )}
               </p>
             )}
           </div>
@@ -152,15 +156,41 @@ const events = eventsOf(section)
   .drive-event h3 a:hover {
     text-decoration: underline;
   }
-  .drive-event-meta,
-  .drive-event-live:not(:empty),
-  .drive-event-calendar {
-    margin-top: 0.25rem !important;
+  /*
+    Every fact has its dot in front of it. The line is set one dot's room to
+    the left and that room is clipped, so the fact that starts a line, the
+    first or one that wrapped, shows none and stands under the title. The clip
+    leaves 3px of the room for a focus ring.
+  */
+  .drive-event .drive-event-meta {
+    --dot-room: 0.87em;
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0.25rem 0 0 calc(-1 * var(--dot-room));
+    clip-path: inset(-0.5rem -0.5rem -0.5rem calc(var(--dot-room) - 3px));
     color: var(--muted);
     font-size: var(--text-sm);
   }
-  .drive-event-calendar a {
-    color: var(--muted);
+  .drive-event-meta > * {
+    position: relative;
+    padding-left: var(--dot-room);
+  }
+  .drive-event-meta > :empty {
+    display: none;
+  }
+  .drive-event-meta > *::before {
+    content: '·';
+    position: absolute;
+    left: 0;
+    width: var(--dot-room);
+    text-align: center;
+  }
+  .drive-event-meta a {
+    color: inherit;
+  }
+  .drive-event .drive-event-meta a:focus-visible {
+    outline-width: 3px;
+    outline-offset: 0;
   }
   .drive-event-actions {
     grid-column: 1 / -1;

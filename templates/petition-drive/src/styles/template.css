@@ -7,11 +7,12 @@
   writes from the organization's brand (the kit's src/lib/brand.ts); nothing
   here names a colour. The drive opens in the dark set (src/template.ts
   `defaultAppearance`). The starter Home's bands, top to bottom: the
-  petition's landing on the page (`plain`), the four asks on the panel, Get
-  involved on the tint, the events on the page, then two contained cards in
-  the page's gutter, the signers and the closing call, both on the panel. The
-  petition's own page is its one band, on the page. Every
-  full-width band changes ground from the one before, and the kit's dark
+  petition's landing and its numbers on the page (`plain`), who decides on the
+  panel, the four asks on the page, Get involved on the tint, the events on
+  the page, live activity beside the top recruiters on the panel, the share
+  picture on the page, then the closing call, a contained card on the panel.
+  The petition's own page is the petition, on the page, and its signers by
+  district, on the panel. The kit's dark
   set keeps every one of them dark (its `contrast` band is the light one).
 */
 
@@ -72,7 +73,7 @@ h2 {
 }
 
 /*
-  A contained band (the signers card, the closing call) on the same corner
+  A contained band (the closing call) on the same corner
   family, a step rounder, edged with its own rule; one on the page's own
   ground draws as a full band (the kit's), so it has no edge.
 */
@@ -85,8 +86,14 @@ h2 {
   full-width band that follows another band draws a hairline of its own rule
   along its top: the seam reads in both sets.
 */
-.bg-section.bg-bleed-full + .bg-section.bg-bleed-full {
+.bg-section.bg-bleed-full + .bg-section.bg-bleed-full,
+.drive-petition + .bg-section.bg-bleed-full {
   box-shadow: inset 0 1px 0 var(--line);
+}
+/* The numbers belong to the hero they follow on the page's own ground: no seam, and close under it. */
+.drive-petition + .bg-section.drive-figures.bg-band-plain.bg-bleed-full {
+  padding-top: clamp(0.75rem, 0.5rem + 1vw, 1.75rem);
+  box-shadow: none;
 }
 
 /* ── The header: the name as a wordmark, the menu quiet, the one button loud ── */

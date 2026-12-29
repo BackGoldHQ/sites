@@ -108,6 +108,14 @@ export interface TemplateConfig {
    * out, the kit's (components/convention/ConventionPage.astro).
    */
   conventionPage?: AstroComponent
+  /**
+   * Two sections drawn side by side when they follow one another on a page
+   * on the same band, each pair as the keys of `sections` ('<Type>' or
+   * '<Type>:<layout>'): one band holds both, the first the wider, stacked on
+   * a narrow screen, and either alone takes the band's width
+   * (components/PageSections.astro). Left out, every section has its own band.
+   */
+  sectionPairs?: ReadonlyArray<readonly [string, string]>
   /** The component that draws the 404 page's content. Left out, the kit's (components/NotFound.astro), which a convention site always draws (components/not-found.ts). */
   notFound?: AstroComponent
   /**

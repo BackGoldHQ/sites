@@ -1510,10 +1510,35 @@ details summary {
   color: inherit;
 }
 
-/* Embeds placed by @backgold/astro */
+/* Embeds placed by @backgold/astro. A page scrolled to one, or to a place in one, keeps 1rem over it. */
 .bg-embed {
   border-radius: var(--radius);
   background: var(--page);
+  scroll-margin-top: 1rem;
+}
+/*
+  A petition's street map, full screen (src/lib/full-screen.ts): its frame has
+  the whole window while it carries `data-bg-full-screen`, over everything,
+  and the page behind it does not scroll. The section is raised with it, since
+  a template may make each section a stacking context of its own.
+  `!important`: the frame's own height is an inline style, and the rules that
+  size it in its section are longer selectors.
+*/
+html:has(.bg-embed[data-bg-full-screen]) {
+  overflow: hidden !important;
+}
+.bg-section:has(.bg-embed[data-bg-full-screen]) {
+  z-index: 2147483647 !important;
+}
+.bg-embed[data-bg-full-screen] {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483647 !important;
+  width: 100% !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
 }
 
 /*

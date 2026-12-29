@@ -1,5 +1,5 @@
-import { B as BackgoldSurfacePath, P as ProductAvailability, C as ContentFieldKind, E as EventAddonSoldWith, a as EventEntitlementKind, b as EventSessionKind, c as EventSessionReservationMode, d as EventPackageSaleState, e as EventSaleWindowKind, f as EventTrackColor, g as EventSponsorBenefitKind, h as ContentAccessLevel, i as BylineRoleLabel, j as EventPhase, L as LiveStreamStatus, S as SiteNavItemType, k as SiteNavShowsOn, l as SiteMenuKey, m as StoreAttributeKind, n as ProductShipTo, I as ItemQuestionScope, o as BillStepKey, p as BillPublicStepState, q as BillPositionKind, r as BillReadAlignment, s as BillCitationBearing, t as SiteSectionKind, u as SiteSectionRole, v as ShiftPublicState, w as ShiftPublicSubjectKind, x as SiteMode, y as SitemapUrlKind, z as SiteApiKeyKind } from './constants-DstQ1Pt8.js';
-export { A as ContentWebhookEvent, D as SITE_KEY_PREFIXES, F as SitePageModuleKind } from './constants-DstQ1Pt8.js';
+import { B as BackgoldSurfacePath, P as PetitionPictureFormat, a as ProductAvailability, C as ContentFieldKind, E as EventAddonSoldWith, b as EventEntitlementKind, c as EventSessionKind, d as EventSessionReservationMode, e as EventPackageSaleState, f as EventSaleWindowKind, g as EventTrackColor, h as EventSponsorBenefitKind, i as ContentAccessLevel, j as BylineRoleLabel, k as EventPhase, L as LiveStreamStatus, S as SiteNavItemType, l as SiteNavShowsOn, m as SiteMenuKey, O as OfficialStance, n as CouncilLabelKind, o as StoreAttributeKind, p as ProductShipTo, I as ItemQuestionScope, q as BillStepKey, r as BillPublicStepState, s as BillPositionKind, t as BillReadAlignment, u as BillCitationBearing, v as SiteSectionKind, w as SiteSectionRole, x as ShiftPublicState, y as ShiftPublicSubjectKind, z as SiteMode, A as SitemapUrlKind, D as StatTileFigure, F as AfterSignEventState, G as SiteApiKeyKind } from './constants-DXdNJoG1.js';
+export { H as ContentWebhookEvent, J as SITE_KEY_PREFIXES, K as SitePageModuleKind } from './constants-DXdNJoG1.js';
 
 type ComityChamber = 'lower' | 'upper';
 type BillStageStep = 0 | 1 | 2 | 3 | 4 | 5;
@@ -438,6 +438,7 @@ declare const SECTION_LAYOUTS: {
     readonly Progress: readonly ["bar", "ring", "compact", "match"];
     readonly Countdown: readonly ["banner", "tiles", "inline"];
     readonly EventsList: readonly ["list", "cards", "agenda", "compact", "calendar", "shifts", "week", "cohorts", "map"];
+    readonly MovementTicker: readonly ["ticker", "list"];
     readonly Blog: readonly ["cards", "list", "feature"];
     readonly Collection: readonly ["cards", "list", "compact", "feature", "library", "shelves", "outline"];
     readonly ContentPost: readonly ["card", "banner", "player", "theater", "prose"];
@@ -548,7 +549,8 @@ interface SectionData {
  * beside the sign sheet: never who signed. `text_html` is the petition's
  * text as the sheet draws it (packages/site statementHtml: a <p> per
  * paragraph, links in a new tab, everything typed escaped); '' when it has
- * none. `signature_count` is the count when the page was read.
+ * none. `signature_count` is the count when the page was read. `open` is false once
+ * it is closed: its frame then draws the closed card, with no form.
  */
 interface SectionPetition {
     slug: string;
@@ -556,7 +558,11 @@ interface SectionPetition {
     text_html: string;
     addressed_to: string | null;
     signature_count: number;
+    /** Whether it takes signatures. */
+    open: boolean;
     goal: number | null;
+    /** The petition's share picture in each shape (routes/petitions-public.ts): a PNG with the count and the title on it, at an address that changes with the count. */
+    share_pictures: Record<PetitionPictureFormat, string>;
 }
 /**
  * How a compliance module renders on a partner site: the iframe of the module
@@ -1784,6 +1790,16 @@ interface ContentApiEmbedUrls {
      *  signing, giving and RSVPing, with its count and stat tiles (api
      *  routes/form-embed.ts movementTickerEmbed). */
     movementTickerBlock(pageId: string, blockId: string): string;
+    /** A page's PetitionDistricts block framed: its heading and the signers by
+     *  city council district (api routes/form-embed.ts petitionDistrictsEmbed). */
+    petitionDistrictsBlock(pageId: string, blockId: string): string;
+    /** A page's PetitionRecruiters block framed: its heading and the signers
+     *  whose own link brought the most others (api routes/form-embed.ts
+     *  petitionRecruitersEmbed). */
+    petitionRecruitersBlock(pageId: string, blockId: string): string;
+    /** A page's PetitionOfficials block framed: who decides, where each stands and
+     *  the next event (api routes/form-embed.ts petitionOfficialsEmbed). */
+    petitionOfficialsBlock(pageId: string, blockId: string): string;
     event(orgSlug: string, slug: string): string;
     events(orgSlug: string): string;
     calendar(orgSlug: string): string;
@@ -1932,6 +1948,11 @@ interface ContentApiRowList {
     group?: string;
     /** The row's fields by API key; '*' passes each entry through as stored. */
     fields: ContentApiRowFields | '*';
+    /** A row filled from the block's baked props (null leaves it out), and the way back to the row as authored. */
+    live?: {
+        read: (row: Props, props: Props) => Props | null;
+        write: (row: Props) => Props;
+    };
 }
 /** The rows a data-bound (or list-authoring) block shows, from its baked props. */
 interface ContentApiDataSpec {
@@ -1967,6 +1988,145 @@ interface ContentApiBlockSpec {
      *  block names nothing to embed. */
     embed?: (props: Props, ctx: ProjectDocumentContext) => SectionEmbed | null;
 }
+/**
+ * The figures of the page's petition, baked onto a StatCards block with a live
+ * tile (api lib/stat-figures.ts). A figure the petition does not have is
+ * null: one with no map has no `total`.
+ */
+type StatFigures = Record<StatTileFigure, number | null> & {
+    orgSlug: string;
+    petitionSlug: string;
+};
+/** The live figure a stat tile's value names (`auto:signatures`); null for a value that is drawn as typed. */
+declare function statTileFigure(value: unknown): StatTileFigure | null;
+/** A live figure as a tile shows it; null when the petition has none, and the tile is then not drawn. */
+declare function statFigureText(figure: StatTileFigure, figures: StatFigures | null | undefined): string | null;
+/** A petition's signatures by city council district, as the public endpoint answers them (api lib/petition-council.ts). */
+interface PetitionDistrictCounts {
+    place: {
+        geoid: string;
+        name: string;
+    } | null;
+    label_kind: CouncilLabelKind | null;
+    /** Every district of the place, in the city's order. `count` is null exactly when `few` is true. */
+    districts: {
+        key: string;
+        label: string;
+        count: number | null;
+        few: boolean;
+    }[];
+    /** Signatures in none of `districts`: no district known, or another city's. */
+    elsewhere: number;
+    total: number;
+}
+/** The counts baked onto a PetitionDistricts block (api lib/petition-district-figures.ts), and the petition they are of. */
+type PetitionDistrictFigures = PetitionDistrictCounts & {
+    orgSlug: string;
+    petitionSlug: string;
+};
+/** Whether there is anything to draw: the place has districts, and at least one signer is in one. */
+declare function petitionDistrictsShow(counts: PetitionDistrictCounts | null | undefined): counts is PetitionDistrictCounts;
+/** A signer whose own link brought others to a petition. */
+interface PetitionRecruiter {
+    rank: number;
+    /** "First L.", or UNNAMED_RECRUITER. */
+    name: string;
+    /** How many signed through their link; at least one. */
+    count: number;
+}
+/** A petition's top recruiters, as the public endpoint answers them (api lib/petition-recruiters.ts). */
+interface PetitionRecruiters {
+    /** At most PETITION_RECRUITER_ROWS.max, the most signers first. */
+    recruiters: PetitionRecruiter[];
+    /** Everyone who signed through a signer's link, the listed recruiters' and all others'. */
+    total_referred: number;
+}
+/** The recruiters baked onto a PetitionRecruiters block (api lib/petition-recruiters.ts), and the petition they are of. */
+type PetitionRecruiterFigures = PetitionRecruiters & {
+    orgSlug: string;
+    petitionSlug: string;
+};
+/** What a recruiter with no usable name is called. */
+declare const UNNAMED_RECRUITER = "A neighbor";
+/** How many rows a PetitionRecruiters block may show. */
+declare const PETITION_RECRUITER_ROWS: {
+    readonly min: 3;
+    readonly max: 10;
+    readonly default: 5;
+};
+/** The rows a PetitionRecruiters block shows: the first `max` of them, or the default count. */
+declare function topRecruiters(answer: PetitionRecruiters | null | undefined, max: unknown): PetitionRecruiter[];
+/** One of the officials a petition is addressed to, and where they stand on it. */
+interface PetitionOfficial {
+    id: string;
+    name: string;
+    /** Their seat ("District 7", "Mayor"). */
+    title: string;
+    /** Null = has not said. Never set without `source_url`. */
+    stance: OfficialStance | null;
+    /** The vote, statement or letter the stance rests on; null exactly when `stance` is. */
+    source_url: string | null;
+    /** The link's words ("Oct 14 minutes"); null = none were given. */
+    source_label: string | null;
+    /** When the organization recorded the stance. */
+    noted_at: string | null;
+}
+/** The event a petition sends people to, as a PetitionOfficials card draws it. */
+interface PetitionOfficialsEvent {
+    name: string;
+    /** What the group calls it ("The hearing"); null = nothing. */
+    label: string | null;
+    starts_at: string;
+    timezone: string;
+    venue_name: string | null;
+    city: string | null;
+    state: string | null;
+    is_online: boolean;
+    /** The event's own public page. */
+    page_url: string;
+}
+/** What a PetitionOfficials block draws. */
+interface PetitionOfficialsContent {
+    /** In the organization's own order. */
+    officials: PetitionOfficial[];
+    /** Who marks the positions (null for a petition that does not name its organization), and where a wrong one is reported. */
+    positions: {
+        org_name: string | null;
+        corrections_email: string | null;
+    };
+    event: PetitionOfficialsEvent | null;
+}
+/** What is baked onto a PetitionOfficials block (api lib/petition-official-figures.ts), what it was read from, and the organization's time zone. */
+type PetitionOfficialFigures = PetitionOfficialsContent & {
+    orgSlug: string;
+    petitionSlug: string;
+    setSlug: string;
+    timezone: string;
+};
+/** The parts of an advocacy page's `roster` (api lib/advocacy-officials.ts officialRoster) a petition's officials are read from. */
+interface OfficialRosterSeat {
+    officeholders: {
+        id: string;
+        fullName: string;
+        roleTitle: string;
+        stance: OfficialStance | null;
+        stance_source_url: string | null;
+        stance_source_label: string | null;
+        stance_noted_at: string | null;
+    }[];
+}
+/** An advocacy page's roster as a petition's officials. A stance with no https link to rest on is not carried: that official has not said. */
+declare function petitionOfficialsOf(roster: readonly OfficialRosterSeat[]): PetitionOfficial[];
+/**
+ * The petition's event (api lib/petition-hearing.ts) as the card draws it, or
+ * null when there is no card: no event the public can reach, one that is over,
+ * or one with no date. An event with no zone of its own is in `timezone`.
+ */
+declare function petitionOfficialsEventOf(event: (Omit<PetitionOfficialsEvent, 'starts_at' | 'timezone'> & {
+    starts_at: string | null;
+    timezone: string | null;
+    status: AfterSignEventState;
+}) | null | undefined, timezone: string): PetitionOfficialsEvent | null;
 /** Region rows written back as the `rows` lines the parser reads them from. */
 declare function mapRows(items: Props[]): Props;
 /**
@@ -1987,6 +2147,16 @@ declare function petitionHeaderIsLanding(header: unknown): boolean;
 declare function petitionHeaderIsDrawn(header: unknown): boolean;
 /** True for a Petition header framed by the page's block; any other is framed by the petition record. */
 declare function petitionHeaderFramesBlock(header: unknown): boolean;
+/** A PetitionDistricts block's one row: the counts as the public endpoint answers them, or none when there is nothing to draw. */
+declare function petitionDistrictRows(p: Props): Props[];
+/** A PetitionRecruiters block's rows, as many as it shows. */
+declare function petitionRecruiterRows(p: Props): Props[];
+/**
+ * A PetitionOfficials block's one row, or none when the petition names no
+ * officials. The corrections address stays behind, as every email address does
+ * (PRIVATE_KEY_RE): the frame draws "Send a correction".
+ */
+declare function petitionOfficialRows(p: Props): Props[];
 /**
  * Every block type of packages/site COMPONENT_TYPES, and what the Content API
  * makes of it. content-api.test.ts fails when a type is missing or extra, and
@@ -2016,8 +2186,11 @@ declare function petitionHeaderFramesBlock(header: unknown): boolean;
  * signupButtonText, campaignId, pageId, issue, consentOrgName, consentUseCase
  * — its capture form, which a partner gets only as the framed embed), Progress (campaignId,
  * fundDesignationId), Leaderboard and SocialFeed (campaignId), TeamGrid
- * (campaignId, pageId — its interest form), MovementTicker (orgSlug,
- * petitionSlug, eventSlug, pageId — its frame's address), Blog and
+ * (campaignId, pageId — its interest form), StatCards (figures, the page's
+ * petition's own, sent in its rows), MovementTicker (orgSlug,
+ * petitionSlug, eventSlug, pageId — its frame's address), PetitionDistricts
+ * and PetitionOfficials (petitionSlug, pageId, and figures, sent as its row),
+ * PetitionRecruiters (the same three, its figures sent as its rows), Blog and
  * Collection (orgSlug, siteId), MovementMap (datasetPath, the same-origin
  * dataset proxy).
  *                    A TakeoverBanner reaches the API only inside an area
@@ -2126,6 +2299,7 @@ declare const CONTENT_API_BLOCKS: {
         readonly copy: readonly ["heading"];
         readonly variant: "layout";
         readonly options: readonly ["anchorId"];
+        readonly hosted: readonly ["figures"];
         readonly data: {
             readonly source: "stats";
             readonly lists: readonly [{
@@ -2137,6 +2311,12 @@ declare const CONTENT_API_BLOCKS: {
                     readonly accent: {
                         readonly prop: "accent";
                         readonly as: "flag";
+                    };
+                };
+                readonly live: {
+                    readonly read: (row: Props, p: Props) => Props | null;
+                    readonly write: ({ live, ...row }: Props) => {
+                        [x: string]: unknown;
                     };
                 };
             }];
@@ -2751,6 +2931,7 @@ declare const CONTENT_API_BLOCKS: {
     readonly MovementTicker: {
         readonly role: "data";
         readonly copy: readonly ["heading"];
+        readonly variant: "layout";
         readonly options: readonly ["kinds", "showTotal", "anchorId"];
         readonly hosted: readonly ["orgSlug", "petitionSlug", "eventSlug", "pageId"];
         readonly embed: (p: Props, ctx: ProjectDocumentContext) => SectionEmbed | null;
@@ -2763,6 +2944,48 @@ declare const CONTENT_API_BLOCKS: {
                     readonly label: "label";
                 };
             }];
+        };
+    };
+    readonly PetitionDistricts: {
+        readonly role: "data";
+        readonly copy: readonly ["kicker", "heading"];
+        readonly options: readonly ["anchorId"];
+        readonly hosted: readonly ["petitionSlug", "figures", "pageId"];
+        readonly embed: (p: Props, ctx: ProjectDocumentContext) => SectionEmbed | null;
+        readonly data: {
+            readonly source: "petition_districts";
+            readonly rows: {
+                readonly read: typeof petitionDistrictRows;
+                readonly write: () => {};
+            };
+        };
+    };
+    readonly PetitionRecruiters: {
+        readonly role: "data";
+        readonly copy: readonly ["heading"];
+        readonly options: readonly ["max", "anchorId"];
+        readonly hosted: readonly ["petitionSlug", "figures", "pageId"];
+        readonly embed: (p: Props, ctx: ProjectDocumentContext) => SectionEmbed | null;
+        readonly data: {
+            readonly source: "petition_recruiters";
+            readonly rows: {
+                readonly read: typeof petitionRecruiterRows;
+                readonly write: () => {};
+            };
+        };
+    };
+    readonly PetitionOfficials: {
+        readonly role: "data";
+        readonly copy: readonly ["kicker", "heading", "lede", "standHeading"];
+        readonly options: readonly ["showHearing", "anchorId"];
+        readonly hosted: readonly ["petitionSlug", "figures", "pageId"];
+        readonly embed: (p: Props, ctx: ProjectDocumentContext) => SectionEmbed | null;
+        readonly data: {
+            readonly source: "petition_officials";
+            readonly rows: {
+                readonly read: typeof petitionOfficialRows;
+                readonly write: () => {};
+            };
         };
     };
     readonly EventsList: {
@@ -3236,9 +3459,9 @@ declare const CONTENT_API_BLOCKS: {
     };
     readonly Petition: {
         readonly role: "compliance";
-        readonly copy: readonly ["heading", "addressedTo", "goalNote", "volunteerPrompt"];
+        readonly copy: readonly ["heading", "emphasis", "legendHeading", "addressedTo", "goalNote", "volunteerPrompt"];
         readonly variant: "header";
-        readonly options: readonly ["datasetPreset", "datasetArea", "badgeNoun", "uncategorizedLabel", "volunteerAsk", "recognition", "signPath", "anchorId"];
+        readonly options: readonly ["mapStyle", "datasetPreset", "datasetArea", "badgeNoun", "uncategorizedLabel", "volunteerAsk", "recognition", "signPath", "anchorId"];
         readonly data: {
             readonly source: "petition";
             readonly lists: readonly [{
@@ -3351,4 +3574,4 @@ declare function projectedBlockProps(block: {
     props: Props;
 }, ctx: ProjectDocumentContext): Props | null;
 
-export { type AreaItem, type Areas, type AreasResponse, type Author, type AuthorResponse, type AuthorsResponse, BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, type CollectionDetail, type CollectionResponse, type CollectionSummary, type CollectionsResponse, ContentAccessLevel, type ContentApiBlockRole, type ContentApiBlockSpec, type ContentApiBlockType, type ContentApiDataSpec, type ContentApiEmbedUrls, type ContentApiError, type ContentApiLegal, type ContentApiLinkSpec, type ContentApiRowField, type ContentApiRowFields, type ContentApiRowList, ContentFieldKind, type ContentTypeField, type ContentTypeSummary, type ConventionAddon, type ConventionDay, type ConventionEntitlement, type ConventionOffer, type ConventionPackage, type ConventionPackageWindow, type ConventionProgram, type ConventionRoom, type ConventionSession, type ConventionSpeaker, type ConventionSponsor, type ConventionSponsors, type ConventionSponsorship, type ConventionTrack, type ConventionWindow, type CourseDetail, type CourseLesson, type CourseProgress, type CourseResponse, type CourseSummary, type CoursesResponse, EVENTS_WINDOW_MAX_DAYS, type EntriesResponse, type Entry, type EntryAuthor, type EntryCursor, type EntryDetail, type EntryLock, type EntryRenditions, type EntryResponse, type EntryTerm, type EventConvention, type EventConventionResponse, type EventDetail, type EventLiveCounts, EventPackageSaleState, EventPhase, type EventResponse, type EventTypeSummary, type EventsListRow, type EventsLiveResponse, type EventsResponse, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, type LessonProgressRequest, type LessonProgressResponse, type LessonResponse, type LiveResponse, type LiveStream, LiveStreamStatus, type Material, type MenuItem, type MenuResponse, type MenuShowsOn, type MenuShowsOnPage, type MenuTarget, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, type PageResponse, type PageSummary, type PagesResponse, type ProductAttribute, type ProductCollectionRef, type ProductDepartment, type ProductDepartmentTerm, type ProductDetail, type ProductFacet, type ProductFacetValue, type ProductItem, type ProductLive, type ProductPhoto, type ProductQuestion, type ProductResponse, type ProductSeo, type ProductSummary, type ProductTerm, type ProductsLiveResponse, type ProductsResponse, type ProjectDocumentContext, type PublicBill, type PublicBillPlank, type PublicBillPosition, type PublicBillResponse, type PublicBillRow, type PublicBillSponsor, type PublicBillStep, type PublicBillsResponse, type RedirectsResponse, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_PATH_MAX, SITE_RETURN_PATH_RE, type Section, type SectionBand, type SectionBleed, type SectionData, type SectionEmbed, type SectionLayout, type SectionLayoutType, type SectionLink, type SectionLinkTarget, type SectionMedia, type SectionOption, type SectionPetition, type SectionsResponse, type ShiftLiveCounts, type ShiftSubject, type ShiftsListRow, type ShiftsLiveResponse, type ShiftsResponse, type SiteAnalytics, type SiteArea, type SiteBill, type SiteBillFollow, type SiteBillResponse, type SiteChromeClosing, type SiteChromeLink, type SiteChromeResponse, type SiteFooterLayout, type SiteHeaderLayout, SiteMenuKey, type SitePreviewResponse, type SiteResponse, type SiteTheme, type SiteThemeColors, type SiteThemeFont, type SiteThemeTokens, type SitemapResponse, SitemapUrlKind, TEMPLATE_SECTION_TYPES, type TemplateSectionType, type TermsResponse, type TypesResponse, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, type Visitor, type VisitorExchangeRequest, type VisitorExchangeResponse, type VisitorResponse, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, isSitePath, maskSiteKey, petitionHeaderFramesBlock, petitionHeaderHasMap, petitionHeaderIsDrawn, petitionHeaderIsLanding, projectDocument, projectedBlockProps, sectionProps, siteKeyKind };
+export { type AreaItem, type Areas, type AreasResponse, type Author, type AuthorResponse, type AuthorsResponse, BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, type CollectionDetail, type CollectionResponse, type CollectionSummary, type CollectionsResponse, ContentAccessLevel, type ContentApiBlockRole, type ContentApiBlockSpec, type ContentApiBlockType, type ContentApiDataSpec, type ContentApiEmbedUrls, type ContentApiError, type ContentApiLegal, type ContentApiLinkSpec, type ContentApiRowField, type ContentApiRowFields, type ContentApiRowList, ContentFieldKind, type ContentTypeField, type ContentTypeSummary, type ConventionAddon, type ConventionDay, type ConventionEntitlement, type ConventionOffer, type ConventionPackage, type ConventionPackageWindow, type ConventionProgram, type ConventionRoom, type ConventionSession, type ConventionSpeaker, type ConventionSponsor, type ConventionSponsors, type ConventionSponsorship, type ConventionTrack, type ConventionWindow, type CourseDetail, type CourseLesson, type CourseProgress, type CourseResponse, type CourseSummary, type CoursesResponse, EVENTS_WINDOW_MAX_DAYS, type EntriesResponse, type Entry, type EntryAuthor, type EntryCursor, type EntryDetail, type EntryLock, type EntryRenditions, type EntryResponse, type EntryTerm, type EventConvention, type EventConventionResponse, type EventDetail, type EventLiveCounts, EventPackageSaleState, EventPhase, type EventResponse, type EventTypeSummary, type EventsListRow, type EventsLiveResponse, type EventsResponse, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, type LessonProgressRequest, type LessonProgressResponse, type LessonResponse, type LiveResponse, type LiveStream, LiveStreamStatus, type Material, type MenuItem, type MenuResponse, type MenuShowsOn, type MenuShowsOnPage, type MenuTarget, type OfficialRosterSeat, PETITION_RECRUITER_ROWS, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, type PageResponse, type PageSummary, type PagesResponse, type PetitionDistrictCounts, type PetitionDistrictFigures, type PetitionOfficial, type PetitionOfficialFigures, type PetitionOfficialsEvent, type PetitionRecruiter, type PetitionRecruiterFigures, type PetitionRecruiters, type ProductAttribute, type ProductCollectionRef, type ProductDepartment, type ProductDepartmentTerm, type ProductDetail, type ProductFacet, type ProductFacetValue, type ProductItem, type ProductLive, type ProductPhoto, type ProductQuestion, type ProductResponse, type ProductSeo, type ProductSummary, type ProductTerm, type ProductsLiveResponse, type ProductsResponse, type ProjectDocumentContext, type PublicBill, type PublicBillPlank, type PublicBillPosition, type PublicBillResponse, type PublicBillRow, type PublicBillSponsor, type PublicBillStep, type PublicBillsResponse, type RedirectsResponse, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_PATH_MAX, SITE_RETURN_PATH_RE, type Section, type SectionBand, type SectionBleed, type SectionData, type SectionEmbed, type SectionLayout, type SectionLayoutType, type SectionLink, type SectionLinkTarget, type SectionMedia, type SectionOption, type SectionPetition, type SectionsResponse, type ShiftLiveCounts, type ShiftSubject, type ShiftsListRow, type ShiftsLiveResponse, type ShiftsResponse, type SiteAnalytics, type SiteArea, type SiteBill, type SiteBillFollow, type SiteBillResponse, type SiteChromeClosing, type SiteChromeLink, type SiteChromeResponse, type SiteFooterLayout, type SiteHeaderLayout, SiteMenuKey, type SitePreviewResponse, type SiteResponse, type SiteTheme, type SiteThemeColors, type SiteThemeFont, type SiteThemeTokens, type SitemapResponse, SitemapUrlKind, type StatFigures, TEMPLATE_SECTION_TYPES, type TemplateSectionType, type TermsResponse, type TypesResponse, UNNAMED_RECRUITER, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, type Visitor, type VisitorExchangeRequest, type VisitorExchangeResponse, type VisitorResponse, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, isSitePath, maskSiteKey, petitionDistrictsShow, petitionHeaderFramesBlock, petitionHeaderHasMap, petitionHeaderIsDrawn, petitionHeaderIsLanding, petitionOfficialsEventOf, petitionOfficialsOf, projectDocument, projectedBlockProps, sectionProps, siteKeyKind, statFigureText, statTileFigure, topRecruiters };

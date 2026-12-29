@@ -1,0 +1,110 @@
+---
+// The drive's docked bar (boards 01 and 02, the phone frames): on a phone,
+// how many have signed and one button, "Sign the petition", fixed to the foot
+// of the window over the screen's safe area. The footer ends with the bar's
+// height of room, so nothing at the foot of the page is ever under it. A
+// frame that has the window (the street map, full screen) covers it.
+//
+// `href`, the petition's own page, is Home's: a link, always there. Without
+// one the form is in this page's own frame, which says where its sign card is
+// (lib/sign-card.ts): the bar leads there, leaves while the card is on
+// screen, and comes back once it is passed. Until the frame has said, the bar
+// shows only with the whole frame behind the reader, and leads to its top.
+//
+// While the bar is on the page a phone's header drops its own button to the
+// same place, so the page has one; the menu's sheet keeps it.
+interface Props {
+  count: number
+  href: string | null
+  /** The petition's anchor on this page, where the bar with no `href` leads. */
+  anchor: string
+}
+
+const { count, href, anchor } = Astro.props
+---
+<div class="drive-bar" data-drive-bar={href ? 'link' : 'frame'} hidden={!href}>
+  {count > 0 && <p><b>{count.toLocaleString('en-US')}</b> signed</p>}
+  <a class="button" href={href ?? `#${anchor}`}>Sign the petition</a>
+</div>
+
+<script>
+  import { FULL_SCREEN_ATTRIBUTE, scrollToSign } from '@backgold/template-kit/lib/full-screen'
+  import { signCardInView, signCardOf, type SignCard } from '@backgold/template-kit/lib/sign-card'
+
+  const bar = document.querySelector<HTMLElement>('[data-drive-bar="frame"]')
+  const frame = bar?.closest('.drive-petition')?.querySelector<HTMLIFrameElement>('iframe[data-bg-embed]')
+  if (bar && frame) {
+    /** The bar's own height, which it has only while it shows. */
+    const BAR = 76
+    let card: SignCard | null = null
+    let asked = 0
+    const place = () => {
+      asked = 0
+      if (frame.hasAttribute(FULL_SCREEN_ATTRIBUTE)) return
+      const { top, bottom } = frame.getBoundingClientRect()
+      const hide = card ? signCardInView(card, top, innerHeight - BAR) : bottom > 0
+      if (bar.hidden !== hide) bar.hidden = hide
+    }
+    const soon = () => {
+      asked ||= requestAnimationFrame(place)
+    }
+    addEventListener('scroll', soon, { passive: true })
+    addEventListener('resize', soon)
+    addEventListener('message', (event) => {
+      if (event.source !== frame.contentWindow || event.origin !== new URL(frame.src).origin) return
+      card = signCardOf(event.data) ?? card
+      soon()
+    })
+    bar.querySelector('a')?.addEventListener('click', (event) => {
+      event.preventDefault()
+      scrollToSign(frame, card?.top ?? 0)
+    })
+    soon()
+  }
+</script>
+
+<style>
+  .drive-bar {
+    display: none;
+  }
+  @media (max-width: 40rem) {
+    .drive-bar:not([hidden]) {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 0.875rem;
+      padding: 0.625rem 1rem calc(0.875rem + env(safe-area-inset-bottom, 0px));
+      border-top: 1px solid var(--band-panel-line-strong);
+      background: var(--band-panel);
+      color: var(--band-panel-muted);
+      font-size: 0.875rem;
+      line-height: 1.3;
+      --button: var(--band-panel-button);
+      --button-ink: var(--band-panel-button-ink);
+      --ink: var(--band-panel-ink);
+    }
+    .drive-bar p {
+      margin: 0;
+    }
+    .drive-bar b {
+      display: block;
+      color: var(--ink);
+      font-family: var(--font-display);
+      font-size: 1.1875rem;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+    .drive-bar .button {
+      flex: 1 1 auto;
+      min-height: 3.125rem;
+      font-size: 1rem;
+    }
+    :global(body:has(.drive-bar) .site-footer)::after {
+      content: '';
+      display: block;
+      height: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+</style>

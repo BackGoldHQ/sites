@@ -42,10 +42,13 @@ only what is the drive's:
 | File | What it is |
 | --- | --- |
 | `template.json` | The manifest. |
-| `src/template.ts` | The config for the kit: the manifest, the kit's sections with the drive's four layouts added, the kit's entry layouts, the faces, `defaultAppearance: 'dark'` and `frameFont: 'inter'`. |
+| `src/template.ts` | The config for the kit: the manifest, the kit's sections with the drive's own added, the pair drawn side by side (`sectionPairs`), the kit's entry layouts, the faces, `defaultAppearance: 'dark'` and `frameFont: 'inter'`. |
 | `src/components/sections/Petition/Anchored.astro` | Every Petition layout as the kit draws it, anchored at `#petition` when the section names no anchor (a hosted page's Petition is). |
+| `src/components/sections/Petition/SignBar.astro` | On a phone, the bar at the foot of the window: how many have signed and *Sign the petition*. On Home it leads to the petition's page. On that page it leads to the sign card in the frame, and is away while the card is on screen. The phone header leaves its own button out. A closed petition has neither the bar nor the header's button. |
+| `src/components/sections/StatCards/index.astro` | The numbers: one ruled sheet, four across, two on a phone. |
+| `src/components/sections/ShareKit/index.astro` | Put it in front of a neighbor: the petition's share picture, Square or Story, and its download, for a Share kit section with no posts of its own; one with posts is the kit's cards. |
 | `src/components/sections/Issues/steps.astro` | Get involved: the kicker, the claim and the lead over numbered step cards (icon, "Step 01" in mono, title, line), then one action row with one filled button. |
-| `src/components/sections/EventsList/list.astro` | Show up in person: a row per event with its date block, type, time and place, live counts, and its RSVP and Details buttons. |
+| `src/components/sections/EventsList/list.astro` | Show up in person: a row per event with its date block, type and title, one line of facts (time and place, live counts, Add to calendar), and its RSVP and Details buttons level with them. |
 | `src/components/sections/MovementTicker/index.astro` | Neighbors signing on: a live label over the figures the organization typed, in large mono numerals. |
 | `src/styles/template.css` | The faces, the compact rhythm, the 13px corners, the mono labels, the band seams and the footer on the page's ground. |
 | `astro.config.mjs`, `wrangler.jsonc`, `package.json` | The Worker (`template-petition-drive` in BackGold's namespaces) and its dependencies. |
@@ -63,23 +66,41 @@ A new site on this template begins with two pages.
    (`datasetPreset` `alpr` over `datasetArea` `US-TX`, the hosted seed's
    choice) and the badge noun *ALPRs*. Until the map is gathered, or with no
    dataset, it opens on the count, as the Count layout does.
-2. **Key issues · Numbered** (`#asks`), on the panel band: *What we are
+2. **Number cards · Row**, on the page, close under the hero: sites mapped,
+   signatures and signed this week, which BackGold keeps current
+   (`auto:total`, `auto:signatures`, `auto:signed_this_week`), and public
+   votes taken, typed as 0. A figure the petition does not have is left out.
+3. **Who decides** (`#who-decides`, `PetitionOfficials`), on the panel band:
+   the officials the petition is addressed to, grouped by where they stand,
+   and the next event. Nothing until the petition names officials.
+4. **Key issues · Numbered** (`#asks`), on the page: *What we are
    asking for*, the petition's four asks, in one row on a wide screen.
-3. **Key issues · Steps** (`#get-involved`), on the tint band: the four
+5. **Key issues · Steps** (`#get-involved`), on the tint band: the four
    steps of documenting what the drive maps, and three actions: the global
    map (filled), Sign the petition and Join a mapping walk (outlined, to
    `/petition` and `#events`).
-4. **Upcoming events · List** (`#events`), on the page: up to three.
-5. **Movement ticker** (`#signers`), a contained card on the panel band.
-6. **Call to action · Banner**, a contained card on the panel band: *Put
+6. **Upcoming events · List** (`#events`), on the page: up to three.
+7. **Movement ticker · List** (`#signers`) and **Top recruiters**
+   (`PetitionRecruiters`), side by side on the panel band: the latest people
+   to sign and to say they are coming, in BackGold's frame, and the
+   neighbors whose link brought the most signers. Either alone takes the
+   band; with neither there is no band.
+8. **Share kit** (`#share`), on the page: the petition's share picture.
+9. **Call to action · Banner**, a contained card on the panel band: *Put
    it on the record*, its one button *Add to the map* to `#get-involved`.
 
-**The petition** (`/petition`) is one section, **Petition · Map**, edge to
-edge: the title and the count, the live map beside the sign form, then the
-petition's text and the asks. It carries the same dataset, the four asks, the
-*Addressed to* line, the goal note, the volunteer box, signer recognition and
+**The petition** (`/petition`) opens with **Petition · Map**, edge to
+edge, on the street map (`options.mapStyle` `streets`; `dots`, or none, is
+the map in dots): the title and the count, the live map with the sign form on
+it, then the petition's text and the asks. On both pages the line over the
+map's legend (`legendHeading`) is *Who's watching*, for the cameras the
+starter maps: change it with the dataset. The words of the heading to box
+(`emphasis`) wait for the organization's own heading, so the starter sets
+none. The page carries the same dataset, the four asks, the *Addressed to* line, the goal note, the volunteer box, signer recognition and
 three figures (sites mapped and signatures counted live, public votes taken
-typed as 0), which this layout does not draw.
+typed as 0), which this layout does not draw. Under it is **Signers by
+district** (`#districts`, `PetitionDistricts`), on the panel band: a bar for
+each council district, and nothing until a signer is placed in one.
 
 The header menu is The petition (its page), Get involved and Events (anchors
 on Home), with **Sign the petition**, to `/petition`, as the header button on
@@ -113,6 +134,12 @@ section's `signPath`: a path on this site, one leading `/`. With one, the
 frame draws the hero alone. Without one, the petition's text and the sign form
 follow the hero on Home. Each frame starts at about the height it will report
 at that width, then follows what it reports.
+
+The street map can open full screen. The frame offers that only on an address
+with `fullscreen=1`, which `Petition/map.astro` adds; the kit's
+`lib/full-screen.ts` then gives the frame the window, locks the page behind
+it, and puts the page back where it was, or at the sign card, when the frame
+says so.
 
 `count` (the count and a wall of a hundred dots filling toward the goal)
 takes `signPath` the same way. `coverage`, `image` and `none` are the
@@ -151,9 +178,7 @@ one: Navbar → the header menu (its anchors) and header button; Petition →
 Petition (its `header` is the layout); Issues → Key issues (its `style` is the
 layout, `steps` or `cards`); EventsList → Upcoming events; MovementTicker →
 Movement ticker; Cta → Call to action; Footer and Disclaimer → the footer and
-the legal line. The hosted ticker's live signer feed is not in the Content
-API yet: until it is, the ticker here draws only the figures the organization
-types.
+the legal line.
 
 ## Develop locally
 
