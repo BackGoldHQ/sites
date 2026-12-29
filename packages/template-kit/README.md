@@ -22,6 +22,19 @@ pauses its animation from that. It is not drawn under reduced motion or
 without script. The component's header comment lists its props and the custom
 properties that set its place and colors.
 
+## A BackGold module in the page
+
+`components/sections/modules/Module.astro` places what BackGold renders for
+its own template sites (the contract's `SiteModule`, a section's `module`
+beside its `embed`) in the page with no frame, in the site's colours, corners
+and faces. It takes what `ModuleFrame.astro` takes and `module`; with no
+module it draws that frame. The page's first module carries the modules'
+stylesheet, the runtime's config and the script that loads the runtime when a
+module nears the viewport, takes focus or has a pointer over it, so a page
+puts every Module it renders in its output. The module takes its width from
+its parent, which must have one of its own. The component's header comment
+says the rest.
+
 ## The bill pages
 
 For an organization that publishes bills in BackGold (Bills), the kit draws
