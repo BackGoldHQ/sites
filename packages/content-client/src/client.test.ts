@@ -11,6 +11,7 @@ import {
   billsExample,
   collectionExample,
   collectionsExample,
+  completeInfoSurfaceExample,
   entriesExample,
   entryExample,
   eventConventionExample,
@@ -19,16 +20,20 @@ import {
   menuExample,
   pageExample,
   pagesExample,
+  policySurfaceExample,
   productExample,
   productsExample,
   productsLiveExample,
   redirectsExample,
+  runApplicationSurfaceExample,
+  runSurfaceExample,
   sectionsExample,
   shiftsExample,
   siteExample,
   sitemapExample,
   termsExample,
   typesExample,
+  volunteerCancelSurfaceExample,
 } from '@backgold/contract/content-api-examples'
 import { createClient } from './client.js'
 import { memoryCache } from './cache.js'
@@ -101,6 +106,11 @@ const ROUTES: Record<string, Handler> = {
     url.searchParams.has('holds')
       ? ok(areasResponseExample)
       : { status: 400, body: { error: 'holds must list module kinds or form:<id>, separated by commas', code: 'BAD_HOLDS' } },
+  '/surfaces/run': () => ok(runSurfaceExample),
+  '/surfaces/run/tok_1': () => ok(runApplicationSurfaceExample),
+  '/surfaces/policy/privacy': () => ok(policySurfaceExample),
+  '/surfaces/complete-info/tok_1': () => ok(completeInfoSurfaceExample),
+  '/surfaces/volunteer-cancel/tok_1': () => ok(volunteerCancelSurfaceExample),
   '/preview/tok_good': () => ok(pageExample),
   '/preview/tok_bad': () => ({ status: 400, body: { error: 'This preview link is not valid or has expired', code: 'BAD_PREVIEW_TOKEN' } }),
 }
@@ -1206,4 +1216,53 @@ describe('createClient: eventConvention', () => {
     api.routes[`/events/${slug}/convention`] = () => ({ status: 500, body: { error: 'Something broke', code: 'INTERNAL' } })
     await assert.rejects(client.eventConvention(slug), { name: 'BackgoldApiError', status: 500, code: 'INTERNAL' })
   })
+})
+
+describe('createClient: surfaces', () => {
+  const FIRST_PARTY = { key: undefined, firstParty: { siteId: 'cd_site_0001' } }
+  const byToken = [
+    ['runApplicationSurface', '/surfaces/run', runApplicationSurfaceExample],
+    ['completeInfoSurface', '/surfaces/complete-info', completeInfoSurfaceExample],
+    ['volunteerCancelSurface', '/surfaces/volunteer-cancel', volunteerCancelSurfaceExample],
+  ] as const
+
+  it('reads the run door and a policy, and serves both from the store', async () => {
+    const { api, client } = setup(FIRST_PARTY)
+    for (let i = 0; i < 2; i++) {
+      assert.deepEqual(await client.runSurface(), runSurfaceExample)
+      assert.deepEqual(await client.policySurface('privacy'), policySurfaceExample)
+    }
+    assert.equal(api.callsTo('/surfaces/run').length, 1)
+    assert.equal(api.callsTo('/surfaces/policy/privacy').length, 1)
+    assert.equal(api.callsTo('/surfaces/run')[0]!.headers.get('X-BackGold-Site'), 'cd_site_0001')
+  })
+
+  it('answers null where the api serves the reader no surface', async () => {
+    const { api, client } = setup()
+    api.routes['/surfaces/run'] = () => notFound
+    assert.equal(await client.runSurface(), null)
+    assert.equal(await client.policySurface('sms-terms'), null)
+    for (const [method] of byToken) assert.equal(await client[method]('tok_unknown'), null)
+  })
+
+  for (const [method, path, example] of byToken) {
+    it(`${method} is one request every call, never from or into the store, consulting no version`, async () => {
+      const { api, rec, client } = setup(FIRST_PARTY)
+      assert.deepEqual(await client[method]('tok_1'), example)
+      await client[method]('tok_1')
+      const calls = api.callsTo(`${path}/tok_1`)
+      assert.equal(calls.length, 2)
+      assert.equal(calls[0]!.headers.has('If-None-Match'), false)
+      assert.equal(api.callsTo('/site').length, 0)
+      assert.deepEqual(rec.ops, [])
+    })
+
+    it(`${method} encodes the token as one path segment, and throws the error a failed read answers`, async () => {
+      const { api, client } = setup(FIRST_PARTY)
+      assert.equal(await client[method]('a b/c?d'), null)
+      assert.equal(api.calls[0]!.url.pathname, `/api/content/v1${path}/a%20b%2Fc%3Fd`)
+      api.routes[`${path}/tok_1`] = () => ({ status: 500, body: { error: 'Something broke', code: 'INTERNAL' } })
+      await assert.rejects(client[method]('tok_1'), { name: 'BackgoldApiError', status: 500, code: 'INTERNAL' })
+    })
+  }
 })

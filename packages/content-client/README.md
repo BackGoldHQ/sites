@@ -329,6 +329,19 @@ the answer in memory for 60 seconds (the api's own `max-age`) and never writes
 it to the store, so asking on every request costs one api request a minute.
 An api that has no `GET /live` answers `null`; any other failure throws.
 
+**`runSurface()`**, **`runApplicationSurface(token)`**,
+**`policySurface(kind)`**, **`completeInfoSurface(token)`** and
+**`volunteerCancelSurface(token)`**: the pages at addresses BackGold prints
+or mails (`/run`, an applicant's link, `/privacy` and `/sms-terms`, a donor's
+missing details, a shift's cancel link), for one of BackGold's own templates
+to draw in the site's look. The api answers them only to such a template on
+BackGold hosting: a client with a site key, and a custom site, get `null`.
+Each answers the page's `title` and, but for a policy, the `state` the page
+is in. The run door and an application carry their form as a `SiteModule`
+(`module`) while they are open; a policy (`privacy` or `sms-terms`) is its
+`html`. The three that take a token are one person's: never stored and never
+held, so every call is one request.
+
 ```ts
 const stream = await bg.live()
 if (stream?.status === 'live') console.log('On the air:', stream.title)

@@ -25,6 +25,9 @@
 //     `productsLive()` (GET /products/live) and `eventConvention(slug)`
 //     (GET /events/:slug/convention) are outside it too: never stored and
 //     never held, every call one request.
+//   - The surface reads that open one person's link (`runApplicationSurface`,
+//     `completeInfoSurface`, `volunteerCancelSurface`) are never stored and
+//     never held either: their token never reaches a store's key.
 //   - Reads carry only Authorization, Accept and If-None-Match (the api's
 //     CORS allows no other request header) and go only to apiOrigin. A
 //     first-party client (a site Worker in BackGold's namespace, reaching the
@@ -42,6 +45,7 @@ import type {
   CachedRead,
   CollectionResponse,
   CollectionsResponse,
+  CompleteInfoSurfaceResponse,
   CourseResponse,
   CoursesResponse,
   CreateClient,
@@ -56,6 +60,7 @@ import type {
   MenuResponse,
   PageResponse,
   PagesResponse,
+  PolicySurfaceResponse,
   PreviewResponse,
   ProductResponse,
   ProductsLiveResponse,
@@ -64,6 +69,8 @@ import type {
   PublicBillsResponse,
   ReadOptions,
   RedirectsResponse,
+  RunApplicationSurfaceResponse,
+  RunSurfaceResponse,
   SectionsResponse,
   ShiftsResponse,
   SiteBillResponse,
@@ -75,6 +82,7 @@ import type {
   VisitorExchangeResponse,
   VisitorOptions,
   VisitorResponse,
+  VolunteerCancelSurfaceResponse,
 } from './contract.js'
 import { SITE_HEADER } from '@backgold/contract/api-operations'
 import { holdsQuery } from './areas.js'
@@ -598,6 +606,17 @@ export const createClient: CreateClient = (opts) => {
   }
   const seg = encodeURIComponent
 
+  /** A read outside the content version: never stored and never held, its version trusted but not persisted. A 404 is null, from an api without the route too. */
+  const uncached = async <T>(path: string): Promise<T | null> => {
+    checkPath(path)
+    const res = await send(path, '')
+    const answered = answeredVersion(res)
+    if (answered !== null) await learn(answered, false)
+    if (res.status === 404) return null
+    if (!res.ok) throw await apiError(res)
+    return JSON.parse(await res.text()) as T
+  }
+
   const entries = <K extends string>(type: K, opts: Parameters<BackgoldContent['entries']>[1] = {}) =>
     read<EntriesResponse>(
       `/entries/${seg(type)}`,
@@ -646,16 +665,7 @@ export const createClient: CreateClient = (opts) => {
         'throw',
       ))!,
     event: async (slug) => (slug === EVENTS_LIVE_SEGMENT ? null : read<EventResponse>(`/events/${seg(slug)}`, {}, undefined, 'null')),
-    async eventConvention(slug) {
-      if (slug === EVENTS_LIVE_SEGMENT) return null
-      const res = await send(`/events/${seg(slug)}/convention`, '')
-      const answered = answeredVersion(res)
-      if (answered !== null) await learn(answered, false)
-      // An unknown slug, or an api that serves no convention read, has no convention to show.
-      if (res.status === 404) return null
-      if (!res.ok) throw await apiError(res)
-      return JSON.parse(await res.text()) as EventConventionResponse
-    },
+    eventConvention: async (slug) => (slug === EVENTS_LIVE_SEGMENT ? null : uncached<EventConventionResponse>(`/events/${seg(slug)}/convention`)),
     shifts: async (shiftsOpts = {}) =>
       (await read<ShiftsResponse>(
         '/shifts',
@@ -739,6 +749,11 @@ export const createClient: CreateClient = (opts) => {
       await visitorCall<void>('/visitor', '', { token: checkVisitorToken(token), onRenew: undefined }, 'throw', { method: 'DELETE' })
     },
     live,
+    runSurface: () => read<RunSurfaceResponse>('/surfaces/run', {}, undefined, 'null'),
+    runApplicationSurface: (token) => uncached<RunApplicationSurfaceResponse>(`/surfaces/run/${seg(token)}`),
+    policySurface: (policy) => read<PolicySurfaceResponse>(`/surfaces/policy/${seg(policy)}`, {}, undefined, 'null'),
+    completeInfoSurface: (token) => uncached<CompleteInfoSurfaceResponse>(`/surfaces/complete-info/${seg(token)}`),
+    volunteerCancelSurface: (token) => uncached<VolunteerCancelSurfaceResponse>(`/surfaces/volunteer-cancel/${seg(token)}`),
     preview: (token) => read<PreviewResponse>(`/preview/${seg(token)}`, {}, undefined, 'null'),
     raw: <T = unknown>(path: string, query: Query = {}, opts?: ReadOptions) => read<T>(path, query, opts, 'null'),
 
