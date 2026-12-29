@@ -1,4 +1,4 @@
-import { SITE_KEY_PREFIXES, STAT_TILE_FIGURES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-YQ7VYVSB.js';
+import { SITE_KEY_PREFIXES, STAT_TILE_FIGURES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-26LESVRI.js';
 
 // src/safe-href.ts
 function isSafeContentHref(href) {
