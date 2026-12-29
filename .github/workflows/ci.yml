@@ -52,14 +52,11 @@
 # Draft PRs run nothing: `changes` (and so every job) and `gate` skip while
 # the PR is a draft, and marking it ready (`ready_for_review`) starts the run.
 #
-# Forks run nothing on the fleet: every job that runs there requires the PR's
-# head repository to be this one (`changes` and each check job), and for a
-# fork's PR `gate` runs on a GitHub-hosted runner, checks out nothing, and
-# fails with the reason. A fork's change is checked by pushing it to a branch
-# here and opening the PR from that branch. This file is read from the PR's
-# own merge commit, so a fork that edits it can drop these conditions: the
-# repository's approval rule for outside contributors' workflow runs is what
-# stops that.
+# Pull requests from a fork run no check jobs here: `changes` and each check
+# job require the PR's head repository to be this one, and for a fork's PR
+# `gate` runs on a GitHub-hosted runner, checks out nothing, and fails with
+# the reason. A maintainer pushes the change to a branch of this repository
+# and opens the PR from that branch.
 #
 # Runners: the self-hosted fleet of the BackGoldHQ org, `[self-hosted,
 # docker]`: dockerized actions/runner containers with the Docker socket
