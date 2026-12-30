@@ -124,6 +124,32 @@ describe('startModules', () => {
     expect(scripts).toHaveLength(2)
   })
 
+  it('keeps a send through a load that failed, and makes it once when a later load is there', () => {
+    const { scripts, fire, module } = fakePage()
+    startModules()
+    const form = { ...module, ...attributes({ method: 'post' }), isConnected: true, requestSubmit: vi.fn() }
+    fire('submit', form)
+    scripts[0]!.onerror()
+    expect(form.requestSubmit).not.toHaveBeenCalled()
+    fire('pointerover', module)
+    expect(scripts).toHaveLength(2)
+    scripts[1]!.onload()
+    expect(form.requestSubmit).toHaveBeenCalledOnce()
+  })
+
+  it('makes every held send again, each once, and none for a form that has left the page', () => {
+    const { scripts, fire, module } = fakePage()
+    startModules()
+    const form = (isConnected = true) => ({ ...module, ...attributes({ method: 'post' }), isConnected, requestSubmit: vi.fn() })
+    const [first, second, gone] = [form(), form(), form(false)]
+    for (const sent of [first, second, first, gone]) expect(fire('submit', sent).preventDefault).toHaveBeenCalledOnce()
+    expect(scripts).toHaveLength(1)
+    scripts[0]!.onload()
+    expect(first.requestSubmit).toHaveBeenCalledOnce()
+    expect(second.requestSubmit).toHaveBeenCalledOnce()
+    expect(gone.requestSubmit).not.toHaveBeenCalled()
+  })
+
   it('does nothing on a page with no module', () => {
     const { listeners, seen } = fakePage({ config: false })
     startModules()

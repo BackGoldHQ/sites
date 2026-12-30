@@ -7,7 +7,7 @@
 //
 // A form sent before the runtime is there would leave the page, some with
 // their answers in its address, so the send is held, and made again once the
-// runtime has the form. A form that says where it goes (`method="post"` and an
+// runtime has the form: each form's, once, however many loads it takes. A form that says where it goes (`method="post"` and an
 // `action`: a donor's missing details, a shift's cancel) needs no runtime, so
 // the browser sends it. A runtime that fails to load is asked for again at
 // the next of those moments.
@@ -27,7 +27,7 @@ export function startModules(): void {
   const src = document.getElementById(MODULE_CONFIG_ID)?.getAttribute('data-bg-runtime')
   if (!src) return
   let loading = false
-  let held: HTMLFormElement | null = null
+  const held = new Set<HTMLFormElement>()
 
   const inModule = (target: EventTarget | null): boolean => !!(target as Element | null)?.closest?.(MODULE)
 
@@ -41,12 +41,12 @@ export function startModules(): void {
       document.removeEventListener('focusin', wanted)
       document.removeEventListener('pointerover', wanted)
       document.removeEventListener('submit', hold, true)
-      if (held?.isConnected) held.requestSubmit()
+      for (const form of held) if (form.isConnected) form.requestSubmit()
+      held.clear()
     }
     script.onerror = () => {
       script.remove()
       loading = false
-      held = null
     }
     document.head.append(script)
   }
@@ -58,7 +58,7 @@ export function startModules(): void {
     const form = event.target as HTMLFormElement
     if (sendsItself(form)) return
     event.preventDefault()
-    held = form
+    held.add(form)
     load()
   }
 
