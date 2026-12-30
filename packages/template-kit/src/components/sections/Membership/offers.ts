@@ -3,9 +3,18 @@
 // in the join page's order: each tier of a tiered program, else the program's
 // one plan. A row's `<cadence>_cents` is what the join page charges for it at
 // that cadence (a donation program's minimum), null where it is not sold so;
-// a free program's one row has no amount at all. `symbolic` marks a tier
-// whose price carries a meaning in its digits ("Spirit of ’71" at $19.71), and
-// `benefits` is the program's list, the same on every row.
+// a free program's one row has no amount at all. A free tier beside paid ones
+// is a row at 0 cents, at each cadence the program offers or at one time when
+// it offers none; it has no dues, so here it has no price and no cadence, as a
+// free program's offer has none, and reads "Free". `symbolic` marks a tier
+// whose price carries a meaning in its digits ("Spirit of ’71" at $19.71).
+// `benefits` is what that offer includes: a tier's own list when it has one,
+// else the program's, so rows can differ. `featured` marks the tier the
+// organization leads with, and `featured_label` is its words for it, if any.
+//
+// No layout prints a benefit beside an offer that does not include it: they
+// draw one list for the program only when every offer has the same one
+// (`sharedBenefits`), and each offer's own otherwise.
 //
 // Every figure shown is a row's cents, to the cent: a symbolic $19.71 is
 // never rounded to a price the join page does not charge. The cadences are
@@ -60,18 +69,25 @@ export interface Offer {
   /** The row's own name, when it has one. */
   named: boolean
   symbolic: boolean
-  /** Cents at each cadence the offer is sold at. */
+  /** Cents at each cadence the offer is sold at; empty for a free one. */
   cents: Partial<Record<Cadence, number>>
-  /** The cadences it is sold at, in cadence order. */
+  /** The cadences it is sold at, in cadence order; none for a free one. */
   cadences: Cadence[]
+  /** What this offer includes, in its row's order. */
+  benefits: string[]
+  /** Whether the organization leads with this offer. */
+  featured: boolean
+  /** The organization's words for the offer it leads with; null on any other. */
+  featuredLabel: string | null
 }
 
 export interface Membership {
   model: Model
   offers: Offer[]
-  /** The cadences any offer is sold at, in cadence order. */
+  /** The cadences any paid offer is sold at, in cadence order; none when every offer is free. */
   cadences: Cadence[]
-  benefits: string[]
+  /** The one list every offer includes (the first offer's, in its order; [] when none has any), or null when the offers' lists differ. */
+  sharedBenefits: string[] | null
   /** The join link (the section's one link), or null when the section has none. */
   join: Link | null
   note: string | null
@@ -110,6 +126,38 @@ export function otherCadences(offer: Offer): Cadence[] {
   return offer.cadences.filter((c) => c !== lead)
 }
 
+/** A row's benefits, trimmed, blank ones left out. */
+function benefitsOf(value: unknown): string[] {
+  return Array.isArray(value) ? value.flatMap((item) => text(item)?.trim() ?? []) : []
+}
+
+/** A benefit as it is compared: "A Vote " and "a vote" are one benefit. */
+const benefitKey = (benefit: string): string => benefit.trim().toLowerCase()
+
+/** Whether an offer includes a benefit. */
+export function includesBenefit(offer: Offer, benefit: string): boolean {
+  return offer.benefits.some((own) => benefitKey(own) === benefitKey(benefit))
+}
+
+/** The first offer's list when every offer includes the same benefits, in any order; else null. */
+function sharedBenefitsOf(offers: Offer[]): string[] | null {
+  const [first, ...others] = offers
+  const same = others.every(
+    (offer) => offer.benefits.every((b) => includesBenefit(first, b)) && first.benefits.every((b) => includesBenefit(offer, b)),
+  )
+  return same ? first.benefits : null
+}
+
+/** Every benefit any offer includes, each once, in the order the offers first name them: a comparison's rows. */
+export function comparedBenefits(m: Membership): string[] {
+  if (m.sharedBenefits) return m.sharedBenefits
+  const seen = new Map<string, string>()
+  for (const benefit of m.offers.flatMap((o) => o.benefits)) {
+    if (!seen.has(benefitKey(benefit))) seen.set(benefitKey(benefit), benefit)
+  }
+  return [...seen.values()]
+}
+
 /** The section's membership program, or null when it has no rows to draw. */
 export function membershipOf(section: Section): Membership | null {
   const all = rows(section)
@@ -124,31 +172,46 @@ export function membershipOf(section: Section): Membership | null {
     }
     const cadences = CADENCES.filter((c) => priced[c] !== undefined)
     if (model === 'free' ? cadences.length > 0 : cadences.length === 0) return []
+    const free = cadences.every((c) => priced[c] === 0)
     const name = text(row.name)?.trim() ?? null
-    return [{ model, name: name ?? UNNAMED[model], named: name !== null, symbolic: row.symbolic === true, cents: priced, cadences }]
+    const featured = row.featured === true
+    return [
+      {
+        model,
+        name: name ?? UNNAMED[model],
+        named: name !== null,
+        symbolic: row.symbolic === true,
+        cents: free ? {} : priced,
+        cadences: free ? [] : cadences,
+        benefits: benefitsOf(row.benefits),
+        featured,
+        featuredLabel: featured ? (text(row.featured_label)?.trim() ?? null) : null,
+      },
+    ]
   })
   if (offers.length === 0) return null
-  const first = all.find((row) => Array.isArray(row.benefits))
-  const benefits = Array.isArray(first?.benefits) ? first.benefits.map(text).filter((b): b is string => b !== null) : []
   const [join] = links(section)
   return {
     model,
     offers,
     cadences: CADENCES.filter((c) => offers.some((o) => o.cents[c] !== undefined)),
-    benefits,
+    sharedBenefits: sharedBenefitsOf(offers),
     join: join ?? null,
     note: text(section.copy.note),
   }
 }
 
 /**
- * The card a Tiers layout fills: the one recurring offer (monthly or annual)
- * that is not symbolic when there is exactly one among two or more offers (the
- * program's standing membership beside its symbolic and lifetime ones), else
- * the middle of exactly three (board 05's centre card: a row of three has a
- * middle, a wrapped row of more does not), else none.
+ * The card a Tiers layout fills: the offer the organization marked (the first,
+ * should several be). With none marked, the one paid recurring offer (monthly
+ * or annual) that is not symbolic when there is exactly one among two or more
+ * offers (the program's standing membership beside its symbolic, lifetime and
+ * free ones), else the middle of exactly three (board 05's center card: a row of
+ * three has a middle, a wrapped row of more does not), else none.
  */
 export function featuredOf(m: Membership): Offer | null {
+  const marked = m.offers.find((o) => o.featured)
+  if (marked) return marked
   if (m.offers.length < 2) return null
   const standing = m.offers.filter((o) => !o.symbolic && (o.cents.monthly !== undefined || o.cents.annual !== undefined))
   if (standing.length === 1) return standing[0]
@@ -156,7 +219,7 @@ export function featuredOf(m: Membership): Offer | null {
 }
 
 /**
- * The least the program asks at a cadence: the cheapest offer sold at it,
+ * The least the program asks at a cadence: the cheapest paid offer sold at it,
  * symbolic or not, since "from" names a floor and the join page sells a
  * symbolic tier at its price like any other. `from` says whether something
  * sold at that cadence costs more, or the amount is a donation's minimum.

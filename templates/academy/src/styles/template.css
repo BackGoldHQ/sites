@@ -219,8 +219,8 @@ main .bg-section .field-words .kicker:has(+ :is(h1, h2))::after {
   box-shadow: none;
   border: 1px solid var(--line-strong);
 }
-/* On parchment a call is night, flat. */
-:is(.bg-band-tint, .bg-band-wash) .button:not(.button-quiet) {
+/* On parchment a call is night, flat; on a filled membership card it is the card's ink, flat, so its words read at any length. */
+:is(.bg-band-tint, .bg-band-wash, .ms-tier-featured) .button:not(.button-quiet) {
   background: var(--button);
 }
 .button.button-quiet:hover,

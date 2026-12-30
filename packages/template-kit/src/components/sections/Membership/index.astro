@@ -2,11 +2,13 @@
 // Membership, 'card' layout, the default (board 05, B, "Join banner"): one
 // filled panel (the band's second button colour; a tint of the ink on the
 // contrast band) holding the kicker, the heading large in the display face,
-// the body and the program's benefits under the benefits heading at the
-// left, and at the right a card on the band's surface with what joining
-// costs: the least the program asks ("from $25/yr" when its offers differ,
+// the body and the benefits under the benefits heading at the left (one list
+// when every offer includes the same ones, else each offer's own under its
+// name, an offer with none left out), and at the right a card on the band's
+// surface with what joining costs: the least the program asks ("from $25/yr" when its offers differ,
 // "from $10/mo" and "You choose the amount" for a donation program, "Free"
-// for a free one), how many ways there are to join and their names (a lone
+// for a free one; a free tier beside paid ones is named among the ways to
+// join and is not the least asked), how many ways there are to join and their names (a lone
 // named offer's name by itself), the one button to the organization's join
 // page and the note small under it.
 //
@@ -35,7 +37,9 @@ const m = membershipOf(section)
 const kicker = text(section.copy.kicker)
 const heading = text(section.copy.heading)
 const benefitsHeading = text(section.copy.benefitsHeading)
-const words = kicker || heading || prose(section.copy.body) || (m && m.benefits.length > 0)
+const benefited = m?.offers.filter((o) => o.benefits.length > 0) ?? []
+const words = kicker || heading || prose(section.copy.body) || benefited.length > 0
+const OfferName = benefitsHeading ? 'h4' : 'h3'
 const switchable = m !== null && m.cadences.includes('monthly') && m.cadences.includes('annual')
 const shown: (Cadence | null)[] = !m || m.model === 'free' ? [null] : switchable ? ['monthly', 'annual'] : [leadCadenceOf(m.cadences)]
 const lines = m ? shown.map((cadence) => ({ cadence, least: cadence ? cheapestAt(m, cadence) : null })) : []
@@ -55,10 +59,21 @@ const groupId = `${section.id}-membership-cadence`.replace(/[^A-Za-z0-9_-]/g, '-
           {kicker && <p class="kicker">{kicker}</p>}
           {heading && <h2>{heading}</h2>}
           <Prose value={section.copy.body} class="lede" />
-          {m.benefits.length > 0 && (
+          {benefited.length > 0 && (
             <div class="ms-perks">
               {benefitsHeading && <h3 class="ms-label">{benefitsHeading}</h3>}
-              <Benefits items={m.benefits} />
+              {m.sharedBenefits ? (
+                <Benefits items={m.sharedBenefits} />
+              ) : (
+                <ul class="ms-perks-offers" role="list">
+                  {benefited.map((offer) => (
+                    <li>
+                      <OfferName class="ms-perks-name">{offer.name}</OfferName>
+                      <Benefits items={offer.benefits} />
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
         </div>
@@ -193,6 +208,21 @@ const groupId = `${section.id}-membership-cadence`.replace(/[^A-Za-z0-9_-]/g, '-
     letter-spacing: 0.16em;
     line-height: 1.4;
     text-transform: uppercase;
+  }
+  .ms-perks-offers {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+    gap: 1.5rem clamp(1.5rem, 3vw, 2.5rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ms-perks-name {
+    margin: 0 0 0.625rem;
+    font-family: var(--font);
+    font-size: var(--text);
+    font-weight: 700;
+    line-height: 1.4;
   }
   .ms-card {
     align-self: center;

@@ -6,15 +6,17 @@
 // one's "Member"), a "Symbolic price" chip on a tier whose amount carries a
 // meaning in its digits, the price large in the display face with its cadence
 // ("$25/yr"; "$500 once, for life" for a lifetime tier; "Free"), any other
-// cadence it is sold at under it ("or $25/mo"), the program's benefits as a
-// checked list, and the join button. A program with one offer draws one card,
-// centred.
+// cadence it is sold at under it ("or $25/mo"), the benefits that offer
+// includes as a checked list, and the join button. A program with one offer
+// draws one card, centered.
 //
-// One card is filled in the band's second button colour and carries the solid
-// button: the program's one recurring offer that is not symbolic, when the
-// others are symbolic or lifetime ones, else the middle of exactly three.
-// Nothing says it in words: the program does not name a favourite, so the
-// fill is emphasis, not a claim. The other cards' buttons are outlined; with
+// One card is filled in the band's second button color and carries the solid
+// button: the offer the organization marked, its label ("Most members start
+// here") on it as a chip when the organization wrote one. With none marked it
+// is the program's one recurring offer that is not symbolic, when the others
+// are symbolic, lifetime or free ones, else the middle of exactly three, and nothing
+// says it in words. Its button is the card's colors turned over, the card's
+// ink filled and its ground the words. The other cards' buttons are outlined; with
 // no filled card every button is, and a single card's is solid. Every button
 // goes to the same join page, where the tier is picked. The note sits small
 // under the cards. Nothing is drawn when the program has no offers.
@@ -51,6 +53,7 @@ const only = m?.offers.length === 1
             <div class="ms-tier-body">
               <div class="ms-tier-head">
                 <h3 class="ms-tier-name">{offer.name}</h3>
+                {offer === featured && offer.featuredLabel && <span class="chip ms-tier-label">{offer.featuredLabel}</span>}
                 {offer.symbolic && <span class="chip ms-symbolic">Symbolic price</span>}
               </div>
               <p class="ms-tier-price">
@@ -68,7 +71,7 @@ const only = m?.offers.length === 1
                 </p>
               )}
               {offer.model === 'donation' && <p class="ms-tier-or">You choose the amount</p>}
-              <Benefits items={m.benefits} class="ms-tier-benefits" />
+              <Benefits items={m.sharedBenefits ?? offer.benefits} class="ms-tier-benefits" />
             </div>
             {m.join && (
               <a class:list={['button', 'ms-tier-join', !solid && 'button-quiet']} href={m.join.href} rel={m.join.rel}>
@@ -116,6 +119,15 @@ const only = m?.offers.length === 1
     color: var(--button-2-ink);
     box-shadow: var(--shadow);
     --ms-check: var(--button-2-ink);
+    --ms-ground: var(--button-2);
+    --ms-ink: var(--button-2-ink);
+  }
+  /* Both button pairs are turned over: a template fills its buttons from either. */
+  .ms-tier-featured .ms-tier-join {
+    --button: var(--ms-ink);
+    --button-ink: var(--ms-ground);
+    --button-2: var(--ms-ink);
+    --button-2-ink: var(--ms-ground);
   }
   .ms-tier-head {
     display: flex;
@@ -137,9 +149,15 @@ const only = m?.offers.length === 1
   .ms-tier-featured .ms-tier-name {
     color: color-mix(in srgb, var(--button-2-ink) 78%, transparent);
   }
-  .ms-tier-featured .ms-symbolic {
+  .ms-tier-featured .ms-symbolic,
+  .ms-tier-label {
     background: color-mix(in srgb, var(--button-2-ink) 16%, transparent);
     color: var(--button-2-ink);
+  }
+  /* The organization's own words, of any length: they wrap inside the card. */
+  .ms-tier-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .ms-tier-price {
     margin: 0.875rem 0 0;
@@ -176,11 +194,8 @@ const only = m?.offers.length === 1
     width: 100%;
     margin-top: 1.5rem;
   }
-  .ms-tier-featured .button-quiet {
-    color: var(--button-2-ink);
-  }
   .ms-tier-featured :focus-visible {
-    outline-color: var(--button-2-ink);
+    outline-color: var(--ms-ink);
   }
   .ms-tiers-note {
     margin: 1.25rem 0 0;

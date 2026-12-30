@@ -1,4 +1,4 @@
-import { SITE_KEY_PREFIXES, STAT_TILE_FIGURES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-FKOKZB7W.js';
+import { SITE_KEY_PREFIXES, STAT_TILE_FIGURES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-4CMM3FE4.js';
 
 // src/safe-href.ts
 function isSafeContentHref(href) {
@@ -1572,11 +1572,14 @@ var CONTENT_API_BLOCKS = {
   // else one row. `model` is the program's (MEMBERSHIP_MODELS) on every row;
   // `name` the tier's or the single plan's, null for donation and free. Each
   // `<cadence>_cents` is what the join page charges that row at that cadence
-  // (a donation program's minimum), null where the row is not sold at it; a
-  // free program's one row has every amount null. `symbolic` marks a tier
-  // whose price carries a meaning; `benefits` is the program's list on every
-  // row. No rows when the org has no program on. The join link goes to the
-  // org's join page.
+  // (a donation program's minimum), null where the row is not sold at it, so
+  // two tiers can be sold at different cadences; a free program's one row has
+  // every amount null. `symbolic` marks a tier whose price carries a meaning;
+  // `featured` the one tier the operator leads with, if any, and
+  // `featured_label` their words for it, null when it has none. `benefits` is
+  // what the row's member gets: a tier's own list when it has one, else the
+  // program's, so rows can differ. No rows when the org has no program on. The
+  // join link goes to the org's join page.
   Membership: {
     role: "data",
     copy: ["kicker", "heading", "body", "joinLabel", "benefitsHeading", "note"],
@@ -1596,6 +1599,8 @@ var CONTENT_API_BLOCKS = {
             lifetime_cents: { prop: "lifetime_cents", as: "number" },
             onetime_cents: { prop: "onetime_cents", as: "number" },
             symbolic: { prop: "symbolic", as: "flag" },
+            featured: { prop: "featured", as: "flag" },
+            featured_label: "featured_label",
             benefits: { prop: "benefits", as: "strings" }
           }
         }

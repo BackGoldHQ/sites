@@ -166,6 +166,8 @@ const TEMPLATE_NAME = TEMPLATE_PATH ? JSON.parse(readFileSync(join(TEMPLATE_PATH
 // counts, event types, news search, seats, the roster's levels); only it is
 // checked for those drawings.
 const PARTY = TEMPLATE_NAME === 'party'
+/** The templates whose fixture has /membership-offers (checkMembershipOffers): the starter's one component, and the kit's three layouts. */
+const MEMBERSHIP_PAGE = PARTY || TEMPLATE_NAME === 'astro-starter'
 // A template on the kit (@backgold/template-kit: a src/template.ts) draws
 // what the kit draws (BackGold's modules framed in the site's look, the light
 // and dark switch, the kit's lists, entries and 404) and is checked for it;
@@ -531,6 +533,8 @@ function courseSummary(course) {
 const classroomRows = () =>
   ACADEMY_COURSES.map((c) => ({ slug: c.slug, title: c.title, summary: c.summary, url: c.url, hero_url: null, lesson_count: c.lesson_count, total_seconds: c.total_seconds, access: c.access, locked: c.locked }))
 
+/** /membership-offers' benefits: its first tier includes the first, its second two, its third all three. */
+const OWN_BENEFITS = ['The members’ letter each month', 'A vote at the county convention', 'Dinner with the county committee']
 const MEMBER_BENEFITS = ['A vote at the county convention', 'The members’ letter each month', 'First pick of volunteer shifts']
 
 /**
@@ -1930,6 +1934,27 @@ function fixtureData(ex, kitchenSections) {
     unwired('Petition-unwired', 'Petition', null, { heading: 'Sign the ballot petition' }),
     unwired('SignupCapture-unwired', 'SignupCapture', 'band', { heading: 'Get the weekly letter' }),
   ]
+  // A membership program whose tiers carry their own benefits, the last one
+  // marked by the organization, in each layout; then the same tiers with one
+  // list between them and none marked. The first is free (0 cents at each
+  // cadence the program offers); the others are each sold at their own.
+  const membershipTiers = (own) =>
+    [
+      { name: 'Friend', monthly_cents: 0, annual_cents: 0, benefits: OWN_BENEFITS.slice(0, 1) },
+      { name: 'Member', monthly_cents: 1000, annual_cents: null, benefits: OWN_BENEFITS.slice(0, 2) },
+      { name: 'Sustainer', monthly_cents: null, annual_cents: 12000, benefits: OWN_BENEFITS, featured: true, featured_label: 'Where we hope you start' },
+    ].map((tier) => ({
+      model: 'tiered', lifetime_cents: null, onetime_cents: null, symbolic: false, ...tier,
+      ...(own ? { featured: tier.featured === true, featured_label: tier.featured_label ?? null } : { featured: false, featured_label: null, benefits: OWN_BENEFITS }),
+    }))
+  const membershipSections = [true, false].flatMap((own) =>
+    ['card', 'tiers', 'compare'].map((variant) => ({
+      id: `Membership-${own ? 'own' : 'shared'}-${variant}`, type: 'Membership', band: 'plain', bleed: 'full', variant,
+      copy: { kicker: 'Membership', heading: `Become a member (${own ? 'own lists' : 'one list'}, ${variant})`, body: 'Members choose our candidates.', benefitsHeading: 'What members get', note: 'Cancel any time.' },
+      media: {}, links: [{ label: 'Join', target: { kind: 'surface', surface: 'join', path: '/join' }, url: '/join' }], options: {},
+      data: { source: 'membership', items: membershipTiers(own) },
+    })),
+  )
   // The party template's own two Hero layouts, on one page: the A1 hero's words and photo in each.
   const ownHeroes = ['colonnade', 'two_inks'].map((variant) => ({ ...a1Sections[0], id: `Hero-${variant}`, variant, copy: { ...a1Sections[0].copy, imageAlt: 'County chapter chairs' } }))
   const boardPage = (id, slug, title, sections) => ({
@@ -1982,6 +2007,7 @@ function fixtureData(ex, kitchenSections) {
             id, slug, title, url: `/${slug}`, is_home: false, published_at: '2026-10-02T14:00:00.000Z', updated_at: '2026-10-02T14:00:00.000Z',
           }))
         : []),
+      ...(MEMBERSHIP_PAGE ? [{ id: 'lp_membership', slug: 'membership-offers', title: 'Membership offers', url: '/membership-offers', is_home: false, published_at: '2026-12-29T14:00:00.000Z', updated_at: '2026-12-29T14:00:00.000Z' }] : []),
       ...(PARTY ? [{ id: 'lp_news', slug: 'news', title: 'News', url: '/news', is_home: false, published_at: '2026-10-02T14:00:00.000Z', updated_at: '2026-10-02T14:00:00.000Z' }] : []),
       ...(PARTY ? [{ id: 'lp_coverage', slug: 'coverage', title: 'Coverage', url: '/coverage', is_home: false, published_at: '2026-10-13T14:00:00.000Z', updated_at: '2026-10-13T14:00:00.000Z' }] : []),
       ...(PARTY ? [{ id: 'lp_heroes', slug: 'party-heroes', title: 'Party heroes', url: '/party-heroes', is_home: false, published_at: '2026-12-26T14:00:00.000Z', updated_at: '2026-12-26T14:00:00.000Z' }] : []),
@@ -2004,6 +2030,8 @@ function fixtureData(ex, kitchenSections) {
           ? boardPage('lp_heroes', 'party-heroes', 'Party heroes', ownHeroes)
         : slug === 'unwired' && PARTY
           ? boardPage('lp_unwired', 'unwired', 'Unwired', unwiredSections)
+        : slug === 'membership-offers' && MEMBERSHIP_PAGE
+          ? boardPage('lp_membership', 'membership-offers', 'Membership offers', membershipSections)
         : slug === 'issues'
           ? {
               page: { ...ex.PageResponse.page, id: 'lp_issues', slug: 'issues', title: 'Issues', url: '/issues', is_home: false, meta: { title: null, description: 'What we will do.', image_url: null } },
@@ -4259,6 +4287,73 @@ async function checkEverySection(origin) {
   check(draft.split(notice).length === 2 && draft.split('No component for').length === 2, '/preview names the one type the starter has no component for, and no frame')
   const published = await (await get(origin, '/kitchen-sink')).text()
   check(!published.includes('No component for'), 'a published page with that type carries no notice')
+}
+
+/**
+ * /membership-offers: a benefit is printed only with an offer that includes
+ * it, in the starter's one component and the kit's three layouts; a free tier
+ * reads "Free", never $0; and the offer the organization marked is the
+ * starter's set-apart tile and the tiers layout's filled card, whose button,
+ * read in Chrome, stands out from it.
+ */
+async function checkMembershipOffers(origin, chrome) {
+  log('\nMembership offers with their own benefits')
+  const res = await get(origin, '/membership-offers')
+  const html = await res.text()
+  check(res.status === 200, `GET /membership-offers is 200 (got ${res.status})`)
+  const drawn = sectionsOf(html).filter((s) => s.type === 'Membership')
+  check(drawn.length === 6, `it draws its six Membership sections (${drawn.length} drawn)`)
+  const [ownCard, ownTiers, ownCompare, sharedCard, sharedTiers, sharedCompare] = drawn.map((s) => s.html)
+  /** How many times a section prints each benefit. */
+  const printed = (markup) => OWN_BENEFITS.map((benefit) => plain(markup).split(benefit).length - 1).join()
+  // The kit's card layout names the free tier and prices the paid ones; every other drawing has a price for each.
+  const priced = PARTY ? [ownTiers, ownCompare, sharedTiers, sharedCompare] : drawn.map((s) => s.html)
+  check(priced.every((s) => /\bFree\b/.test(plain(s))) && drawn.every((s) => !/\$0(?!\d)/.test(plain(s.html))), 'the free tier reads "Free", and nothing reads $0')
+  if (!PARTY) {
+    check([ownCard, ownTiers, ownCompare].every((s) => printed(s) === '3,2,1'), 'differing lists: each offer’s tile has its own benefits, and no other')
+    check([sharedCard, sharedTiers, sharedCompare].every((s) => printed(s) === '1,1,1'), 'one list: printed once for the program')
+    const tiles = ownCard.split(/(?=<li class="tile)/).slice(1)
+    check(
+      tiles.map((tile) => /^<li class="tile tile-featured"/.test(tile) && /<span class="badge"[^>]*>Where we hope you start<\/span>/.test(tile)).join() === 'false,false,true' && !/tile-featured|class="badge"/.test(sharedCard),
+      'the tile of the offer the organization marked is set apart, with its label in a badge; with none marked, no tile is',
+    )
+    return
+  }
+  check(printed(ownCard) === '3,2,1' && printed(sharedCard) === '1,1,1', 'card: each offer’s own benefits under its name when they differ, one list when they do not')
+  const least = [...ownCard.matchAll(/<p class="ms-line"[^>]*>([\s\S]*?)<\/p>/g)].map((m) => plain(m[1])).join('; ')
+  check(least === '$10 /mo a month; $120 /yr a year' && plain(ownCard).includes('3 ways to join: Friend, Member and Sustainer'), `card: the least price is a paid offer’s, and the free tier is one of the ways to join (${least})`)
+  const cards = ownTiers.split(/(?=<li class="ms-tier)/).slice(1)
+  check(cards.map(printed).join(' ') === '1,0,0 1,1,0 1,1,1', 'tiers: each card has its own benefits, and no other')
+  check(
+    cards.map((card) => /^<li class="[^"]*\bms-tier-featured\b/.test(card) && plain(card).includes('Where we hope you start')).join() === 'false,false,true' && plain(ownTiers).split('Where we hope you start').length === 2,
+    'tiers: the offer the organization marked is the filled card, with its label',
+  )
+  check(printed(sharedTiers) === '3,3,3' && /<li class="ms-tier ms-tier-featured"[^>]*>(?:(?!<li).)*Member</s.test(sharedTiers), 'tiers: with one list every card has it, and with no offer marked the middle of three is filled')
+  const cells = (markup) => [...markup.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map((m) => (plain(m[1]).endsWith('Not included') ? 0 : plain(m[1]) === 'Included' ? 1 : '?')).join('')
+  check(cells(ownCompare) === '111011001' && cells(sharedCompare) === '111111111', `compare: a cell is checked only where the offer includes the benefit, and the others say "Not included" (${cells(ownCompare)}, ${cells(sharedCompare)})`)
+  const browser = await headlessChrome(chrome)
+  try {
+    for (const scheme of ['light', 'dark']) {
+      await browser.open(`${origin}/membership-offers`, scheme)
+      const { words, edge } = await browser.evaluate(`(() => {
+        const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+        const light = (color) => {
+          pen.clearRect(0, 0, 1, 1)
+          pen.fillStyle = color
+          pen.fillRect(0, 0, 1, 1)
+          const [r, g, b] = [...pen.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+        const ratio = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05)
+        const card = document.querySelector('.ms-tier-featured')
+        const button = getComputedStyle(card.querySelector('.ms-tier-join'))
+        return { words: ratio(button.color, button.backgroundColor), edge: ratio(button.backgroundColor, getComputedStyle(card).backgroundColor) }
+      })()`)
+      check(words >= 4.5 && edge >= 3, `${scheme}: the filled card’s button stands out from the card (${edge.toFixed(2)}:1) and its words read on it (${words.toFixed(2)}:1)`)
+    }
+  } finally {
+    await browser.close()
+  }
 }
 
 // ── The party boards' data drawings ──────────────────────────────────────────
@@ -9196,6 +9291,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     await checkConfigured(configured.origin, fixture, disclaimer)
     await checkKitchenSink(configured.origin, kitchen, disclaimer)
     if (TEMPLATE_NAME === 'astro-starter') await checkEverySection(configured.origin)
+    if (MEMBERSHIP_PAGE) await checkMembershipOffers(configured.origin, chrome)
     if (TEMPLATE_NAME === 'astro-starter') await checkPartnerVisitor(configured.origin, fixture)
     if (PARTY) await checkPartyBoards(configured.origin, fixture)
     if (PARTY) await checkPartyMap(configured.origin, fixture)
