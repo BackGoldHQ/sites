@@ -3432,6 +3432,11 @@ declare const CONTENT_API_BLOCKS: {
                         readonly prop: "symbolic";
                         readonly as: "flag";
                     };
+                    readonly featured: {
+                        readonly prop: "featured";
+                        readonly as: "flag";
+                    };
+                    readonly featured_label: "featured_label";
                     readonly benefits: {
                         readonly prop: "benefits";
                         readonly as: "strings";
