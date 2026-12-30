@@ -1,12 +1,12 @@
 ---
 // Membership, 'compare' layout (board 05, C, "Benefits comparison"): the
-// section head and the body, then a table on the band's surface with the
-// program's benefits down the first column (the benefits heading over it)
-// and a column per offer the organization's join page sells: the offer's
+// section head and the body, then a table on the band's surface with every
+// benefit any offer includes down the first column (the benefits heading over
+// it) and a column per offer the organization's join page sells: the offer's
 // name, a "Symbolic price" chip on a tier whose amount carries a meaning, and
 // its price with any other cadence under it in the header, then a check in
-// every cell. The program's benefits come with every offer, so every cell is
-// checked; each says "Included" to a screen reader. On a phone the table
+// the cell of each benefit that offer includes ("Included" to a screen
+// reader) and a dash in the others ("Not included"). On a phone the table
 // scrolls sideways inside its own bordered box, the benefits column held at
 // the left edge.
 //
@@ -22,7 +22,7 @@ import Prose from '../../Prose.astro'
 import Benefits from './Benefits.astro'
 import Check from './Check.astro'
 import Price from './Price.astro'
-import { leadCadenceOf, membershipOf, otherCadences, type Offer } from './offers'
+import { comparedBenefits, includesBenefit, leadCadenceOf, membershipOf, otherCadences, type Offer } from './offers'
 import { text } from '../../../lib/format'
 
 type Props = ComponentProps<typeof Default>
@@ -32,7 +32,8 @@ const m = membershipOf(section)
 const kicker = text(section.copy.kicker)
 const heading = text(section.copy.heading)
 const benefitsHeading = text(section.copy.benefitsHeading)
-const table = m !== null && m.offers.length > 1 && m.benefits.length > 0
+const benefits = m ? comparedBenefits(m) : []
+const table = m !== null && m.offers.length > 1 && benefits.length > 0
 const regionId = `${section.id}-membership-compare`.replace(/[^A-Za-z0-9_-]/g, '-')
 const lead = (offer: Offer) => leadCadenceOf(offer.cadences)
 ---
@@ -73,13 +74,18 @@ const lead = (offer: Offer) => leadCadenceOf(offer.cadences)
             </tr>
           </thead>
           <tbody>
-            {m.benefits.map((benefit) => (
+            {benefits.map((benefit) => (
               <tr>
                 <th scope="row" class="ms-benefit-col">{benefit}</th>
-                {m.offers.map(() => (
+                {m.offers.map((offer) => includesBenefit(offer, benefit) ? (
                   <td>
                     <Check />
                     <span class="visually-hidden">Included</span>
+                  </td>
+                ) : (
+                  <td>
+                    <span class="ms-without" aria-hidden="true">–</span>
+                    <span class="visually-hidden">Not included</span>
                   </td>
                 ))}
               </tr>
@@ -117,10 +123,10 @@ const lead = (offer: Offer) => leadCadenceOf(offer.cadences)
             )
           })}
         </ul>
-        {m.benefits.length > 0 && (
+        {benefits.length > 0 && (
           <div class="ms-single-perks">
             {benefitsHeading && <h3 class="ms-single-label">{benefitsHeading}</h3>}
-            <Benefits items={m.benefits} />
+            <Benefits items={benefits} />
           </div>
         )}
       </div>
@@ -234,6 +240,12 @@ const lead = (offer: Offer) => leadCadenceOf(offer.cadences)
     display: block;
     width: 1.25rem;
     height: 1.25rem;
+  }
+  .ms-without {
+    display: block;
+    width: 1.25rem;
+    color: var(--muted);
+    text-align: center;
   }
   .ms-table thead :focus-visible,
   .ms-frame:focus-visible {
