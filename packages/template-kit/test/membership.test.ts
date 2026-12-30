@@ -131,6 +131,13 @@ describe('a free tier beside paid ones', () => {
     expect(cheapestAt(m, 'onetime')).toBeNull()
   })
 
+  it.each([
+    ['with', FREE_WITH_CADENCES],
+    ['without', FREE_WITHOUT_CADENCES],
+  ])('is not a recurring offer in a program %s cadences, so with none marked the one paid membership is featured', (_, free) => {
+    expect(featuredOf(program(free, row('Member')))?.name).toBe('Member')
+  })
+
   it('can be the offer the organization marked', () => {
     expect(featuredOf(program({ ...FREE_WITH_CADENCES, featured: true }, ...PAID))?.name).toBe('Friend')
   })

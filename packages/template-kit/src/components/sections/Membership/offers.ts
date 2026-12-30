@@ -73,8 +73,6 @@ export interface Offer {
   cents: Partial<Record<Cadence, number>>
   /** The cadences it is sold at, in cadence order; none for a free one. */
   cadences: Cadence[]
-  /** Whether its row names a monthly or annual amount, a free tier's 0 cents among them. */
-  recurring: boolean
   /** What this offer includes, in its row's order. */
   benefits: string[]
   /** Whether the organization leads with this offer. */
@@ -185,7 +183,6 @@ export function membershipOf(section: Section): Membership | null {
         symbolic: row.symbolic === true,
         cents: free ? {} : priced,
         cadences: free ? [] : cadences,
-        recurring: priced.monthly !== undefined || priced.annual !== undefined,
         benefits: benefitsOf(row.benefits),
         featured,
         featuredLabel: featured ? (text(row.featured_label)?.trim() ?? null) : null,
@@ -206,17 +203,17 @@ export function membershipOf(section: Section): Membership | null {
 
 /**
  * The card a Tiers layout fills: the offer the organization marked (the first,
- * should several be). With none marked, the one recurring offer (monthly or
- * annual) that is not symbolic when there is exactly one among two or more
- * offers (the program's standing membership beside its symbolic and lifetime
- * ones), else the middle of exactly three (board 05's center card: a row of
+ * should several be). With none marked, the one paid recurring offer (monthly
+ * or annual) that is not symbolic when there is exactly one among two or more
+ * offers (the program's standing membership beside its symbolic, lifetime and
+ * free ones), else the middle of exactly three (board 05's center card: a row of
  * three has a middle, a wrapped row of more does not), else none.
  */
 export function featuredOf(m: Membership): Offer | null {
   const marked = m.offers.find((o) => o.featured)
   if (marked) return marked
   if (m.offers.length < 2) return null
-  const standing = m.offers.filter((o) => !o.symbolic && o.recurring)
+  const standing = m.offers.filter((o) => !o.symbolic && (o.cents.monthly !== undefined || o.cents.annual !== undefined))
   if (standing.length === 1) return standing[0]
   return m.offers.length === 3 ? m.offers[1] : null
 }
