@@ -37,9 +37,11 @@ const year = text(section.copy.year)
     align-items: baseline;
     gap: 0.5rem 0.875rem;
   }
+  /* A year written as a phrase wraps inside its chip instead of running past a phone's edge. */
   .financials-year {
     font-size: var(--text-sm);
     font-variant-numeric: tabular-nums;
+    white-space: normal;
   }
   .financials-body {
     margin-bottom: clamp(1.5rem, 1rem + 1.5vw, 2.25rem);

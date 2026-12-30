@@ -32,8 +32,10 @@ const style = photoStyleOf(section)
 </Band>
 
 <style>
+  /* The one column may shrink under its longest word, so an unbroken link wraps instead of widening the page. */
   .about-right {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 2rem;
   }
   .about-right-words > :last-child {
