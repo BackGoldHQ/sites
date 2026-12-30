@@ -4,7 +4,7 @@ import { experimental_AstroContainer as AstroContainer } from 'astro/container'
 import type { Section } from '@backgold/content'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { sections } from '../src/components/sections'
-import { comparedBenefits, featuredOf, includesBenefit, membershipOf } from '../src/components/sections/Membership/offers'
+import { cheapestAt, comparedBenefits, featuredOf, includesBenefit, membershipOf } from '../src/components/sections/Membership/offers'
 
 const row = (name: string, over: Record<string, unknown> = {}) => ({
   model: 'tiered',
@@ -109,6 +109,37 @@ describe('featuredOf', () => {
   })
 })
 
+/** A free tier as BackGold bakes it: 0 cents at each cadence the program offers, or once when it offers none. */
+const FREE_WITH_CADENCES = row('Friend', { monthly_cents: 0, annual_cents: 0 })
+const FREE_WITHOUT_CADENCES = row('Friend', { annual_cents: null, onetime_cents: 0 })
+const PAID = [row('Member', { monthly_cents: 1000, annual_cents: null }), row('Sustainer', { annual_cents: 12000 })]
+
+describe('a free tier beside paid ones', () => {
+  it.each([
+    ['with', FREE_WITH_CADENCES],
+    ['without', FREE_WITHOUT_CADENCES],
+  ])('has no price and no cadence in a program %s cadences', (_, free) => {
+    const m = program(free, ...PAID)
+    expect(m.offers.map((o) => [o.name, o.cents, o.cadences])).toEqual([
+      ['Friend', {}, []],
+      ['Member', { monthly: 1000 }, ['monthly']],
+      ['Sustainer', { annual: 12000 }, ['annual']],
+    ])
+    expect(m.cadences).toEqual(['monthly', 'annual'])
+    expect(cheapestAt(m, 'monthly')).toEqual({ amount: 1000, from: false })
+    expect(cheapestAt(m, 'annual')).toEqual({ amount: 12000, from: false })
+    expect(cheapestAt(m, 'onetime')).toBeNull()
+  })
+
+  it('can be the offer the organization marked', () => {
+    expect(featuredOf(program({ ...FREE_WITH_CADENCES, featured: true }, ...PAID))?.name).toBe('Friend')
+  })
+
+  it('leaves no cadence when every tier is free', () => {
+    expect(program(FREE_WITH_CADENCES, FREE_WITHOUT_CADENCES).cadences).toEqual([])
+  })
+})
+
 describe('the layouts', () => {
   let container: AstroContainer
   beforeAll(async () => {
@@ -133,6 +164,28 @@ describe('the layouts', () => {
     expect(cards.map((card) => card.includes('Dinner with the board'))).toEqual([false, false, true])
     expect(cards.map((card) => card.startsWith(' ms-tier-featured'))).toEqual([false, true, false])
     expect(cards.map((card) => card.includes('Where most people start'))).toEqual([false, true, false])
+  })
+
+  it.each([
+    ['with', FREE_WITH_CADENCES],
+    ['without', FREE_WITHOUT_CADENCES],
+  ])('a free tier reads "Free" in a program %s cadences, and is no part of the card’s least price', async (_, free) => {
+    const items = [free, ...PAID]
+    const card = await draw('Membership', items)
+    expect([...card.matchAll(/<p class="ms-line"[^>]*>(.*?)<\/p>/g)].map((m) => words(m[1]!))).toEqual(['$10 /mo a month', '$120 /yr a year'])
+    expect(card).toContain('3 ways to join: Friend, Member and Sustainer')
+    const tiers = (await draw('Membership:tiers', items)).split('<li class="ms-tier').slice(1)
+    expect(words(/<p class="ms-tier-price"[^>]*>(.*?)<\/p>/.exec(tiers[0]!)![1]!)).toBe('Free')
+    expect(tiers[0]).not.toContain('ms-tier-or')
+    const heads = (await draw('Membership:compare', items)).split('<th scope="col"').slice(2).map((th) => words(`<th${th.split('</th>')[0]}`))
+    expect(heads).toEqual(['Friend Free', 'Member $10 /mo a month', 'Sustainer $120 /yr a year'])
+    for (const html of [card, ...tiers]) expect(words(html)).not.toMatch(/\$0/)
+  })
+
+  it('card says "Free" once, with no switch, when every tier is free', async () => {
+    const html = await draw('Membership', [FREE_WITH_CADENCES, { ...FREE_WITH_CADENCES, name: 'Volunteer' }])
+    expect([...html.matchAll(/<p class="ms-line"[^>]*>(.*?)<\/p>/g)].map((m) => words(m[1]!))).toEqual(['Free'])
+    expect(html).not.toContain('data-ms-switch')
   })
 
   it('compare checks a cell only where the offer includes the benefit, and says so in words', async () => {

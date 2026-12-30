@@ -3,7 +3,10 @@
 // in the join page's order: each tier of a tiered program, else the program's
 // one plan. A row's `<cadence>_cents` is what the join page charges for it at
 // that cadence (a donation program's minimum), null where it is not sold so;
-// a free program's one row has no amount at all. `symbolic` marks a tier
+// a free program's one row has no amount at all. A free tier beside paid ones
+// is a row at 0 cents, at each cadence the program offers or at one time when
+// it offers none; it has no dues, so here it has no price and no cadence, as a
+// free program's offer has none, and reads "Free". `symbolic` marks a tier
 // whose price carries a meaning in its digits ("Spirit of ’71" at $19.71).
 // `benefits` is what that offer includes: a tier's own list when it has one,
 // else the program's, so rows can differ. `featured` marks the tier the
@@ -66,10 +69,12 @@ export interface Offer {
   /** The row's own name, when it has one. */
   named: boolean
   symbolic: boolean
-  /** Cents at each cadence the offer is sold at. */
+  /** Cents at each cadence the offer is sold at; empty for a free one. */
   cents: Partial<Record<Cadence, number>>
-  /** The cadences it is sold at, in cadence order. */
+  /** The cadences it is sold at, in cadence order; none for a free one. */
   cadences: Cadence[]
+  /** Whether its row names a monthly or annual amount, a free tier's 0 cents among them. */
+  recurring: boolean
   /** What this offer includes, in its row's order. */
   benefits: string[]
   /** Whether the organization leads with this offer. */
@@ -81,7 +86,7 @@ export interface Offer {
 export interface Membership {
   model: Model
   offers: Offer[]
-  /** The cadences any offer is sold at, in cadence order. */
+  /** The cadences any paid offer is sold at, in cadence order; none when every offer is free. */
   cadences: Cadence[]
   /** The one list every offer includes (the first offer's, in its order; [] when none has any), or null when the offers' lists differ. */
   sharedBenefits: string[] | null
@@ -169,6 +174,7 @@ export function membershipOf(section: Section): Membership | null {
     }
     const cadences = CADENCES.filter((c) => priced[c] !== undefined)
     if (model === 'free' ? cadences.length > 0 : cadences.length === 0) return []
+    const free = cadences.every((c) => priced[c] === 0)
     const name = text(row.name)?.trim() ?? null
     const featured = row.featured === true
     return [
@@ -177,8 +183,9 @@ export function membershipOf(section: Section): Membership | null {
         name: name ?? UNNAMED[model],
         named: name !== null,
         symbolic: row.symbolic === true,
-        cents: priced,
-        cadences,
+        cents: free ? {} : priced,
+        cadences: free ? [] : cadences,
+        recurring: priced.monthly !== undefined || priced.annual !== undefined,
         benefits: benefitsOf(row.benefits),
         featured,
         featuredLabel: featured ? (text(row.featured_label)?.trim() ?? null) : null,
@@ -209,13 +216,13 @@ export function featuredOf(m: Membership): Offer | null {
   const marked = m.offers.find((o) => o.featured)
   if (marked) return marked
   if (m.offers.length < 2) return null
-  const standing = m.offers.filter((o) => !o.symbolic && (o.cents.monthly !== undefined || o.cents.annual !== undefined))
+  const standing = m.offers.filter((o) => !o.symbolic && o.recurring)
   if (standing.length === 1) return standing[0]
   return m.offers.length === 3 ? m.offers[1] : null
 }
 
 /**
- * The least the program asks at a cadence: the cheapest offer sold at it,
+ * The least the program asks at a cadence: the cheapest paid offer sold at it,
  * symbolic or not, since "from" names a floor and the join page sells a
  * symbolic tier at its price like any other. `from` says whether something
  * sold at that cadence costs more, or the amount is a donation's minimum.

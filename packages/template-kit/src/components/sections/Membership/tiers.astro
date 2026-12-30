@@ -15,7 +15,8 @@
 // here") on it as a chip when the organization wrote one. With none marked it
 // is the program's one recurring offer that is not symbolic, when the others
 // are symbolic or lifetime ones, else the middle of exactly three, and nothing
-// says it in words. The other cards' buttons are outlined; with
+// says it in words. Its button is the card's colors turned over, the card's
+// ink filled and its ground the words. The other cards' buttons are outlined; with
 // no filled card every button is, and a single card's is solid. Every button
 // goes to the same join page, where the tier is picked. The note sits small
 // under the cards. Nothing is drawn when the program has no offers.
@@ -118,6 +119,15 @@ const only = m?.offers.length === 1
     color: var(--button-2-ink);
     box-shadow: var(--shadow);
     --ms-check: var(--button-2-ink);
+    --ms-ground: var(--button-2);
+    --ms-ink: var(--button-2-ink);
+  }
+  /* Both button pairs are turned over: a template fills its buttons from either. */
+  .ms-tier-featured .ms-tier-join {
+    --button: var(--ms-ink);
+    --button-ink: var(--ms-ground);
+    --button-2: var(--ms-ink);
+    --button-2-ink: var(--ms-ground);
   }
   .ms-tier-head {
     display: flex;
@@ -184,11 +194,8 @@ const only = m?.offers.length === 1
     width: 100%;
     margin-top: 1.5rem;
   }
-  .ms-tier-featured .button-quiet {
-    color: var(--button-2-ink);
-  }
   .ms-tier-featured :focus-visible {
-    outline-color: var(--button-2-ink);
+    outline-color: var(--ms-ink);
   }
   .ms-tiers-note {
     margin: 1.25rem 0 0;

@@ -7,8 +7,11 @@
 // Reads: copy kicker, heading, body, benefitsHeading, joinLabel, note; the
 //   section's one link (joinLabel to the organization's join page); rows
 //   { name, model, monthly_cents, annual_cents, lifetime_cents,
-//   onetime_cents, benefits[] }. An amount is what the join page charges at
-//   that cadence, to the cent, and null where the offer is not sold so.
+//   onetime_cents, benefits[], featured, featured_label }. An amount is what
+//   the join page charges at that cadence, to the cent, and null where the
+//   offer is not sold so. An offer whose every amount is 0 is free, and reads
+//   "Free". `featured` marks the offer the organization leads with: its tile
+//   is set apart, with `featured_label` in a badge when there is one.
 //   `model` is 'free', 'single', 'tiered' or 'donation' (the amount is then
 //   the least one can give). `benefits` is what that offer includes. When
 //   every offer includes the same benefits they are listed once, under the
@@ -17,9 +20,7 @@
 // Joining, and the payment, happen on BackGold's join page: follow the link
 //   as given and collect nothing here.
 // Not drawn: a row's `symbolic` flag (the price means something, such as
-//   $17.76, so it is never rounded; no price here is), its `featured` flag
-//   (the offer the organization leads with) and `featured_label` (its words
-//   for that offer, or null).
+//   $17.76, so it is never rounded; no price here is).
 // With no rows: nothing. The organization has no program to join.
 // Other layouts in BackGold: tiers, compare.
 import type { Section } from '@backgold/content'
@@ -45,13 +46,15 @@ const { section } = Astro.props
 const Name = text(section.copy.heading) ? 'h3' : 'h2'
 const offers = rows(section).flatMap((row) => {
   const from = row.model === 'donation' ? 'From ' : ''
-  const prices = CADENCES.flatMap(([key, words]) => {
-    const amount = formatPrice(row[key])
-    return amount ? [`${from}${amount} ${words}`] : []
-  })
-  if (row.model === 'free') prices.push('Free')
-  return prices.length > 0 ? [{ name: text(row.name), prices, benefits: strings(row.benefits) }] : []
+  const sold = CADENCES.filter(([key]) => formatPrice(row[key]) !== null)
+  const free = row.model === 'free' || (sold.length > 0 && sold.every(([key]) => row[key] === 0))
+  const prices = free ? ['Free'] : sold.map(([key, words]) => `${from}${formatPrice(row[key])} ${words}`)
+  return prices.length > 0
+    ? [{ name: text(row.name), prices, benefits: strings(row.benefits), marked: row.featured === true, label: text(row.featured_label) }]
+    : []
 })
+/** The offer the organization leads with. */
+const featured = offers.find((offer) => offer.marked)
 /** A list's benefits in one form, so lists that differ only in order, case or spacing compare the same. */
 const comparable = (list: string[]) => JSON.stringify([...new Set(list.map((benefit) => benefit.trim().toLowerCase()))].sort())
 /** The one list every offer includes, or null when the offers' lists differ. */
@@ -65,7 +68,8 @@ const [join] = links(section)
     <Intro section={section} />
     <ul class="grid grid-3" role="list">
       {offers.map((offer) => (
-        <li class="tile">
+        <li class:list={['tile', offer === featured && 'tile-featured']}>
+          {offer === featured && offer.label && <p><span class="badge">{offer.label}</span></p>}
           {offer.name && <Name class="item-title">{offer.name}</Name>}
           {offer.prices.map((price) => <p class="price">{price}</p>)}
           {!shared && offer.benefits.length > 0 && (
