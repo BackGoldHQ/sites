@@ -2,6 +2,7 @@ import { createClient, kvStore, memoryCache } from '@backgold/content'
 import type { BackgoldContent, ContentApiLegal, KvLike, SiteResponse, Visitor, VisitorOptions } from '@backgold/content'
 import { analyticsOf, type BackgoldAnalytics } from './analytics.js'
 import { DEFAULT_API_ORIGIN, SITE_ID_PATTERN, firstPartyFetch, firstPartyOf, isDispatched, kvBinding, namesNoSite, serviceBinding, text, workerEnv, type BackgoldEnv } from './env.js'
+import { doNotStore } from './drawn.js'
 import { withTimeout } from './timeout.js'
 import type { SitePreview } from './site-preview.js'
 import { readVisitorId } from './visitor.js'
@@ -179,8 +180,8 @@ function siteClient(env: BackgoldEnv, apiOrigin: string, firstParty: ReturnType<
   }
   const cache = kv ? kvStore(kv) : memoryCache()
   const client = firstParty
-    ? createClient({ firstParty: { siteId: firstParty.siteId }, apiOrigin, cache, fetch: withTimeout(firstPartyFetch(firstParty)) })
-    : createClient({ key: text(env.BACKGOLD_SITE_KEY)!, apiOrigin, cache, fetch: withTimeout() })
+    ? createClient({ firstParty: { siteId: firstParty.siteId }, apiOrigin, cache, onNoStore: doNotStore, fetch: withTimeout(firstPartyFetch(firstParty)) })
+    : createClient({ key: text(env.BACKGOLD_SITE_KEY)!, apiOrigin, cache, onNoStore: doNotStore, fetch: withTimeout() })
   held.set(signature, { kv, binding, token, client })
   while (held.size > MAX_HELD_CLIENTS) held.delete(held.keys().next().value!)
   return client

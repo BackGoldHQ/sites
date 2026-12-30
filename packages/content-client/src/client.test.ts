@@ -1254,19 +1254,26 @@ describe('createClient: surfaces', () => {
     assert.deepEqual(api.callsTo('/shifts').map((call) => call.url.search), ['?limit=50', '?limit=50&signup_module=phone-bank'])
   })
 
-  it('neither stores an answer the api says not to keep nor leaves the caller unaware of it', async () => {
-    const { api, rec, client } = setup(FIRST_PARTY)
+  it('neither stores an answer the api says not to keep nor leaves the site unaware of it, whatever the read', async () => {
     let told = 0
-    const ask = () => client.shifts({ signupModule: 'phone-bank', onNoStore: () => told++ })
-    api.routes['/shifts'] = () => ({ ...ok(shiftsExample), headers: { 'Cache-Control': 'private, no-store' } })
-    assert.deepEqual(await ask(), shiftsExample)
-    assert.equal(told, 1)
-    assert.equal([...rec.keys].some((key) => key.includes('/shifts')), false)
-    api.routes['/shifts'] = () => ok(shiftsExample)
-    await ask()
-    await ask()
-    assert.equal(told, 1)
-    assert.equal(api.callsTo('/shifts').length, 2)
+    const { api, rec, client } = setup({ ...FIRST_PARTY, onNoStore: () => told++ })
+    const reads: Array<[string, unknown, () => Promise<unknown>]> = [
+      ['/shifts', shiftsExample, () => client.shifts({ signupModule: 'phone-bank' })],
+      ['/pages/home', pageExample, () => client.page('home')],
+      ['/areas', areasResponseExample, () => client.areas({ holds: ['event'] })],
+    ]
+    for (const [path, body, ask] of reads) {
+      told = 0
+      api.routes[path] = () => ({ ...ok(body), headers: { 'Cache-Control': 'private, no-store' } })
+      assert.deepEqual(await ask(), body)
+      assert.equal(told, 1, path)
+      assert.equal([...rec.keys].some((key) => key.includes(path)), false, path)
+      api.routes[path] = () => ({ ...ok(body), headers: { 'Cache-Control': 'public, max-age=60' } })
+      await ask()
+      await ask()
+      assert.equal(told, 1, path)
+      assert.equal(api.callsTo(path).length, 2, path)
+    }
   })
 
   it('answers null where the api serves the reader no surface', async () => {

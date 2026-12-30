@@ -116,8 +116,9 @@ BackGold's api has a page of its own behind each of these addresses, and the
 status says who answers. A link that opens nothing is a 404 with the
 contract's `DOOR_HEADER`: the visitor gets the page the kit drew. A 404
 without it (the api has no surface for this reader), and any error, hands the
-address to the api's page. No door is stored (`Cache-Control: no-store`) or
-indexed. The forms at `/complete-info/<token>` and
+address to the api's page. No door is stored (`Cache-Control: no-store`). A
+page whose address carries a token, and one for a link that opens nothing, is
+never indexed, and a token's page loads no analytics. The forms at `/complete-info/<token>` and
 `/volunteer/cancel/<token>` are plain ones the browser sends itself; the api
 answers them back to the same address, a cancel with `?done=1`, which the kit
 passes on.

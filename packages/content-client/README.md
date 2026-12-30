@@ -70,6 +70,7 @@ Options:
 | `cache` | `memoryCache()` | Where reads and the content version are kept. See [Caching](#caching). |
 | `maxVersionAgeSeconds` | `60` | How long a known content version is trusted before `/site` is checked again. `0` checks on every read. |
 | `cacheTtlSeconds` | `3600` | How long a stored read may live. A value under 1 is raised to 1; each store keeps its own floor (KV's is 60). |
+| `onNoStore` | | Called when a published read answers `Cache-Control: no-store` (something in it could not be rendered this time): the client returns it and does not store it, and a page drawn from it is not one to store. |
 | `fetch` | `globalThis.fetch` | The fetch to use. |
 
 ## Reading content
@@ -217,7 +218,7 @@ if (found) {
 }
 ```
 
-**`shifts({ cursor?, limit?, signupModule?, onNoStore? })`**: the organization's open volunteer shifts,
+**`shifts({ cursor?, limit?, signupModule? })`**: the organization's open volunteer shifts,
 soonest first, one page at a time (1 to 50, default 20), with `next_cursor`.
 Each row has its title, `starts_at` and `ends_at` (show them in `timezone`),
 `location`, `capacity` (`null` for no limit), `signed_up`, `waitlisted`, its
@@ -227,9 +228,7 @@ for events, ask `GET /api/content/v1/shifts/live?ids=<id>,<id>` from the
 browser for `{ shifts: [{ id, signed_up, waitlisted, state }] }` (cached 30
 seconds, never by version). `signupModule` is for BackGold's own templates:
 the slug of the one shift on this page of the list whose signup card to send
-rendered, as its `signup_module`. `onNoStore` is called when that card could
-not be rendered this time: the client does not store the answer, and a page
-drawn from it is not one to store.
+rendered, as its `signup_module`.
 
 ```ts
 const { shifts } = await bg.shifts({ limit: 10 })

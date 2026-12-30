@@ -259,6 +259,13 @@ export interface ClientOptions {
   maxVersionAgeSeconds?: number
   /** How long a stored read may live under its version. Default 3600; a value under 1 is raised to 1 (each store keeps its own floor). */
   cacheTtlSeconds?: number
+  /**
+   * Called when a published read answers `Cache-Control: no-store`: something
+   * in the answer (a module) could not be rendered this time. The read
+   * returns it and the client does not store it; do not store a page drawn
+   * from it either. It runs in the read's own async context.
+   */
+  onNoStore?: () => void
   /** The fetch to use. Default `globalThis.fetch`. Tests pass their own. */
   fetch?: typeof fetch
   /**
@@ -365,12 +372,6 @@ export interface ShiftsOptions {
    * answer of its own to store, so name only one the list holds.
    */
   signupModule?: string
-  /**
-   * Called when the api answers but says not to keep the answer: the card
-   * `signupModule` asked for could not be rendered this time. The client does
-   * not store it; do not store a page drawn from it either.
-   */
-  onNoStore?: () => void
 }
 
 /** What `volunteerCancelSurface()` takes. */

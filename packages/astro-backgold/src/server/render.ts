@@ -436,15 +436,27 @@ export const PREVIEW_FOLLOW_SCRIPT = `(${previewFollow.toString()})(window)`
 
 // ── Analytics ────────────────────────────────────────────────────────────────
 
+const TOKEN_PATH = /^\/(run|complete-info|volunteer\/cancel)\/[^/]+\/*$/
+
+/**
+ * Whether the path is one person's link from BackGold, its token in the
+ * address: an applicant's (`/run/<token>`), a donor's
+ * (`/complete-info/<token>`) or a volunteer's (`/volunteer/cancel/<token>`).
+ */
+export function carriesToken(pathname: string): boolean {
+  return TOKEN_PATH.test(pathname)
+}
+
 /**
  * The island's settings as one JSON string for a `data-` attribute, or null
- * when the `/site` answer carries no analytics block, and on the preview page (its
- * address carries the signed preview token, and its text is a draft). The
+ * when the `/site` answer carries no analytics block, and on a page whose
+ * address carries a token: the preview page (its text a draft too) and one
+ * person's link (`carriesToken`). The
  * visitor id is read from the `bg_vid` cookie in the browser, never written
  * into the page: a page is cached and served to every visitor.
  */
 export function analyticsPayload(bg: BackgoldLocals | undefined, pathname: string): string | null {
-  if (!bg || bg.setup || !bg.analytics || isPreviewPath(pathname)) return null
+  if (!bg || bg.setup || !bg.analytics || isPreviewPath(pathname) || carriesToken(pathname)) return null
   const { key, ingest, group, site_domain_id, environment } = bg.analytics
   return JSON.stringify({ key, ingest, organization: group.organization, site_domain_id, environment, cookie: VISITOR_COOKIE })
 }

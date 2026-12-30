@@ -1,6 +1,7 @@
 // The doors: which addresses they are and what is read for each (lib/doors.ts),
 // and each one's page (components/DoorPage.astro), which types no words.
 import { experimental_AstroContainer as AstroContainer } from 'astro/container'
+import { carriesToken } from '@backgold/astro/server'
 import type { BackgoldContent } from '@backgold/content'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { SurfaceResponse } from '#contract/content-api'
@@ -19,6 +20,13 @@ describe('doorRouteOf', () => {
     expect(doorRouteOf('/run/tok_1')).toEqual({ kind: 'application', token: 'tok_1' })
     expect(doorRouteOf('/complete-info/tok_1/')).toEqual({ kind: 'complete-info', token: 'tok_1' })
     expect(doorRouteOf('/volunteer/cancel/a%20b')).toEqual({ kind: 'volunteer-cancel', token: 'a b' })
+  })
+
+  it("names a token at exactly the addresses the package keeps out of analytics and the kit out of search", () => {
+    for (const path of ['/run', '/privacy', '/sms-terms', '/run/t', '/run/t/', '/complete-info/t', '/volunteer/cancel/t', '/volunteer/t', '/run/a/b']) {
+      const route = doorRouteOf(path)
+      expect(carriesToken(path), path).toBe(route !== null && 'token' in route)
+    }
   })
 
   it('knows no other: a deeper path, a door with no token, one that does not decode', () => {

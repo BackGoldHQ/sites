@@ -11,8 +11,9 @@
 //     errors carry it too), from a conditional GET /site when the known one is
 //     older than maxVersionAgeSeconds, or from setVersion (a webhook). It is
 //     kept in memory and in the store under `${scope}:version`.
-//   - A published answer that says `Cache-Control: no-store` (a shift whose
-//     card did not render) is answered and never stored.
+//   - A published answer that says `Cache-Control: no-store` (one missing a
+//     module that did not render) is answered and never stored, and the
+//     client's `onNoStore` hears of it.
 //   - A preview read — `{ preview: true }`, a `preview=1` query, or a path
 //     under /preview/ — needs a secret key or first-party reads, is refused
 //     locally without one, and never reads or writes the store.
@@ -361,6 +362,7 @@ export const createClient: CreateClient = (opts) => {
   const previewToken = opts.preview === undefined ? undefined : checkPreviewToken(opts.preview)
   if (previewToken !== undefined && kind !== 'secret') throw secretKeyRequired()
   const clientOnRenew = opts.onVisitorRenew
+  const { onNoStore } = opts
 
   const api = contentApiBase(opts.apiOrigin ?? DEFAULT_API_ORIGIN)
   const store = opts.cache ?? memoryCache()
@@ -541,8 +543,7 @@ export const createClient: CreateClient = (opts) => {
     throw await apiError(res)
   }
 
-  /** `onNoStore` hears of a published answer the api said not to keep (`Cache-Control: no-store`), which is answered and not stored. */
-  const read = async <T>(path: string, query: Query, opts: ReadOptions | undefined, onMissing: OnMissing, onNoStore?: () => void): Promise<T | null> => {
+  const read = async <T>(path: string, query: Query, opts: ReadOptions | undefined, onMissing: OnMissing): Promise<T | null> => {
     checkPath(path)
     const params = normalizeQuery(opts?.preview ? { ...query, preview: '1' } : query)
     const qs = new URLSearchParams(params).toString()
@@ -681,7 +682,6 @@ export const createClient: CreateClient = (opts) => {
         { cursor: shiftsOpts.cursor, limit: shiftsOpts.limit === undefined ? undefined : String(shiftsOpts.limit), signup_module: shiftsOpts.signupModule },
         undefined,
         'throw',
-        shiftsOpts.onNoStore,
       ))!,
     bills: async (billsOpts = {}) =>
       (await read<PublicBillsResponse>(

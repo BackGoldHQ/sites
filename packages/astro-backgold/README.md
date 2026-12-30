@@ -72,6 +72,12 @@ is stored with the edge-cache copy, so a hit carries it too. It needs
 which the starter and BackGold's templates set; without either, pages render
 without the header.
 
+A page drawn from an answer the api says not to keep (`Cache-Control:
+no-store`: something in it could not be rendered this time) goes out
+`no-store` and never enters the edge cache, by the same record. A route of
+your own that draws a page good for that answer alone calls `doNotStore()`
+from `@backgold/astro/server` before it answers.
+
 ### A template's shared Worker (the dispatched form)
 
 One of BackGold's templates runs as one Worker in BackGold's dispatch
@@ -668,7 +674,9 @@ Each page is its own edge-cache entry (see [Caching](#caching)).
   `/site` answer carries BackGold's analytics block; with it, posthog-js
   loads once the page is idle, without session replay, named by the
   `bg_vid` cookie. On `/preview` it renders nothing either way: the address
-  carries the signed preview token and the page is a draft.
+  carries the signed preview token and the page is a draft. Nor does it at
+  one person's link from BackGold (`/run/<token>`, `/complete-info/<token>`,
+  `/volunteer/cancel/<token>`), whose address carries a token too.
 - `renderMarkdown(entry.body.markdown)` and `sanitizeRichText(html)` give
   HTML for `set:html`: raw HTML in markdown is escaped, then both pass one
   allowlist (`h2 h3 p strong em a ul ol li blockquote img br`; `h1` becomes

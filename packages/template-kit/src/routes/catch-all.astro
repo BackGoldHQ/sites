@@ -97,8 +97,9 @@
 // answers the address first: `/run`, `/run/<token>`, `/privacy`,
 // `/sms-terms`, `/complete-info/<token>` and `/volunteer/cancel/<token>`,
 // drawn from the Content API's surfaces (components/DoorPage.astro), with no
-// areas. None is stored (what they show moves without the content version, or
-// is one person's) or indexed. A link that opens nothing is BackGold's words
+// areas. None is stored: what they show moves without the content version, or
+// is one person's. An address that carries a token (carriesToken) is never
+// indexed and loads no analytics. A link that opens nothing is BackGold's words
 // for it, a 404 under DOOR_HEADER; an address BackGold has no surface for is
 // the plain 404, without it, which on a site BackGold hosts its api answers with its own page.
 //
@@ -160,7 +161,7 @@
 // (src/layouts/Site.astro).
 import type { Areas } from '@backgold/content'
 import { Area } from '@backgold/astro/components'
-import { READS_QUERY_HEADER, areaEntriesOf, atomFeed, drawnInstead, drawnNothing, jsonLdFor, pagerOf, relFor, resolveRoute, safeHref, safeSrc, type MenuPage, type Resolved } from '@backgold/astro/server'
+import { READS_QUERY_HEADER, areaEntriesOf, atomFeed, carriesToken, drawnInstead, drawnNothing, jsonLdFor, pagerOf, relFor, resolveRoute, safeHref, safeSrc, type MenuPage, type Resolved } from '@backgold/astro/server'
 import Site from '../layouts/Site.astro'
 import EntryCard from '../components/EntryCard.astro'
 import EventPage from '../components/EventPage.astro'
@@ -451,7 +452,7 @@ switch (resolved.kind) {
                 canonicalPath: billPath(bill.bill.slug),
               }
             : door
-              ? { title: `${door.surface.title} · ${siteName}`, canonicalPath: pathname, noindex: true }
+              ? { title: `${door.surface.title} · ${siteName}`, canonicalPath: pathname.replace(/\/+$/, ''), noindex: door.dead || carriesToken(pathname) }
               : { title: `Page not found · ${siteName}`, canonicalPath: pathname, noindex: true }
 }
 if (siteDraws === 'holding') {
