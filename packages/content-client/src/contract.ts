@@ -266,6 +266,13 @@ export interface ClientOptions {
    * from it either. It runs in the read's own async context.
    */
   onNoStore?: () => void
+  /**
+   * Called by every published read with the module version its answer is of
+   * (`moduleVersion()`), null for a reader that is sent none. While BackGold
+   * deploys, two reads of one page can be of two: do not store that page
+   * under either. It runs in the read's own async context.
+   */
+  onModuleVersion?: (moduleVersion: string | null) => void
   /** The fetch to use. Default `globalThis.fetch`. Tests pass their own. */
   fetch?: typeof fetch
   /**
@@ -721,6 +728,13 @@ export interface BackgoldContent {
 
   /** The content version this client currently trusts; null before the first read. */
   version(): number | null
+  /**
+   * What draws the modules in this client's answers, as last learned (16 hex):
+   * it changes when BackGold deploys, with no content change, so a page drawn
+   * from these answers is kept under it as well as under `version()`. Sent to
+   * BackGold's own templates only; null for every other reader.
+   */
+  moduleVersion(): string | null
   /**
    * Trust `version` from now on (what a webhook receiver calls); persisted to
    * the store. Monotonic: the store's record is re-read on every call and a

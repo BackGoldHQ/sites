@@ -29,6 +29,8 @@ export interface DrawnRecord {
   pathname: string
   /** Undefined until `resolveRoute` resolves the request's own path; null when that drew no page or entry. */
   drawn?: Drawn
+  /** What draws the site's modules, as the page's edge-cache key names it; null for a site that is sent none. */
+  moduleVersion: string | null
   /** Set by `doNotStore`: the page is this answer's alone. */
   unkept?: boolean
 }
@@ -105,6 +107,17 @@ export function drawnNothing(): void {
 export function doNotStore(): void {
   const record = storage?.getStore()
   if (record) record.unkept = true
+}
+
+/**
+ * The site's client calls it (`onModuleVersion`) with the module version of
+ * each answer the page reads. A page that read one of another version than its
+ * key names (a read that crossed a BackGold deploy) is not one to store: its
+ * entry would outlive the modules in it.
+ */
+export function drawnWithModules(moduleVersion: string | null): void {
+  const record = storage?.getStore()
+  if (record && record.moduleVersion !== moduleVersion) record.unkept = true
 }
 
 /** What `record` puts on the response: `no-store` for a page not to keep, and the header naming what a 200 HTML render drew. */

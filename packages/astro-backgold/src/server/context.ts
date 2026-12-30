@@ -2,7 +2,7 @@ import { createClient, kvStore, memoryCache } from '@backgold/content'
 import type { BackgoldContent, ContentApiLegal, KvLike, SiteResponse, Visitor, VisitorOptions } from '@backgold/content'
 import { analyticsOf, type BackgoldAnalytics } from './analytics.js'
 import { DEFAULT_API_ORIGIN, SITE_ID_PATTERN, firstPartyFetch, firstPartyOf, isDispatched, kvBinding, namesNoSite, serviceBinding, text, workerEnv, type BackgoldEnv } from './env.js'
-import { doNotStore } from './drawn.js'
+import { doNotStore, drawnWithModules } from './drawn.js'
 import { withTimeout } from './timeout.js'
 import type { SitePreview } from './site-preview.js'
 import { readVisitorId } from './visitor.js'
@@ -34,6 +34,8 @@ export interface BackgoldReady {
   legal: ContentApiLegal
   /** The content version this request renders. */
   version: number
+  /** What draws the modules this request renders (the client's `moduleVersion()`); null for a site that is sent none. */
+  moduleVersion: string | null
   /** The site's public origin, no trailing slash. */
   siteUrl: string
   /** The edge-cache variant slot; empty until experiments exist. */
@@ -180,7 +182,7 @@ function siteClient(env: BackgoldEnv, apiOrigin: string, firstParty: ReturnType<
   }
   const cache = kv ? kvStore(kv) : memoryCache()
   const client = firstParty
-    ? createClient({ firstParty: { siteId: firstParty.siteId }, apiOrigin, cache, onNoStore: doNotStore, fetch: withTimeout(firstPartyFetch(firstParty)) })
+    ? createClient({ firstParty: { siteId: firstParty.siteId }, apiOrigin, cache, onNoStore: doNotStore, onModuleVersion: drawnWithModules, fetch: withTimeout(firstPartyFetch(firstParty)) })
     : createClient({ key: text(env.BACKGOLD_SITE_KEY)!, apiOrigin, cache, onNoStore: doNotStore, fetch: withTimeout() })
   held.set(signature, { kv, binding, token, client })
   while (held.size > MAX_HELD_CLIENTS) held.delete(held.keys().next().value!)
@@ -219,6 +221,7 @@ export async function backgoldFor(env: BackgoldEnv, context: BackgoldContextLike
       orgUrl,
       legal,
       version: client.version() ?? version,
+      moduleVersion: client.moduleVersion(),
       siteUrl,
       variant: '',
       visitorId,

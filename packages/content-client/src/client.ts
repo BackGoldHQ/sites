@@ -11,6 +11,11 @@
 //     errors carry it too), from a conditional GET /site when the known one is
 //     older than maxVersionAgeSeconds, or from setVersion (a webhook). It is
 //     kept in memory and in the store under `${scope}:version`.
+//   - BackGold's own template Worker is also told what draws its modules now
+//     (X-BackGold-Module-Version, on every answer), which changes on a
+//     platform deploy with no content change. It is learned and kept beside
+//     the version, and the key is `v${version}.m${module version}`. No other
+//     reader is sent it, and its keys and version record name none.
 //   - A published answer that says `Cache-Control: no-store` (one missing a
 //     module that did not render) is answered and never stored, and the
 //     client's `onNoStore` hears of it.
@@ -41,7 +46,7 @@
 //     X-BackGold-Visitor, and the two writes (progress, the code exchange)
 //     Content-Type: they are server-side calls.
 
-import { PREVIEW_HEADER, type SITE_KEY_PREFIXES, VISITOR_HEADER, VISITOR_RENEW_HEADER, siteKeyKind } from '@backgold/contract/content-api'
+import { MODULE_VERSION_HEADER, PREVIEW_HEADER, type SITE_KEY_PREFIXES, VISITOR_HEADER, VISITOR_RENEW_HEADER, siteKeyKind } from '@backgold/contract/content-api'
 import type {
   AreasResponse,
   AuthorResponse,
@@ -101,6 +106,7 @@ const SITE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
 
 const DEFAULT_MAX_VERSION_AGE_SECONDS = 60
 const DEFAULT_CACHE_TTL_SECONDS = 3600
+const MODULE_VERSION_PATTERN = /^[0-9a-f]{16}$/
 /** The version record is rewritten for a new version, or when its confirmation is older than this. */
 const VERSION_WRITE_INTERVAL_MS = 5000
 /** `GET /events/live` is the events' live counts, so no event's page is read at that slug. */
@@ -171,6 +177,12 @@ function answeredVersion(res: Response): number | null {
   return raw !== null && /^\d{1,15}$/.test(raw.trim()) ? Number(raw.trim()) : null
 }
 
+/** What draws the modules of the template Worker's answers, from X-BackGold-Module-Version; null when absent (any other reader) or malformed. */
+function answeredModuleVersion(res: Response): string | null {
+  const raw = res.headers.get(MODULE_VERSION_HEADER)?.trim()
+  return raw !== undefined && MODULE_VERSION_PATTERN.test(raw) ? raw : null
+}
+
 const etagOf = (version: number) => `"v${version}"`
 
 /** The version an ETag names (`"v184"`, `W/"v184"`); null for any other tag. */
@@ -214,9 +226,17 @@ function liveOf(body: unknown): LiveStream | null {
   return live as unknown as LiveStream
 }
 
+/** The content version the client trusts, and the module version with it: null for a reader that is sent none. */
+interface KnownVersion {
+  version: number
+  modules: string | null
+}
+
 /** The version record stored under `${scope}:version`. */
 interface StoredVersion {
   version: number
+  /** The module version known with it; absent for a reader that is sent none. */
+  modules?: string
   /** Unix milliseconds when the api (or setVersion) last confirmed it. */
   confirmed_at: number
 }
@@ -232,7 +252,8 @@ function parseStoredVersion(raw: string | null): StoredVersion | null {
       stored.version >= 0 &&
       typeof stored.confirmed_at === 'number'
     ) {
-      return { version: stored.version, confirmed_at: stored.confirmed_at }
+      const modules = typeof stored.modules === 'string' && MODULE_VERSION_PATTERN.test(stored.modules) ? { modules: stored.modules } : {}
+      return { version: stored.version, ...modules, confirmed_at: stored.confirmed_at }
     }
   } catch {
     // Not a stored version.
@@ -362,7 +383,7 @@ export const createClient: CreateClient = (opts) => {
   const previewToken = opts.preview === undefined ? undefined : checkPreviewToken(opts.preview)
   if (previewToken !== undefined && kind !== 'secret') throw secretKeyRequired()
   const clientOnRenew = opts.onVisitorRenew
-  const { onNoStore } = opts
+  const { onNoStore, onModuleVersion } = opts
 
   const api = contentApiBase(opts.apiOrigin ?? DEFAULT_API_ORIGIN)
   const store = opts.cache ?? memoryCache()
@@ -373,17 +394,17 @@ export const createClient: CreateClient = (opts) => {
   let scopePromise: Promise<string> | null = null
   const scope = () => (scopePromise ??= sha256Hex(scopeSeed).then((hex) => hex.slice(0, 16)))
   const versionKey = async () => `${await scope()}:version`
-  const readKey = async (version: number, path: string, qs: string) => `${await scope()}:v${version}:${path}?${qs}`
+  const readKey = async (at: KnownVersion, path: string, qs: string) => `${await scope()}:v${at.version}${at.modules === null ? '' : `.m${at.modules}`}:${path}?${qs}`
 
-  // The version this client trusts, when it was last confirmed, the one
-  // before it (whose stored reads can revalidate with If-None-Match), the
-  // record last written to the store, and the in-flight version check every
-  // concurrent read shares.
-  let known: number | null = null
+  // The version this client trusts (the module version with it), when it was
+  // last confirmed, the one before it (whose stored reads can revalidate with
+  // If-None-Match), the record last written to the store, and the in-flight
+  // version check every concurrent read shares.
+  let known: KnownVersion | null = null
   let confirmedAt = 0
-  let previous: number | null = null
+  let previous: KnownVersion | null = null
   let persisted: StoredVersion | null = null
-  let versionCheck: Promise<number> | null = null
+  let versionCheck: Promise<KnownVersion> | null = null
 
   // A broken store degrades a read to a network read; it never fails one.
   const storeGet = async (k: string) => {
@@ -401,35 +422,37 @@ export const createClient: CreateClient = (opts) => {
     }
   }
 
-  const trust = (version: number, at = Date.now()) => {
-    if (known !== null && known !== version) previous = known
-    known = version
+  const trust = (version: number, modules: string | null, at = Date.now()) => {
+    if (known !== null && (known.version !== version || known.modules !== modules)) previous = known
+    known = { version, modules }
     confirmedAt = at
   }
   /** Writes the version record (setVersion's write lets the store's error through). */
   const writeVersion = async (strict: boolean) => {
-    const record: StoredVersion = { version: known!, confirmed_at: confirmedAt }
+    const record: StoredVersion = { version: known!.version, ...(known!.modules === null ? {} : { modules: known!.modules }), confirmed_at: confirmedAt }
     const k = await versionKey()
     if (strict) await store.set(k, JSON.stringify(record), ttl)
     else await storeSet(k, JSON.stringify(record))
     persisted = record
   }
   /**
-   * Trusts an answer's version. A published answer also persists it, but only
-   * when the version changed or the stored confirmation is more than five
-   * seconds old: KV takes one write per key per second.
+   * Trusts an answer's version, and the module version it names (an answer
+   * that names none leaves the known one). A published answer also persists
+   * them, but only when either changed or the stored confirmation is more than
+   * five seconds old: KV takes one write per key per second.
    */
-  const learn = async (version: number, persist: boolean) => {
-    trust(version)
+  const learn = async (version: number, persist: boolean, modules: string | null = null) => {
+    const named = modules ?? known?.modules ?? null
+    trust(version, named)
     if (!persist) return
-    if (persisted?.version === version && confirmedAt - persisted.confirmed_at <= VERSION_WRITE_INTERVAL_MS) return
+    if (persisted?.version === version && (persisted.modules ?? null) === named && confirmedAt - persisted.confirmed_at <= VERSION_WRITE_INTERVAL_MS) return
     await writeVersion(false)
   }
 
   /** Adopts a stored version record that is newer than the one in memory (another process may have written it). */
   const adopt = (stored: StoredVersion | null) => {
     persisted = stored
-    if (stored && (known === null || stored.version > known)) trust(stored.version, stored.confirmed_at)
+    if (stored && (known === null || stored.version > known.version)) trust(stored.version, stored.modules ?? known?.modules ?? null, stored.confirmed_at)
   }
 
   const fresh = () => known !== null && maxVersionAgeMs > 0 && Date.now() - confirmedAt < maxVersionAgeMs
@@ -472,12 +495,13 @@ export const createClient: CreateClient = (opts) => {
   }
 
   /** GET /site, conditional on the known version; a 304 confirms it, a 200 is stored like any read. */
-  const checkSite = async (): Promise<number> => {
-    const held = known
+  const checkSite = async (): Promise<KnownVersion> => {
+    const held = known?.version ?? null
     const res = await send('/site', '', { ifNoneMatch: held !== null ? etagOf(held) : undefined })
     const answered = answeredVersion(res)
+    const modules = answeredModuleVersion(res)
     if (res.status === 304 && (answered ?? held) !== null) {
-      await learn((answered ?? held)!, true)
+      await learn((answered ?? held)!, true, modules)
       return known!
     }
     if (!res.ok) throw await apiError(res)
@@ -485,14 +509,15 @@ export const createClient: CreateClient = (opts) => {
     const body: unknown = JSON.parse(text)
     const version = answered ?? (isRecord(body) && typeof body.version === 'number' ? body.version : null)
     if (version === null) throw new BackgoldApiError(res.status, 'NO_CONTENT_VERSION', 'The answer to GET /site carried no content version')
-    await learn(version, true)
+    await learn(version, true, modules)
+    const at = { version, modules: modules ?? known!.modules }
     const read: CachedRead = { body: text, etag: res.headers.get('ETag') ?? etagOf(version), fetched_at: Date.now() }
-    await storeSet(await readKey(version, '/site', ''), JSON.stringify(read))
-    return version
+    await storeSet(await readKey(at, '/site', ''), JSON.stringify(read))
+    return at
   }
 
   /** The version to key a published read on: the trusted one while fresh, else one shared check. */
-  const ensureVersion = (): Promise<number> => {
+  const ensureVersion = (): Promise<KnownVersion> => {
     if (fresh()) return Promise.resolve(known!)
     versionCheck ??= (async () => {
       if (known === null) adopt(parseStoredVersion(await storeGet(await versionKey())))
@@ -515,7 +540,7 @@ export const createClient: CreateClient = (opts) => {
     if (kind !== 'secret') throw secretKeyRequired()
     const res = await send(path, qs)
     const answered = answeredVersion(res)
-    if (answered !== null) await learn(answered, false)
+    if (answered !== null) await learn(answered, false, answeredModuleVersion(res))
     if (res.ok) return JSON.parse(await res.text()) as T
     if (missing(res, onMissing)) return null
     throw await apiError(res)
@@ -536,7 +561,7 @@ export const createClient: CreateClient = (opts) => {
     const res = await send(path, qs, { ...init, visitor: visitor.token })
     reportRenewal(res, visitor.onRenew)
     const answered = answeredVersion(res)
-    if (answered !== null) await learn(answered, false)
+    if (answered !== null) await learn(answered, false, answeredModuleVersion(res))
     if (res.status === 204) return undefined as T
     if (res.ok) return JSON.parse(await res.text()) as T
     if (missing(res, onMissing)) return null
@@ -558,13 +583,18 @@ export const createClient: CreateClient = (opts) => {
     const key = await readKey(version, path, qs)
     const hit = parseCachedRead(await storeGet(key))
     const hitBody = hit ? parsedBody(hit) : undefined
-    if (hitBody) return hitBody.value as T
+    if (hitBody) {
+      onModuleVersion?.(version.modules)
+      return hitBody.value as T
+    }
 
     // A copy from the previous version can revalidate: a 304 means the api is
     // still at the version its ETag names. A corrupt copy, or one under a tag
-    // that names no version, is not offered.
+    // that names no version, is not offered: an answer that carries modules
+    // has such a tag, so after a new module version it is read whole, and one
+    // that carries none is confirmed by a 304.
     let prior: { read: CachedRead; version: number; body: unknown } | null = null
-    if (previous !== null && previous !== version) {
+    if (previous !== null && (previous.version !== version.version || previous.modules !== version.modules)) {
       const read = parseCachedRead(await storeGet(await readKey(previous, path, qs)))
       const body = read ? parsedBody(read) : undefined
       const tagged = read ? etagVersion(read.etag) : null
@@ -572,14 +602,16 @@ export const createClient: CreateClient = (opts) => {
     }
     const res = await send(path, qs, { ifNoneMatch: prior?.read.etag })
     const answered = answeredVersion(res)
-    if (answered !== null) await learn(answered, true)
+    const modules = answeredModuleVersion(res) ?? version.modules
+    if (answered !== null) await learn(answered, true, modules)
+    onModuleVersion?.(modules)
 
     if (res.status === 304 && prior) {
-      await storeSet(await readKey(prior.version, path, qs), JSON.stringify(prior.read))
+      await storeSet(await readKey({ version: prior.version, modules }, path, qs), JSON.stringify(prior.read))
       return prior.body as T
     }
     if (res.ok) {
-      const at = answered ?? version
+      const at = answered ?? version.version
       const text = await res.text()
       const body = JSON.parse(text) as T
       if (/\bno-store\b/i.test(res.headers.get('Cache-Control') ?? '')) {
@@ -587,7 +619,7 @@ export const createClient: CreateClient = (opts) => {
         return body
       }
       const read: CachedRead = { body: text, etag: res.headers.get('ETag') ?? etagOf(at), fetched_at: Date.now() }
-      await storeSet(await readKey(at, path, qs), JSON.stringify(read))
+      await storeSet(await readKey({ version: at, modules }, path, qs), JSON.stringify(read))
       return body
     }
     if (missing(res, onMissing)) return null
@@ -621,7 +653,7 @@ export const createClient: CreateClient = (opts) => {
     checkPath(path)
     const res = await send(path, qs)
     const answered = answeredVersion(res)
-    if (answered !== null) await learn(answered, false)
+    if (answered !== null) await learn(answered, false, answeredModuleVersion(res))
     if (res.status === 404) return null
     if (!res.ok) throw await apiError(res)
     return JSON.parse(await res.text()) as T
@@ -708,7 +740,7 @@ export const createClient: CreateClient = (opts) => {
       const ids = liveIdsQuery(liveOpts?.ids)
       const res = await send('/products/live', new URLSearchParams({ ids }).toString())
       const answered = answeredVersion(res)
-      if (answered !== null) await learn(answered, false)
+      if (answered !== null) await learn(answered, false, answeredModuleVersion(res))
       if (!res.ok) throw await apiError(res)
       return JSON.parse(await res.text()) as ProductsLiveResponse
     },
@@ -751,7 +783,7 @@ export const createClient: CreateClient = (opts) => {
       if (typeof code !== 'string' || code === '' || code.length > 512) throw new TypeError('A hand-off code is the non-empty string the portal sent back')
       const res = await send('/visitor/exchange', '', { method: 'POST', body: { code } })
       const answered = answeredVersion(res)
-      if (answered !== null) await learn(answered, false)
+      if (answered !== null) await learn(answered, false, answeredModuleVersion(res))
       if (!res.ok) throw await apiError(res)
       return JSON.parse(await res.text()) as VisitorExchangeResponse
     },
@@ -768,7 +800,8 @@ export const createClient: CreateClient = (opts) => {
     preview: (token) => read<PreviewResponse>(`/preview/${seg(token)}`, {}, undefined, 'null'),
     raw: <T = unknown>(path: string, query: Query = {}, opts?: ReadOptions) => read<T>(path, query, opts, 'null'),
 
-    version: () => known,
+    version: () => known?.version ?? null,
+    moduleVersion: () => known?.modules ?? null,
     async setVersion(version) {
       if (!Number.isInteger(version) || version < 0) throw new TypeError(`A content version is a whole number ≥ 0 (got ${version})`)
       // Monotonic: webhooks arrive out of order, so the incoming version is
@@ -778,8 +811,8 @@ export const createClient: CreateClient = (opts) => {
       // KV has no compare-and-swap.
       const stored = parseStoredVersion(await store.get(await versionKey()))
       adopt(stored)
-      if (known !== null && version < known) return
-      trust(version)
+      if (known !== null && version < known.version) return
+      trust(version, known?.modules ?? null)
       if (!stored || version > stored.version) await writeVersion(true)
     },
     async bust() {

@@ -446,10 +446,10 @@ describe('resolveRoute: the courses', () => {
 
   it('records a lesson the request drew as the entry it is, and a course by its entry', async () => {
     const { client } = coursesApi()
-    const lesson: DrawnRecord = { pathname: '/courses/foundations/one' }
+    const lesson: DrawnRecord = { pathname: '/courses/foundations/one', moduleVersion: null }
     await withDrawnRecord(lesson, () => resolveRoute(client, '/courses/foundations/one'))
     expect(lesson.drawn).toEqual({ entry: lessonAnswer.lesson.id })
-    const own: DrawnRecord = { pathname: '/courses/foundations' }
+    const own: DrawnRecord = { pathname: '/courses/foundations', moduleVersion: null }
     await withDrawnRecord(own, () => resolveRoute(client, '/courses/foundations'))
     expect(own.drawn).toEqual({ entry: (CONTENT_API_EXAMPLES.EntryResponse as { entry: { id: string } }).entry.id })
   })

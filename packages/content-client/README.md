@@ -71,6 +71,7 @@ Options:
 | `maxVersionAgeSeconds` | `60` | How long a known content version is trusted before `/site` is checked again. `0` checks on every read. |
 | `cacheTtlSeconds` | `3600` | How long a stored read may live. A value under 1 is raised to 1; each store keeps its own floor (KV's is 60). |
 | `onNoStore` | | Called when a published read answers `Cache-Control: no-store` (something in it could not be rendered this time): the client returns it and does not store it, and a page drawn from it is not one to store. |
+| `onModuleVersion` | | For BackGold's own templates: called by every published read with the module version its answer is of (see [Caching](#caching)). |
 | `fetch` | `globalThis.fetch` | The fetch to use. |
 
 ## Reading content
@@ -463,6 +464,10 @@ their own.
 How the client knows the version:
 
 - **Every answer** carries `X-Content-Version`, and the client moves to it.
+  To one of BackGold's own templates it also carries what draws the modules
+  now, which a BackGold deploy changes with no content change: the client
+  learns it the same way, keeps it beside the version and stores reads under
+  both (`moduleVersion()`). No other reader is sent one.
 - **A version older than `maxVersionAgeSeconds`** (60 by default) is checked
   with one `GET /site` and `If-None-Match`. An unchanged site answers `304`,
   which costs nothing. Concurrent reads share that one check. So without a

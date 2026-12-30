@@ -374,6 +374,12 @@ named cache `backgold-pages` (`EDGE_CACHE_NAME`), under
 https://backgold.cache/<site id>/<build id>/<content version>/<variant>/<site origin>/<path>?<query>
 ```
 
+On one of BackGold's own templates the content version is followed by
+`.m<module version>`, what draws the modules in its pages
+(`Astro.locals.backgold.moduleVersion`): a BackGold deploy changes it with no
+publish, and the pages it drew before are out of reach within about a minute.
+No other site is told one, and its keys name none.
+
 `<site id>` is `Astro.locals.backgold.siteId`, on a template's shared Worker
 the one the request's `X-BackGold-Site` names. `<site origin>` is `SITE_URL`,
 or without it (and always on a template's shared Worker) the origin the

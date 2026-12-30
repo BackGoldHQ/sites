@@ -139,6 +139,43 @@ describe('edge cache', () => {
     )
   })
 
+  it('retires a stored page of a template’s site within the minute when what draws its modules changes', async () => {
+    const [one, two] = ['aaaa1111bbbb2222', 'cccc3333dddd4444']
+    const realNow = Date.now
+    let now = realNow()
+    Date.now = () => now
+    try {
+      api.modules = one
+      const d = deps({ BACKGOLD_SITE_KEY: undefined, BACKGOLD_SITE_ID: SITE_ID, BACKGOLD_API: { fetch: api.fetch } })
+      const ask = async () => (await runMiddleware(fakeContext('/endorsements'), html(), d)).headers.get('X-Backgold-Cache')
+      expect([await ask(), await ask()]).toEqual(['MISS', 'HIT'])
+      api.modules = two
+      now += 61_000
+      expect([await ask(), await ask()]).toEqual(['MISS', 'HIT'])
+      const at = (modules: string) => `https://backgold.cache/${SITE_ID}/b1/184.m${modules}//https%3A%2F%2Fpinevalleyliberty.org/endorsements?`
+      expect([...d.cache.stored.keys()]).toEqual([at(one), at(two)])
+    } finally {
+      Date.now = realNow
+    }
+  })
+
+  it('never stores a page that read an answer of another module version than its key names', async () => {
+    api.modules = 'aaaa1111bbbb2222'
+    const d = deps({ BACKGOLD_SITE_KEY: undefined, BACKGOLD_SITE_ID: SITE_ID, BACKGOLD_API: { fetch: api.fetch } })
+    const ctx = fakeContext('/endorsements')
+    const res = await runMiddleware(
+      ctx,
+      async () => {
+        api.modules = 'cccc3333dddd4444'
+        await (ctx.locals as { backgold: BackgoldReady }).backgold.client.page('home')
+        return new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } })
+      },
+      d,
+    )
+    expect(res.headers.get('Cache-Control')).toBe('no-store')
+    expect(d.cache.stored.size).toBe(0)
+  })
+
   it('keys by the origin the render names: per Host without SITE_URL, one entry with it', async () => {
     const hosts = ['https://pinevalleyliberty.org', 'https://attacker.example']
     const bare = deps({ SITE_URL: undefined })
