@@ -6,7 +6,7 @@
 // set a size down. The section around it is the container its sizes read.
 import type { ComponentProps } from 'astro/types'
 import type Default from '@backgold/template-kit/components/sections/Hero/index.astro'
-import ModuleFrame from '@backgold/template-kit/components/sections/modules/ModuleFrame.astro'
+import Module from '@backgold/template-kit/components/sections/modules/Module.astro'
 import { text } from '@backgold/template-kit/lib/format'
 import { links } from '@backgold/template-kit/lib/section'
 import { signLines } from '../../../lib/sign.ts'
@@ -31,7 +31,7 @@ const buttons = links(section)
       {buttons.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
     </p>
   )}
-  {section.embed && <ModuleFrame embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="sign-signup" />}
+  {section.embed && <Module module={section.module} embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="sign-signup" />}
 </div>
 
 <style>

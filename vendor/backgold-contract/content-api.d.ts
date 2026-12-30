@@ -1,5 +1,5 @@
-import { B as BackgoldSurfacePath, P as PetitionPictureFormat, a as ProductAvailability, C as ContentFieldKind, E as EventAddonSoldWith, b as EventEntitlementKind, c as EventSessionKind, d as EventSessionReservationMode, e as EventPackageSaleState, f as EventSaleWindowKind, g as EventTrackColor, h as EventSponsorBenefitKind, i as ContentAccessLevel, j as BylineRoleLabel, k as EventPhase, L as LiveStreamStatus, S as SiteNavItemType, l as SiteNavShowsOn, m as SiteMenuKey, O as OfficialStance, n as CouncilLabelKind, o as StoreAttributeKind, p as ProductShipTo, I as ItemQuestionScope, q as BillStepKey, r as BillPublicStepState, s as BillPositionKind, t as BillReadAlignment, u as BillCitationBearing, v as SiteSectionKind, w as SiteSectionRole, x as ShiftPublicState, y as ShiftPublicSubjectKind, z as SiteMode, A as SitemapUrlKind, D as StatTileFigure, F as AfterSignEventState, G as SiteApiKeyKind } from './constants-DXdNJoG1.js';
-export { H as ContentWebhookEvent, J as SITE_KEY_PREFIXES, K as SitePageModuleKind } from './constants-DXdNJoG1.js';
+import { B as BackgoldSurfacePath, P as PetitionPictureFormat, a as ProductAvailability, S as SurfaceCompleteInfoState, C as ContentFieldKind, E as EventAddonSoldWith, b as EventEntitlementKind, c as EventSessionKind, d as EventSessionReservationMode, e as EventPackageSaleState, f as EventSaleWindowKind, g as EventTrackColor, h as EventSponsorBenefitKind, i as ContentAccessLevel, j as BylineRoleLabel, k as EventPhase, L as LiveStreamStatus, l as SiteNavItemType, m as SiteNavShowsOn, n as SiteMenuKey, O as OfficialStance, o as CouncilLabelKind, p as StoreAttributeKind, q as ProductShipTo, I as ItemQuestionScope, r as BillStepKey, s as BillPublicStepState, t as BillPositionKind, u as BillReadAlignment, v as BillCitationBearing, w as SurfaceRunApplicationState, x as SurfaceRunState, y as SiteSectionKind, z as SiteSectionRole, A as ShiftPublicState, D as ShiftPublicSubjectKind, F as SiteMode, G as SitemapUrlKind, H as StatTileFigure, J as SurfaceVolunteerCancelState, K as AfterSignEventState, M as SiteApiKeyKind } from './constants-C4yGZ_3u.js';
+export { N as ContentWebhookEvent, Q as SITE_KEY_PREFIXES, R as SitePageModuleKind, T as SurfacePolicyKind } from './constants-C4yGZ_3u.js';
 
 type ComityChamber = 'lower' | 'upper';
 type BillStageStep = 0 | 1 | 2 | 3 | 4 | 5;
@@ -26,6 +26,64 @@ declare const SITE_PATH_MAX = 300;
  */
 declare function isSitePath(value: unknown): value is string;
 
+/** The site's colours a module paints with, in their order in `look`. */
+declare const EMBED_LOOK_TOKENS: readonly ["ink", "muted", "accent", "link", "button", "button_ink", "button_2", "button_2_ink", "surface", "line", "line_strong"];
+type EmbedLookToken = (typeof EMBED_LOOK_TOKENS)[number];
+/** A colour set: each token as `#rrggbb`. */
+type EmbedLookColors = Record<EmbedLookToken, string>;
+/**
+ * The type a module may set itself in, by key: faces every module page can
+ * load (system stacks need nothing; the others are Google Fonts families the
+ * frames' CSP admits). The value is the CSS font-family stack.
+ */
+declare const EMBED_LOOK_FONTS: {
+    readonly 'public-sans': "'Public Sans',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif";
+    readonly inter: "Inter,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif";
+    readonly 'system-sans': "system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+    readonly 'system-serif': "Georgia,'Times New Roman',Times,serif";
+    readonly 'ubuntu-sans-mono': "'Ubuntu Sans Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
+    readonly 'jetbrains-mono': "'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
+};
+type EmbedLookFont = keyof typeof EMBED_LOOK_FONTS;
+interface EmbedLook {
+    light: EmbedLookColors;
+    dark: EmbedLookColors | null;
+    radius: number | null;
+    font: EmbedLookFont | null;
+}
+/**
+ * What `embedLookCss` writes for a module placed in the site's page rather
+ * than in a frame.
+ */
+interface EmbedLookPage {
+    /**
+     * The sets the page can show: one, for a site pinned to it, or both for a
+     * site that follows the visitor's system unless `data-gg-mode` on <html>
+     * says `light` or `dark`.
+     */
+    mode: 'light' | 'dark' | 'auto';
+    /** The site's own font-family stacks, which a frame cannot load: literal faces, never a var(), which could name a variable the module sets from it. */
+    fontBody?: string;
+    fontDisplay?: string;
+}
+/**
+ * The look as CSS custom properties, `--bg-look-<token>` (and
+ * `--bg-look-field-edge` from embedFieldEdge, `--bg-look-link-text` and
+ * `--bg-look-muted-text` (the link and muted colors, moved only as far as
+ * 4.5:1 on the surface asks), `--bg-look-radius`,
+ * `--bg-look-font`), on `scope`: the light set, the dark
+ * set under the visitor's dark scheme unless the parent chose light
+ * (`data-bg-look-mode` on <html>), and the dark set when it chose dark. A
+ * module page maps these onto its own names. Values are the parsed `#rrggbb`
+ * and allowlisted stacks, never raw query text.
+ *
+ * With `page`, `scope` is a wrapper in the site's own page: the sets follow
+ * `page.mode` and the page's `data-gg-mode`, and the site's faces are written
+ * as `--bg-look-font-body` and `--bg-look-font-display`. A look with no dark
+ * set is its light set in every mode.
+ */
+declare function embedLookCss(look: EmbedLook, scope?: string, page?: EmbedLookPage): string;
+
 /**
  * The headless Content API contract — `/api/content/v1`, read with a per-site
  * key by a partner-built website (Sites CMS W6).
@@ -42,8 +100,12 @@ declare function isSitePath(value: unknown): value is string;
  * Money and consent never pass through partner code: a compliance module
  * (donate, form, poll, petition, store, event, calendar, signup, advocacy,
  * frames)
- * projects to an embed of the module BackGold renders, never to its fields,
- * form ids, consent copy or amounts.
+ * projects to an embed of the module BackGold renders. A keyed read (a
+ * partner's, a custom site's, a headless site's) never receives the module's
+ * fields, form ids, consent copy, amounts or markup. BackGold's own template
+ * Worker, reading a site in template mode with no key, receives the rendered
+ * module beside the embed (`SiteModule`): BackGold's markup to place as it is,
+ * never the fields to draw a form of its own from.
  */
 
 /** The Content API mount. */
@@ -578,6 +640,23 @@ interface SectionEmbed {
     script: string;
     mount?: Record<string, string>;
 }
+/** A module BackGold renders, for BackGold's own template Worker to place in its page with no frame. */
+interface SiteModule {
+    /** The module's markup, its component styles included. BackGold rendered it; the site places it unescaped. */
+    html: string;
+    /**
+     * The stylesheet that dresses an in-page module in the page's look: it reads the
+     * `--bg-look-*` properties from the wrapper the site puts around the module
+     * (`.bg-module[data-bg-look]`, the module's markup directly inside it).
+     * The same text for every module of one api deploy; a page emits it once.
+     */
+    css: string;
+    /** The runtime that runs the module: a script on the site's own host, and the page-level config it reads. */
+    runtime: {
+        src: string;
+        config: Record<string, unknown>;
+    };
+}
 interface Section {
     /** The block's Puck id. */
     id: string;
@@ -601,6 +680,12 @@ interface Section {
     options?: Record<string, SectionOption>;
     data?: SectionData;
     embed?: SectionEmbed;
+    /**
+     * The module `embed` frames, rendered, for BackGold's own template Worker to
+     * place in the page. Absent on every keyed read; a section without one is
+     * drawn from `embed`.
+     */
+    module?: SiteModule | null;
     /** Set when the block came from a synced site section placed on the page. */
     section_ref?: {
         key: string;
@@ -1249,6 +1334,13 @@ interface ShiftsListRow {
     lock: EntryLock | null;
     signup_url: string;
     signup_embed: SectionEmbed;
+    /**
+     * The card `signup_embed` frames, rendered, as a section's `module` is: only
+     * on the one shift BackGold's own template Worker names
+     * (`?signup_module=<slug>`), and absent everywhere else. Null when that shift
+     * is for some people only or its card could not be rendered: frame it.
+     */
+    signup_module?: SiteModule | null;
 }
 /** GET /shifts — the organization's open public shifts, soonest first, one page at a time. */
 interface ShiftsResponse {
@@ -1266,6 +1358,63 @@ interface ShiftLiveCounts {
 interface ShiftsLiveResponse {
     shifts: ShiftLiveCounts[];
 }
+/** What a door with nothing to fill in says: a heading and a sentence or two under it, plain text. */
+interface SurfaceNotice {
+    heading: string;
+    body: string;
+}
+/** Where a door stands for the visitor who opened it, and the one thing its page holds. */
+type SurfaceResponse<State extends string> = {
+    state: State;
+    title: string;
+} & ({
+    module: SiteModule;
+    notice: null;
+} | {
+    module: null;
+    notice: SurfaceNotice;
+});
+/** GET /surfaces/run: the run-for-office door while it is open, a notice while it is closed. */
+type RunSurfaceResponse = SurfaceResponse<SurfaceRunState>;
+/** GET /surfaces/run/:token: the application an applicant's personal link opens; a notice once it is in, and for a link that opens nothing. */
+type RunApplicationSurfaceResponse = SurfaceResponse<SurfaceRunApplicationState>;
+/** GET /surfaces/policy/:kind: a policy as BackGold writes it. `html` is its body, its own h1 included, with no page around it. */
+interface PolicySurfaceResponse {
+    title: string;
+    html: string;
+}
+/**
+ * GET /surfaces/complete-info/:token: the form for the two details a gift is
+ * missing, which needs no script; a notice once they are in, and for a link
+ * that is unknown or expired. A form sent from the site's page lands back on
+ * the same address, where the state is then `done`.
+ */
+type CompleteInfoSurfaceResponse = SurfaceResponse<SurfaceCompleteInfoState>;
+/**
+ * GET /surfaces/volunteer-cancel/:token: the page a shift confirmation's cancel
+ * link opens, a module in every state. A cancel sent from the site's page lands
+ * back on the same address with `?done=1`: pass it on (`?done=1`) and a
+ * `cancelled` module thanks the volunteer, where without it the module says the
+ * spot was already canceled.
+ */
+type VolunteerCancelSurfaceResponse = SurfaceResponse<SurfaceVolunteerCancelState>;
+/**
+ * The response header a template sets, to any value, on the 404 page it draws
+ * itself at a door's address (`/run/<token>`, `/privacy`, …). BackGold gives
+ * the visitor that page. A 404 at a door without it means the template draws no
+ * such door, and BackGold answers with its own page instead.
+ */
+declare const DOOR_HEADER = "X-BackGold-Door";
+/**
+ * The header on every answer to BackGold's own template Worker (a 304 and
+ * GET /site included) that names what draws its modules now: 16 hex
+ * characters, the ones after `.m` in the ETag of an answer that carries any.
+ * It changes when BackGold deploys a new module renderer or runtime, or
+ * changes a key or address its modules run with, none of which moves
+ * X-Content-Version: keep an answer, or a page drawn from one, under both. No
+ * other reader is given modules, and none is sent this.
+ */
+declare const MODULE_VERSION_HEADER = "X-BackGold-Module-Version";
 /**
  * One bill the organization put on its site, as GET /bills lists it. Bill
  * facts are the legislature's, as ComityNews reports them; `stance` is the
@@ -3574,4 +3723,4 @@ declare function projectedBlockProps(block: {
     props: Props;
 }, ctx: ProjectDocumentContext): Props | null;
 
-export { type AreaItem, type Areas, type AreasResponse, type Author, type AuthorResponse, type AuthorsResponse, BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, type CollectionDetail, type CollectionResponse, type CollectionSummary, type CollectionsResponse, ContentAccessLevel, type ContentApiBlockRole, type ContentApiBlockSpec, type ContentApiBlockType, type ContentApiDataSpec, type ContentApiEmbedUrls, type ContentApiError, type ContentApiLegal, type ContentApiLinkSpec, type ContentApiRowField, type ContentApiRowFields, type ContentApiRowList, ContentFieldKind, type ContentTypeField, type ContentTypeSummary, type ConventionAddon, type ConventionDay, type ConventionEntitlement, type ConventionOffer, type ConventionPackage, type ConventionPackageWindow, type ConventionProgram, type ConventionRoom, type ConventionSession, type ConventionSpeaker, type ConventionSponsor, type ConventionSponsors, type ConventionSponsorship, type ConventionTrack, type ConventionWindow, type CourseDetail, type CourseLesson, type CourseProgress, type CourseResponse, type CourseSummary, type CoursesResponse, EVENTS_WINDOW_MAX_DAYS, type EntriesResponse, type Entry, type EntryAuthor, type EntryCursor, type EntryDetail, type EntryLock, type EntryRenditions, type EntryResponse, type EntryTerm, type EventConvention, type EventConventionResponse, type EventDetail, type EventLiveCounts, EventPackageSaleState, EventPhase, type EventResponse, type EventTypeSummary, type EventsListRow, type EventsLiveResponse, type EventsResponse, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, type LessonProgressRequest, type LessonProgressResponse, type LessonResponse, type LiveResponse, type LiveStream, LiveStreamStatus, type Material, type MenuItem, type MenuResponse, type MenuShowsOn, type MenuShowsOnPage, type MenuTarget, type OfficialRosterSeat, PETITION_RECRUITER_ROWS, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, type PageResponse, type PageSummary, type PagesResponse, type PetitionDistrictCounts, type PetitionDistrictFigures, type PetitionOfficial, type PetitionOfficialFigures, type PetitionOfficialsEvent, type PetitionRecruiter, type PetitionRecruiterFigures, type PetitionRecruiters, type ProductAttribute, type ProductCollectionRef, type ProductDepartment, type ProductDepartmentTerm, type ProductDetail, type ProductFacet, type ProductFacetValue, type ProductItem, type ProductLive, type ProductPhoto, type ProductQuestion, type ProductResponse, type ProductSeo, type ProductSummary, type ProductTerm, type ProductsLiveResponse, type ProductsResponse, type ProjectDocumentContext, type PublicBill, type PublicBillPlank, type PublicBillPosition, type PublicBillResponse, type PublicBillRow, type PublicBillSponsor, type PublicBillStep, type PublicBillsResponse, type RedirectsResponse, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_PATH_MAX, SITE_RETURN_PATH_RE, type Section, type SectionBand, type SectionBleed, type SectionData, type SectionEmbed, type SectionLayout, type SectionLayoutType, type SectionLink, type SectionLinkTarget, type SectionMedia, type SectionOption, type SectionPetition, type SectionsResponse, type ShiftLiveCounts, type ShiftSubject, type ShiftsListRow, type ShiftsLiveResponse, type ShiftsResponse, type SiteAnalytics, type SiteArea, type SiteBill, type SiteBillFollow, type SiteBillResponse, type SiteChromeClosing, type SiteChromeLink, type SiteChromeResponse, type SiteFooterLayout, type SiteHeaderLayout, SiteMenuKey, type SitePreviewResponse, type SiteResponse, type SiteTheme, type SiteThemeColors, type SiteThemeFont, type SiteThemeTokens, type SitemapResponse, SitemapUrlKind, type StatFigures, TEMPLATE_SECTION_TYPES, type TemplateSectionType, type TermsResponse, type TypesResponse, UNNAMED_RECRUITER, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, type Visitor, type VisitorExchangeRequest, type VisitorExchangeResponse, type VisitorResponse, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, isSitePath, maskSiteKey, petitionDistrictsShow, petitionHeaderFramesBlock, petitionHeaderHasMap, petitionHeaderIsDrawn, petitionHeaderIsLanding, petitionOfficialsEventOf, petitionOfficialsOf, projectDocument, projectedBlockProps, sectionProps, siteKeyKind, statFigureText, statTileFigure, topRecruiters };
+export { type AreaItem, type Areas, type AreasResponse, type Author, type AuthorResponse, type AuthorsResponse, BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, type CollectionDetail, type CollectionResponse, type CollectionSummary, type CollectionsResponse, type CompleteInfoSurfaceResponse, ContentAccessLevel, type ContentApiBlockRole, type ContentApiBlockSpec, type ContentApiBlockType, type ContentApiDataSpec, type ContentApiEmbedUrls, type ContentApiError, type ContentApiLegal, type ContentApiLinkSpec, type ContentApiRowField, type ContentApiRowFields, type ContentApiRowList, ContentFieldKind, type ContentTypeField, type ContentTypeSummary, type ConventionAddon, type ConventionDay, type ConventionEntitlement, type ConventionOffer, type ConventionPackage, type ConventionPackageWindow, type ConventionProgram, type ConventionRoom, type ConventionSession, type ConventionSpeaker, type ConventionSponsor, type ConventionSponsors, type ConventionSponsorship, type ConventionTrack, type ConventionWindow, type CourseDetail, type CourseLesson, type CourseProgress, type CourseResponse, type CourseSummary, type CoursesResponse, DOOR_HEADER, EVENTS_WINDOW_MAX_DAYS, type EmbedLook, type EmbedLookColors, type EmbedLookFont, type EmbedLookPage, type EmbedLookToken, type EntriesResponse, type Entry, type EntryAuthor, type EntryCursor, type EntryDetail, type EntryLock, type EntryRenditions, type EntryResponse, type EntryTerm, type EventConvention, type EventConventionResponse, type EventDetail, type EventLiveCounts, EventPackageSaleState, EventPhase, type EventResponse, type EventTypeSummary, type EventsListRow, type EventsLiveResponse, type EventsResponse, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, type LessonProgressRequest, type LessonProgressResponse, type LessonResponse, type LiveResponse, type LiveStream, LiveStreamStatus, MODULE_VERSION_HEADER, type Material, type MenuItem, type MenuResponse, type MenuShowsOn, type MenuShowsOnPage, type MenuTarget, type OfficialRosterSeat, PETITION_RECRUITER_ROWS, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, type PageResponse, type PageSummary, type PagesResponse, type PetitionDistrictCounts, type PetitionDistrictFigures, type PetitionOfficial, type PetitionOfficialFigures, type PetitionOfficialsEvent, type PetitionRecruiter, type PetitionRecruiterFigures, type PetitionRecruiters, type PolicySurfaceResponse, type ProductAttribute, type ProductCollectionRef, type ProductDepartment, type ProductDepartmentTerm, type ProductDetail, type ProductFacet, type ProductFacetValue, type ProductItem, type ProductLive, type ProductPhoto, type ProductQuestion, type ProductResponse, type ProductSeo, type ProductSummary, type ProductTerm, type ProductsLiveResponse, type ProductsResponse, type ProjectDocumentContext, type PublicBill, type PublicBillPlank, type PublicBillPosition, type PublicBillResponse, type PublicBillRow, type PublicBillSponsor, type PublicBillStep, type PublicBillsResponse, type RedirectsResponse, type RunApplicationSurfaceResponse, type RunSurfaceResponse, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_PATH_MAX, SITE_RETURN_PATH_RE, type Section, type SectionBand, type SectionBleed, type SectionData, type SectionEmbed, type SectionLayout, type SectionLayoutType, type SectionLink, type SectionLinkTarget, type SectionMedia, type SectionOption, type SectionPetition, type SectionsResponse, type ShiftLiveCounts, type ShiftSubject, type ShiftsListRow, type ShiftsLiveResponse, type ShiftsResponse, type SiteAnalytics, type SiteArea, type SiteBill, type SiteBillFollow, type SiteBillResponse, type SiteChromeClosing, type SiteChromeLink, type SiteChromeResponse, type SiteFooterLayout, type SiteHeaderLayout, SiteMenuKey, type SiteModule, type SitePreviewResponse, type SiteResponse, type SiteTheme, type SiteThemeColors, type SiteThemeFont, type SiteThemeTokens, type SitemapResponse, SitemapUrlKind, type StatFigures, SurfaceCompleteInfoState, type SurfaceNotice, type SurfaceResponse, SurfaceRunApplicationState, SurfaceRunState, SurfaceVolunteerCancelState, TEMPLATE_SECTION_TYPES, type TemplateSectionType, type TermsResponse, type TypesResponse, UNNAMED_RECRUITER, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, type Visitor, type VisitorExchangeRequest, type VisitorExchangeResponse, type VisitorResponse, type VolunteerCancelSurfaceResponse, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, embedLookCss, encodeEntryCursor, isSafeContentHref, isSitePath, maskSiteKey, petitionDistrictsShow, petitionHeaderFramesBlock, petitionHeaderHasMap, petitionHeaderIsDrawn, petitionHeaderIsLanding, petitionOfficialsEventOf, petitionOfficialsOf, projectDocument, projectedBlockProps, sectionProps, siteKeyKind, statFigureText, statTileFigure, topRecruiters };

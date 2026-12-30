@@ -5,7 +5,9 @@
 // Content API's `GET /shifts`: every open shift, soonest first, each with its
 // counts, its state (`open`, `full`, `waitlist`, `closed`), what it belongs to
 // and BackGold's sign-up card for it: `signup_embed.iframe`, the frame the
-// shift's page sets in the site's look, and `signup_url`, the same card as a
+// shift's page sets in the site's look, `signup_module`, the same card to place
+// in that page itself (on the one shift asked for, openShift), and
+// `signup_url`, the same card as a
 // page of its own on BackGold, which a page links to when the api sends no
 // frame (an api older than the frame). The counts move between publishes,
 // so the pages draw them as built and read them again from `GET /shifts/live`
@@ -16,7 +18,7 @@
 // starts.
 
 import type { Areas, BackgoldContent, SectionEmbed, ShiftsListRow } from '@backgold/content'
-import { safeHref } from '@backgold/astro/server'
+import { doNotStore, safeHref } from '@backgold/astro/server'
 import { whenOf, monthName, type When } from '../components/sections/EventsList/events'
 
 export const VOLUNTEER_PATH = '/volunteer'
@@ -27,7 +29,8 @@ export const shiftPath = (slug: string): string => `${VOLUNTEER_PATH}/${encodeUR
 /** A row of `GET /shifts` with the sign-up frame the api sends beside it; an older api sends none. */
 export type ShiftRow = ShiftsListRow & { signup_embed?: { iframe: string | null } | null }
 
-/** The most shifts the list reads (four pages of 50). */
+/** The most rows the feed gives at once, and the most shifts read (four pages of them). */
+const PAGE = 50
 const MOST = 200
 
 /**
@@ -39,7 +42,7 @@ export async function openShifts(client: BackgoldContent): Promise<ShiftRow[] | 
   let cursor: string | undefined
   try {
     do {
-      const page = await client.shifts({ limit: 50, ...(cursor ? { cursor } : {}) })
+      const page = await client.shifts({ limit: PAGE, ...(cursor ? { cursor } : {}) })
       rows.push(...(page.shifts as ShiftRow[]))
       cursor = page.next_cursor ?? undefined
     } while (cursor && rows.length < MOST)
@@ -47,6 +50,39 @@ export async function openShifts(client: BackgoldContent): Promise<ShiftRow[] | 
     return rows.length > 0 ? rows : null
   }
   return rows.slice(0, MOST)
+}
+
+/**
+ * The open shift at `slug` for its own page, walking the feed as openShifts
+ * does and no further than the shift; null for a slug the feed does not list,
+ * and when it cannot be read. With `placesModules` (a first-party site, the
+ * only reader the api sends one to) the page of the feed that holds the shift
+ * is asked again for its sign-up card (`signup_module`): only then, since
+ * every slug asked for is an answer the api stores. When that read fails the
+ * shift is as listed, with its frame, and the page is not one to store
+ * (`doNotStore`), as when the api says the card did not render this time.
+ */
+export async function openShift(client: BackgoldContent, slug: string, placesModules: boolean): Promise<ShiftRow | null> {
+  let cursor: string | undefined
+  try {
+    for (let read = 0; read < MOST; read += PAGE) {
+      const at = { limit: PAGE, ...(cursor ? { cursor } : {}) }
+      const page = await client.shifts(at)
+      const listed = (page.shifts as ShiftRow[]).find((row) => row.slug === slug)
+      if (listed) {
+        if (!placesModules) return listed
+        const named = await client.shifts({ ...at, signupModule: slug }).catch(() => null)
+        const shift = (named?.shifts as ShiftRow[] | undefined)?.find((row) => row.slug === slug)
+        if (!shift) doNotStore()
+        return shift ?? listed
+      }
+      if (!page.next_cursor) return null
+      cursor = page.next_cursor
+    }
+  } catch {
+    // An api with no feed, or one that cannot be read, lists no shift.
+  }
+  return null
 }
 
 /** The areas of a volunteer page: those that show on every page and on pages that hold events (an EventsList holds an event). Null when the read fails. */

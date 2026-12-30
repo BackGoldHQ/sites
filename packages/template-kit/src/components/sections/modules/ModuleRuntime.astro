@@ -1,0 +1,25 @@
+---
+// What a page with BackGold modules in it carries once, however many it
+// holds: the stylesheet that dresses them, the template's own over it when it
+// has one (`frameSkin`, the file its frames load), the runtime's config, and the
+// script that loads the runtime when a module is first wanted
+// (lib/module-runtime.ts). The page's first Module.astro draws it.
+import type { SiteModule } from '#contract/content-api'
+import { PAGE_SKIN_HREF, moduleConfigJson, wearsSkin } from '../../../lib/module'
+import { MODULE_CONFIG_ID } from '../../../lib/module-runtime'
+
+interface Props {
+  module: SiteModule
+}
+
+const { css, runtime } = Astro.props.module
+const skinned = wearsSkin(Astro.locals.template, Astro.locals.backgold)
+---
+<style is:inline data-bg-module-css set:html={css}></style>
+{skinned && <link rel="stylesheet" href={PAGE_SKIN_HREF} data-bg-module-skin />}
+<script is:inline type="application/json" id={MODULE_CONFIG_ID} data-bg-runtime={runtime.src} set:html={moduleConfigJson(runtime.config)}></script>
+<script>
+  import { startModules } from '../../../lib/module-runtime'
+
+  startModules()
+</script>

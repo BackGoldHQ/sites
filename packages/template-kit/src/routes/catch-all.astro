@@ -93,6 +93,16 @@
 // contact-your-legislators module (GET /areas?holds=advocacy); a bill's
 // Sidebar items draw under it, full width, as under an event.
 //
+// The doors (lib/doors.ts), each only when nothing the organization published
+// answers the address first: `/run`, `/run/<token>`, `/privacy`,
+// `/sms-terms`, `/complete-info/<token>` and `/volunteer/cancel/<token>`,
+// drawn from the Content API's surfaces (components/DoorPage.astro), with no
+// areas. None is stored: what they show moves without the content version, or
+// is one person's. An address that carries a token (carriesToken) is never
+// indexed and loads no analytics. A link that opens nothing is BackGold's words
+// for it, a 404 under DOOR_HEADER; an address BackGold has no surface for is
+// the plain 404, without it, which on a site BackGold hosts its api answers with its own page.
+//
 // A page passes itself to the layout as `{ id, takes_donations }`, so the
 // menus apply each link's Shows on rule; every other route passes null. A
 // page, an entry, a list, a term and an event pass their areas to the layout
@@ -151,7 +161,7 @@
 // (src/layouts/Site.astro).
 import type { Areas } from '@backgold/content'
 import { Area } from '@backgold/astro/components'
-import { READS_QUERY_HEADER, areaEntriesOf, atomFeed, drawnInstead, drawnNothing, jsonLdFor, pagerOf, relFor, resolveRoute, safeHref, safeSrc, type MenuPage, type Resolved } from '@backgold/astro/server'
+import { READS_QUERY_HEADER, areaEntriesOf, atomFeed, carriesToken, drawnInstead, drawnNothing, jsonLdFor, pagerOf, relFor, resolveRoute, safeHref, safeSrc, type MenuPage, type Resolved } from '@backgold/astro/server'
 import Site from '../layouts/Site.astro'
 import EntryCard from '../components/EntryCard.astro'
 import EventPage from '../components/EventPage.astro'
@@ -171,6 +181,9 @@ import { entryCard, leadsWithHero } from '../lib/section'
 import { DONATE_READS_QUERY, FORM_READS_QUERY, carriesDonateQuery, carriesPickQuery, drawsDonateFrame, drawsFormFrame } from '../lib/donate-frame'
 import { VOLUNTEER_PATH, openShifts, volunteerAreas } from '../lib/shifts'
 import { BILLS_CURSOR_PARAM, BILLS_PATH, billName, billPath, billSlugOf, billsAreas, leadSentences, paragraphsOf, publishedBill, publishedBills } from '../lib/bills'
+import DoorPage from '../components/DoorPage.astro'
+import { doorRouteOf, openDoor } from '../lib/doors'
+import { DOOR_HEADER } from '#contract/content-api'
 import { markReading } from '../lib/reading'
 import { COURSE_TYPE_KEY, lessonSignInTitle } from '../lib/academy'
 import { FILTER_PARAM, checkoutFor, collectionPage, departmentOf, filteredPath, productJsonLd, productPage, storeFiltersOf, storeRouteOf, storefront, type Checkout, type StoreFilters } from '../lib/store'
@@ -322,6 +335,14 @@ const bills = billsAddress ? await publishedBills(client, billsCursor) : null
 const billsList = bills !== null
 const billSlug = billsOpen ? billSlugOf(pathname) : null
 const bill = billSlug ? await publishedBill(client, billSlug) : null
+// A door (above), when nothing else answered the address. The address is never stored, whatever it draws.
+const doorRoute = billsOpen ? doorRouteOf(pathname) : null
+const door = doorRoute ? await openDoor(client, doorRoute, Astro.url.searchParams.get('done') === '1') : null
+if (doorRoute) Astro.response.headers.set('Cache-Control', 'no-store')
+if (door?.dead) {
+  Astro.response.status = 404
+  Astro.response.headers.set(DOOR_HEADER, '1')
+}
 const billsPager = {
   first: billsList && billsCursor ? BILLS_PATH : null,
   more: bills?.next_cursor ? `${BILLS_PATH}?${BILLS_CURSOR_PARAM}=${encodeURIComponent(bills.next_cursor)}` : null,
@@ -335,7 +356,7 @@ if (resolved.kind === 'feed') {
     headers: { 'Content-Type': 'application/atom+xml; charset=utf-8' },
   })
 }
-if (resolved.kind === 'not_found' && !event && !volunteerList && !billsList && !bill && !store && !siteDraws) Astro.response.status = 404
+if (resolved.kind === 'not_found' && !event && !volunteerList && !billsList && !bill && !door && !store && !siteDraws) Astro.response.status = 404
 
 /** What a convention site's own pages are called in their titles, before the event's name. */
 const SITE_PAGE_TITLES = { packages: 'Packages', program: 'Program', speakers: 'Speakers', sponsors: 'Sponsors', register: 'Register' }
@@ -430,7 +451,9 @@ switch (resolved.kind) {
                 description: paragraphsOf(bill.bill.summary).length > 0 ? leadSentences(bill.bill.summary!) : `${billName(bill.bill)}: where it stands in the ${bill.legislature ?? 'legislature'}.`,
                 canonicalPath: billPath(bill.bill.slug),
               }
-            : { title: `Page not found · ${siteName}`, canonicalPath: pathname, noindex: true }
+            : door
+              ? { title: `${door.surface.title} · ${siteName}`, canonicalPath: pathname.replace(/\/+$/, ''), noindex: door.dead || carriesToken(pathname) }
+              : { title: `Page not found · ${siteName}`, canonicalPath: pathname, noindex: true }
 }
 if (siteDraws === 'holding') {
   head = { title: siteName, canonicalPath: '/', noindex: true }
@@ -593,6 +616,7 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
     : bound && siteDraws === 'register' ? <RegisterPage event={bound.event} convention={bound.convention} chosen={Astro.url.searchParams.get(PACKAGE_PARAM)} paths={SITE_PATHS} signup={siteSignup} />
     : bound && (siteDraws === 'packages' || siteDraws === 'program' || siteDraws === 'speakers' || siteDraws === 'sponsors') ? <ConventionSubpage event={bound.event} convention={bound.convention} view={siteDraws} paths={SITE_PATHS} />
     : event ? <EventLayout event={event.event} />
+    : door ? <DoorPage door={door} />
     : <NotFoundLayout />
   )}
   {VolunteerListLayout && (

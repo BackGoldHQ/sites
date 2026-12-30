@@ -11,6 +11,30 @@ type ShiftPublicState = (typeof SHIFT_PUBLIC_STATES)[number];
 /** What a public shift belongs to, as the Content API names it: a public event (by its slug), or nothing it lists. */
 declare const SHIFT_PUBLIC_SUBJECT_KINDS: readonly ["event", "standalone"];
 type ShiftPublicSubjectKind = (typeof SHIFT_PUBLIC_SUBJECT_KINDS)[number];
+/**
+ * The Content API's surfaces: the doors a template site draws itself
+ * (content-api.ts "Surfaces"). Each list is where that door stands for the
+ * visitor who opened it. Computed on read, never stored.
+ */
+/** GET /surfaces/run. `closed`: the organization is not taking applications. */
+declare const SURFACE_RUN_STATES: readonly ["open", "closed"];
+type SurfaceRunState = (typeof SURFACE_RUN_STATES)[number];
+/** GET /surfaces/run/:token. `submitted`: the application is already in. `invalid`: the link opens nothing. */
+declare const SURFACE_RUN_APPLICATION_STATES: readonly ["open", "submitted", "invalid"];
+type SurfaceRunApplicationState = (typeof SURFACE_RUN_APPLICATION_STATES)[number];
+/** The policies GET /surfaces/policy/:kind answers, by the path each is served at. */
+declare const SURFACE_POLICY_KINDS: readonly ["privacy", "sms-terms"];
+type SurfacePolicyKind = (typeof SURFACE_POLICY_KINDS)[number];
+/** GET /surfaces/complete-info/:token. `done`: the details are already in. `inactive`: the link is unknown or expired. */
+declare const SURFACE_COMPLETE_INFO_STATES: readonly ["open", "done", "inactive"];
+type SurfaceCompleteInfoState = (typeof SURFACE_COMPLETE_INFO_STATES)[number];
+/**
+ * GET /surfaces/volunteer-cancel/:token. `cancelled`: the signup is already
+ * off the shift. `closed`: the shift has ended or was called off, so there is
+ * nothing to cancel. `invalid`: the link names no signup.
+ */
+declare const SURFACE_VOLUNTEER_CANCEL_STATES: readonly ["open", "cancelled", "closed", "invalid"];
+type SurfaceVolunteerCancelState = (typeof SURFACE_VOLUNTEER_CANCEL_STATES)[number];
 /** The statuses GET /live answers with a stream. */
 declare const LIVE_STREAM_STATUSES: readonly ["live", "upcoming"];
 type LiveStreamStatus = (typeof LIVE_STREAM_STATUSES)[number];
@@ -107,4 +131,4 @@ type ContentWebhookEvent = (typeof CONTENT_WEBHOOK_EVENTS)[number];
 declare const BACKGOLD_SURFACE_PATHS: readonly ["donate", "join", "store", "events", "blog", "petition", "form", "poll", "frame", "run", "privacy", "sms-terms"];
 type BackgoldSurfacePath = (typeof BACKGOLD_SURFACE_PATHS)[number];
 
-export { type SitemapUrlKind as A, type BackgoldSurfacePath as B, type ContentFieldKind as C, type StatTileFigure as D, type EventAddonSoldWith as E, type AfterSignEventState as F, type SiteApiKeyKind as G, type ContentWebhookEvent as H, type ItemQuestionScope as I, SITE_KEY_PREFIXES as J, type SitePageModuleKind as K, type LiveStreamStatus as L, type BuiltInContentTypeKey as M, type ContentTypeIcon as N, type OfficialStance as O, type PetitionPictureFormat as P, type BuiltInTaxonomyKey as Q, type ContentReferenceTarget as R, type SiteNavItemType as S, type ProductAvailability as a, type EventEntitlementKind as b, type EventSessionKind as c, type EventSessionReservationMode as d, type EventPackageSaleState as e, type EventSaleWindowKind as f, type EventTrackColor as g, type EventSponsorBenefitKind as h, type ContentAccessLevel as i, type BylineRoleLabel as j, type EventPhase as k, type SiteNavShowsOn as l, type SiteMenuKey as m, type CouncilLabelKind as n, type StoreAttributeKind as o, type ProductShipTo as p, type BillStepKey as q, type BillPublicStepState as r, type BillPositionKind as s, type BillReadAlignment as t, type BillCitationBearing as u, type SiteSectionKind as v, type SiteSectionRole as w, type ShiftPublicState as x, type ShiftPublicSubjectKind as y, type SiteMode as z };
+export { type ShiftPublicState as A, type BackgoldSurfacePath as B, type ContentFieldKind as C, type ShiftPublicSubjectKind as D, type EventAddonSoldWith as E, type SiteMode as F, type SitemapUrlKind as G, type StatTileFigure as H, type ItemQuestionScope as I, type SurfaceVolunteerCancelState as J, type AfterSignEventState as K, type LiveStreamStatus as L, type SiteApiKeyKind as M, type ContentWebhookEvent as N, type OfficialStance as O, type PetitionPictureFormat as P, SITE_KEY_PREFIXES as Q, type SitePageModuleKind as R, type SurfaceCompleteInfoState as S, type SurfacePolicyKind as T, type BuiltInContentTypeKey as U, type ContentTypeIcon as V, type BuiltInTaxonomyKey as W, type ContentReferenceTarget as X, type ProductAvailability as a, type EventEntitlementKind as b, type EventSessionKind as c, type EventSessionReservationMode as d, type EventPackageSaleState as e, type EventSaleWindowKind as f, type EventTrackColor as g, type EventSponsorBenefitKind as h, type ContentAccessLevel as i, type BylineRoleLabel as j, type EventPhase as k, type SiteNavItemType as l, type SiteNavShowsOn as m, type SiteMenuKey as n, type CouncilLabelKind as o, type StoreAttributeKind as p, type ProductShipTo as q, type BillStepKey as r, type BillPublicStepState as s, type BillPositionKind as t, type BillReadAlignment as u, type BillCitationBearing as v, type SurfaceRunApplicationState as w, type SurfaceRunState as x, type SiteSectionKind as y, type SiteSectionRole as z };

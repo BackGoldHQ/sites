@@ -3,7 +3,7 @@ import { CONTENT_API_EXAMPLES } from '@backgold/contract/content-api-examples'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runMiddleware, type MiddlewareDeps } from '../src/middleware.js'
 import type { BackgoldReady } from '../src/server/context.js'
-import { DRAWN_ENTRY_HEADER, DRAWN_PAGE_HEADER, drawnInstead, drawnNothing } from '../src/server/drawn.js'
+import { DRAWN_ENTRY_HEADER, DRAWN_PAGE_HEADER, doNotStore, drawnInstead, drawnNothing } from '../src/server/drawn.js'
 import { resolveRoute } from '../src/server/resolve.js'
 import { API_ORIGIN, PK, fakeApi, fakeCache, fakeContext, fakeKv, type FakeContext } from './fixtures.js'
 
@@ -51,6 +51,64 @@ async function drawnOn(path: string, paths?: Array<string | URL>, opts: { method
   const res = await runMiddleware(ctx, render(ctx, paths, opts.init), opts.deps ?? deps())
   return { page: res.headers.get(DRAWN_PAGE_HEADER), entry: res.headers.get(DRAWN_ENTRY_HEADER), res }
 }
+
+describe('a page drawn from an answer the api says not to keep', () => {
+  /** Two requests for `path` on one edge cache, the api's answer at `unkept` marked `no-store`; the second may be a hit. */
+  async function twice(path: string, unkept: string | null, read?: (client: BackgoldReady['client']) => Promise<unknown>) {
+    const answered = globalThis.fetch
+    vi.stubGlobal('fetch', (async (input: string | URL | Request, init?: RequestInit) => {
+      const res = await answered(input, init)
+      if (unkept === null || !new URL(input instanceof Request ? input.url : String(input)).pathname.endsWith(unkept)) return res
+      const headers = new Headers(res.headers)
+      headers.set('Cache-Control', 'private, no-store')
+      headers.delete('ETag')
+      return new Response(res.body, { status: res.status, headers })
+    }) as typeof fetch)
+    const d = deps()
+    const responses: Response[] = []
+    for (let i = 0; i < 2; i++) {
+      const ctx = fakeContext(path)
+      const next = vi.fn(async (_rewrite?: string) => {
+        const { client } = (ctx.locals as { backgold: BackgoldReady }).backgold
+        await resolveRoute(client, ctx.url)
+        await read?.(client)
+        return new Response('<html>rendered</html>', { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+      })
+      responses.push(await runMiddleware(ctx, next, d))
+    }
+    return responses.map((res) => [res.headers.get('X-Backgold-Cache'), res.headers.get('Cache-Control')])
+  }
+  const areas = (client: BackgoldReady['client']) => client.areas({ holds: ['event'] })
+
+  it('is never stored, and goes out no-store, for a page read and an areas read alike', async () => {
+    const never = [
+      ['MISS', 'no-store'],
+      ['MISS', 'no-store'],
+    ]
+    expect(await twice('/', '/pages/home')).toEqual(never)
+    expect(await twice('/endorsements/sheriff', '/areas', areas)).toEqual(never)
+  })
+
+  it('is stored when every answer may be kept', async () => {
+    expect((await twice('/', null, areas)).map(([status]) => status)).toEqual(['MISS', 'HIT'])
+  })
+
+  it('leaves another request of the same isolate its own page to store', async () => {
+    const d = deps()
+    const ctxs = [fakeContext('/'), fakeContext('/endorsements/sheriff')]
+    const [unkept, kept] = await Promise.all(
+      ctxs.map((ctx, i) =>
+        runMiddleware(ctx, async () => {
+          await resolveRoute((ctx.locals as { backgold: BackgoldReady }).backgold.client, ctx.url)
+          if (i === 0) doNotStore()
+          return new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } })
+        }, d),
+      ),
+    )
+    expect(unkept!.headers.get('Cache-Control')).toBe('no-store')
+    expect(kept!.headers.get('Cache-Control')).toBeNull()
+  })
+})
 
 describe('what a render drew', () => {
   it('names a drawn page by its id, and no entry', async () => {

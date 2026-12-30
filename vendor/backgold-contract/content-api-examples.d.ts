@@ -1,5 +1,5 @@
-import { Areas, AreasResponse, AuthorResponse, AuthorsResponse, SiteBillResponse, PublicBillsResponse, CollectionResponse, CollectionsResponse, CourseResponse, CoursesResponse, EntriesResponse, EntryResponse, EventConventionResponse, EventResponse, EventsResponse, EventsLiveResponse, LessonResponse, LessonProgressResponse, LiveResponse, MenuResponse, PageResponse, PagesResponse, ProductResponse, ProductsResponse, ProductsLiveResponse, RedirectsResponse, SectionsResponse, ShiftsResponse, ShiftsLiveResponse, SiteResponse, SitemapResponse, TermsResponse, TypesResponse, VisitorResponse, VisitorExchangeResponse } from './content-api.js';
-import './constants-DXdNJoG1.js';
+import { Areas, AreasResponse, AuthorResponse, AuthorsResponse, SiteBillResponse, PublicBillsResponse, CollectionResponse, CollectionsResponse, CompleteInfoSurfaceResponse, CourseResponse, CoursesResponse, EntriesResponse, EntryResponse, EventConventionResponse, EventResponse, EventsResponse, EventsLiveResponse, LessonResponse, LessonProgressResponse, LiveResponse, MenuResponse, Section, PageResponse, PagesResponse, PolicySurfaceResponse, ProductResponse, ProductsResponse, ProductsLiveResponse, RedirectsResponse, RunApplicationSurfaceResponse, RunSurfaceResponse, SectionsResponse, ShiftsResponse, ShiftsLiveResponse, SiteResponse, SiteModule, SitemapResponse, TermsResponse, TypesResponse, VisitorResponse, VisitorExchangeResponse, VolunteerCancelSurfaceResponse } from './content-api.js';
+import './constants-C4yGZ_3u.js';
 
 /**
  * One example of every headless Content API response, in the contract's own
@@ -72,7 +72,16 @@ declare const lessonExample: LessonResponse;
 declare const lessonProgressExample: LessonProgressResponse;
 declare const visitorExample: VisitorResponse;
 declare const visitorExchangeExample: VisitorExchangeResponse;
+/** The run-for-office door, rendered (its markup and stylesheet cut short here). */
+declare const siteModuleExample: SiteModule;
+/** A Form section as a template site's page read carries it: the frame, and the same form rendered. */
+declare const moduleSectionExample: Section;
+declare const runSurfaceExample: RunSurfaceResponse;
+declare const runApplicationSurfaceExample: RunApplicationSurfaceResponse;
+declare const policySurfaceExample: PolicySurfaceResponse;
+declare const completeInfoSurfaceExample: CompleteInfoSurfaceResponse;
+declare const volunteerCancelSurfaceExample: VolunteerCancelSurfaceResponse;
 /** Each response's example, by its OpenAPI schema name (the api's openapi-content.test.ts holds each against its schema). */
 declare const CONTENT_API_EXAMPLES: Record<string, unknown>;
 
-export { CONTENT_API_EXAMPLES, areasExample, areasResponseExample, authorExample, authorsExample, billExample, billWithoutPositionExample, billsExample, collectionExample, collectionsExample, courseExample, coursesExample, entriesExample, entryExample, eventConventionExample, eventExample, eventsExample, eventsLiveExample, legalExample, lessonExample, lessonProgressExample, liveExample, menuExample, pageExample, pagesExample, productExample, productsExample, productsLiveExample, redirectsExample, sectionsExample, shiftsExample, shiftsLiveExample, siteExample, sitemapExample, termsExample, typesExample, visitorExample, visitorExchangeExample };
+export { CONTENT_API_EXAMPLES, areasExample, areasResponseExample, authorExample, authorsExample, billExample, billWithoutPositionExample, billsExample, collectionExample, collectionsExample, completeInfoSurfaceExample, courseExample, coursesExample, entriesExample, entryExample, eventConventionExample, eventExample, eventsExample, eventsLiveExample, legalExample, lessonExample, lessonProgressExample, liveExample, menuExample, moduleSectionExample, pageExample, pagesExample, policySurfaceExample, productExample, productsExample, productsLiveExample, redirectsExample, runApplicationSurfaceExample, runSurfaceExample, sectionsExample, shiftsExample, shiftsLiveExample, siteExample, siteModuleExample, sitemapExample, termsExample, typesExample, visitorExample, visitorExchangeExample, volunteerCancelSurfaceExample };

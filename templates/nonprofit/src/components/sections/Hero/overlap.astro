@@ -1,0 +1,10 @@
+---
+// Hero, 'overlap' layout: the kit's, on this template's torn sheet of the
+// contrast band (src/styles/template.css), so a signup form in the page wears
+// that band's colors.
+import type { ComponentProps } from 'astro/types'
+import KitOverlap from '@backgold/template-kit/components/sections/Hero/overlap.astro'
+
+type Props = ComponentProps<typeof KitOverlap>
+---
+<KitOverlap {...Astro.props} ground="contrast" />

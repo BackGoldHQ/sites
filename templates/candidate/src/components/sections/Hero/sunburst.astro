@@ -19,13 +19,13 @@
 // the section's picture; its alt text is `copy.imageAlt` and its caption
 // (`copy.caption`) a chip at its lower left. The page-opening Hero's headline
 // is the page's <h1> (`level={1}`); any other Hero's is an <h2>. A Hero with
-// its signup form on carries an `embed`: BackGold's own form, framed under
+// its signup form on carries an `embed`: BackGold's own form, placed under
 // the buttons.
 import type { ComponentProps } from 'astro/types'
 import MotionToggle from '@backgold/template-kit/components/MotionToggle.astro'
 import Band from '@backgold/template-kit/components/sections/Band.astro'
 import type Default from '@backgold/template-kit/components/sections/Hero/index.astro'
-import ModuleFrame from '@backgold/template-kit/components/sections/modules/ModuleFrame.astro'
+import Module from '@backgold/template-kit/components/sections/modules/Module.astro'
 import { heroPhoto, links } from '@backgold/template-kit/lib/section'
 import { text } from '@backgold/template-kit/lib/format'
 import Fit from './Fit.astro'
@@ -64,7 +64,7 @@ const buttons = links(section)
             {buttons.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
           </p>
         )}
-        {section.embed && <ModuleFrame embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="sb-signup" />}
+        {section.embed && <Module module={section.module} embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="sb-signup" />}
       </div>
       <div class:list={['sb-sun', !portrait && 'sb-sun-half']}>
         <div class="sb-rays" aria-hidden="true"></div>

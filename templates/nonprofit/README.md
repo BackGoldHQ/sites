@@ -58,7 +58,7 @@ Every word is starter copy for the organization to replace. Figures are
 | `src/components/sections/` | This template's own layouts (below). |
 | `src/components/entries/post/` | Its own post list and post (below). |
 | `src/lib/list-label.ts` | The post list's name from the header menu ("Stories"). |
-| `src/lib/frame-colors.ts`, `src/styles/frame.css`, `src/frame/` | BackGold's frames in the look (below). |
+| `src/lib/frame-colors.ts`, `src/styles/frame.css`, `src/frame/` | BackGold's modules in the look (below). |
 | `src/components/Doodle.astro` | One doodle from the sprite, `<svg class="dd"><use href="#d-…"/></svg>`. |
 | `src/lib/doodles.ts` | The doodle set: 9 marks and 24 icons (48-unit strokes, round caps), the marker strokes for a marked word, `iconOf` (a row's `icon` → its doodle) and the sprite. |
 | `src/lib/marked.ts`, `src/middleware.ts` | The marked word and the sprite (below). |
@@ -74,6 +74,7 @@ Every word is starter copy for the organization to replace. Figures are
 | `Issues:cards` (and `Issues`) | The kit's cards with the row's `icon` as a doodle and its `note` as a chip with the clock. |
 | `Pathways:doors` (and `Pathways`) | Each pathway as a door, arched with a knob, its `icon` as a doodle; the whole card is the link. |
 | `Hero:split` | The kit's split hero with the section's kicker over the headline (the kit's leaves it out). |
+| `Hero:overlap` | The kit's, telling a signup form in the page it sits on the torn sheet of the contrast band. |
 | `Hero:printed` | The starter Home's hero. Hero · overlap's taped, torn sheet over the photo, the photo printed in the brand's accent as fat dots (CSS over the one image) with a torn lower edge; with no photo, three soft shapes in the brand's colors. In a page-opening Hero the ring round the starred word draws itself in 3 seconds, holds for 3 and starts again, with a Pause button in the band's corner. |
 | `Hero:cut_paper` | The photo in full color, cut to a soft uneven shape with a scrap of accent paper behind it, the words straight on the band beside it (under it on a phone); with no photo, the same cut shape holds the three soft shapes. The scrap slides out once on load. |
 | `TeamGrid:grid` (and `TeamGrid`) | Leadership and Staff as groups under a hand-lettered heading with a wavy rule, each person a card with their photo or their initials on the soft field; open roles and seats as dashed invitation cards. |
@@ -107,7 +108,9 @@ Two things make the frame itself belong there:
   `/_backgold/frame.css` by `src/frame/css.ts`, an injected route since
   Astro routes no page under `_`): written to the platform's frame-skin
   contract (`docs/FRAME-SKINS.md` in the platform repository): every rule
-  under `html[data-bg-look]`, only the `bg-fr-*` parts, their states and the
+  under `html[data-bg-look]` (a frame) and `.bg-module[data-bg-look]` (a
+  form, a poll or a sign-up placed in the page, which links the same file as
+  `?page`), only the `bg-fr-*` parts, their states and the
   `--bg-look-*` colours (fields edged in `--bg-look-field-edge`). Labels,
   card heads, choices and buttons hand-lettered; fields with the edge on
   blob corners; choices as chips; the main call a sticker (a form's and a

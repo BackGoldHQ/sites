@@ -1296,6 +1296,58 @@ var visitorExchangeExample = {
   expires_at: "2026-10-18T16:00:00.000Z",
   visitor: { first_name: "Dana", email: "dana.m@example.com", member: false }
 };
+var siteModuleExample = {
+  html: '<section class="gg-run" data-gg-island="rundoor" data-org="org_pv">\u2026</section>',
+  css: ".bg-module[data-bg-look]{\u2026}",
+  runtime: {
+    src: "/lp-runtime/9f2c41d07be35a68.js",
+    config: { portalOrigin: "https://giving.backgold.com", inline: true }
+  }
+};
+var moduleSectionExample = {
+  id: "FormBlock-1",
+  type: "FormBlock",
+  band: "plain",
+  bleed: "full",
+  variant: null,
+  copy: { heading: "Ask us anything" },
+  media: {},
+  links: [],
+  options: {},
+  embed: { iframe: "https://pinevalleyliberty.org/f/pg_contact/FormBlock-1", script: "https://secure.backgold.com/embed.js" },
+  module: { ...siteModuleExample, html: '<section id="form"><div class="gg-fb" data-gg-island="form">\u2026</div></section>' }
+};
+var runSurfaceExample = {
+  state: "open",
+  title: "Run for office with Pine Valley Liberty",
+  module: siteModuleExample,
+  notice: null
+};
+var runApplicationSurfaceExample = {
+  state: "submitted",
+  title: "Your application",
+  module: null,
+  notice: {
+    heading: "We already have your application",
+    body: "Pine Valley Liberty has your application for the 2026 cycle. If something has changed, reply to the email we sent you."
+  }
+};
+var policySurfaceExample = {
+  title: "Privacy Policy",
+  html: '<h1>Privacy Policy</h1><p class="org">Pine Valley Liberty</p><p>This policy describes how Pine Valley Liberty handles the personal information supporters share through its pages.</p>'
+};
+var completeInfoSurfaceExample = {
+  state: "open",
+  title: "Two details for your gift",
+  module: { ...siteModuleExample, html: '<section><div class="gg-fb"><h1>Two details for your gift</h1>\u2026</div></section>' },
+  notice: null
+};
+var volunteerCancelSurfaceExample = {
+  state: "open",
+  title: "Town hall greeters",
+  module: { ...siteModuleExample, html: '<section><div class="gg-sh-panel">\u2026</div></section>' },
+  notice: null
+};
 var CONTENT_API_EXAMPLES = {
   SiteResponse: siteExample,
   SitePreviewResponse: { kind: "site", site: siteExample },
@@ -1334,4 +1386,4 @@ var CONTENT_API_EXAMPLES = {
   CollectionResponse: collectionExample
 };
 
-export { CONTENT_API_EXAMPLES, areasExample, areasResponseExample, authorExample, authorsExample, billExample, billWithoutPositionExample, billsExample, collectionExample, collectionsExample, courseExample, coursesExample, entriesExample, entryExample, eventConventionExample, eventExample, eventsExample, eventsLiveExample, legalExample, lessonExample, lessonProgressExample, liveExample, menuExample, pageExample, pagesExample, productExample, productsExample, productsLiveExample, redirectsExample, sectionsExample, shiftsExample, shiftsLiveExample, siteExample, sitemapExample, termsExample, typesExample, visitorExample, visitorExchangeExample };
+export { CONTENT_API_EXAMPLES, areasExample, areasResponseExample, authorExample, authorsExample, billExample, billWithoutPositionExample, billsExample, collectionExample, collectionsExample, completeInfoSurfaceExample, courseExample, coursesExample, entriesExample, entryExample, eventConventionExample, eventExample, eventsExample, eventsLiveExample, legalExample, lessonExample, lessonProgressExample, liveExample, menuExample, moduleSectionExample, pageExample, pagesExample, policySurfaceExample, productExample, productsExample, productsLiveExample, redirectsExample, runApplicationSurfaceExample, runSurfaceExample, sectionsExample, shiftsExample, shiftsLiveExample, siteExample, siteModuleExample, sitemapExample, termsExample, typesExample, visitorExample, visitorExchangeExample, volunteerCancelSurfaceExample };

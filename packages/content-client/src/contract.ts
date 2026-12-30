@@ -18,6 +18,7 @@ import type {
   AuthorsResponse,
   CollectionResponse,
   CollectionsResponse,
+  CompleteInfoSurfaceResponse,
   ContentTypeSummary,
   CourseResponse,
   CoursesResponse,
@@ -34,11 +35,14 @@ import type {
   MenuResponse,
   PageResponse,
   PagesResponse,
+  PolicySurfaceResponse,
   ProductResponse,
   ProductsLiveResponse,
   ProductsResponse,
   PublicBillsResponse,
   RedirectsResponse,
+  RunApplicationSurfaceResponse,
+  RunSurfaceResponse,
   SectionsResponse,
   ShiftsResponse,
   SiteBillResponse,
@@ -46,10 +50,12 @@ import type {
   SitePreviewResponse,
   SiteResponse,
   SitemapResponse,
+  SurfacePolicyKind,
   TermsResponse,
   TypesResponse,
   VisitorExchangeResponse,
   VisitorResponse,
+  VolunteerCancelSurfaceResponse,
 } from '@backgold/contract/content-api'
 
 export type {
@@ -63,6 +69,7 @@ export type {
   CollectionResponse,
   CollectionsResponse,
   CollectionSummary,
+  CompleteInfoSurfaceResponse,
   ContentAccessLevel,
   ContentApiError,
   ContentApiLegal,
@@ -89,6 +96,11 @@ export type {
   CourseResponse,
   CoursesResponse,
   CourseSummary,
+  EmbedLook,
+  EmbedLookColors,
+  EmbedLookFont,
+  EmbedLookPage,
+  EmbedLookToken,
   EntriesResponse,
   Entry,
   EntryAuthor,
@@ -118,6 +130,7 @@ export type {
   PageResponse,
   PageSummary,
   PagesResponse,
+  PolicySurfaceResponse,
   ProductAttribute,
   ProductCollectionRef,
   ProductDepartment,
@@ -143,6 +156,8 @@ export type {
   PublicBillStep,
   PublicBillsResponse,
   RedirectsResponse,
+  RunApplicationSurfaceResponse,
+  RunSurfaceResponse,
   Section,
   SectionBand,
   SectionBleed,
@@ -162,15 +177,24 @@ export type {
   SiteBillFollow,
   SiteBillResponse,
   SiteMenuKey,
+  SiteModule,
   SitePreviewResponse,
   SiteResponse,
   SitemapResponse,
   SitemapUrlKind,
+  SurfaceCompleteInfoState,
+  SurfaceNotice,
+  SurfacePolicyKind,
+  SurfaceResponse,
+  SurfaceRunApplicationState,
+  SurfaceRunState,
+  SurfaceVolunteerCancelState,
   TermsResponse,
   TypesResponse,
   Visitor,
   VisitorExchangeResponse,
   VisitorResponse,
+  VolunteerCancelSurfaceResponse,
 } from '@backgold/contract/content-api'
 
 // ── Cache ────────────────────────────────────────────────────────────────────
@@ -235,6 +259,20 @@ export interface ClientOptions {
   maxVersionAgeSeconds?: number
   /** How long a stored read may live under its version. Default 3600; a value under 1 is raised to 1 (each store keeps its own floor). */
   cacheTtlSeconds?: number
+  /**
+   * Called when a published read answers `Cache-Control: no-store`: something
+   * in the answer (a module) could not be rendered this time. The read
+   * returns it and the client does not store it; do not store a page drawn
+   * from it either. It runs in the read's own async context.
+   */
+  onNoStore?: () => void
+  /**
+   * Called by every published read with the module version its answer is of
+   * (`moduleVersion()`), null for a reader that is sent none. While BackGold
+   * deploys, two reads of one page can be of two: do not store that page
+   * under either. It runs in the read's own async context.
+   */
+  onModuleVersion?: (moduleVersion: string | null) => void
   /** The fetch to use. Default `globalThis.fetch`. Tests pass their own. */
   fetch?: typeof fetch
   /**
@@ -334,6 +372,19 @@ export interface ShiftsOptions {
   cursor?: string
   /** 1–50; the api's default (20) when omitted. */
   limit?: number
+  /**
+   * The slug of the one shift on this page of the list whose signup card to
+   * send rendered, as its `signup_module` (`?signup_module=`). For BackGold's
+   * own templates only; any other reader's rows carry none. Each slug is an
+   * answer of its own to store, so name only one the list holds.
+   */
+  signupModule?: string
+}
+
+/** What `volunteerCancelSurface()` takes. */
+export interface VolunteerCancelOptions {
+  /** The page was reached from the cancel just sent (its address carries `?done=1`), so a canceled signup is thanked for. */
+  done?: boolean
 }
 
 /** What `bills()` takes. */
@@ -619,6 +670,49 @@ export interface BackgoldContent {
    * held the same way; any other failure throws and is not held.
    */
   live(): Promise<LiveStream | null>
+  /**
+   * `GET /surfaces/run`: the run-for-office door for the site to draw at
+   * `/run`. As every surface but a policy, it answers the page's `state`, its
+   * `title` (the document's: what is on the page draws its own heading) and
+   * exactly one of a `module` to place as it is and a `notice`, a heading and
+   * a body in plain text. Never stored, so every call is one request: what
+   * the door shows changes without moving the content version.
+   *
+   * This read and the four below are for one of BackGold's own templates on
+   * BackGold hosting (a first-party client of a site in template mode): the
+   * api answers any other reader 404, so they are null.
+   */
+  runSurface(): Promise<RunSurfaceResponse | null>
+  /**
+   * `GET /surfaces/run/:token`: the application an applicant's personal link
+   * opens. One person's, so never stored: every call is one request. A link
+   * that opens nothing answers the state `invalid`. For BackGold's own
+   * templates only; null to any other reader.
+   */
+  runApplicationSurface(token: string): Promise<RunApplicationSurfaceResponse | null>
+  /**
+   * `GET /surfaces/policy/:kind`: the organization's `privacy` policy or
+   * `sms-terms` as BackGold writes it, the body's HTML (its own h1
+   * included) with no page around it. Never stored, as the run door. For BackGold's own templates only;
+   * null to any other reader.
+   */
+  policySurface(kind: SurfacePolicyKind): Promise<PolicySurfaceResponse | null>
+  /**
+   * `GET /surfaces/complete-info/:token`: the form for the details a donor's
+   * gift is missing, which posts to the page's own address. One person's, so never stored: every
+   * call is one request. An unknown or expired link answers the state
+   * `inactive`. For BackGold's own templates only; null to any other reader.
+   */
+  completeInfoSurface(token: string): Promise<CompleteInfoSurfaceResponse | null>
+  /**
+   * `GET /surfaces/volunteer-cancel/:token`: the page a shift confirmation's
+   * cancel link opens, a module in every state, whose form posts to the
+   * page's own address. One person's, so
+   * never stored: every call is one request. A link that names no signup
+   * answers the state `invalid`. For BackGold's own templates only; null to
+   * any other reader.
+   */
+  volunteerCancelSurface(token: string, opts?: VolunteerCancelOptions): Promise<VolunteerCancelSurfaceResponse | null>
   /** `GET /preview/:token` — a secret key; never cached. Throws BAD_PREVIEW_TOKEN on a bad or expired token. */
   preview(token: string): Promise<PreviewResponse | null>
   /**
@@ -634,6 +728,13 @@ export interface BackgoldContent {
 
   /** The content version this client currently trusts; null before the first read. */
   version(): number | null
+  /**
+   * What draws the modules in this client's answers, as last learned (16 hex):
+   * it changes when BackGold deploys, with no content change, so a page drawn
+   * from these answers is kept under it as well as under `version()`. Sent to
+   * BackGold's own templates only; null for every other reader.
+   */
+  moduleVersion(): string | null
   /**
    * Trust `version` from now on (what a webhook receiver calls); persisted to
    * the store. Monotonic: the store's record is re-read on every call and a

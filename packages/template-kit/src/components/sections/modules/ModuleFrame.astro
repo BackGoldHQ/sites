@@ -51,8 +51,9 @@
 // donate module with no form.
 import type { SectionEmbed } from '@backgold/content'
 import { Embed } from '@backgold/astro/components'
-import { SECTION_BANDS, appearanceOf, moduleLook, type SectionBand } from '../../../lib/brand'
+import { appearanceOf, moduleLook } from '../../../lib/brand'
 import { isDonateFrame, isFormFrame, withDonateQuery, withPickQuery } from '../../../lib/donate-frame'
+import { moduleGround, moduleName, moduleRadius, wearsSkin } from '../../../lib/module'
 import { isSitePath } from '../../../lib/site-path'
 
 interface Props {
@@ -91,16 +92,10 @@ const appearance = bg.setup === null ? appearanceOf(bg.site.style) : 'auto'
 const FRAME_FONTS = ['public-sans', 'inter', 'system-sans', 'system-serif', 'ubuntu-sans-mono', 'jetbrains-mono']
 const frameFont = Astro.locals.template?.frameFont
 const font = frameFont && FRAME_FONTS.includes(frameFont) ? frameFont : 'public-sans'
-const frameRadius = Astro.locals.template?.frameRadius
-const radius = typeof frameRadius === 'number' && Number.isInteger(frameRadius) && frameRadius >= 0 && frameRadius <= 40 ? frameRadius : 12
-/**
- * The site's own https origin for a template that serves the frames its
- * stylesheet; null otherwise (an http dev server cannot be one), and in a
- * whole-site preview, whose host may be the preview address, which serves
- * the Worker nothing but /preview and /_astro/.
- */
+const radius = moduleRadius(Astro.locals.template?.frameRadius)
+/** The site's own https origin when its frames wear the template's stylesheet; null otherwise (an http dev server cannot be one). */
 function skinOrigin(): string | null {
-  if (!Astro.locals.template?.frameSkin || (bg.setup === null && bg.preview)) return null
+  if (!wearsSkin(Astro.locals.template, bg)) return null
   const site = bg.setup === null && bg.siteUrl ? bg.siteUrl : Astro.url.origin
   try {
     const url = new URL(site)
@@ -110,7 +105,7 @@ function skinOrigin(): string | null {
   }
 }
 const skin = skinOrigin()
-const band: SectionBand = card ? 'panel' : SECTION_BANDS.includes(sectionBand as SectionBand) ? (sectionBand as SectionBand) : 'plain'
+const band = moduleGround(sectionBand, card)
 
 /** The module's address with the look query (and a Donate frame's donate names), or as sent when it is not one we can read. */
 function framed(iframe: string | null): string | null {
@@ -134,8 +129,7 @@ function framed(iframe: string | null): string | null {
 }
 
 const embed = sent ? { ...sent, iframe: framed(sent.iframe) } : null
-/** The frame's name as words: a heading's starred word (`*helps*`, a template's marked word) without its stars. */
-const name = title.replace(/\*([^*\n]+)\*/g, '$1')
+const name = moduleName(title)
 const hasHead = Astro.slots.has('default')
 
 /** What a visitor reads where a module with nothing to frame would be. */

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { M as BuiltInContentTypeKey, N as ContentTypeIcon, Q as BuiltInTaxonomyKey, C as ContentFieldKind, R as ContentReferenceTarget } from './constants-DXdNJoG1.js';
+import { U as BuiltInContentTypeKey, V as ContentTypeIcon, W as BuiltInTaxonomyKey, C as ContentFieldKind, X as ContentReferenceTarget } from './constants-C4yGZ_3u.js';
 
 /**
  * Content objects (W31) — the shared primitives every content surface
@@ -300,8 +300,8 @@ declare const contentTypeCreateSchema: z.ZodObject<{
     singular_label: z.ZodString;
     plural_label: z.ZodString;
     icon: z.ZodDefault<z.ZodEnum<{
-        video: "video";
         tag: "tag";
+        video: "video";
         doc: "doc";
         star: "star";
         mega: "mega";
@@ -324,8 +324,8 @@ declare const contentTypeUpdateSchema: z.ZodObject<{
     singular_label: z.ZodOptional<z.ZodString>;
     plural_label: z.ZodOptional<z.ZodString>;
     icon: z.ZodOptional<z.ZodEnum<{
-        video: "video";
         tag: "tag";
+        video: "video";
         doc: "doc";
         star: "star";
         mega: "mega";
@@ -338,10 +338,10 @@ declare const contentTypeUpdateSchema: z.ZodObject<{
     routable: z.ZodOptional<z.ZodBoolean>;
     url_base: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     default_access: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+        tag: "tag";
         public: "public";
         signed_in: "signed_in";
         members: "members";
-        tag: "tag";
     }>>>;
 }, z.core.$strict>;
 type ContentTypeUpdateInput = z.infer<typeof contentTypeUpdateSchema>;
@@ -351,17 +351,17 @@ declare const contentFieldCreateSchema: z.ZodObject<{
     label: z.ZodString;
     kind: z.ZodEnum<{
         boolean: "boolean";
-        date: "date";
-        link: "link";
-        list: "list";
-        choice: "choice";
-        short_text: "short_text";
         long_text: "long_text";
-        choices: "choices";
-        pdf: "pdf";
-        image: "image";
+        short_text: "short_text";
         rich_text: "rich_text";
+        image: "image";
+        pdf: "pdf";
+        link: "link";
+        date: "date";
         datetime: "datetime";
+        choice: "choice";
+        choices: "choices";
+        list: "list";
         reference: "reference";
     }>;
     required: z.ZodDefault<z.ZodBoolean>;

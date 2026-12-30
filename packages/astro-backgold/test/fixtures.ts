@@ -42,6 +42,8 @@ export const OTHER_SITE_ID = 'cd_9b1c'
 
 export interface FakeApi {
   version: number
+  /** What draws the modules, sent to a first-party reader as X-BackGold-Module-Version. */
+  modules?: string
   /** What GET /live answers: `{ live }`, or undefined for an api with no such route (a 404). */
   live?: { live: unknown }
   calls: URL[]
@@ -66,7 +68,7 @@ export function fakeApi(version = 184): FakeApi {
       const headers = new Headers(input instanceof Request ? input.headers : init?.headers)
       api.headers.push(headers)
       const path = url.pathname.replace(/^\/api\/content\/v1/, '')
-      const common = { 'X-Content-Version': String(api.version) }
+      const common: Record<string, string> = { 'X-Content-Version': String(api.version), ...(api.modules && headers.has('X-BackGold-Site') ? { 'X-BackGold-Module-Version': api.modules } : {}) }
       if (path.startsWith('/preview/')) {
         const secretKey = headers.get('Authorization')?.startsWith('Bearer bg_site_sk_') === true
         const firstParty = [SITE_ID, OTHER_SITE_ID].includes(headers.get('X-BackGold-Site') ?? '') && !headers.has('Authorization')

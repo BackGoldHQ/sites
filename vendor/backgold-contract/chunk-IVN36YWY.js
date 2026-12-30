@@ -1,4 +1,4 @@
-import { SITE_KEY_PREFIXES, STAT_TILE_FIGURES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-26LESVRI.js';
+import { SITE_KEY_PREFIXES, STAT_TILE_FIGURES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-FKOKZB7W.js';
 
 // src/safe-href.ts
 function isSafeContentHref(href) {
@@ -42,6 +42,121 @@ function parseMapStatusRows(rows) {
     out.set(name, { status, isNew, ...href ? { href } : {} });
   }
   return out;
+}
+
+// src/token-palettes.ts
+function hexToRgb(hex) {
+  return [
+    parseInt(hex.slice(1, 3), 16),
+    parseInt(hex.slice(3, 5), 16),
+    parseInt(hex.slice(5, 7), 16)
+  ];
+}
+function rgbToHex(r, g, b) {
+  const c = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
+  return `#${c(r)}${c(g)}${c(b)}`;
+}
+function mixHex(a, b, t) {
+  const [ar, ag, ab] = hexToRgb(a);
+  const [br, bg, bb] = hexToRgb(b);
+  return rgbToHex(ar + (br - ar) * t, ag + (bg - ag) * t, ab + (bb - ab) * t);
+}
+function relativeLuminance(hex) {
+  const [r, g, b] = hexToRgb(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrastRatio(a, b) {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  const [hi, lo] = la >= lb ? [la, lb] : [lb, la];
+  return (hi + 0.05) / (lo + 0.05);
+}
+function ensureContrast(fg, bg, min) {
+  if (contrastRatio(fg, bg) >= min) return fg;
+  const pole = contrastRatio("#FFFFFF", bg) >= contrastRatio("#000000", bg) ? "#FFFFFF" : "#000000";
+  for (let t = 0.05; t < 1; t += 0.05) {
+    const candidate = mixHex(fg, pole, t);
+    if (contrastRatio(candidate, bg) >= min) return candidate;
+  }
+  return pole;
+}
+var TEXT_MIN_CONTRAST = 4.5;
+
+// src/embed-look.ts
+var EMBED_LOOK_TOKENS = [
+  "ink",
+  "muted",
+  "accent",
+  "link",
+  "button",
+  "button_ink",
+  "button_2",
+  "button_2_ink",
+  "surface",
+  "line",
+  "line_strong"
+];
+var EMBED_LOOK_FONTS = {
+  "public-sans": "'Public Sans',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+  inter: "Inter,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif",
+  "system-sans": "system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif",
+  "system-serif": "Georgia,'Times New Roman',Times,serif",
+  "ubuntu-sans-mono": "'Ubuntu Sans Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace",
+  "jetbrains-mono": "'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
+};
+function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrastRatio2(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+function mixHex2(a, b, share) {
+  const mixed = [1, 3, 5].map(
+    (i) => Math.round(parseInt(a.slice(i, i + 2), 16) * share + parseInt(b.slice(i, i + 2), 16) * (1 - share))
+  );
+  return `#${mixed.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+}
+function embedFieldEdge(colors) {
+  for (let step = 0; step <= 20; step++) {
+    const edge = mixHex2(colors.ink, colors.line_strong, step / 20);
+    if (contrastRatio2(edge, colors.surface) >= 3) return edge;
+  }
+  return colors.ink;
+}
+var isFontStack = (stack) => !!stack && !/[;{}()<>\\]/.test(stack);
+function embedLookCss(look, scope = ":root", page) {
+  const vars = (c) => [
+    ...EMBED_LOOK_TOKENS.map((t) => `--bg-look-${t.replace(/_/g, "-")}:${c[t]}`),
+    `--bg-look-field-edge:${embedFieldEdge(c)}`,
+    ...["link", "muted"].map((t) => `--bg-look-${t}-text:${ensureContrast(c[t], c.surface, TEXT_MIN_CONTRAST)}`)
+  ].join(";");
+  const extra = [
+    look.radius !== null ? `--bg-look-radius:${look.radius}px` : "",
+    look.font ? `--bg-look-font:${EMBED_LOOK_FONTS[look.font]}` : "",
+    isFontStack(page?.fontBody) ? `--bg-look-font-body:${page.fontBody}` : "",
+    isFontStack(page?.fontDisplay) ? `--bg-look-font-display:${page.fontDisplay}` : ""
+  ].filter(Boolean).join(";");
+  const base = page?.mode === "dark" && look.dark ? look.dark : look.light;
+  let css = `${scope}{${vars(base)}${extra ? `;${extra}` : ""}}`;
+  if (look.dark && page) {
+    if (page.mode !== "auto") return css;
+    const d = vars(look.dark);
+    css += `@media (prefers-color-scheme:dark){:root:not([data-gg-mode="light"]) ${scope}{${d}}}`;
+    css += `:root[data-gg-mode="dark"] ${scope}{${d}}`;
+  } else if (look.dark) {
+    const d = vars(look.dark);
+    css += `@media (prefers-color-scheme:dark){${scope}:not([data-bg-look-mode="light"]){${d}}}`;
+    css += `${scope}[data-bg-look-mode="dark"]{${d}}`;
+  }
+  return css;
 }
 
 // src/content-api.ts
@@ -241,6 +356,8 @@ var PRODUCT_ATTR_KEY_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
 var PRODUCT_ATTR_VALUE_MAX = 200;
 var PRODUCT_ATTR_FILTERS_MAX = 20;
 var PRODUCT_FACET_VALUES_MAX = 50;
+var DOOR_HEADER = "X-BackGold-Door";
+var MODULE_VERSION_HEADER = "X-BackGold-Module-Version";
 var LIVE_STREAM_CACHE_CONTROL = "public, max-age=60";
 function siteKeyKind(key) {
   if (key.startsWith(SITE_KEY_PREFIXES.publishable)) return "publishable";
@@ -2092,4 +2209,4 @@ function projectedBlockProps(block, ctx) {
   return props;
 }
 
-export { BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, EVENTS_WINDOW_MAX_DAYS, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, PETITION_RECRUITER_ROWS, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_PATH_MAX, SITE_RETURN_PATH_RE, TEMPLATE_SECTION_TYPES, UNNAMED_RECRUITER, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, encodeEntryCursor, isSafeContentHref, isSitePath, maskSiteKey, petitionDistrictsShow, petitionHeaderFramesBlock, petitionHeaderHasMap, petitionHeaderIsDrawn, petitionHeaderIsLanding, petitionOfficialsEventOf, petitionOfficialsOf, projectDocument, projectedBlockProps, sectionProps, siteKeyKind, statFigureText, statTileFigure, topRecruiters };
+export { BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, DOOR_HEADER, EVENTS_WINDOW_MAX_DAYS, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, MODULE_VERSION_HEADER, PETITION_RECRUITER_ROWS, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_PATH_MAX, SITE_RETURN_PATH_RE, TEMPLATE_SECTION_TYPES, UNNAMED_RECRUITER, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, embedLookCss, encodeEntryCursor, isSafeContentHref, isSitePath, maskSiteKey, petitionDistrictsShow, petitionHeaderFramesBlock, petitionHeaderHasMap, petitionHeaderIsDrawn, petitionHeaderIsLanding, petitionOfficialsEventOf, petitionOfficialsOf, projectDocument, projectedBlockProps, sectionProps, siteKeyKind, statFigureText, statTileFigure, topRecruiters };

@@ -328,6 +328,12 @@ describe('Analytics', () => {
     }
   })
 
+  it("renders nothing at one person's link, whose address carries its token, and does at the addresses beside them", async () => {
+    const at = async (path: string) => (await render(Analytics, { locals: { backgold: ready(block) }, request: new Request(`https://pinevalleyliberty.org${path}`) })).trim()
+    for (const path of ['/run/tok_1', '/run/tok_1/', '/complete-info/tok_1', '/volunteer/cancel/tok_1?done=1']) expect(await at(path), path).toBe('')
+    for (const path of ['/run', '/privacy', '/sms-terms', '/volunteer/phone-bank']) expect(await at(path), path).toContain('data-backgold-analytics')
+  })
+
   it('carries the settings in one JSON attribute and nothing else', async () => {
     const html = await render(Analytics, { locals: { backgold: ready(block) } })
     const payload = /data-backgold-analytics="([^"]*)"/.exec(html)?.[1]

@@ -8,13 +8,14 @@
 // belongs to, linking to the event's page; the spots as dots beside the
 // counts in words, read again after load by ShiftLive), and the organizer's
 // notes as plain paragraphs. At the right (under it on a phone), BackGold's
-// sign-up card for the shift on a raised card (ModuleFrame, layout `card`,
-// so the site's look, the template's `frameRadius`, `frameColors` and frame
-// skin apply), whose fields, consent and every write stay BackGold's. When
-// the api sends no frame for the shift (an api older than the frame), the
+// sign-up card for the shift on a raised card (Module, layout `card`: in the
+// page when the shift carries its `signup_module`, else its frame, so the
+// site's look, the template's `frameRadius`, `frameColors` and frame skin
+// apply), whose fields, consent and every write stay BackGold's. When
+// the api sends neither for the shift (an api older than the frame), the
 // card holds the counts and one button to the shift's sign-up page on
 // BackGold (its `signup_url`) instead, by the shift's state: never a blank.
-import ModuleFrame from '../sections/modules/ModuleFrame.astro'
+import Module from '../sections/modules/Module.astro'
 import ShiftLive from './ShiftLive.astro'
 import type { VolunteerDetailProps } from './props'
 import { VOLUNTEER_PATH, mapLinkOf, shiftView, signupEmbedOf } from '../../lib/shifts'
@@ -42,7 +43,8 @@ const time = span && zone ? `${span} ${zone}` : span
 const map = mapLinkOf(view.place)
 const notes = (shift.notes ?? '').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
 const embed = signupEmbedOf(shift)
-const signup = embed ? null : safeHref(shift.signup_url)
+const module = shift.signup_module ?? null
+const signup = module || embed ? null : safeHref(shift.signup_url)
 /** The fallback card's button, by the shift's state. */
 const FALLBACK: Record<typeof view.state, string> = {
   open: 'Sign up for this shift',
@@ -108,8 +110,8 @@ const FALLBACK: Record<typeof view.state, string> = {
         </div>
       )}
     </div>
-    {embed ? (
-      <ModuleFrame embed={embed} band="plain" type="Shift" layout="card" card title={`Sign up: ${shift.title}`} height="34rem" class="shift-signup" />
+    {module || embed ? (
+      <Module module={module} embed={embed} band="plain" type="Shift" layout="card" card title={`Sign up: ${shift.title}`} height="34rem" class="shift-signup" />
     ) : (
       <div class="module module-card shift-signup shift-signup-link" data-module="Shift">
         <h2>Sign up</h2>

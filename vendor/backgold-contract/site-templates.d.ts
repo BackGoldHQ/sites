@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { S as SiteNavItemType } from './constants-DXdNJoG1.js';
+import { l as SiteNavItemType } from './constants-C4yGZ_3u.js';
 
 /**
  * A site template's manifest: the `template.json` at the root of each

@@ -22,11 +22,11 @@
 // is `copy.imageAlt`, and its caption (`copy.caption`) a small line under
 // the row's words, clear of the name. The page-opening Hero's headline is the
 // page's <h1> (`level={1}`); any other Hero's is an <h2>. A Hero with its
-// signup form on carries an `embed`: BackGold's own form, framed at the foot.
+// signup form on carries an `embed`: BackGold's own form, placed at the foot.
 import type { ComponentProps } from 'astro/types'
 import Band from '@backgold/template-kit/components/sections/Band.astro'
 import type Default from '@backgold/template-kit/components/sections/Hero/index.astro'
-import ModuleFrame from '@backgold/template-kit/components/sections/modules/ModuleFrame.astro'
+import Module from '@backgold/template-kit/components/sections/modules/Module.astro'
 import { heroPhoto, links } from '@backgold/template-kit/lib/section'
 import { text } from '@backgold/template-kit/lib/format'
 import Fit from './Fit.astro'
@@ -78,7 +78,7 @@ const buttons = links(section)
           )}
         </div>
       )}
-      {section.embed && <ModuleFrame embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="na-signup" />}
+      {section.embed && <Module module={section.module} embed={section.embed} band={section.band} ground="photo" type="SignupCapture" layout="card" title="Sign up" height="24rem" class="na-signup" />}
     </div>
   </Band>
 )}

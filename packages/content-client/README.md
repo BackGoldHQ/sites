@@ -70,6 +70,8 @@ Options:
 | `cache` | `memoryCache()` | Where reads and the content version are kept. See [Caching](#caching). |
 | `maxVersionAgeSeconds` | `60` | How long a known content version is trusted before `/site` is checked again. `0` checks on every read. |
 | `cacheTtlSeconds` | `3600` | How long a stored read may live. A value under 1 is raised to 1; each store keeps its own floor (KV's is 60). |
+| `onNoStore` | | Called when a published read answers `Cache-Control: no-store` (something in it could not be rendered this time): the client returns it and does not store it, and a page drawn from it is not one to store. |
+| `onModuleVersion` | | For BackGold's own templates: called by every published read with the module version its answer is of (see [Caching](#caching)). |
 | `fetch` | `globalThis.fetch` | The fetch to use. |
 
 ## Reading content
@@ -217,7 +219,7 @@ if (found) {
 }
 ```
 
-**`shifts({ cursor?, limit? })`**: the organization's open volunteer shifts,
+**`shifts({ cursor?, limit?, signupModule? })`**: the organization's open volunteer shifts,
 soonest first, one page at a time (1 to 50, default 20), with `next_cursor`.
 Each row has its title, `starts_at` and `ends_at` (show them in `timezone`),
 `location`, `capacity` (`null` for no limit), `signed_up`, `waitlisted`, its
@@ -225,7 +227,9 @@ Each row has its title, `starts_at` and `ends_at` (show them in `timezone`),
 signup card for it: link there. The counts move between publishes, so, as
 for events, ask `GET /api/content/v1/shifts/live?ids=<id>,<id>` from the
 browser for `{ shifts: [{ id, signed_up, waitlisted, state }] }` (cached 30
-seconds, never by version).
+seconds, never by version). `signupModule` is for BackGold's own templates:
+the slug of the one shift on this page of the list whose signup card to send
+rendered, as its `signup_module`.
 
 ```ts
 const { shifts } = await bg.shifts({ limit: 10 })
@@ -328,6 +332,22 @@ is live or has one scheduled, else `null` (`GET /live`). It carries `status`
 the answer in memory for 60 seconds (the api's own `max-age`) and never writes
 it to the store, so asking on every request costs one api request a minute.
 An api that has no `GET /live` answers `null`; any other failure throws.
+
+**`runSurface()`**, **`runApplicationSurface(token)`**,
+**`policySurface(kind)`**, **`completeInfoSurface(token)`** and
+**`volunteerCancelSurface(token, { done? })`**: the pages at addresses BackGold prints
+or mails (`/run`, an applicant's link, `/privacy` and `/sms-terms`, a donor's
+missing details, a shift's cancel link), for one of BackGold's own templates
+to draw in the site's look. The api answers them only to such a template on
+BackGold hosting: a client with a site key, and a custom site, get `null`.
+Each answers the page's `title`, for the document alone: what is on the page
+draws its own heading. A policy (`privacy` or `sms-terms`) is its `html`;
+every other answers the `state` the page is in and exactly one of `module`, a
+`SiteModule` to place as it is, and `notice`, `{ heading, body }` in plain
+text to set in the site's type. None is stored or held, so every call is one request: the three that
+take a token are one person's, and what the other two show changes without
+moving the content version. `done` says the cancel was just sent (the page's
+address carries `?done=1`), so the answer thanks the volunteer.
 
 ```ts
 const stream = await bg.live()
@@ -444,6 +464,10 @@ their own.
 How the client knows the version:
 
 - **Every answer** carries `X-Content-Version`, and the client moves to it.
+  To one of BackGold's own templates it also carries what draws the modules
+  now, which a BackGold deploy changes with no content change: the client
+  learns it the same way, keeps it beside the version and stores reads under
+  both (`moduleVersion()`). No other reader is sent one.
 - **A version older than `maxVersionAgeSeconds`** (60 by default) is checked
   with one `GET /site` and `If-None-Match`. An unchanged site answers `304`,
   which costs nothing. Concurrent reads share that one check. So without a

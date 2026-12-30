@@ -1,0 +1,35 @@
+---
+// One door's page (lib/doors.ts), drawn by src/routes/catch-all.astro under
+// the site's header and footer. Every word is BackGold's: a module on a raised
+// card, a notice as the page's <h1> and a line under it, or a policy in the
+// site's prose. A module and a policy hold the page's <h1> themselves, so
+// `title` here only names the module for a screen reader.
+import Module from './sections/modules/Module.astro'
+import type { Door } from '../lib/doors'
+
+interface Props {
+  door: Door
+}
+
+const { kind, surface } = Astro.props.door
+---
+{'html' in surface ? (
+  <div class="listing"><div class="prose door-policy" set:html={surface.html}></div></div>
+) : surface.notice ? (
+  <div class="page-header not-found">
+    <h1>{surface.notice.heading}</h1>
+    <p class="lede">{surface.notice.body}</p>
+  </div>
+) : (
+  <div class="listing"><Module module={surface.module} embed={null} band="plain" type={kind} layout="card" card title={surface.title} class="door-module" /></div>
+)}
+
+<style>
+  .listing :global(.door-module) {
+    max-width: 40rem;
+    margin: 0 auto;
+  }
+  .door-policy :global(.org) {
+    color: var(--muted);
+  }
+</style>

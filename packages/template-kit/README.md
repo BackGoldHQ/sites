@@ -22,6 +22,31 @@ pauses its animation from that. It is not drawn under reduced motion or
 without script. The component's header comment lists its props and the custom
 properties that set its place and colors.
 
+## A BackGold module in the page
+
+`components/sections/modules/Module.astro` places what BackGold renders for
+its own template sites (the contract's `SiteModule`, a section's `module`
+beside its `embed`) in the page with no frame, in the site's colours, corners
+and faces. It takes what `ModuleFrame.astro` takes and `module`; with no
+module it draws that frame. The page's first module carries the modules'
+stylesheet, the runtime's config and the script that loads the runtime when a
+module nears the viewport, takes focus or has a pointer over it, so a page
+puts every Module it renders in its output. The module takes its width from
+its parent, which must have one of its own. The component's header comment
+says the rest.
+
+Every form, poll and email sign-up goes through it, the band Above the footer
+and a Hero's own sign-up included: a template's layout for one passes
+`module={section.module}` beside `embed={section.embed}`. A layout that draws
+a ground of its own under the module (a photo's scrim, a sheet in another
+band's colours) names it as `ground`. What sizes a frame (`.bg-embed`,
+`--bg-embed-height`) does not reach a module.
+
+A template with `frameSkin` dresses a module in the page with the stylesheet
+its frames load: the page links it as `/_backgold/frame.css?page`, after the
+modules' own, and each rule names both roots, `html[data-bg-look]` for a
+frame and `.bg-module[data-bg-look]` for the page.
+
 ## The bill pages
 
 For an organization that publishes bills in BackGold (Bills), the kit draws
@@ -73,6 +98,36 @@ error answer, as for an event, never a false "not found".
 Every word from ComityNews and from the organization is drawn as text. A
 template draws its own pages by registering `bills:list` and `bills:detail`
 in its `entries` (`src/components/bills/props.ts` names what each is given).
+
+## The doors
+
+The addresses BackGold prints and mails are drawn by every template in its
+own look, with nothing to add to a template: `/run` and `/run/<token>` (the
+run-for-office door and an applicant's link), `/privacy` and `/sms-terms`,
+`/complete-info/<token>` (a donor's missing details) and
+`/volunteer/cancel/<token>` (a shift's cancel link). Each is drawn only when
+nothing the organization published answers the address first, by
+`components/DoorPage.astro` from the Content API's surfaces
+(`src/lib/doors.ts`). BackGold writes every word: a module is placed on a
+card, a notice is set as the page's heading and a line, a policy in the
+site's prose.
+
+BackGold's api has a page of its own behind each of these addresses, and the
+status says who answers. A link that opens nothing is a 404 with the
+contract's `DOOR_HEADER`: the visitor gets the page the kit drew. A 404
+without it (the api has no surface for this reader), and any error, hands the
+address to the api's page. No door is stored (`Cache-Control: no-store`). A
+page whose address carries a token, and one for a link that opens nothing, is
+never indexed, and a token's page loads no analytics. The forms at `/complete-info/<token>` and
+`/volunteer/cancel/<token>` are plain ones the browser sends itself; the api
+answers them back to the same address, a cancel with `?done=1`, which the kit
+passes on.
+
+A volunteer shift's page, `/volunteer/<slug>`, places its sign-up card in the
+page the same way when the api sends it rendered (`signup_module`, asked for
+only on a first-party site and only by a slug the shifts list holds), and
+keeps the card's frame when it does not. A page whose card could not be
+rendered or read that time is not stored.
 
 ## A convention's page
 

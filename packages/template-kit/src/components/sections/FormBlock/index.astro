@@ -2,12 +2,12 @@
 // FormBlock · Card (board A12, the default): one of the organization's forms
 // on a raised card, its title inside the card, one field to a row, narrow and
 // centred. FormBlock · Wide (A11) is the same card at the full content width,
-// where BackGold lays the fields two to a row. The form is BackGold's frame
-// (ModuleFrame); this draws the card and the title, and the card says so when
-// there is no form to frame.
+// where BackGold lays the fields two to a row. The form is BackGold's, placed
+// in the page or framed (Module); this draws the card and the title, and the
+// card says so when there is no form.
 import type { Section } from '@backgold/content'
 import Band from '../Band.astro'
-import ModuleFrame from '../modules/ModuleFrame.astro'
+import Module from '../modules/Module.astro'
 import { text } from '../../../lib/format'
 
 interface Props {
@@ -20,9 +20,9 @@ const layout = variant === 'wide' ? 'wide' : 'card'
 const heading = text(section.copy.heading)
 ---
 <Band section={section} class:list={['form-module', `form-module-${layout}`]}>
-  <ModuleFrame embed={section.embed} band={section.band} type={section.type} layout={layout} card title={heading ?? 'Form'} height={layout === 'wide' ? '34rem' : '40rem'}>
+  <Module module={section.module} embed={section.embed} band={section.band} type={section.type} layout={layout} card title={heading ?? 'Form'} height={layout === 'wide' ? '34rem' : '40rem'}>
     {heading && <h3>{heading}</h3>}
-  </ModuleFrame>
+  </Module>
 </Band>
 
 <style>

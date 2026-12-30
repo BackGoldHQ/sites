@@ -11,17 +11,21 @@
 // corner; with no picture there is no caption. The page-opening Hero's
 // headline is the page's <h1> (`level={1}`); any other Hero's is an <h2>.
 // A Hero with its signup form on carries an `embed`: BackGold's own form,
-// framed under the buttons.
+// placed under the buttons.
 import type { ComponentProps } from 'astro/types'
-import ModuleFrame from '../modules/ModuleFrame.astro'
+import Module from '../modules/Module.astro'
 import Band from '../Band.astro'
 import type Default from './index.astro'
+import type { ModuleGround } from '../../../lib/brand'
 import { heroPhoto, links } from '../../../lib/section'
 import { text } from '../../../lib/format'
 
-type Props = ComponentProps<typeof Default>
+type Props = ComponentProps<typeof Default> & {
+  /** The ground a template draws the card on, for a signup form in the page; left out, the band's own. */
+  ground?: ModuleGround
+}
 
-const { section, level = 2 } = Astro.props
+const { section, level = 2, ground } = Astro.props
 const Heading = level === 1 ? 'h1' : 'h2'
 const kicker = text(section.copy.kicker)
 const headline = text(section.copy.headline)
@@ -53,7 +57,7 @@ const buttons = links(section)
         {buttons.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
       </p>
     )}
-    {section.embed && <ModuleFrame embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="hero-signup" />}
+    {section.embed && <Module module={section.module} embed={section.embed} band={section.band} ground={ground} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="hero-signup" />}
   </div>
 </Band>
 

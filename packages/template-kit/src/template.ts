@@ -68,8 +68,8 @@ export interface TemplateConfig {
   frameFont?: string
   /**
    * The corner radius BackGold's module frames draw with, in whole pixels
-   * from 0 to 40 (the embed look's `radius`). Left out, or outside that, 12
-   * (sections/modules/ModuleFrame.astro).
+   * from 0 to 40 (the embed look's `radius`), and a module drawn in the page
+   * with them. Left out, or outside that, 12 (lib/module.ts).
    */
   frameRadius?: number
   /**
@@ -78,7 +78,8 @@ export interface TemplateConfig {
    * the scheme: a template whose cards sit on the band's surface makes the
    * frame's field edges its own ink, say. A colour it returns that is not
    * `#rrggbb` keeps the band's. Left out, the frames get the band's colours
-   * as brand.ts derives them (sections/modules/ModuleFrame.astro).
+   * as brand.ts derives them (sections/modules/ModuleFrame.astro). A module
+   * drawn in the page takes the same colours (sections/modules/Module.astro).
    */
   frameColors?: FrameColorsAdjust
   /**
@@ -86,7 +87,10 @@ export interface TemplateConfig {
    * frames at `/_backgold/frame.css` on the site's origin: the frames are
    * then asked to load it (the embed look's `skin`, the site's https
    * origin), and draw in the template's shapes and faces over the look's
-   * colours. Left out, the frames draw BackGold's own shapes in the look
+   * colours. A page that holds a module with no frame links the same file,
+   * as `/_backgold/frame.css?page`, which may leave out the @font-face rules
+   * a frame needs (sections/modules/ModuleRuntime.astro). Left out, the
+   * modules draw in BackGold's own shapes in the look
    * (sections/modules/ModuleFrame.astro).
    */
   frameSkin?: boolean

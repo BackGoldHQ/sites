@@ -7,10 +7,14 @@
 // goes on the response before the edge cache stores it, so a hit carries the
 // stored copy's.
 //
+// The same record says when the page is not one to store (`doNotStore`): the
+// site's client is shared by every request of an isolate, so what one of its
+// reads learns reaches the request that made it through this store.
+//
 // `node:async_hooks` is imported when the first request runs; where the
 // runtime has none (a Worker with neither the `nodejs_compat` nor the
-// `nodejs_als` flag) nothing is recorded and the page renders without the
-// header.
+// `nodejs_als` flag) nothing is recorded: the page renders without the
+// header, and is stored.
 
 import type { AsyncLocalStorage } from 'node:async_hooks'
 import type { Resolved } from './resolve.js'
@@ -25,6 +29,10 @@ export interface DrawnRecord {
   pathname: string
   /** Undefined until `resolveRoute` resolves the request's own path; null when that drew no page or entry. */
   drawn?: Drawn
+  /** What draws the site's modules, as the page's edge-cache key names it; null for a site that is sent none. */
+  moduleVersion: string | null
+  /** Set by `doNotStore`: the page is this answer's alone. */
+  unkept?: boolean
 }
 
 let storage: AsyncLocalStorage<DrawnRecord> | null | undefined
@@ -89,9 +97,34 @@ export function drawnNothing(): void {
   if (record) record.drawn = null
 }
 
-/** The header naming what `record` drew, for a 200 HTML render; empty for anything else. */
+/**
+ * Records that the page being drawn holds something good for this answer
+ * alone, so it goes out `no-store` and never enters the edge cache. The
+ * site's client calls it (`onNoStore`) for every read the api says not to
+ * keep, a page or an area whose module did not render among them; a route
+ * calls it when a read it could do without failed.
+ */
+export function doNotStore(): void {
+  const record = storage?.getStore()
+  if (record) record.unkept = true
+}
+
+/**
+ * The site's client calls it (`onModuleVersion`) with the module version of
+ * each answer the page reads. A page that read one of another version than its
+ * key names (a read that crossed a BackGold deploy) is not one to store: its
+ * entry would outlive the modules in it.
+ */
+export function drawnWithModules(moduleVersion: string | null): void {
+  const record = storage?.getStore()
+  if (record && record.moduleVersion !== moduleVersion) record.unkept = true
+}
+
+/** What `record` puts on the response: `no-store` for a page not to keep, and the header naming what a 200 HTML render drew. */
 export function drawnHeaders(record: DrawnRecord, response: Response): Record<string, string> {
-  const drawn = record.drawn
-  if (!drawn || response.status !== 200 || !/^text\/html\b/i.test(response.headers.get('Content-Type') ?? '')) return {}
-  return 'page' in drawn ? { [DRAWN_PAGE_HEADER]: drawn.page } : { [DRAWN_ENTRY_HEADER]: drawn.entry }
+  const { drawn, unkept } = record
+  const headers: Record<string, string> = unkept ? { 'Cache-Control': 'no-store' } : {}
+  if (!drawn || response.status !== 200 || !/^text\/html\b/i.test(response.headers.get('Content-Type') ?? '')) return headers
+  headers['page' in drawn ? DRAWN_PAGE_HEADER : DRAWN_ENTRY_HEADER] = 'page' in drawn ? drawn.page : drawn.entry
+  return headers
 }

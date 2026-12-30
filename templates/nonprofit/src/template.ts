@@ -31,6 +31,7 @@ import VolunteerList from './components/volunteer/list.astro'
 import EventsListShifts from './components/sections/EventsList/shifts.astro'
 import FormBlockWide from './components/sections/FormBlock/wide.astro'
 import HeroCutPaper from './components/sections/Hero/cut_paper.astro'
+import HeroOverlap from './components/sections/Hero/overlap.astro'
 import HeroPrinted from './components/sections/Hero/printed.astro'
 import HeroSplit from './components/sections/Hero/split.astro'
 import IssuesCards from './components/sections/Issues/cards.astro'
@@ -54,6 +55,7 @@ export default defineTemplate({
     'EventsList:shifts': EventsListShifts,
     'FormBlock:wide': FormBlockWide,
     'Hero:split': HeroSplit,
+    'Hero:overlap': HeroOverlap,
     'Hero:printed': HeroPrinted,
     'Hero:cut_paper': HeroCutPaper,
     Petition: PetitionWords,

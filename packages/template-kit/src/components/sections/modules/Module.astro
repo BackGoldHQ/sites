@@ -1,0 +1,94 @@
+---
+// A BackGold module in the page itself, in the site's own look: the one way
+// the kit places what BackGold renders for its template sites (the contract's
+// `SiteModule`, a section's `module` beside its `embed`). BackGold's markup
+// goes in unescaped, as it came, inside a wrapper that carries the look of
+// the ground it sits on (lib/module.ts): the colours, corners and `frameColors`
+// a frame there would be sent, and the site's own faces. Light and dark
+// follow the page's `data-gg-mode` by CSS alone.
+//
+// The fields, limits, receipts, consent and every write stay BackGold's:
+// nothing here builds, covers or changes a field.
+//
+// With no module (a type BackGold still frames, an api older than the field)
+// it is ModuleFrame with the same props, so a caller passes both and never
+// chooses. `height`, `params` and `packageId` are the frame's alone: a module
+// comes with its settings in its markup and is as tall as it is.
+//
+// What a page needs once goes with the first module drawn: the stylesheet
+// (and the template's own, `frameSkin`), the runtime's config and its loader
+// (ModuleRuntime), and each ground's look
+// with the first module on that ground. So a caller puts what it renders in
+// the page: one that renders a Module to a string and drops it takes the
+// page's styles and runtime with it. The wrapper is a size container and
+// takes its width from its parent, which must have one of its own (a block,
+// or a grid or flex item that stretches or grows), never one that shrinks to
+// fit what it holds.
+import type { SiteModule } from '#contract/content-api'
+import type { ComponentProps } from 'astro/types'
+import type { ModuleGround } from '../../../lib/brand'
+import { firstInPage, moduleGround, moduleLookCss, moduleName } from '../../../lib/module'
+import ModuleFrame from './ModuleFrame.astro'
+import ModuleRuntime from './ModuleRuntime.astro'
+
+type Props = ComponentProps<typeof ModuleFrame> & {
+  /** The module as BackGold rendered it; none draws the frame. */
+  module: SiteModule | null | undefined
+  /**
+   * What the module sits on in the page when the layout draws a ground of its
+   * own over the band (a photo's scrim, a sheet in another band's colours);
+   * left out, the band. A card is the panel band's either way, and a frame
+   * keeps its band's colours.
+   */
+  ground?: ModuleGround
+}
+
+const { module, ground: drawn, ...frame } = Astro.props
+const { band, type, layout, card = false, title, class: className } = frame
+const hasHead = Astro.slots.has('default')
+const ground = (!card && drawn) || moduleGround(band, card)
+const bg = Astro.locals.backgold
+const site = bg.setup === null ? bg.site : { brand: null, theme: null, style: null }
+const first = !!module && firstInPage(Astro.request, 'module')
+const look = module && firstInPage(Astro.request, `look:${ground}`) ? moduleLookCss(site, Astro.locals.template, ground) : null
+---
+{module ? (
+  <div class:list={['module', card && 'module-card', className]} data-module={type}>
+    {hasHead && <div class="module-head"><slot /></div>}
+    {first && <ModuleRuntime module={module} />}
+    {look && <style is:inline data-bg-module-look={ground} set:html={look}></style>}
+    <div class="bg-module" data-bg-look data-bg-look-layout={layout} data-bg-module-ground={ground} role="group" aria-label={moduleName(title)} set:html={module.html}></div>
+  </div>
+) : hasHead ? (
+  <ModuleFrame {...frame}><slot /></ModuleFrame>
+) : (
+  <ModuleFrame {...frame} />
+)}
+
+<style>
+  /* The box ModuleFrame draws around a frame. */
+  .module {
+    min-width: 0;
+  }
+  .module-card {
+    padding: clamp(1.25rem, 1rem + 0.8vw, 1.75rem);
+    border: 1px solid var(--band-panel-line);
+    border-radius: var(--radius-card);
+    background: var(--band-panel);
+    color: var(--band-panel-ink);
+    box-shadow: var(--shadow);
+  }
+  /*
+    BackGold's sign-up card is at most 35rem wide and centers itself in more:
+    one with no card of the site's around it (a Hero's) stands no wider, so its
+    fields start where the words over them do.
+  */
+  .module:not(.module-card):has(> :global(.bg-module[data-bg-look-layout='card'])) {
+    max-width: 35rem;
+  }
+  .module-head :global(h3) {
+    margin: 0 0 0.875rem;
+    font-size: var(--h3);
+    font-weight: 600;
+  }
+</style>

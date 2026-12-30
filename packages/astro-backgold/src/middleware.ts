@@ -70,7 +70,7 @@ function withHeaders(response: Response, headers: Record<string, string>): Respo
 export async function runMiddleware(context: MiddlewareContextLike, next: MiddlewareNext, deps: MiddlewareDeps): Promise<Response> {
   const preview = isPreviewPath(context.url.pathname)
   try {
-    const response = await pipeline(context, preview || context.request.method !== 'GET' ? next : drawing(context.url.pathname, next), deps)
+    const response = await pipeline(context, preview || context.request.method !== 'GET' ? next : drawing(context, next), deps)
     return preview ? withHeaders(response, PREVIEW_HEADERS) : response
   } catch (error) {
     if (isApiTimeout(error)) return preview ? withHeaders(apiUnavailable(), PREVIEW_HEADERS) : apiUnavailable()
@@ -80,9 +80,10 @@ export async function runMiddleware(context: MiddlewareContextLike, next: Middle
 }
 
 /** `next`, its render run where `resolveRoute` records what it drew, and that named on the response. */
-function drawing(pathname: string, next: MiddlewareNext): MiddlewareNext {
+function drawing(context: MiddlewareContextLike, next: MiddlewareNext): MiddlewareNext {
   return async (...rewrite) => {
-    const record: DrawnRecord = { pathname }
+    const { backgold } = context.locals as { backgold?: BackgoldLocals }
+    const record: DrawnRecord = { pathname: context.url.pathname, moduleVersion: backgold?.setup === null ? backgold.moduleVersion : null }
     const response = await withDrawnRecord(record, () => next(...rewrite))
     const headers = drawnHeaders(record, response)
     return Object.keys(headers).length > 0 ? withHeaders(response, headers) : response
@@ -153,7 +154,7 @@ async function pipeline(context: MiddlewareContextLike, next: MiddlewareNext, de
   // once for the request (liveStreamOf), so the page draws the same answer.
   if (method !== 'GET' || uncached || signedIn || !deps.cache) return own(await next())
   const variant = [bg.variant, liveVariant(await liveStreamOf(bg))].filter(Boolean).join('~')
-  const key = new Request(cacheKey({ siteId: bg.siteId, buildId: deps.buildId, siteUrl: bg.siteUrl, version: bg.version, variant, url: context.url }))
+  const key = new Request(cacheKey({ siteId: bg.siteId, buildId: deps.buildId, siteUrl: bg.siteUrl, version: bg.version, moduleVersion: bg.moduleVersion, variant, url: context.url }))
   const hit = await deps.cache.match(key).catch(() => undefined)
   // A copy whose page reads a query name this request carries is not this request's page.
   if (hit && !readsRequestQuery(hit, context.url)) return finish(fromCache(hit))

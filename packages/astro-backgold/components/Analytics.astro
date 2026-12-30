@@ -3,8 +3,9 @@
 // carries the analytics block. BackGold sends it for a template site in a
 // deploy that reports (production) and null for every other site and deploy;
 // there is no switch, in BackGold or here. Without the block this
-// renders nothing at all, and on the preview page it never renders (a draft,
-// and a signed token in the address). With it, posthog-js loads after the page is idle,
+// renders nothing at all, and on the preview page (a draft, and a signed token
+// in the address) and at one person's link from BackGold (`/run/<token>`,
+// `/complete-info/<token>`, `/volunteer/cancel/<token>`) it never renders. With it, posthog-js loads after the page is idle,
 // with no session replay, and names the visitor by the `bg_vid` cookie.
 import { analyticsPayload } from '../dist/render.js'
 

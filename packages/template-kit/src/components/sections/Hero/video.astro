@@ -2,7 +2,7 @@
 // Hero, 'video' layout (REPORT §3 Hero, "Video background"): the cover with
 // one thing moving. Here it is a muted loop (`media.videoUrl`) filling the
 // band edge to edge, with the photo as its poster and the cover's scrim, kicker,
-// headline (its last word in the accent), line, buttons and signup frame over
+// headline (its last word in the accent), line, buttons and signup form over
 // it in the photo band's inks. The video is decoration: hidden from assistive
 // technology, no sound, no native controls, playing by the browser's own
 // autoplay with no script. Its poster is also drawn as an image under it, so
@@ -26,9 +26,9 @@
 // Without a video (and without words) this is exactly the cover. The
 // page-opening Hero's headline is the page's <h1> (`level={1}`); any other
 // Hero's is an <h2>. A Hero with its signup form on carries an `embed`:
-// BackGold's own form, framed under the buttons.
+// BackGold's own form, placed under the buttons.
 import type { ComponentProps } from 'astro/types'
-import ModuleFrame from '../modules/ModuleFrame.astro'
+import Module from '../modules/Module.astro'
 import Band from '../Band.astro'
 import Cover from './cover.astro'
 import type Default from './index.astro'
@@ -109,7 +109,7 @@ const what = video ? 'background video' : 'changing words'
           {buttons.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
         </p>
       )}
-      {section.embed && <ModuleFrame embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="hero-signup" />}
+      {section.embed && <Module module={section.module} embed={section.embed} band={section.band} ground={framed ? 'photo' : undefined} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="hero-signup" />}
     </div>
     {moving && (
       <>

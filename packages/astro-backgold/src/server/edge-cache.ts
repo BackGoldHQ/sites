@@ -118,15 +118,17 @@ export interface CacheKeyInput {
    */
   siteUrl: string
   version: number
+  /** What draws the site's modules, for one of BackGold's own templates: a BackGold deploy is a miss with no content bump. Null for every other site, whose key names none. */
+  moduleVersion?: string | null
   variant: string
   url: URL
 }
 
-/** `https://backgold.cache/<site id>/<build id>/<version>/<variant>/<site origin>/<path>?<normalized query>`. */
+/** `https://backgold.cache/<site id>/<build id>/<version>[.m<module version>]/<variant>/<site origin>/<path>?<normalized query>`. */
 export function cacheKey(input: CacheKeyInput): string {
   const path = input.url.pathname.replace(/^\/+/, '')
   const query = normalizedQuery(input.url)
-  return `${KEY_ORIGIN}/${encodeURIComponent(input.siteId)}/${encodeURIComponent(input.buildId)}/${input.version}/${encodeURIComponent(input.variant)}/${encodeURIComponent(input.siteUrl)}/${path}?${query}`
+  return `${KEY_ORIGIN}/${encodeURIComponent(input.siteId)}/${encodeURIComponent(input.buildId)}/${input.version}${input.moduleVersion ? `.m${input.moduleVersion}` : ''}/${encodeURIComponent(input.variant)}/${encodeURIComponent(input.siteUrl)}/${path}?${query}`
 }
 
 /** A stored copy as it goes back to a visitor: the render's Cache-Control, and HIT. */

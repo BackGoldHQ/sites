@@ -9,10 +9,10 @@
 // load; under `prefers-reduced-motion: reduce` it is already out. The
 // page-opening Hero's headline is the page's <h1> (`level={1}`); any other
 // Hero's is an <h2>. A headline past 40 characters steps down a size. A Hero
-// with its signup form on carries an `embed`: BackGold's own form, framed
+// with its signup form on carries an `embed`: BackGold's own form, placed
 // under the buttons.
 import type { ComponentProps } from 'astro/types'
-import ModuleFrame from '@backgold/template-kit/components/sections/modules/ModuleFrame.astro'
+import Module from '@backgold/template-kit/components/sections/modules/Module.astro'
 import Band from '@backgold/template-kit/components/sections/Band.astro'
 import type Default from '@backgold/template-kit/components/sections/Hero/index.astro'
 import { heroPhoto, links } from '@backgold/template-kit/lib/section'
@@ -41,7 +41,7 @@ const long = (headline ?? '').replaceAll('*', '').length > 40
           {buttons.map((link, i) => <a class:list={['button', i > 0 && 'button-quiet']} href={link.href} rel={link.rel}>{link.label}</a>)}
         </p>
       )}
-      {section.embed && <ModuleFrame embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="hero-signup" />}
+      {section.embed && <Module module={section.module} embed={section.embed} band={section.band} type="SignupCapture" layout="card" title="Sign up" height="24rem" class="hero-signup" />}
     </div>
     <div class="cut-stage">
       <div class="cut-paper cut-scrap" aria-hidden="true"></div>

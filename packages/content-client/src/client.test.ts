@@ -11,6 +11,7 @@ import {
   billsExample,
   collectionExample,
   collectionsExample,
+  completeInfoSurfaceExample,
   entriesExample,
   entryExample,
   eventConventionExample,
@@ -19,16 +20,20 @@ import {
   menuExample,
   pageExample,
   pagesExample,
+  policySurfaceExample,
   productExample,
   productsExample,
   productsLiveExample,
   redirectsExample,
+  runApplicationSurfaceExample,
+  runSurfaceExample,
   sectionsExample,
   shiftsExample,
   siteExample,
   sitemapExample,
   termsExample,
   typesExample,
+  volunteerCancelSurfaceExample,
 } from '@backgold/contract/content-api-examples'
 import { createClient } from './client.js'
 import { memoryCache } from './cache.js'
@@ -52,7 +57,7 @@ interface Call {
   headers: Headers
   init: RequestInit | undefined
 }
-type Answer = { status: number; body?: unknown }
+type Answer = { status: number; body?: unknown; headers?: Record<string, string> }
 type Handler = (url: URL) => Answer
 
 const ok = (body: unknown): Answer => ({ status: 200, body })
@@ -101,6 +106,11 @@ const ROUTES: Record<string, Handler> = {
     url.searchParams.has('holds')
       ? ok(areasResponseExample)
       : { status: 400, body: { error: 'holds must list module kinds or form:<id>, separated by commas', code: 'BAD_HOLDS' } },
+  '/surfaces/run': () => ok(runSurfaceExample),
+  '/surfaces/run/tok_1': () => ok(runApplicationSurfaceExample),
+  '/surfaces/policy/privacy': () => ok(policySurfaceExample),
+  '/surfaces/complete-info/tok_1': () => ok(completeInfoSurfaceExample),
+  '/surfaces/volunteer-cancel/tok_1': () => ok(volunteerCancelSurfaceExample),
   '/preview/tok_good': () => ok(pageExample),
   '/preview/tok_bad': () => ({ status: 400, body: { error: 'This preview link is not valid or has expired', code: 'BAD_PREVIEW_TOKEN' } }),
 }
@@ -110,6 +120,10 @@ function fakeApi(version = 184) {
     version,
     /** Answer a 304 without X-Content-Version (to prove the client keys the copy by its ETag). */
     bare304: false,
+    /** What draws the modules, sent to a first-party reader as X-BackGold-Module-Version; null sends none. */
+    modules: null as string | null,
+    /** The paths whose answers carry modules: their ETag names what drew them. */
+    carries: [] as string[],
     calls: [] as Call[],
     routes: { ...ROUTES } as Record<string, Handler>,
     fetch: (async (input: string | URL | Request, init?: RequestInit) => {
@@ -117,18 +131,20 @@ function fakeApi(version = 184) {
       const headers = new Headers(init?.headers)
       const path = url.pathname.replace(/^\/api\/content\/v1/, '')
       api.calls.push({ url, path, headers, init })
-      const common = { 'X-Content-Version': String(api.version) }
+      const modules = headers.has('X-BackGold-Site') ? api.modules : null
+      const common: Record<string, string> = { 'X-Content-Version': String(api.version), ...(modules ? { 'X-BackGold-Module-Version': modules } : {}) }
+      const etag = `"v${api.version}${modules && api.carries.includes(path) ? `.m${modules}` : ''}"`
       const preview = url.searchParams.get('preview') === '1' || path.startsWith('/preview/')
       const secretLevel = headers.get('Authorization')?.startsWith('Bearer bg_site_sk_') || headers.has('X-BackGold-Site')
       if (preview && !secretLevel) {
         return Response.json({ error: 'Preview needs a secret site key', code: 'SECRET_KEY_REQUIRED' }, { status: 403, headers: common })
       }
-      const published: Record<string, string> = preview ? {} : { ETag: `"v${api.version}"` }
-      if (!preview && headers.get('If-None-Match') === `"v${api.version}"`) {
+      const published: Record<string, string> = preview ? {} : { ETag: etag }
+      if (!preview && headers.get('If-None-Match') === etag) {
         return new Response(null, { status: 304, headers: api.bare304 ? published : { ...common, ...published } })
       }
       const answer = (api.routes[path] ?? (() => notFound))(url)
-      return Response.json(answer.body ?? null, { status: answer.status, headers: { ...common, ...published } })
+      return Response.json(answer.body ?? null, { status: answer.status, headers: { ...common, ...published, ...answer.headers } })
     }) as typeof fetch,
     /** Calls whose path is `path`. */
     callsTo: (path: string) => api.calls.filter((c) => c.path === path),
@@ -748,6 +764,102 @@ describe('createClient: revalidating a previous copy', () => {
   })
 })
 
+describe('createClient: the module version', () => {
+  const ONE = 'aaaa1111bbbb2222'
+  const TWO = 'cccc3333dddd4444'
+  const SITE = 'cd_site_0001'
+  const scope = scopeOf(`first-party:${SITE}`)
+  const record = (raw: string | null) => JSON.parse(raw!) as Record<string, unknown>
+
+  function template(opts: Partial<ClientOptions> = {}) {
+    let now = 5_000_000
+    Date.now = () => now
+    const seen: Array<string | null> = []
+    const made = setup({ key: undefined, firstParty: { siteId: SITE }, onModuleVersion: (version) => seen.push(version), ...opts })
+    made.api.modules = ONE
+    made.api.carries = ['/pages/home']
+    return { ...made, seen, wait: (ms: number) => (now += ms) }
+  }
+
+  it('is learned from the first answer, kept beside the version, and part of every key', async () => {
+    const { rec, client, seen } = template()
+    assert.equal(client.moduleVersion(), null)
+    await client.page('home')
+    await client.page('home')
+    assert.equal(client.moduleVersion(), ONE)
+    assert.deepEqual([...rec.keys].sort(), [`${scope}:v184.m${ONE}:/pages/home?`, `${scope}:v184.m${ONE}:/site?`, `${scope}:version`])
+    assert.deepEqual(record(await rec.inner.get(`${scope}:version`)), { version: 184, modules: ONE, confirmed_at: 5_000_000 })
+    assert.deepEqual(seen, [ONE, ONE], 'a stored answer names its version as one from the api does')
+  })
+
+  it('moves with the once-a-minute check of /site, though the content version stands', async () => {
+    const { api, client, wait } = template()
+    await client.page('home')
+    api.modules = TWO
+    wait(30_000)
+    await client.page('home')
+    assert.equal(api.callsTo('/pages/home').length, 1, 'trusted inside the minute')
+    wait(31_000)
+    await client.page('home')
+    const check = api.callsTo('/site').at(-1)!
+    assert.equal(check.headers.get('If-None-Match'), '"v184"', 'the check is a 304')
+    assert.equal(client.moduleVersion(), TWO)
+    assert.equal(api.callsTo('/pages/home').length, 2)
+    assert.equal(api.calls.at(-1)!.headers.get('If-None-Match'), null, 'a copy that carries modules is read whole')
+  })
+
+  it('confirms a copy that carries no module with a 304, and keeps it under the new key', async () => {
+    const { api, rec, client, wait } = template()
+    await client.menu('primary')
+    api.modules = TWO
+    wait(61_000)
+    assert.deepEqual(await client.menu('primary'), menuExample)
+    assert.equal(api.calls.at(-1)!.headers.get('If-None-Match'), '"v184"')
+    assert.ok(rec.keys.has(`${scope}:v184.m${TWO}:/menus/primary?`))
+  })
+
+  it('is adopted from the store by a new process, and stands through a webhook', async () => {
+    const { api, rec, client } = template()
+    await client.page('home')
+    const other = createClient({ firstParty: { siteId: SITE }, fetch: api.fetch, cache: rec.store })
+    const calls = api.calls.length
+    await other.page('home')
+    assert.equal(api.calls.length, calls, 'served from the shared store')
+    assert.equal(other.moduleVersion(), ONE)
+    await other.setVersion(190)
+    assert.equal(other.moduleVersion(), ONE)
+    assert.equal(record(await rec.inner.get(`${scope}:version`)).modules, ONE)
+  })
+
+  it('names the version each answer is of while a deploy is under way, and stores it under that one', async () => {
+    const { api, rec, client, seen } = template()
+    await client.site()
+    api.modules = TWO
+    await client.page('home')
+    assert.deepEqual(seen, [ONE, TWO])
+    assert.ok(rec.keys.has(`${scope}:v184.m${TWO}:/pages/home?`))
+  })
+
+  it('leaves the keys and the version record of a reader that is sent none as they were', async () => {
+    Date.now = () => 5_000_000
+    const seen: Array<string | null> = []
+    const { api, rec, client } = setup({ onModuleVersion: (version) => seen.push(version) })
+    api.modules = ONE
+    await client.page('home')
+    assert.equal(client.moduleVersion(), null)
+    assert.deepEqual(seen, [null])
+    assert.deepEqual([...rec.keys].sort(), [`${scopeOf(PK)}:v184:/pages/home?`, `${scopeOf(PK)}:v184:/site?`, `${scopeOf(PK)}:version`])
+    assert.equal(await rec.inner.get(`${scopeOf(PK)}:version`), '{"version":184,"confirmed_at":5000000}')
+  })
+
+  it('ignores a value that is not 16 hex', async () => {
+    const { api, client } = template()
+    api.modules = 'not a version/../x'
+    await client.page('home')
+    assert.equal(client.moduleVersion(), null)
+  })
+})
+
 describe('createClient: dot segments', () => {
   it('refuses . and .. in a raw path or any path argument, literal or encoded, before any request', async () => {
     const { api, client } = setup()
@@ -1206,4 +1318,92 @@ describe('createClient: eventConvention', () => {
     api.routes[`/events/${slug}/convention`] = () => ({ status: 500, body: { error: 'Something broke', code: 'INTERNAL' } })
     await assert.rejects(client.eventConvention(slug), { name: 'BackgoldApiError', status: 500, code: 'INTERNAL' })
   })
+})
+
+describe('createClient: surfaces', () => {
+  const FIRST_PARTY = { key: undefined, firstParty: { siteId: 'cd_site_0001' } }
+  const byToken = [
+    ['runApplicationSurface', '/surfaces/run', runApplicationSurfaceExample],
+    ['completeInfoSurface', '/surfaces/complete-info', completeInfoSurfaceExample],
+    ['volunteerCancelSurface', '/surfaces/volunteer-cancel', volunteerCancelSurfaceExample],
+  ] as const
+
+  it('reads the run door and a policy, one request every call, never from or into the store', async () => {
+    const { api, rec, client } = setup(FIRST_PARTY)
+    for (let i = 0; i < 2; i++) {
+      assert.deepEqual(await client.runSurface(), runSurfaceExample)
+      assert.deepEqual(await client.policySurface('privacy'), policySurfaceExample)
+    }
+    assert.equal(api.callsTo('/surfaces/run').length, 2)
+    assert.equal(api.callsTo('/surfaces/policy/privacy').length, 2)
+    assert.equal(api.callsTo('/surfaces/run')[0]!.headers.get('X-BackGold-Site'), 'cd_site_0001')
+    assert.deepEqual(rec.ops, [])
+  })
+
+  it('passes on that a cancel was just sent, and nothing otherwise', async () => {
+    const { api, client } = setup(FIRST_PARTY)
+    await client.volunteerCancelSurface('tok_1', { done: true })
+    await client.volunteerCancelSurface('tok_1', { done: false })
+    await client.volunteerCancelSurface('tok_1')
+    assert.deepEqual(api.callsTo('/surfaces/volunteer-cancel/tok_1').map((call) => call.url.search), ['?done=1', '', ''])
+  })
+
+  it("asks for one shift's signup card by its slug, stored apart from the plain list", async () => {
+    const { api, client } = setup(FIRST_PARTY)
+    await client.shifts({ limit: 50 })
+    await client.shifts({ limit: 50, signupModule: 'phone-bank' })
+    await client.shifts({ limit: 50, signupModule: 'phone-bank' })
+    assert.deepEqual(api.callsTo('/shifts').map((call) => call.url.search), ['?limit=50', '?limit=50&signup_module=phone-bank'])
+  })
+
+  it('neither stores an answer the api says not to keep nor leaves the site unaware of it, whatever the read', async () => {
+    let told = 0
+    const { api, rec, client } = setup({ ...FIRST_PARTY, onNoStore: () => told++ })
+    const reads: Array<[string, unknown, () => Promise<unknown>]> = [
+      ['/shifts', shiftsExample, () => client.shifts({ signupModule: 'phone-bank' })],
+      ['/pages/home', pageExample, () => client.page('home')],
+      ['/areas', areasResponseExample, () => client.areas({ holds: ['event'] })],
+    ]
+    for (const [path, body, ask] of reads) {
+      told = 0
+      api.routes[path] = () => ({ ...ok(body), headers: { 'Cache-Control': 'private, no-store' } })
+      assert.deepEqual(await ask(), body)
+      assert.equal(told, 1, path)
+      assert.equal([...rec.keys].some((key) => key.includes(path)), false, path)
+      api.routes[path] = () => ({ ...ok(body), headers: { 'Cache-Control': 'public, max-age=60' } })
+      await ask()
+      await ask()
+      assert.equal(told, 1, path)
+      assert.equal(api.callsTo(path).length, 2, path)
+    }
+  })
+
+  it('answers null where the api serves the reader no surface', async () => {
+    const { api, client } = setup()
+    api.routes['/surfaces/run'] = () => notFound
+    assert.equal(await client.runSurface(), null)
+    assert.equal(await client.policySurface('sms-terms'), null)
+    for (const [method] of byToken) assert.equal(await client[method]('tok_unknown'), null)
+  })
+
+  for (const [method, path, example] of byToken) {
+    it(`${method} is one request every call, never from or into the store, consulting no version`, async () => {
+      const { api, rec, client } = setup(FIRST_PARTY)
+      assert.deepEqual(await client[method]('tok_1'), example)
+      await client[method]('tok_1')
+      const calls = api.callsTo(`${path}/tok_1`)
+      assert.equal(calls.length, 2)
+      assert.equal(calls[0]!.headers.has('If-None-Match'), false)
+      assert.equal(api.callsTo('/site').length, 0)
+      assert.deepEqual(rec.ops, [])
+    })
+
+    it(`${method} encodes the token as one path segment, and throws the error a failed read answers`, async () => {
+      const { api, client } = setup(FIRST_PARTY)
+      assert.equal(await client[method]('a b/c?d'), null)
+      assert.equal(api.calls[0]!.url.pathname, `/api/content/v1${path}/a%20b%2Fc%3Fd`)
+      api.routes[`${path}/tok_1`] = () => ({ status: 500, body: { error: 'Something broke', code: 'INTERNAL' } })
+      await assert.rejects(client[method]('tok_1'), { name: 'BackgoldApiError', status: 500, code: 'INTERNAL' })
+    })
+  }
 })

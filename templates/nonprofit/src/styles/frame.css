@@ -1,26 +1,35 @@
 /*
-  BackGold's frames in the nonprofit template's look (boards N4 the volunteer
+  BackGold's modules in the nonprofit template's look (boards N4 the volunteer
   form, N6 the RSVP, N7 Donate, N10 the contact form, the newsletter band,
   and a shift's sign-up card on /volunteer/<slug>): the frame skin, served
   at /_backgold/frame.css (src/frame/css.ts, which puts the faces'
   @font-face rules ahead of it) and linked by a frame
   last in its <head> when the site asks (TemplateConfig `frameSkin`) and
-  BackGold honours it. The contract is the platform's docs/FRAME-SKINS.md:
-  every rule sits under html[data-bg-look], targets only its `bg-fr-*`
+  BackGold honours it, and by a page that holds a module with no frame (the
+  kit's ModuleRuntime.astro). The contract is the platform's
+  docs/FRAME-SKINS.md: every rule sits under html[data-bg-look] (a frame) and
+  .bg-module[data-bg-look] (a module in the page), targets only its `bg-fr-*`
   parts, its states and the `--bg-look-*` and `--bg-fr-box-*` variables, and
-  draws the organization's colours from those variables, light and dark alike. The
-  shapes and faces below are the template's own (template.css keeps the
+  draws the organization's colours from those variables, light and dark alike.
+  Each rule is written for both roots by name, never :is(html, .bg-module):
+  that would count as a class where a frame's <html> counts as an element, and
+  lift the rules over BackGold's own that they sit under in a frame (Donate's
+  main call).
+  The shapes and faces below are the template's own (template.css keeps the
   originals; a frame cannot read the page's variables).
 
   - Faces: labels, card heads, titles, counts, choices and buttons in
-    Shantell Sans; what a visitor reads and types in Nunito.
+    Shantell Sans; what a visitor reads and types in Nunito. In the page,
+    the site's own faces (`--bg-look-font-display`, `--bg-look-font-body`)
+    first.
   - Fields and choice tiles: a 2px edge in `--bg-look-field-edge` (3:1
     against the surface) on blob corners; focus is the ink with a hard
     offset and a dashed accent ring; a field that fails is edged in the
     accent, dashed.
   - Choices are chips; the picked one is the primary sticker.
   - The main call is a sticker: a 2px ink border, the hard 3px offset,
-    tilted 1deg; a form's, a sign-up's and a shift's carry the mail doodle; Donate's
+    tilted 1deg; a form's, a sign-up's, a shift's and the
+    run-for-office door's carry the mail doodle; Donate's
     keeps the site's main colour (`--bg-look-button`), every other frame's
     the second (`--bg-look-button-2`). Other buttons are outline stickers.
     A disabled button reads as disabled: flat, faded, no offset.
@@ -40,9 +49,10 @@
   legal line, the message line or the main call, or writes copy.
 */
 
-html[data-bg-look] {
-  --np-font: 'Nunito', var(--bg-look-font, ui-rounded, system-ui, -apple-system, 'Segoe UI', sans-serif);
-  --np-display: 'Shantell Sans', 'Nunito', var(--bg-look-font, ui-rounded, system-ui, sans-serif);
+html[data-bg-look],
+.bg-module[data-bg-look] {
+  --np-font: var(--bg-look-font-body, 'Nunito', var(--bg-look-font, ui-rounded, system-ui, -apple-system, 'Segoe UI', sans-serif));
+  --np-display: var(--bg-look-font-display, 'Shantell Sans', 'Nunito', var(--bg-look-font, ui-rounded, system-ui, sans-serif));
   --np-hand: 'INFM' 55, 'BNCE' 22;
   --np-hand-calm: 'INFM' 25, 'BNCE' 0;
   --np-edge: var(--bg-look-field-edge, var(--bg-look-line-strong));
@@ -58,34 +68,47 @@ html[data-bg-look] {
 
 /* ── Faces ── */
 
-html[data-bg-look] .bg-fr {
+html[data-bg-look] .bg-fr,
+.bg-module[data-bg-look] .bg-fr {
   font-family: var(--np-font);
 }
-html[data-bg-look] .bg-fr :is(.bg-fr-label, .bg-fr-card-head, .bg-fr-title, .bg-fr-legend, .bg-fr-progress) {
+html[data-bg-look] .bg-fr :is(.bg-fr-label, .bg-fr-card-head, .bg-fr-title, .bg-fr-legend, .bg-fr-progress),
+.bg-module[data-bg-look] .bg-fr :is(.bg-fr-label, .bg-fr-card-head, .bg-fr-title, .bg-fr-legend, .bg-fr-progress) {
   font-family: var(--np-display);
   font-variation-settings: var(--np-hand-calm);
   font-weight: 700;
   letter-spacing: 0;
   text-transform: none;
 }
-html[data-bg-look] .bg-fr .bg-fr-label {
+html[data-bg-look] .bg-fr .bg-fr-label,
+.bg-module[data-bg-look] .bg-fr .bg-fr-label {
   font-size: 1rem;
 }
-html[data-bg-look] .bg-fr :is(.bg-fr-card-head, .bg-fr-title) {
+html[data-bg-look] .bg-fr :is(.bg-fr-card-head, .bg-fr-title),
+.bg-module[data-bg-look] .bg-fr :is(.bg-fr-card-head, .bg-fr-title) {
   font-variation-settings: var(--np-hand);
   font-weight: 800;
 }
-html[data-bg-look] .bg-fr .bg-fr-req {
+/* The heading of a page the form is all of stands over the form, not in it. */
+html[data-bg-look] .bg-fr-title:has(~ [data-bg-fr='form']),
+.bg-module[data-bg-look] .bg-fr-title:has(~ [data-bg-fr='form']) {
+  font-variation-settings: var(--np-hand);
+}
+html[data-bg-look] .bg-fr .bg-fr-req,
+.bg-module[data-bg-look] .bg-fr .bg-fr-req {
   color: var(--bg-look-accent);
 }
-html[data-bg-look] .bg-fr .bg-fr-help {
+html[data-bg-look] .bg-fr .bg-fr-help,
+.bg-module[data-bg-look] .bg-fr .bg-fr-help {
   color: var(--bg-look-muted);
 }
-html[data-bg-look] .bg-fr .bg-fr-fine {
+html[data-bg-look] .bg-fr .bg-fr-fine,
+.bg-module[data-bg-look] .bg-fr .bg-fr-fine {
   color: var(--bg-look-muted);
   font-family: var(--np-font);
 }
-html[data-bg-look] .bg-fr .bg-fr-count {
+html[data-bg-look] .bg-fr .bg-fr-count,
+.bg-module[data-bg-look] .bg-fr .bg-fr-count {
   font-family: var(--np-display);
   font-variation-settings: var(--np-hand);
   font-weight: 800;
@@ -93,7 +116,8 @@ html[data-bg-look] .bg-fr .bg-fr-count {
 
 /* ── Fields: the edge on blob corners ── */
 
-html[data-bg-look] .bg-fr .bg-fr-input {
+html[data-bg-look] .bg-fr .bg-fr-input,
+.bg-module[data-bg-look] .bg-fr .bg-fr-input {
   min-height: 48px;
   border: 2px solid var(--np-edge);
   border-radius: var(--np-blob-sm);
@@ -103,28 +127,33 @@ html[data-bg-look] .bg-fr .bg-fr-input {
   font-size: 1rem;
   box-shadow: none;
 }
-html[data-bg-look] .bg-fr .bg-fr-input::placeholder {
+html[data-bg-look] .bg-fr .bg-fr-input::placeholder,
+.bg-module[data-bg-look] .bg-fr .bg-fr-input::placeholder {
   color: var(--bg-look-muted);
   opacity: 1;
 }
-html[data-bg-look] .bg-fr .bg-fr-input:focus {
+html[data-bg-look] .bg-fr .bg-fr-input:focus,
+.bg-module[data-bg-look] .bg-fr .bg-fr-input:focus {
   border-color: var(--bg-look-ink);
   box-shadow: 2px 2px 0 0 var(--bg-look-ink);
   outline: 3px dashed var(--bg-look-accent);
   outline-offset: 3px;
 }
-html[data-bg-look] .bg-fr .bg-fr-input:is([aria-invalid='true'], :user-invalid) {
+html[data-bg-look] .bg-fr .bg-fr-input:is([aria-invalid='true'], :user-invalid),
+.bg-module[data-bg-look] .bg-fr .bg-fr-input:is([aria-invalid='true'], :user-invalid) {
   border-color: var(--bg-look-accent);
   border-style: dashed;
 }
-html[data-bg-look] .bg-fr .bg-fr-input[disabled] {
+html[data-bg-look] .bg-fr .bg-fr-input[disabled],
+.bg-module[data-bg-look] .bg-fr .bg-fr-input[disabled] {
   border-style: dotted;
   opacity: 0.6;
 }
 
 /* ── Choices: chips, the picked one the primary sticker ── */
 
-html[data-bg-look] .bg-fr .bg-fr-choice {
+html[data-bg-look] .bg-fr .bg-fr-choice,
+.bg-module[data-bg-look] .bg-fr .bg-fr-choice {
   border: 2px solid var(--np-edge);
   border-radius: var(--np-blob-pill);
   background: var(--bg-look-surface);
@@ -134,26 +163,31 @@ html[data-bg-look] .bg-fr .bg-fr-choice {
   font-weight: 700;
   box-shadow: none;
 }
-html[data-bg-look] .bg-fr .bg-fr-choice:is([aria-pressed='true'], :checked, :has(input:checked)) {
+html[data-bg-look] .bg-fr .bg-fr-choice:is([aria-pressed='true'], :checked, :has(input:checked)),
+.bg-module[data-bg-look] .bg-fr .bg-fr-choice:is([aria-pressed='true'], :checked, :has(input:checked)) {
   border-color: var(--bg-look-ink);
   background: var(--bg-look-button-2);
   color: var(--bg-look-button-2-ink);
   box-shadow: 2px 2px 0 0 var(--bg-look-ink);
 }
 html[data-bg-look] .bg-fr .bg-fr-choice:focus-visible,
-html[data-bg-look] .bg-fr .bg-fr-choice:has(input:focus-visible) {
+html[data-bg-look] .bg-fr .bg-fr-choice:has(input:focus-visible),
+.bg-module[data-bg-look] .bg-fr .bg-fr-choice:focus-visible,
+.bg-module[data-bg-look] .bg-fr .bg-fr-choice:has(input:focus-visible) {
   outline: 3px dashed var(--bg-look-accent);
   outline-offset: 3px;
 }
 /* The checkboxes and radios the frame draws: the second colour in every frame, as the picked chip is. */
-html[data-bg-look] .bg-fr :is(.bg-fr-check, .bg-fr-choice) {
+html[data-bg-look] .bg-fr :is(.bg-fr-check, .bg-fr-choice),
+.bg-module[data-bg-look] .bg-fr :is(.bg-fr-check, .bg-fr-choice) {
   --bg-fr-box-fill: var(--bg-look-button-2);
   --bg-fr-box-mark: var(--bg-look-button-2-ink);
 }
 
 /* ── Buttons: stickers ── */
 
-html[data-bg-look] .bg-fr .bg-fr-submit {
+html[data-bg-look] .bg-fr .bg-fr-submit,
+.bg-module[data-bg-look] .bg-fr .bg-fr-submit {
   --np-rot: -1deg;
   display: inline-flex;
   align-items: center;
@@ -175,11 +209,13 @@ html[data-bg-look] .bg-fr .bg-fr-submit {
   text-transform: none;
 }
 /* Donate's give button is the site's main colour: the page's one accent. */
-html[data-bg-look] [data-bg-fr='donate'] .bg-fr-submit {
+html[data-bg-look] [data-bg-fr='donate'] .bg-fr-submit,
+.bg-module[data-bg-look] [data-bg-fr='donate'] .bg-fr-submit {
   background: var(--bg-look-button);
   color: var(--bg-look-button-ink);
 }
-html[data-bg-look] :is([data-bg-fr='form'], [data-bg-fr='signup'], [data-bg-fr='shift']) .bg-fr-submit::before {
+html[data-bg-look] :is([data-bg-fr='form'], [data-bg-fr='signup'], [data-bg-fr='shift'], [data-bg-fr='run']) .bg-fr-submit::before,
+.bg-module[data-bg-look] :is([data-bg-fr='form'], [data-bg-fr='signup'], [data-bg-fr='shift'], [data-bg-fr='run']) .bg-fr-submit::before {
   content: '';
   flex: 0 0 auto;
   width: 1.25em;
@@ -188,7 +224,8 @@ html[data-bg-look] :is([data-bg-fr='form'], [data-bg-fr='signup'], [data-bg-fr='
   -webkit-mask: var(--np-d-mail) center / contain no-repeat;
   mask: var(--np-d-mail) center / contain no-repeat;
 }
-html[data-bg-look] .bg-fr .bg-fr-secondary {
+html[data-bg-look] .bg-fr .bg-fr-secondary,
+.bg-module[data-bg-look] .bg-fr .bg-fr-secondary {
   --np-rot: 0.8deg;
   border: 2px solid var(--bg-look-ink);
   border-radius: var(--np-blob-pill);
@@ -200,27 +237,32 @@ html[data-bg-look] .bg-fr .bg-fr-secondary {
   font-weight: 700;
   text-transform: none;
 }
-html[data-bg-look] .bg-fr :is(.bg-fr-submit, .bg-fr-secondary):focus-visible {
+html[data-bg-look] .bg-fr :is(.bg-fr-submit, .bg-fr-secondary):focus-visible,
+.bg-module[data-bg-look] .bg-fr :is(.bg-fr-submit, .bg-fr-secondary):focus-visible {
   outline: 3px dashed var(--bg-look-accent);
   outline-offset: 5px;
 }
-html[data-bg-look] .bg-fr :is(.bg-fr-submit, .bg-fr-secondary):not([disabled]):active {
+html[data-bg-look] .bg-fr :is(.bg-fr-submit, .bg-fr-secondary):not([disabled]):active,
+.bg-module[data-bg-look] .bg-fr :is(.bg-fr-submit, .bg-fr-secondary):not([disabled]):active {
   transform: rotate(var(--np-rot, 0deg)) translate(2px, 2px);
   box-shadow: 1px 1px 0 0 var(--bg-look-ink);
 }
-html[data-bg-look] .bg-fr :is(.bg-fr-submit, .bg-fr-secondary)[disabled] {
+html[data-bg-look] .bg-fr :is(.bg-fr-submit, .bg-fr-secondary)[disabled],
+.bg-module[data-bg-look] .bg-fr :is(.bg-fr-submit, .bg-fr-secondary)[disabled] {
   box-shadow: none;
   opacity: 0.55;
   transform: none;
   cursor: not-allowed;
 }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-bg-look] .bg-fr :is(.bg-fr-submit, .bg-fr-secondary) {
+  html[data-bg-look] .bg-fr :is(.bg-fr-submit, .bg-fr-secondary),
+  .bg-module[data-bg-look] .bg-fr :is(.bg-fr-submit, .bg-fr-secondary) {
     transition:
       transform 0.12s ease-out,
       box-shadow 0.12s ease-out;
   }
-  html[data-bg-look] .bg-fr .bg-fr-submit:not([disabled]):hover {
+  html[data-bg-look] .bg-fr .bg-fr-submit:not([disabled]):hover,
+  .bg-module[data-bg-look] .bg-fr .bg-fr-submit:not([disabled]):hover {
     transform: rotate(var(--np-rot)) translate(-1px, -1px);
     box-shadow:
       inset 0 0 0 2px var(--bg-look-surface),
@@ -230,18 +272,21 @@ html[data-bg-look] .bg-fr :is(.bg-fr-submit, .bg-fr-secondary)[disabled] {
 
 /* ── A shift's spots: the count hand-lettered, the meter a pen-outlined pill ── */
 
-html[data-bg-look] [data-bg-fr='shift'] .bg-fr-count {
+html[data-bg-look] [data-bg-fr='shift'] .bg-fr-count,
+.bg-module[data-bg-look] [data-bg-fr='shift'] .bg-fr-count {
   color: var(--bg-look-ink);
   font-size: 1.125rem;
 }
-html[data-bg-look] [data-bg-fr='shift'] .bg-fr-progress {
+html[data-bg-look] [data-bg-fr='shift'] .bg-fr-progress,
+.bg-module[data-bg-look] [data-bg-fr='shift'] .bg-fr-progress {
   height: 14px;
   overflow: hidden;
   border: 2px solid var(--bg-look-ink);
   border-radius: var(--np-blob-pill);
   background: var(--bg-look-surface);
 }
-html[data-bg-look] [data-bg-fr='shift'] .bg-fr-progress > * {
+html[data-bg-look] [data-bg-fr='shift'] .bg-fr-progress > *,
+.bg-module[data-bg-look] [data-bg-fr='shift'] .bg-fr-progress > * {
   height: 100%;
   border-radius: 0;
   background: var(--bg-look-button-2);
@@ -249,21 +294,25 @@ html[data-bg-look] [data-bg-fr='shift'] .bg-fr-progress > * {
 
 /* ── Cards: the site draws the frame's card; inside it, items and signers are hand-cut ── */
 
-html[data-bg-look] .bg-fr .bg-fr-card {
+html[data-bg-look] .bg-fr .bg-fr-card,
+.bg-module[data-bg-look] .bg-fr .bg-fr-card {
   border: 0;
   background: transparent;
   box-shadow: none;
 }
-html[data-bg-look] .bg-fr :is(.bg-fr-item, .bg-fr-signer, .bg-fr-sheet) {
+html[data-bg-look] .bg-fr :is(.bg-fr-item, .bg-fr-signer, .bg-fr-sheet),
+.bg-module[data-bg-look] .bg-fr :is(.bg-fr-item, .bg-fr-signer, .bg-fr-sheet) {
   border: 2px solid var(--np-edge);
   border-radius: var(--np-blob-1);
   background: var(--bg-look-surface);
   box-shadow: none;
 }
-html[data-bg-look] .bg-fr .bg-fr-done {
+html[data-bg-look] .bg-fr .bg-fr-done,
+.bg-module[data-bg-look] .bg-fr .bg-fr-done {
   font-family: var(--np-font);
 }
-html[data-bg-look] .bg-fr .bg-fr-done :is(h1, h2, h3) {
+html[data-bg-look] .bg-fr .bg-fr-done :is(h1, h2, h3),
+.bg-module[data-bg-look] .bg-fr .bg-fr-done :is(h1, h2, h3) {
   font-family: var(--np-display);
   font-variation-settings: var(--np-hand);
   font-weight: 800;
@@ -271,12 +320,14 @@ html[data-bg-look] .bg-fr .bg-fr-done :is(h1, h2, h3) {
 
 /* ── A petition's collapsed text: the summary an outline sticker with the plus doodle ── */
 
-html[data-bg-look] .bg-fr .bg-fr-text {
+html[data-bg-look] .bg-fr .bg-fr-text,
+.bg-module[data-bg-look] .bg-fr .bg-fr-text {
   border: 0;
   background: transparent;
   box-shadow: none;
 }
-html[data-bg-look] .bg-fr .bg-fr-text-summary {
+html[data-bg-look] .bg-fr .bg-fr-text-summary,
+.bg-module[data-bg-look] .bg-fr .bg-fr-text-summary {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -293,13 +344,16 @@ html[data-bg-look] .bg-fr .bg-fr-text-summary {
   cursor: pointer;
   list-style: none;
 }
-html[data-bg-look] .bg-fr .bg-fr-text-summary::-webkit-details-marker {
+html[data-bg-look] .bg-fr .bg-fr-text-summary::-webkit-details-marker,
+.bg-module[data-bg-look] .bg-fr .bg-fr-text-summary::-webkit-details-marker {
   display: none;
 }
-html[data-bg-look] .bg-fr .bg-fr-text-summary::marker {
+html[data-bg-look] .bg-fr .bg-fr-text-summary::marker,
+.bg-module[data-bg-look] .bg-fr .bg-fr-text-summary::marker {
   content: '';
 }
-html[data-bg-look] .bg-fr .bg-fr-text-summary::after {
+html[data-bg-look] .bg-fr .bg-fr-text-summary::after,
+.bg-module[data-bg-look] .bg-fr .bg-fr-text-summary::after {
   content: '';
   flex: 0 0 auto;
   width: 1.125em;
@@ -308,15 +362,18 @@ html[data-bg-look] .bg-fr .bg-fr-text-summary::after {
   -webkit-mask: var(--np-d-plus) center / contain no-repeat;
   mask: var(--np-d-plus) center / contain no-repeat;
 }
-html[data-bg-look] .bg-fr .bg-fr-text[open] > .bg-fr-text-summary::after {
+html[data-bg-look] .bg-fr .bg-fr-text[open] > .bg-fr-text-summary::after,
+.bg-module[data-bg-look] .bg-fr .bg-fr-text[open] > .bg-fr-text-summary::after {
   -webkit-mask-image: var(--np-d-minus);
   mask-image: var(--np-d-minus);
 }
-html[data-bg-look] .bg-fr .bg-fr-text-summary:focus-visible {
+html[data-bg-look] .bg-fr .bg-fr-text-summary:focus-visible,
+.bg-module[data-bg-look] .bg-fr .bg-fr-text-summary:focus-visible {
   outline: 3px dashed var(--bg-look-accent);
   outline-offset: 5px;
 }
-html[data-bg-look] .bg-fr .bg-fr-text[open] > :not(.bg-fr-text-summary) {
+html[data-bg-look] .bg-fr .bg-fr-text[open] > :not(.bg-fr-text-summary),
+.bg-module[data-bg-look] .bg-fr .bg-fr-text[open] > :not(.bg-fr-text-summary) {
   margin-top: 0.875rem;
   color: var(--bg-look-ink);
   font-family: var(--np-font);
@@ -325,17 +382,20 @@ html[data-bg-look] .bg-fr .bg-fr-text[open] > :not(.bg-fr-text-summary) {
 
 /* ── The message line: a failure is the exclamation doodle and the sentence in the accent ── */
 
-html[data-bg-look] .bg-fr .bg-fr-error[data-tone='error'] {
+html[data-bg-look] .bg-fr .bg-fr-error[data-tone='error'],
+.bg-module[data-bg-look] .bg-fr .bg-fr-error[data-tone='error'] {
   display: flex;
   align-items: center;
   gap: 0.375rem;
   color: var(--bg-look-accent);
   font-weight: 800;
 }
-html[data-bg-look] .bg-fr .bg-fr-error[data-tone='error'][hidden] {
+html[data-bg-look] .bg-fr .bg-fr-error[data-tone='error'][hidden],
+.bg-module[data-bg-look] .bg-fr .bg-fr-error[data-tone='error'][hidden] {
   display: none;
 }
-html[data-bg-look] .bg-fr .bg-fr-error[data-tone='error']::before {
+html[data-bg-look] .bg-fr .bg-fr-error[data-tone='error']::before,
+.bg-module[data-bg-look] .bg-fr .bg-fr-error[data-tone='error']::before {
   content: '';
   flex: 0 0 auto;
   width: 1.125rem;

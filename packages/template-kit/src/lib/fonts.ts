@@ -114,3 +114,20 @@ export function siteFonts(theme: SiteTheme | undefined, firstParty: boolean, own
     preconnects,
   }
 }
+
+/**
+ * The site's two faces as literal font-family stacks, for what cannot read
+ * the page's `--font` and `--font-display` (a module drawn in the page,
+ * lib/module.ts): the theme's stack, else the template's own family with the
+ * system's sans behind it. A slot with neither has none.
+ */
+export function siteFontStacks(theme: SiteTheme | undefined, ownFaces: TemplateConfig['fonts'] | undefined): Partial<Record<Slot, string>> {
+  const fonts = record(record(theme)?.fonts)
+  const stackOf = (slot: Slot): string | undefined => {
+    const face = faceOf(fonts?.[slot], true)
+    if (face) return face.stack
+    const family = ownFaces?.[slot].split(':')[0]!.replace(/\+/g, ' ')
+    return family && FAMILY.test(family) ? `'${family}', system-ui, sans-serif` : undefined
+  }
+  return { heading: stackOf('heading'), body: stackOf('body') }
+}

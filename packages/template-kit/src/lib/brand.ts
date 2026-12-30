@@ -77,6 +77,7 @@
 // fail on a band is swapped for the band's ink.
 
 import type { SiteResponse } from '@backgold/content'
+import type { EmbedLook, EmbedLookColors } from '#contract/content-api'
 
 type Rgb = [number, number, number]
 
@@ -525,6 +526,8 @@ export function brandCss(
 /** The grounds a section may sit on, as BackGold names them. */
 export const SECTION_BANDS = ['plain', 'tint', 'panel', 'wash', 'contrast'] as const
 export type SectionBand = (typeof SECTION_BANDS)[number]
+/** What a module in the page can sit on: a band, or a photo under a layout's scrim (the photo band). */
+export type ModuleGround = SectionBand | 'photo'
 
 /** One band's colours as a module frame wears them: the band, its ground included, as `#rrggbb`. */
 export type FrameColors = Readonly<Band>
@@ -544,11 +547,14 @@ export type FrameColorsAdjust = (
   bands: Readonly<Record<SectionBand, FrameColors>>,
 ) => FrameColors
 
-/** A band through a template's adjust; a colour it returns that is not `#rrggbb` keeps the band's, since the api drops a malformed look whole. */
-function adjusted(palette: Palette, band: SectionBand, scheme: 'light' | 'dark', adjust: FrameColorsAdjust | null): Band {
+/**
+ * A band through a template's adjust; a colour it returns that is not `#rrggbb` keeps the band's, since the api drops a malformed look whole.
+ * A photo is no band an adjust knows: it is given the photo's colours as the contrast band's, the dark ground nearest it.
+ */
+function adjusted(palette: Palette, band: ModuleGround, scheme: 'light' | 'dark', adjust: FrameColorsAdjust | null): Band {
   const b = palette.bands[band]
   if (!adjust) return b
-  const out = adjust(b, scheme, band, palette.bands)
+  const out = adjust(b, scheme, band === 'photo' ? 'contrast' : band, palette.bands)
   const keep = (key: keyof Band) => (/^#[0-9a-f]{6}$/i.test(out[key] ?? '') ? out[key] : b[key])
   return Object.fromEntries((Object.keys(b) as Array<keyof Band>).map((key) => [key, keep(key)])) as unknown as Band
 }
@@ -558,6 +564,21 @@ function lookValue(b: Band): string {
   return [b.ink, b.muted, b.accent, b.link, b.button, b.buttonInk, b.button2, b.button2Ink, b.surface, b.line, b.lineStrong]
     .map((c) => c.slice(1))
     .join('.')
+}
+
+/** One band's colours in the sets the page can show, each through the template's `adjust`: the pinned one alone, or light with dark beside it. */
+function moduleSets(
+  brand: BrandColors | null | undefined,
+  band: ModuleGround,
+  appearance: Appearance,
+  theme: SiteThemeLike | null | undefined,
+  adjust: FrameColorsAdjust | null,
+): { base: Band; dark: Band | null } {
+  const light = () => adjusted(lightOf(brand, theme), band, 'light', adjust)
+  const dark = () => adjusted(darkOf(brand, theme), band, 'dark', adjust)
+  if (appearance === 'light') return { base: light(), dark: null }
+  if (appearance === 'dark') return { base: dark(), dark: null }
+  return { base: light(), dark: dark() }
 }
 
 /**
@@ -574,9 +595,43 @@ export function moduleLook(
   theme: SiteThemeLike | null | undefined = null,
   adjust: FrameColorsAdjust | null = null,
 ): Record<string, string> {
-  const light = lookValue(adjusted(lightOf(brand, theme), band, 'light', adjust))
-  const dark = lookValue(adjusted(darkOf(brand, theme), band, 'dark', adjust))
-  if (appearance === 'light') return { look: light }
-  if (appearance === 'dark') return { look: dark }
-  return { look: light, look_dark: dark }
+  const { base, dark } = moduleSets(brand, band, appearance, theme, adjust)
+  return dark ? { look: lookValue(base), look_dark: lookValue(dark) } : { look: lookValue(base) }
+}
+
+/** One band's colours under the embed look's names. */
+function lookColors(b: Band): EmbedLookColors {
+  return {
+    ink: b.ink,
+    muted: b.muted,
+    accent: b.accent,
+    link: b.link,
+    button: b.button,
+    button_ink: b.buttonInk,
+    button_2: b.button2,
+    button_2_ink: b.button2Ink,
+    surface: b.surface,
+    line: b.line,
+    line_strong: b.lineStrong,
+  }
+}
+
+/**
+ * The look of a module drawn in the page (sections/modules/Module.astro): the
+ * colours `moduleLook` sends a frame there, with the corner radius, as the
+ * contract's `embedLookCss` takes them. A site pinned to one set has that set
+ * alone, as `light`. It names no face: the page passes its own.
+ */
+export function pageModuleLook(
+  brand: BrandColors | null | undefined,
+  band: ModuleGround,
+  appearance: Appearance,
+  theme: SiteThemeLike | null | undefined,
+  adjust: FrameColorsAdjust | null,
+  radius: number,
+): EmbedLook {
+  const { base, dark } = moduleSets(brand, band, appearance, theme, adjust)
+  // Over a photo the quieter words take the full ink, as the page's own do there (site.css .on-photo).
+  const colors = (b: Band): EmbedLookColors => (band === 'photo' ? { ...lookColors(b), muted: b.ink } : lookColors(b))
+  return { light: colors(base), dark: dark && colors(dark), radius, font: null }
 }
