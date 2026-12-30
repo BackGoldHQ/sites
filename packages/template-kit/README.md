@@ -99,6 +99,35 @@ Every word from ComityNews and from the organization is drawn as text. A
 template draws its own pages by registering `bills:list` and `bills:detail`
 in its `entries` (`src/components/bills/props.ts` names what each is given).
 
+## The doors
+
+The addresses BackGold prints and mails are drawn by every template in its
+own look, with nothing to add to a template: `/run` and `/run/<token>` (the
+run-for-office door and an applicant's link), `/privacy` and `/sms-terms`,
+`/complete-info/<token>` (a donor's missing details) and
+`/volunteer/cancel/<token>` (a shift's cancel link). Each is drawn only when
+nothing the organization published answers the address first, by
+`components/DoorPage.astro` from the Content API's surfaces
+(`src/lib/doors.ts`). BackGold writes every word: a module is placed on a
+card, a notice is set as the page's heading and a line, a policy in the
+site's prose.
+
+BackGold's api has a page of its own behind each of these addresses, and the
+status says who answers. A link that opens nothing is a 404 with the
+contract's `DOOR_HEADER`: the visitor gets the page the kit drew. A 404
+without it (the api has no surface for this reader), and any error, hands the
+address to the api's page. No door is stored (`Cache-Control: no-store`) or
+indexed. The forms at `/complete-info/<token>` and
+`/volunteer/cancel/<token>` are plain ones the browser sends itself; the api
+answers them back to the same address, a cancel with `?done=1`, which the kit
+passes on.
+
+A volunteer shift's page, `/volunteer/<slug>`, places its sign-up card in the
+page the same way when the api sends it rendered (`signup_module`, asked for
+only on a first-party site and only by a slug the shifts list holds), and
+keeps the card's frame when it does not. A page whose card could not be
+rendered or read that time is not stored.
+
 ## A convention's page
 
 `/events/<slug>` is one event's page, read with the client's `event(slug)`:

@@ -28,8 +28,10 @@ function feed(answer: (opts: ShiftsOptions) => ShiftRow['signup_module'] = () =>
 describe('openShift', () => {
   it("asks for a listed shift's card, on the page of the feed that holds it", async () => {
     const { asked, client } = feed()
-    expect((await openShift(client, 'canvass', true))?.signup_module).toEqual(siteModuleExample)
-    expect(asked).toEqual([{ limit: 50 }, { limit: 50, cursor: 'later' }, { limit: 50, cursor: 'later', signupModule: 'canvass' }])
+    const open = await openShift(client, 'canvass', true)
+    expect(open?.shift.signup_module).toEqual(siteModuleExample)
+    expect(open?.keep).toBe(true)
+    expect(asked).toEqual([{ limit: 50 }, { limit: 50, cursor: 'later' }, { limit: 50, cursor: 'later', signupModule: 'canvass', onNoStore: expect.any(Function) }])
   })
 
   it('never asks by a slug the feed does not list', async () => {
@@ -40,15 +42,22 @@ describe('openShift', () => {
 
   it('asks for no card on a site the api sends none to', async () => {
     const { asked, client } = feed()
-    expect((await openShift(client, 'greeters', false))?.slug).toBe('greeters')
+    expect(await openShift(client, 'greeters', false)).toEqual({ shift: row('greeters'), keep: true })
     expect(asked).toEqual([{ limit: 50 }])
   })
 
-  it('keeps the shift as listed when its card cannot be read, and is null when the feed cannot', async () => {
+  it('is a page to store when the shift is for some people only, and not when its card did not render', async () => {
+    const gated = feed(() => null)
+    expect(await openShift(gated.client, 'greeters', true)).toEqual({ shift: { ...row('greeters'), signup_module: null }, keep: true })
+    const unrendered = feed((opts) => (opts.onNoStore?.(), null))
+    expect(await openShift(unrendered.client, 'greeters', true)).toEqual({ shift: { ...row('greeters'), signup_module: null }, keep: false })
+  })
+
+  it('is the shift as listed, on a page not to store, when its card cannot be read; null when the feed cannot', async () => {
     const failing = feed(() => {
       throw new Error('api down')
     })
-    expect(await openShift(failing.client, 'greeters', true)).toEqual(row('greeters'))
+    expect(await openShift(failing.client, 'greeters', true)).toEqual({ shift: row('greeters'), keep: false })
     expect(await openShift({ shifts: async () => Promise.reject(new Error('api down')) } as unknown as BackgoldContent, 'greeters', true)).toBeNull()
   })
 })

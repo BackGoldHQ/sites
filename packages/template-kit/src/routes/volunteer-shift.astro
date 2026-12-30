@@ -30,8 +30,11 @@ if (bg.setup !== null) return new Response(null, { status: 503 })
 const { client, site } = bg
 const siteName = site.name ?? site.domain
 const slug = Astro.params.slug ?? ''
-const [shift, areas] = await Promise.all([openShift(client, slug, bg.firstParty), volunteerAreas(client)])
+const [open, areas] = await Promise.all([openShift(client, slug, bg.firstParty), volunteerAreas(client)])
+const shift = open?.shift ?? null
 if (!shift) Astro.response.status = 404
+// A shift whose sign-up card could not be read this time shows its frame, on this answer alone.
+if (open && !open.keep) Astro.response.headers.set('Cache-Control', 'no-store')
 
 /** The public event the shift belongs to, by its title; null for a standalone shift or an event the site cannot read. */
 async function partOfOf(): Promise<Link | null> {

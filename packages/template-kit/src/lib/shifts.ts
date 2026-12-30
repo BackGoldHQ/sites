@@ -58,10 +58,11 @@ export async function openShifts(client: BackgoldContent): Promise<ShiftRow[] | 
  * and when it cannot be read. With `placesModules` (a first-party site, the
  * only reader the api sends one to) the page of the feed that holds the shift
  * is asked again for its sign-up card (`signup_module`): only then, since
- * every slug asked for is an answer the api stores. A failed second read
- * leaves the shift as listed, with its frame.
+ * every slug asked for is an answer the api stores. When that read fails, or
+ * the api says its card did not render this time, the shift has its frame
+ * and `keep` is false: a page drawn from it is not one to store.
  */
-export async function openShift(client: BackgoldContent, slug: string, placesModules: boolean): Promise<ShiftRow | null> {
+export async function openShift(client: BackgoldContent, slug: string, placesModules: boolean): Promise<{ shift: ShiftRow; keep: boolean } | null> {
   let cursor: string | undefined
   try {
     for (let read = 0; read < MOST; read += PAGE) {
@@ -69,9 +70,11 @@ export async function openShift(client: BackgoldContent, slug: string, placesMod
       const page = await client.shifts(at)
       const listed = (page.shifts as ShiftRow[]).find((row) => row.slug === slug)
       if (listed) {
-        if (!placesModules) return listed
-        const named = await client.shifts({ ...at, signupModule: slug }).catch(() => null)
-        return (named?.shifts as ShiftRow[] | undefined)?.find((row) => row.slug === slug) ?? listed
+        if (!placesModules) return { shift: listed, keep: true }
+        let keep = true
+        const named = await client.shifts({ ...at, signupModule: slug, onNoStore: () => (keep = false) }).catch(() => null)
+        const shift = (named?.shifts as ShiftRow[] | undefined)?.find((row) => row.slug === slug)
+        return shift ? { shift, keep } : { shift: listed, keep: false }
       }
       if (!page.next_cursor) return null
       cursor = page.next_cursor
