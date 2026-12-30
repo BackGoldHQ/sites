@@ -6093,7 +6093,7 @@ async function checkVolunteer(origin, fixture) {
   if (NONPROFIT) {
     res = await get(origin, '/_backgold/frame.css')
     const skin = await res.text()
-    check(skin.includes(":is([data-bg-fr='form'], [data-bg-fr='signup'], [data-bg-fr='shift']) .bg-fr-submit::before") && skin.includes("[data-bg-fr='shift'] .bg-fr-progress"), "the frame skin draws a shift's card: the mail doodle on its submit, its spots meter")
+    check(skin.includes(":is([data-bg-fr='form'], [data-bg-fr='signup'], [data-bg-fr='shift'], [data-bg-fr='run']) .bg-fr-submit::before") && skin.includes("[data-bg-fr='shift'] .bg-fr-progress"), "the frame skin draws a shift's card: the mail doodle on its submit (as on the run-for-office door's), its spots meter")
   }
   res = await get(fixture.origin, `/embed/shift/pine-valley/${framed.slug}?layout=card`)
   check(res.status === 200 && (await res.text()).includes('data-bg-fr="shift"'), "the fixture's stand-in frame answers at /embed/shift/")

@@ -49,6 +49,12 @@ html[data-bg-look] .bg-fr :is(.bg-fr-card-head, .bg-fr-title, .bg-fr-count),
   letter-spacing: -0.02em;
   text-transform: none;
 }
+/* The heading of a page the module is all of brings its look on the element: here it is every other title's. */
+html[data-bg-look] .bg-fr-title,
+.bg-module[data-bg-look] .bg-fr-title {
+  font-weight: 600 !important;
+  letter-spacing: -0.02em !important;
+}
 html[data-bg-look] .bg-fr :is(.bg-fr-label, .bg-fr-legend),
 .bg-module[data-bg-look] .bg-fr :is(.bg-fr-label, .bg-fr-legend) {
   font-family: var(--bz-font);

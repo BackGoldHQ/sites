@@ -63,6 +63,15 @@ html[data-bg-look] .bg-fr-title,
   text-transform: uppercase;
 }
 
+/* The heading of a page the module is all of brings its look on the element: here it is every other title's. */
+html[data-bg-look] .bg-fr-title,
+.bg-module[data-bg-look] .bg-fr-title {
+  font-size: 22px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.02em !important;
+  text-transform: uppercase !important;
+}
+
 /* Labels, help, the autofill line and the legal lines: the meta line, in the grey. */
 html[data-bg-look] .bg-fr-label,
 .bg-module[data-bg-look] .bg-fr-label { ${META} color: var(--bg-look-muted); }

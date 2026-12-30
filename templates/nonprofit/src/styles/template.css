@@ -2559,6 +2559,19 @@ body::before {
     -webkit-mask: var(--np-d-clip) center / contain no-repeat;
     mask: var(--np-d-clip) center / contain no-repeat;
   }
+  /*
+    A door's card (/run, a donor's or a volunteer's link) and a shift's, drawn
+    in the page, are as tall as what they hold, an application's thousands of
+    pixels. The pen outline stretches with its card: on one this tall it
+    leaves the card's own corners and cuts through the heading. The edge is
+    the card's border instead, on the same hand-cut corners at any height.
+  */
+  :is(.door-module, .shift-signup).module-card:has(> .bg-module) {
+    border: 2px solid var(--edge);
+  }
+  :is(.door-module, .shift-signup).module-card:has(> .bg-module)::before {
+    content: none;
+  }
   @supports (-moz-appearance: none) {
     .module-card {
       border: 2px solid var(--edge);

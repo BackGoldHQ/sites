@@ -28,7 +28,8 @@
     accent, dashed.
   - Choices are chips; the picked one is the primary sticker.
   - The main call is a sticker: a 2px ink border, the hard 3px offset,
-    tilted 1deg; a form's, a sign-up's and a shift's carry the mail doodle; Donate's
+    tilted 1deg; a form's, a sign-up's, a shift's and the
+    run-for-office door's carry the mail doodle; Donate's
     keeps the site's main colour (`--bg-look-button`), every other frame's
     the second (`--bg-look-button-2`). Other buttons are outline stickers.
     A disabled button reads as disabled: flat, faded, no offset.
@@ -87,6 +88,11 @@ html[data-bg-look] .bg-fr :is(.bg-fr-card-head, .bg-fr-title),
 .bg-module[data-bg-look] .bg-fr :is(.bg-fr-card-head, .bg-fr-title) {
   font-variation-settings: var(--np-hand);
   font-weight: 800;
+}
+/* The heading of a page the form is all of stands over the form, not in it. */
+html[data-bg-look] .bg-fr-title:has(~ [data-bg-fr='form']),
+.bg-module[data-bg-look] .bg-fr-title:has(~ [data-bg-fr='form']) {
+  font-variation-settings: var(--np-hand);
 }
 html[data-bg-look] .bg-fr .bg-fr-req,
 .bg-module[data-bg-look] .bg-fr .bg-fr-req {
@@ -208,8 +214,8 @@ html[data-bg-look] [data-bg-fr='donate'] .bg-fr-submit,
   background: var(--bg-look-button);
   color: var(--bg-look-button-ink);
 }
-html[data-bg-look] :is([data-bg-fr='form'], [data-bg-fr='signup'], [data-bg-fr='shift']) .bg-fr-submit::before,
-.bg-module[data-bg-look] :is([data-bg-fr='form'], [data-bg-fr='signup'], [data-bg-fr='shift']) .bg-fr-submit::before {
+html[data-bg-look] :is([data-bg-fr='form'], [data-bg-fr='signup'], [data-bg-fr='shift'], [data-bg-fr='run']) .bg-fr-submit::before,
+.bg-module[data-bg-look] :is([data-bg-fr='form'], [data-bg-fr='signup'], [data-bg-fr='shift'], [data-bg-fr='run']) .bg-fr-submit::before {
   content: '';
   flex: 0 0 auto;
   width: 1.25em;
