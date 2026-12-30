@@ -123,6 +123,12 @@
 // Chrome (the starter's script runs nowhere else), the bot check against
 // the fixture's stand-in for BackGold's check page; with --shots <dir>, the
 // bill's page is saved there at 1280 and 375, light and dark.
+// Every template on the kit runs first-party once more against an api that
+// renders BackGold's modules (checkModulesAndDoors): forms, polls and
+// sign-ups in the page itself, the doors in every state (/run, /privacy,
+// /sms-terms, a donor's and a volunteer's link), a shift's card, and what is
+// stored of them, a new module version included. Everywhere else the fixture
+// sends no module, as an api older than them, so each section is its frame.
 //   node scripts/starter-e2e.mjs --template academy --shots <dir>
 //                                         also writes a full-page PNG of each
 //                                         page it reads in Chrome to <dir>
@@ -2368,14 +2374,74 @@ function liveStream(status) {
   }
 }
 
-function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = false } = {}) {
+// ── What the api renders for BackGold's own template Worker ──────────────────
+
+/** Two values of X-BackGold-Module-Version, as before and after a platform deploy. */
+const MODULE_VERSIONS = ['0a1b2c3d4e5f6071', '18293a4b5c6d7e8f']
+/** The section types that carry a module beside their frame; a Hero does when its capture is on. */
+const MODULE_TYPES = ['FormBlock', 'PollBlock', 'SignupCapture']
+const carriesModule = (section) => !!section.embed && (MODULE_TYPES.includes(section.type) || (section.type === 'Hero' && /\/embed\/signup\//.test(section.embed.iframe ?? '')))
+
+/** A stand-in for what BackGold renders: its markup names the module and what drew it; its runtime is the fixture's own. */
+const fixtureModule = (state, id, inner = '') => ({
+  html: `<section data-e2e-module="${id}" data-e2e-drawn-by="${state.modules}">${inner}<p>${id}</p></section>`,
+  css: '.bg-module[data-bg-look]{color:var(--bg-look-ink)}',
+  runtime: { src: `${state.origin}/lp-runtime/runtime.js`, config: { portalOrigin: 'https://giving.backgold.com', inline: true } },
+})
+
+/** An answer as that Worker reads it: every section that carries a module has one, but a type `state.framedType` names, and none at all while `state.unrendered`. */
+function withModules(value, state) {
+  if (Array.isArray(value)) return value.map((item) => withModules(item, state))
+  if (!value || typeof value !== 'object') return value
+  const out = Object.fromEntries(Object.entries(value).map(([name, item]) => [name, withModules(item, state)]))
+  if (typeof value.type === 'string' && typeof value.id === 'string' && carriesModule(value)) {
+    out.module = state.unrendered || value.type === state.framedType ? null : fixtureModule(state, value.id)
+  }
+  return out
+}
+
+/** Each door state, by the last segment of its address: what its surface answers (GET /surfaces/…). */
+function surfaceAnswer(state, parts, url) {
+  const notice = (named, title, heading, body) => ({ state: named, title, module: null, notice: { heading, body } })
+  const drawn = (named, title, id, inner = '') => ({ state: named, title, module: fixtureModule(state, id, `<h1>${title}</h1>${inner}`), notice: null })
+  const [kind, token] = parts
+  if (kind === 'run' && token === undefined) {
+    return state.runClosed ? notice('closed', 'Run for office', 'Not taking applications right now', 'Check back later.') : drawn('open', 'Run for office with Pine Valley', 'run-door', '<form method="post"><input name="first_name"></form>')
+  }
+  if (kind === 'run') {
+    if (token === 'open') return drawn('open', 'Candidate application', 'application', '<form method="post"><input name="why"></form>')
+    if (token === 'submitted') return notice('submitted', 'Your application', 'We already have your application', 'Reply to the email we sent you.')
+    // An application only the api's own page can draw (a gated form).
+    if (token === 'gated') return undefined
+    return notice('invalid', 'Page not found', 'Page not found', 'This page may have moved.')
+  }
+  if (kind === 'policy') {
+    const title = { privacy: 'Privacy Policy', 'sms-terms': 'SMS Terms &amp; Conditions' }[token]
+    return title && { title: title.replace('&amp;', '&'), html: `<h1>${title}</h1><p class="org">Pine Valley Liberty</p><h2>Who we are</h2><p>The words of ${token}.</p>` }
+  }
+  if (kind === 'complete-info') {
+    if (token === 'open') return drawn('open', 'Two details for your gift', 'complete-info', '<form method="post" action="/complete-info/open"><input name="employer"></form>')
+    if (token === 'done') return notice('done', 'Thank you. Those details are on your gift.', 'Thank you.', 'Those details are on your gift.')
+    return notice('inactive', 'Link inactive', 'Link inactive', 'This link is no longer active.')
+  }
+  if (kind === 'volunteer-cancel') {
+    if (token === 'open') return drawn('open', 'Cancel your spot?', 'cancel-open', '<form method="post" action="/volunteer/cancel/open"><button>Cancel my spot</button></form>')
+    if (token === 'canceled') return drawn('cancelled', url.searchParams.get('done') === '1' ? 'You are off the list' : 'This spot is already canceled', 'cancel-canceled')
+    if (token === 'closed') return drawn('closed', 'This shift is no longer taking changes', 'cancel-closed')
+    return drawn('invalid', 'This link does not open a signup', 'cancel-invalid')
+  }
+  return undefined
+}
+
+/** `modules`: what draws the modules of a first-party reader's answers (MODULE_VERSIONS); without it no answer carries one, as an api older than them. */
+function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = false, modules = null } = {}) {
   const plain = fixtureData(examples, kitchenSections)
   const based = blogBase === 'news' ? newsBaseData(plain, examples) : plain
   // `academy`: the organization is an academy on the academy template's starter (withAcademy).
   const data = academy ? withAcademy(based, examples) : withBusiness(withNonprofit(withCandidate(based, examples), examples), examples)
   // `progress`: what the lesson pages saved, as the api took it; `done`, the lessons it marked finished.
   // `live`: the organization's YouTube stream as GET /live answers it (liveStream), `live`, `upcoming` or `off`.
-  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25, billsFollow: 'published', billsCheck: 'off', challenge: 'pass', challenges: [] }
+  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25, billsFollow: 'published', billsCheck: 'off', challenge: 'pass', challenges: [], modules, framedType: null, unrendered: false, runClosed: false, cards: true, ownDoor: null }
   // The candidate forum's convention as the contract's example draws it, for /__convention?shape=full.
   state.conventionExample = structuredClone(data.events?.conventions?.['candidate-forum']?.convention ?? null)
   const MOUNT = '/api/content/v1'
@@ -2529,6 +2595,11 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
       res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' })
       return res.end(placeholderImage(url.pathname))
     }
+    // The modules' runtime: it says how often it ran.
+    if (url.pathname === '/lp-runtime/runtime.js') {
+      res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' })
+      return res.end('window.__e2eRuntime = (window.__e2eRuntime ?? 0) + 1')
+    }
     // A geometry file by its hash, immutable as the api serves it; any other hash is a 404.
     const geoHash = /^\/lp-runtime\/([0-9a-f]{64})\.json$/.exec(url.pathname)?.[1]
     if (geoHash) {
@@ -2610,6 +2681,13 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     const visitor = visitorHeader === ACADEMY_TOKEN ? ACADEMY_VISITOR : null
     const PRIVATE = { 'Cache-Control': 'private, no-store' }
     const firstParty = req.headers['x-backgold-site'] !== undefined
+    // BackGold's own template Worker: every answer names what draws the
+    // modules, the ETag of one that can carry them too, and one missing a
+    // module that did not render is not to be kept.
+    const template = firstParty && state.modules !== null
+    if (template) headers['X-BackGold-Module-Version'] = state.modules
+    const holdsModules = template && ((parts[0] === 'pages' && parts.length === 2) || ['areas', 'entries', 'events', 'courses', 'sections', 'products', 'collections'].includes(parts[0]))
+    if (holdsModules) headers.ETag = `"v${state.version}.m${state.modules}"`
     const jsonBody = () => {
       try {
         return JSON.parse(rawBody || '{}')
@@ -2707,12 +2785,17 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
       const draft = previewDraft(data.page('home', 'A draft headline, not yet published'))
       return send(200, draft, { 'Cache-Control': 'private, no-store' })
     }
-    if (req.headers['if-none-match'] === etag && !visitor) return send(304)
+    if (template && parts[0] === 'surfaces') {
+      const surface = surfaceAnswer(state, parts.slice(1), url)
+      return surface ? send(200, surface, { ...PRIVATE, ETag: '' }) : missing()
+    }
+    if (req.headers['if-none-match'] === headers.ETag && !visitor) return send(304)
 
     let body
     switch (parts[0]) {
       case 'site':
         body = { site: data.site, legal: data.legal, version: state.version, org_name: data.orgName, org_url: data.orgUrl ?? null }
+        if (template) body.analytics = { provider: 'posthog', key: 'phc_e2eProjectToken0001', ingest: `${state.origin}/ingest`, group: { organization: 'org_e2e' }, site_domain_id: 'cd_e2e', environment: 'test' }
         break
       case 'menus':
         body = data.menus[parts[1]]
@@ -2726,6 +2809,8 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         if (parts[1] === undefined) {
           const own = data.site.event ? data.pages.filter((p) => !p.is_home && !(made && p.slug in made)) : data.pages
           body = { pages: made ? [...own, ...Object.keys(made).map((slug) => madePage(examples, data, slug, made[slug]).summary)] : own }
+          // The organization's own page at a door's address.
+          if (state.ownDoor) body.pages = [...own, { ...own.find((p) => p.slug === 'issues'), id: 'lp_own_door', url: state.ownDoor }]
           break
         }
         if (made?.[parts[1]]) {
@@ -2865,6 +2950,12 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         // GET /shifts: the open volunteer shifts, for an organization that has a feed (the nonprofit's); an older api has none, a 404.
         if (!data.shifts || parts.length !== 1) return missing()
         body = { shifts: data.shifts.slice(0, Number(url.searchParams.get('limit') ?? 20)), next_cursor: null }
+        // The one shift the template Worker names carries its card, which is one moment's.
+        if (template && url.searchParams.has('signup_module')) {
+          const slug = url.searchParams.get('signup_module')
+          body.shifts = body.shifts.map((shift) => (shift.slug === slug ? { ...shift, signup_module: state.cards ? fixtureModule(state, `shift-${slug}`) : null } : shift))
+          return send(200, body, { ...PRIVATE, ETag: '' })
+        }
         break
       case 'events': {
         // GET /events/:slug: an upcoming row whose url ends in the slug, with
@@ -3031,7 +3122,9 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         body = data.sitemap
         break
     }
-    return body === undefined ? missing() : send(200, body)
+    if (body === undefined) return missing()
+    if (!holdsModules) return send(200, body)
+    return send(200, withModules(body, state), state.unrendered ? { ...PRIVATE, ETag: '' } : {})
   }
 
   return new Promise((resolveServer) => {
@@ -5743,6 +5836,197 @@ function shiftStubFrame(search) {
     '<button class="bg-fr-submit" type="submit">Sign up for this shift</button>' +
     `</form><script>${script}</script></body></html>`
   )
+}
+
+/** What a page holds once however many modules it draws: the modules' stylesheet, the runtime's config, the loader, and the template's skin. */
+const moduleParts = (html) => ({
+  css: (html.match(/<style[^>]*\bdata-bg-module-css/g) ?? []).length,
+  config: (html.match(/\bid="__gg-config"/g) ?? []).length,
+  loader: (html.match(/<script\b[^>]*type="module"[^>]*(ModuleRuntime|data-bg-runtime)[^>]*>|<script type="module">[^<]*__gg-config/g) ?? []).length,
+  skin: (html.match(/<link[^>]*\bdata-bg-module-skin/g) ?? []).length,
+})
+const FRAME_SKIN = ON_KIT && /\bframeSkin:\s*true/.test(readFileSync(join(TEMPLATE, 'src/template.ts'), 'utf8'))
+
+/** Every module the page drew, in order: its id and what drew it. */
+const modulesOf = (html) => [...html.matchAll(/<div class="bg-module"[^>]*><section data-e2e-module="([^"]+)" data-e2e-drawn-by="([^"]+)"/g)].map((m) => ({ id: m[1], by: m[2] }))
+
+/**
+ * The site as BackGold serves it, first-party, by an api that renders modules:
+ * every form, poll and sign-up in the page itself, the doors drawn from
+ * their surfaces, a shift's card in its page, and what is stored of it all.
+ */
+async function checkModulesAndDoors(siteDir, fixture, chrome) {
+  log("\nBackGold's modules in the page, and the doors (first-party)")
+  const { state, data } = fixture
+  const firstParty = await startFirstPartyWorker(siteDir, fixture, 'doors')
+  const origin = firstParty.origin
+  try {
+    const republish = async () => {
+      const hook = await signedWebhook(origin, fixture.bump(state.headline), WEBHOOK_SECRET)
+      if (hook.status !== 204) throw new Error(`the webhook answered ${hook.status}`)
+    }
+    const revalidate = async () => {
+      const res = await fetch(`${origin}/api/backgold/revalidate`, { method: 'POST', headers: { Authorization: `Bearer ${WEBHOOK_SECRET}` } })
+      if (res.status !== 204) throw new Error(`revalidate answered ${res.status}`)
+    }
+    const read = async (path) => {
+      const res = await get(origin, path)
+      return { status: res.status, headers: res.headers, cache: res.headers.get('x-backgold-cache'), control: res.headers.get('cache-control') ?? '', html: await res.text() }
+    }
+
+    // Sections. The kitchen sink holds one of each; a1-home holds the band Above the footer.
+    const expected = (sections) => sections.filter(carriesModule).map((s) => s.id)
+    const sink = data.page('kitchen-sink')
+    const types = [...new Set(sink.sections.filter(carriesModule).map((s) => s.type))]
+    check(['FormBlock', 'PollBlock', 'SignupCapture', 'Hero'].every((type) => types.includes(type)), `the fixture's kitchen sink has a form, a poll, a sign-up and a Hero's sign-up that carry a module (${types.join(', ')})`)
+    let page = await read('/kitchen-sink')
+    let drawn = modulesOf(page.html)
+    const wanted = expected(sink.sections)
+    check(page.status === 200 && wanted.every((id) => drawn.filter((m) => m.id === id).length === 1) && drawn.length === wanted.length, `each is drawn in the page once, where BackGold's markup goes in unescaped (${drawn.map((m) => m.id).join(', ')})`)
+    const framed = tags(page.html, 'iframe').filter((tag) => /\/f\/|\/embed\/signup\/|\/embed\/poll/.test(tag))
+    check(framed.length === 0, `and none of them in a frame (${framed.length})`)
+    const once = { css: 1, config: 1, loader: 1, skin: FRAME_SKIN ? 1 : 0 }
+    check(JSON.stringify(moduleParts(page.html)) === JSON.stringify(once), `the page carries one stylesheet, one config and one runtime loader for them all${FRAME_SKIN ? ', and the template’s skin once' : ''} (${JSON.stringify(moduleParts(page.html))})`)
+    check(!page.html.includes('/lp-runtime/runtime.js"></script>'), 'the runtime itself is not in the page: the loader asks for it when a module is wanted')
+    check((await read('/kitchen-sink')).cache === 'HIT', 'and the page is stored')
+
+    page = await read('/a1-home')
+    drawn = modulesOf(page.html)
+    const footerAt = page.html.indexOf('id="above-the-footer"')
+    check(footerAt > -1 && page.html.indexOf('data-e2e-module="SignupCapture-a1"') > footerAt && drawn.filter((m) => m.id === 'SignupCapture-a1').length === 1, 'the sign-up band Above the footer is placed in the page too')
+    check(JSON.stringify(moduleParts(page.html)) === JSON.stringify(once), 'with what a page needs for its modules, once')
+    const bare = await read('/issues')
+    if (modulesOf(bare.html).length === 0) check(Object.values(moduleParts(bare.html)).every((n) => n === 0), 'a page with no module carries none of it')
+
+    state.framedType = 'PollBlock'
+    await republish()
+    page = await read('/kitchen-sink')
+    const poll = sink.sections.find((s) => s.type === 'PollBlock')
+    check(
+      tags(page.html, 'iframe').some((tag) => tag.includes(poll.embed.iframe.replace(/&/g, '&amp;'))) && !modulesOf(page.html).some((m) => m.id === poll.id) && modulesOf(page.html).length === wanted.length - 1,
+      'a section BackGold sends no module for is its frame, beside the others in the page',
+    )
+    state.framedType = null
+
+    // An answer missing a module that did not render: good for the visitor who asked, and kept nowhere.
+    state.unrendered = true
+    await republish()
+    const [first, second] = [await read('/kitchen-sink'), await read('/kitchen-sink')]
+    check([first, second].every((p) => p.status === 200 && p.cache === 'MISS' && p.control === 'no-store' && modulesOf(p.html).length === 0), `a page drawn from an answer BackGold says not to keep has its frames and is never stored (${first.cache} ${first.control}, ${second.cache} ${second.control})`)
+    state.unrendered = false
+    const [third, fourth] = [await read('/kitchen-sink'), await read('/kitchen-sink')]
+    check(third.cache === 'MISS' && modulesOf(third.html).length === wanted.length && fourth.cache === 'HIT', `and the next one, whole, is (${third.cache}, ${fourth.cache})`)
+
+    // A platform deploy: what draws the modules changes and the content version does not.
+    await revalidate()
+    check((await read('/kitchen-sink')).cache === 'HIT', 'the once-a-minute check of the version leaves a stored page stored')
+    const { version } = state
+    state.modules = MODULE_VERSIONS[1]
+    await revalidate()
+    page = await read('/kitchen-sink')
+    check(
+      page.cache === 'MISS' && state.version === version && modulesOf(page.html).length === wanted.length && modulesOf(page.html).every((m) => m.by === MODULE_VERSIONS[1]),
+      `a new module version retires it at the same content version, and every module is the new one's (${page.cache}, ${[...new Set(modulesOf(page.html).map((m) => m.by))].join(', ')})`,
+    )
+    check((await read('/kitchen-sink')).cache === 'HIT', 'and the page is stored under the new one')
+
+    // The doors.
+    const noindex = (html) => /<meta name="robots" content="noindex"/.test(html)
+    const analytics = (html) => html.includes('data-backgold-analytics')
+    const h1s = (html) => [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => plain(m[1]))
+    const DOORS = [
+      ['/run', 'open', 200, 'Run for office with Pine Valley', 'run-door'],
+      ['/privacy', '', 200, 'Privacy Policy', null],
+      ['/sms-terms', '', 200, 'SMS Terms & Conditions', null],
+      ['/run/open', 'open', 200, 'Candidate application', 'application'],
+      ['/run/submitted', 'submitted', 200, 'We already have your application', null],
+      ['/run/unknown', 'invalid', 404, 'Page not found', null],
+      ['/complete-info/open', 'open', 200, 'Two details for your gift', 'complete-info'],
+      ['/complete-info/done', 'done', 200, 'Thank you.', null],
+      ['/complete-info/unknown', 'inactive', 404, 'Link inactive', null],
+      ['/volunteer/cancel/open', 'open', 200, 'Cancel your spot?', 'cancel-open'],
+      ['/volunteer/cancel/canceled', 'cancelled', 200, 'This spot is already canceled', 'cancel-canceled'],
+      ['/volunteer/cancel/canceled?done=1', 'cancelled, just now', 200, 'You are off the list', 'cancel-canceled'],
+      ['/volunteer/cancel/closed', 'closed', 200, 'This shift is no longer taking changes', 'cancel-closed'],
+      ['/volunteer/cancel/unknown', 'invalid', 404, 'This link does not open a signup', 'cancel-invalid'],
+    ]
+    const checkDoor = async ([path, named, status, heading, module]) => {
+      const [door, again] = [await read(path), await read(path)]
+      const token = /^\/(run|complete-info|volunteer\/cancel)\/./.test(path)
+      const ids = modulesOf(door.html).map((m) => m.id)
+      const facts = { status: door.status, header: door.headers.get('x-backgold-door'), control: door.control, again: again.cache, noindex: noindex(door.html), analytics: analytics(door.html), h1: h1s(door.html), modules: ids }
+      check(
+        door.status === status &&
+          (door.headers.get('x-backgold-door') !== null) === (status === 404) &&
+          door.control === 'no-store' &&
+          again.cache === 'MISS' &&
+          noindex(door.html) === token &&
+          analytics(door.html) === !token &&
+          h1s(door.html).join() === heading &&
+          ids.join() === (module ?? ''),
+        `${path}${named ? ` (${named})` : ''}: ${status}${status === 404 ? ' under X-BackGold-Door' : ''}, never stored, ${token ? 'not indexed, no analytics' : 'indexable'}, one <h1>, BackGold's ${module ? 'module' : 'words'}${door.status === status ? '' : ` (got ${JSON.stringify(facts)})`}`,
+      )
+    }
+    for (const door of DOORS) await checkDoor(door)
+    state.runClosed = true
+    await checkDoor(['/run', 'closed', 200, 'Not taking applications right now', null])
+    state.runClosed = false
+    const gated = await read('/run/gated')
+    check(gated.status === 404 && gated.headers.get('x-backgold-door') === null && gated.control === 'no-store', "a door BackGold has no surface for is a 404 with no X-BackGold-Door, so the api's own page stands")
+    const asked = state.seen.filter((r) => r.path === '/surfaces/run').length
+    state.ownDoor = '/run'
+    await republish()
+    const own = await read('/run')
+    check(own.status === 200 && own.headers.get('x-backgold-page') === 'lp_issues' && modulesOf(own.html).every((m) => m.id !== 'run-door') && state.seen.filter((r) => r.path === '/surfaces/run').length === asked, "the organization's own page at a door's address wins, and the surface is never read")
+    state.ownDoor = null
+    await republish()
+
+    // A shift's page.
+    const { slug } = data.shifts[0]
+    const lists = () => state.seen.filter((r) => r.path === '/shifts' && !r.search.includes('signup_module')).length
+    const cards = () => state.seen.filter((r) => r.path === '/shifts' && r.search.includes(`signup_module=${slug}`)).length
+    await read('/volunteer')
+    const [listsBefore, cardsBefore] = [lists(), cards()]
+    const shifts = [await read(`/volunteer/${slug}`), await read(`/volunteer/${slug}`)]
+    check(
+      shifts.every((p) => p.status === 200 && p.cache === 'MISS' && p.control === 'no-store' && modulesOf(p.html).some((m) => m.id === `shift-${slug}`) && !p.html.includes('/embed/shift/')),
+      "a shift's sign-up card is placed in its page, which is never stored: the card is one moment's",
+    )
+    check(cards() === cardsBefore + 2 && lists() === listsBefore, `each view asks for the card alone, the list served as stored (${cards() - cardsBefore} cards, ${lists() - listsBefore} lists)`)
+    state.cards = false
+    const withoutCard = await read(`/volunteer/${slug}`)
+    check(withoutCard.status === 200 && withoutCard.html.includes('/embed/shift/') && !modulesOf(withoutCard.html).some((m) => m.id.startsWith('shift-')), 'a shift BackGold sends no card for keeps its frame')
+    state.cards = true
+    const strangers = cards()
+    check((await read('/volunteer/no-such-shift')).status === 404 && state.seen.every((r) => !r.search.includes('signup_module=no-such-shift')) && cards() === strangers, 'and a slug the list does not hold is a 404, its card never asked for')
+
+    if (chrome) {
+      const browser = await headlessChrome(chrome)
+      try {
+        browser.requested()
+        await browser.open(`${origin}/kitchen-sink`, 'light')
+        const waited = `new Promise((done) => { const at = Date.now(); const look = () => (window.__e2eRuntime || Date.now() - at > 5000 ? done(window.__e2eRuntime ?? 0) : setTimeout(look, 50)); look() })`
+        await browser.evaluate("document.querySelector('.bg-module').scrollIntoView()")
+        const ran = await browser.evaluate(waited)
+        await browser.evaluate("window.scrollTo(0, document.body.scrollHeight), new Promise((done) => setTimeout(done, 300))")
+        const loads = browser.requested().filter((url) => url.endsWith('/lp-runtime/runtime.js')).length
+        check(ran === 1 && loads === 1 && (await browser.evaluate('window.__e2eRuntime')) === 1, `in Chrome the runtime is asked for and run once for the whole page (${loads}, ${ran})`)
+      } finally {
+        await browser.close()
+      }
+    }
+  } finally {
+    await killTree(firstParty.child)
+  }
+}
+
+/** A site that reads with a key is sent no surface: a door's address is the plain 404. */
+async function checkDoorsWithKey(origin) {
+  for (const path of ['/run', '/privacy', '/volunteer/cancel/open']) {
+    const res = await get(origin, path)
+    await res.text()
+    check(res.status === 404 && res.headers.get('x-backgold-door') === null, `with a site key ${path} is the plain 404 (got ${res.status})`)
+  }
 }
 
 /** The volunteer pages, on the organization the fixture serves (the nonprofit's shifts on --template nonprofit). */
@@ -8928,6 +9212,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     if (TEMPLATE_NAME === 'astro-starter' || ON_KIT) await checkBills(configured.origin, fixture, PARTY ? chrome : null)
     if (ON_KIT) await checkWatchLive(configured.origin, fixture)
     if (ON_KIT) await checkStore(configured.origin, fixture)
+    if (ON_KIT) await checkDoorsWithKey(configured.origin)
     if (ON_KIT) await checkConvention(configured.origin, fixture, PARTY ? chrome : null)
     if (ON_KIT) await checkConventionSite(configured.origin, fixture, PARTY ? chrome : null, examples)
     await checkSitePreview(configured.origin, fixture, chrome)
@@ -8947,6 +9232,13 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     // The party run has Chrome; the starter's run uses one when $CHROME_BIN names it (its script and the bot check run only there).
     const starterChrome = TEMPLATE_NAME === 'astro-starter' && process.env.CHROME_BIN && existsSync(process.env.CHROME_BIN) ? process.env.CHROME_BIN : null
     await checkBillFollow(siteDir, followFixture, PARTY ? chrome : starterChrome)
+  }
+
+  // The modules and the doors, first-party, on their own Worker, fixture and local KV.
+  if (ON_KIT) {
+    const doorsFixture = await startFixture(examples, kitchen.sections, 'blog', { modules: MODULE_VERSIONS[0] })
+    log(`Fixture Content API for the modules and the doors: ${doorsFixture.origin}`)
+    await checkModulesAndDoors(siteDir, doorsFixture, chrome)
   }
 
   // The academy first-party, on its own Worker, fixture and local KV.
@@ -9015,7 +9307,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     await killTree(redeployed.child)
   }
 
-  const workerLog = ['configured', 'news', 'setup', 'redeployed', ...(followRun ? ['follow'] : []), ...(ACADEMY ? ['first-party'] : [])].map((name) => readFileSync(join(work, `wrangler-${name}.log`), 'utf8')).join('')
+  const workerLog = ['configured', 'news', 'setup', 'redeployed', ...(followRun ? ['follow'] : []), ...(ON_KIT ? ['doors'] : []), ...(ACADEMY ? ['first-party'] : [])].map((name) => readFileSync(join(work, `wrangler-${name}.log`), 'utf8')).join('')
   check(!workerLog.includes(SECRET_KEY) && !workerLog.includes(WEBHOOK_SECRET), 'no secret reached the Worker log')
   log('\nAll checks passed.')
 }
