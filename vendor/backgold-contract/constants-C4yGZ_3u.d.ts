@@ -28,11 +28,12 @@ type SurfacePolicyKind = (typeof SURFACE_POLICY_KINDS)[number];
 /** GET /surfaces/complete-info/:token. `done`: the details are already in. `inactive`: the link is unknown or expired. */
 declare const SURFACE_COMPLETE_INFO_STATES: readonly ["open", "done", "inactive"];
 type SurfaceCompleteInfoState = (typeof SURFACE_COMPLETE_INFO_STATES)[number];
-/** What a complete-info link asks a donor for. */
-declare const SURFACE_COMPLETE_INFO_FIELDS: readonly ["employer", "occupation"];
-type SurfaceCompleteInfoField = (typeof SURFACE_COMPLETE_INFO_FIELDS)[number];
-/** GET /surfaces/volunteer-cancel/:token. `cancelled`: the signup is already off the shift. `invalid`: the link names no signup. */
-declare const SURFACE_VOLUNTEER_CANCEL_STATES: readonly ["open", "cancelled", "invalid"];
+/**
+ * GET /surfaces/volunteer-cancel/:token. `cancelled`: the signup is already
+ * off the shift. `closed`: the shift has ended or was called off, so there is
+ * nothing to cancel. `invalid`: the link names no signup.
+ */
+declare const SURFACE_VOLUNTEER_CANCEL_STATES: readonly ["open", "cancelled", "closed", "invalid"];
 type SurfaceVolunteerCancelState = (typeof SURFACE_VOLUNTEER_CANCEL_STATES)[number];
 /** The statuses GET /live answers with a stream. */
 declare const LIVE_STREAM_STATUSES: readonly ["live", "upcoming"];
@@ -130,4 +131,4 @@ type ContentWebhookEvent = (typeof CONTENT_WEBHOOK_EVENTS)[number];
 declare const BACKGOLD_SURFACE_PATHS: readonly ["donate", "join", "store", "events", "blog", "petition", "form", "poll", "frame", "run", "privacy", "sms-terms"];
 type BackgoldSurfacePath = (typeof BACKGOLD_SURFACE_PATHS)[number];
 
-export { type SiteSectionRole as A, type BackgoldSurfacePath as B, type ContentFieldKind as C, type ShiftPublicState as D, type EventAddonSoldWith as E, type ShiftPublicSubjectKind as F, type SiteMode as G, type SitemapUrlKind as H, type ItemQuestionScope as I, type StatTileFigure as J, type SurfaceVolunteerCancelState as K, type LiveStreamStatus as L, type AfterSignEventState as M, type SiteApiKeyKind as N, type OfficialStance as O, type PetitionPictureFormat as P, type ContentWebhookEvent as Q, SITE_KEY_PREFIXES as R, type SurfaceCompleteInfoState as S, type SitePageModuleKind as T, type SurfacePolicyKind as U, type BuiltInContentTypeKey as V, type ContentTypeIcon as W, type BuiltInTaxonomyKey as X, type ContentReferenceTarget as Y, type ProductAvailability as a, type SurfaceCompleteInfoField as b, type EventEntitlementKind as c, type EventSessionKind as d, type EventSessionReservationMode as e, type EventPackageSaleState as f, type EventSaleWindowKind as g, type EventTrackColor as h, type EventSponsorBenefitKind as i, type ContentAccessLevel as j, type BylineRoleLabel as k, type EventPhase as l, type SiteNavItemType as m, type SiteNavShowsOn as n, type SiteMenuKey as o, type CouncilLabelKind as p, type StoreAttributeKind as q, type ProductShipTo as r, type BillStepKey as s, type BillPublicStepState as t, type BillPositionKind as u, type BillReadAlignment as v, type BillCitationBearing as w, type SurfaceRunApplicationState as x, type SurfaceRunState as y, type SiteSectionKind as z };
+export { type ShiftPublicState as A, type BackgoldSurfacePath as B, type ContentFieldKind as C, type ShiftPublicSubjectKind as D, type EventAddonSoldWith as E, type SiteMode as F, type SitemapUrlKind as G, type StatTileFigure as H, type ItemQuestionScope as I, type SurfaceVolunteerCancelState as J, type AfterSignEventState as K, type LiveStreamStatus as L, type SiteApiKeyKind as M, type ContentWebhookEvent as N, type OfficialStance as O, type PetitionPictureFormat as P, SITE_KEY_PREFIXES as Q, type SitePageModuleKind as R, type SurfaceCompleteInfoState as S, type SurfacePolicyKind as T, type BuiltInContentTypeKey as U, type ContentTypeIcon as V, type BuiltInTaxonomyKey as W, type ContentReferenceTarget as X, type ProductAvailability as a, type EventEntitlementKind as b, type EventSessionKind as c, type EventSessionReservationMode as d, type EventPackageSaleState as e, type EventSaleWindowKind as f, type EventTrackColor as g, type EventSponsorBenefitKind as h, type ContentAccessLevel as i, type BylineRoleLabel as j, type EventPhase as k, type SiteNavItemType as l, type SiteNavShowsOn as m, type SiteMenuKey as n, type CouncilLabelKind as o, type StoreAttributeKind as p, type ProductShipTo as q, type BillStepKey as r, type BillPublicStepState as s, type BillPositionKind as t, type BillReadAlignment as u, type BillCitationBearing as v, type SurfaceRunApplicationState as w, type SurfaceRunState as x, type SiteSectionKind as y, type SiteSectionRole as z };

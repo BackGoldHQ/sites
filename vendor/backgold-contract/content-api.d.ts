@@ -1,5 +1,5 @@
-import { B as BackgoldSurfacePath, P as PetitionPictureFormat, a as ProductAvailability, S as SurfaceCompleteInfoState, b as SurfaceCompleteInfoField, C as ContentFieldKind, E as EventAddonSoldWith, c as EventEntitlementKind, d as EventSessionKind, e as EventSessionReservationMode, f as EventPackageSaleState, g as EventSaleWindowKind, h as EventTrackColor, i as EventSponsorBenefitKind, j as ContentAccessLevel, k as BylineRoleLabel, l as EventPhase, L as LiveStreamStatus, m as SiteNavItemType, n as SiteNavShowsOn, o as SiteMenuKey, O as OfficialStance, p as CouncilLabelKind, q as StoreAttributeKind, r as ProductShipTo, I as ItemQuestionScope, s as BillStepKey, t as BillPublicStepState, u as BillPositionKind, v as BillReadAlignment, w as BillCitationBearing, x as SurfaceRunApplicationState, y as SurfaceRunState, z as SiteSectionKind, A as SiteSectionRole, D as ShiftPublicState, F as ShiftPublicSubjectKind, G as SiteMode, H as SitemapUrlKind, J as StatTileFigure, K as SurfaceVolunteerCancelState, M as AfterSignEventState, N as SiteApiKeyKind } from './constants-BbgZRtuv.js';
-export { Q as ContentWebhookEvent, R as SITE_KEY_PREFIXES, T as SitePageModuleKind, U as SurfacePolicyKind } from './constants-BbgZRtuv.js';
+import { B as BackgoldSurfacePath, P as PetitionPictureFormat, a as ProductAvailability, S as SurfaceCompleteInfoState, C as ContentFieldKind, E as EventAddonSoldWith, b as EventEntitlementKind, c as EventSessionKind, d as EventSessionReservationMode, e as EventPackageSaleState, f as EventSaleWindowKind, g as EventTrackColor, h as EventSponsorBenefitKind, i as ContentAccessLevel, j as BylineRoleLabel, k as EventPhase, L as LiveStreamStatus, l as SiteNavItemType, m as SiteNavShowsOn, n as SiteMenuKey, O as OfficialStance, o as CouncilLabelKind, p as StoreAttributeKind, q as ProductShipTo, I as ItemQuestionScope, r as BillStepKey, s as BillPublicStepState, t as BillPositionKind, u as BillReadAlignment, v as BillCitationBearing, w as SurfaceRunApplicationState, x as SurfaceRunState, y as SiteSectionKind, z as SiteSectionRole, A as ShiftPublicState, D as ShiftPublicSubjectKind, F as SiteMode, G as SitemapUrlKind, H as StatTileFigure, J as SurfaceVolunteerCancelState, K as AfterSignEventState, M as SiteApiKeyKind } from './constants-C4yGZ_3u.js';
+export { N as ContentWebhookEvent, Q as SITE_KEY_PREFIXES, R as SitePageModuleKind, T as SurfacePolicyKind } from './constants-C4yGZ_3u.js';
 
 type ComityChamber = 'lower' | 'upper';
 type BillStageStep = 0 | 1 | 2 | 3 | 4 | 5;
@@ -1334,7 +1334,12 @@ interface ShiftsListRow {
     lock: EntryLock | null;
     signup_url: string;
     signup_embed: SectionEmbed;
-    /** The card `signup_embed` frames, rendered, as a section's `module` is: absent on every keyed read. */
+    /**
+     * The card `signup_embed` frames, rendered, as a section's `module` is: only
+     * on the one shift BackGold's own template Worker names
+     * (`?signup_module=<slug>`), and absent everywhere else. Null when that shift
+     * is for some people only or its card could not be rendered: frame it.
+     */
     signup_module?: SiteModule | null;
 }
 /** GET /shifts — the organization's open public shifts, soonest first, one page at a time. */
@@ -1353,58 +1358,53 @@ interface ShiftLiveCounts {
 interface ShiftsLiveResponse {
     shifts: ShiftLiveCounts[];
 }
-/** GET /surfaces/run: the run-for-office door. */
-interface RunSurfaceResponse {
-    state: SurfaceRunState;
-    title: string;
-    module: SiteModule | null;
-    notice: string | null;
+/** What a door with nothing to fill in says: a heading and a sentence or two under it, plain text. */
+interface SurfaceNotice {
+    heading: string;
+    body: string;
 }
-/** GET /surfaces/run/:token: the application an applicant's personal link opens. */
-interface RunApplicationSurfaceResponse {
-    state: SurfaceRunApplicationState;
+/** Where a door stands for the visitor who opened it, and the one thing its page holds. */
+type SurfaceResponse<State extends string> = {
+    state: State;
     title: string;
-    module: SiteModule | null;
-    notice: string | null;
-}
-/** GET /surfaces/policy/:kind: a policy as BackGold writes it. `html` is its body, with no page around it. */
+} & ({
+    module: SiteModule;
+    notice: null;
+} | {
+    module: null;
+    notice: SurfaceNotice;
+});
+/** GET /surfaces/run: the run-for-office door while it is open, a notice while it is closed. */
+type RunSurfaceResponse = SurfaceResponse<SurfaceRunState>;
+/** GET /surfaces/run/:token: the application an applicant's personal link opens; a notice once it is in, and for a link that opens nothing. */
+type RunApplicationSurfaceResponse = SurfaceResponse<SurfaceRunApplicationState>;
+/** GET /surfaces/policy/:kind: a policy as BackGold writes it. `html` is its body, its own h1 included, with no page around it. */
 interface PolicySurfaceResponse {
     title: string;
     html: string;
 }
 /**
- * GET /surfaces/complete-info/:token: the two details a gift is missing.
- * `first_name` (`there` when BackGold holds none) and `gift_date`
- * (`YYYY-MM-DD`) are null, and `fields` is empty, unless the state is `open`.
- * `post` takes the fields as JSON.
+ * GET /surfaces/complete-info/:token: the form for the two details a gift is
+ * missing, which needs no script; a notice once they are in, and for a link
+ * that is unknown or expired. A form sent from the site's page lands back on
+ * the same address, where the state is then `done`.
  */
-interface CompleteInfoSurfaceResponse {
-    state: SurfaceCompleteInfoState;
-    title: string;
-    first_name: string | null;
-    gift_date: string | null;
-    fields: SurfaceCompleteInfoField[];
-    post: string | null;
-}
-/** The shift a cancel link names. */
-interface VolunteerCancelShift {
-    title: string;
-    starts_at: string;
-    ends_at: string;
-    /** The organization's IANA zone: show the shift's times in it. */
-    timezone: string;
-    /** The shift's own page on the site, to keep the spot; null when it has no public one. */
-    url: string | null;
-    /** True when the signup is in line for the shift rather than holding a spot on it. */
-    waitlisted: boolean;
-}
-/** GET /surfaces/volunteer-cancel/:token: the page a shift confirmation's cancel link opens. `shift` is null when the state is `invalid`. */
-interface VolunteerCancelSurfaceResponse {
-    state: SurfaceVolunteerCancelState;
-    title: string;
-    shift: VolunteerCancelShift | null;
-    post: string | null;
-}
+type CompleteInfoSurfaceResponse = SurfaceResponse<SurfaceCompleteInfoState>;
+/**
+ * GET /surfaces/volunteer-cancel/:token: the page a shift confirmation's cancel
+ * link opens, a module in every state. A cancel sent from the site's page lands
+ * back on the same address with `?done=1`: pass it on (`?done=1`) and a
+ * `cancelled` module thanks the volunteer, where without it the module says the
+ * spot was already canceled.
+ */
+type VolunteerCancelSurfaceResponse = SurfaceResponse<SurfaceVolunteerCancelState>;
+/**
+ * The response header a template sets, to any value, on the 404 page it draws
+ * itself at a door's address (`/run/<token>`, `/privacy`, …). BackGold gives
+ * the visitor that page. A 404 at a door without it means the template draws no
+ * such door, and BackGold answers with its own page instead.
+ */
+declare const DOOR_HEADER = "X-BackGold-Door";
 /**
  * One bill the organization put on its site, as GET /bills lists it. Bill
  * facts are the legislature's, as ComityNews reports them; `stance` is the
@@ -3713,4 +3713,4 @@ declare function projectedBlockProps(block: {
     props: Props;
 }, ctx: ProjectDocumentContext): Props | null;
 
-export { type AreaItem, type Areas, type AreasResponse, type Author, type AuthorResponse, type AuthorsResponse, BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, type CollectionDetail, type CollectionResponse, type CollectionSummary, type CollectionsResponse, type CompleteInfoSurfaceResponse, ContentAccessLevel, type ContentApiBlockRole, type ContentApiBlockSpec, type ContentApiBlockType, type ContentApiDataSpec, type ContentApiEmbedUrls, type ContentApiError, type ContentApiLegal, type ContentApiLinkSpec, type ContentApiRowField, type ContentApiRowFields, type ContentApiRowList, ContentFieldKind, type ContentTypeField, type ContentTypeSummary, type ConventionAddon, type ConventionDay, type ConventionEntitlement, type ConventionOffer, type ConventionPackage, type ConventionPackageWindow, type ConventionProgram, type ConventionRoom, type ConventionSession, type ConventionSpeaker, type ConventionSponsor, type ConventionSponsors, type ConventionSponsorship, type ConventionTrack, type ConventionWindow, type CourseDetail, type CourseLesson, type CourseProgress, type CourseResponse, type CourseSummary, type CoursesResponse, EVENTS_WINDOW_MAX_DAYS, type EmbedLook, type EmbedLookColors, type EmbedLookFont, type EmbedLookPage, type EmbedLookToken, type EntriesResponse, type Entry, type EntryAuthor, type EntryCursor, type EntryDetail, type EntryLock, type EntryRenditions, type EntryResponse, type EntryTerm, type EventConvention, type EventConventionResponse, type EventDetail, type EventLiveCounts, EventPackageSaleState, EventPhase, type EventResponse, type EventTypeSummary, type EventsListRow, type EventsLiveResponse, type EventsResponse, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, type LessonProgressRequest, type LessonProgressResponse, type LessonResponse, type LiveResponse, type LiveStream, LiveStreamStatus, type Material, type MenuItem, type MenuResponse, type MenuShowsOn, type MenuShowsOnPage, type MenuTarget, type OfficialRosterSeat, PETITION_RECRUITER_ROWS, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, type PageResponse, type PageSummary, type PagesResponse, type PetitionDistrictCounts, type PetitionDistrictFigures, type PetitionOfficial, type PetitionOfficialFigures, type PetitionOfficialsEvent, type PetitionRecruiter, type PetitionRecruiterFigures, type PetitionRecruiters, type PolicySurfaceResponse, type ProductAttribute, type ProductCollectionRef, type ProductDepartment, type ProductDepartmentTerm, type ProductDetail, type ProductFacet, type ProductFacetValue, type ProductItem, type ProductLive, type ProductPhoto, type ProductQuestion, type ProductResponse, type ProductSeo, type ProductSummary, type ProductTerm, type ProductsLiveResponse, type ProductsResponse, type ProjectDocumentContext, type PublicBill, type PublicBillPlank, type PublicBillPosition, type PublicBillResponse, type PublicBillRow, type PublicBillSponsor, type PublicBillStep, type PublicBillsResponse, type RedirectsResponse, type RunApplicationSurfaceResponse, type RunSurfaceResponse, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_PATH_MAX, SITE_RETURN_PATH_RE, type Section, type SectionBand, type SectionBleed, type SectionData, type SectionEmbed, type SectionLayout, type SectionLayoutType, type SectionLink, type SectionLinkTarget, type SectionMedia, type SectionOption, type SectionPetition, type SectionsResponse, type ShiftLiveCounts, type ShiftSubject, type ShiftsListRow, type ShiftsLiveResponse, type ShiftsResponse, type SiteAnalytics, type SiteArea, type SiteBill, type SiteBillFollow, type SiteBillResponse, type SiteChromeClosing, type SiteChromeLink, type SiteChromeResponse, type SiteFooterLayout, type SiteHeaderLayout, SiteMenuKey, type SiteModule, type SitePreviewResponse, type SiteResponse, type SiteTheme, type SiteThemeColors, type SiteThemeFont, type SiteThemeTokens, type SitemapResponse, SitemapUrlKind, type StatFigures, SurfaceCompleteInfoField, SurfaceCompleteInfoState, SurfaceRunApplicationState, SurfaceRunState, SurfaceVolunteerCancelState, TEMPLATE_SECTION_TYPES, type TemplateSectionType, type TermsResponse, type TypesResponse, UNNAMED_RECRUITER, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, type Visitor, type VisitorExchangeRequest, type VisitorExchangeResponse, type VisitorResponse, type VolunteerCancelShift, type VolunteerCancelSurfaceResponse, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, embedLookCss, encodeEntryCursor, isSafeContentHref, isSitePath, maskSiteKey, petitionDistrictsShow, petitionHeaderFramesBlock, petitionHeaderHasMap, petitionHeaderIsDrawn, petitionHeaderIsLanding, petitionOfficialsEventOf, petitionOfficialsOf, projectDocument, projectedBlockProps, sectionProps, siteKeyKind, statFigureText, statTileFigure, topRecruiters };
+export { type AreaItem, type Areas, type AreasResponse, type Author, type AuthorResponse, type AuthorsResponse, BLOCK_BAND_INTRINSICS, CONTENT_API_AREA_BLOCKS, CONTENT_API_BLOCKS, CONTENT_API_PREFIX, CONVENTION_SECTION_TYPES, type CollectionDetail, type CollectionResponse, type CollectionSummary, type CollectionsResponse, type CompleteInfoSurfaceResponse, ContentAccessLevel, type ContentApiBlockRole, type ContentApiBlockSpec, type ContentApiBlockType, type ContentApiDataSpec, type ContentApiEmbedUrls, type ContentApiError, type ContentApiLegal, type ContentApiLinkSpec, type ContentApiRowField, type ContentApiRowFields, type ContentApiRowList, ContentFieldKind, type ContentTypeField, type ContentTypeSummary, type ConventionAddon, type ConventionDay, type ConventionEntitlement, type ConventionOffer, type ConventionPackage, type ConventionPackageWindow, type ConventionProgram, type ConventionRoom, type ConventionSession, type ConventionSpeaker, type ConventionSponsor, type ConventionSponsors, type ConventionSponsorship, type ConventionTrack, type ConventionWindow, type CourseDetail, type CourseLesson, type CourseProgress, type CourseResponse, type CourseSummary, type CoursesResponse, DOOR_HEADER, EVENTS_WINDOW_MAX_DAYS, type EmbedLook, type EmbedLookColors, type EmbedLookFont, type EmbedLookPage, type EmbedLookToken, type EntriesResponse, type Entry, type EntryAuthor, type EntryCursor, type EntryDetail, type EntryLock, type EntryRenditions, type EntryResponse, type EntryTerm, type EventConvention, type EventConventionResponse, type EventDetail, type EventLiveCounts, EventPackageSaleState, EventPhase, type EventResponse, type EventTypeSummary, type EventsListRow, type EventsLiveResponse, type EventsResponse, GUEST_CLAIM_COOKIE, LIVE_STREAM_CACHE_CONTROL, type LessonProgressRequest, type LessonProgressResponse, type LessonResponse, type LiveResponse, type LiveStream, LiveStreamStatus, type Material, type MenuItem, type MenuResponse, type MenuShowsOn, type MenuShowsOnPage, type MenuTarget, type OfficialRosterSeat, PETITION_RECRUITER_ROWS, PREVIEW_HEADER, PRODUCT_ATTR_FILTERS_MAX, PRODUCT_ATTR_KEY_PATTERN, PRODUCT_ATTR_VALUE_MAX, PRODUCT_FACET_VALUES_MAX, type PageResponse, type PageSummary, type PagesResponse, type PetitionDistrictCounts, type PetitionDistrictFigures, type PetitionOfficial, type PetitionOfficialFigures, type PetitionOfficialsEvent, type PetitionRecruiter, type PetitionRecruiterFigures, type PetitionRecruiters, type PolicySurfaceResponse, type ProductAttribute, type ProductCollectionRef, type ProductDepartment, type ProductDepartmentTerm, type ProductDetail, type ProductFacet, type ProductFacetValue, type ProductItem, type ProductLive, type ProductPhoto, type ProductQuestion, type ProductResponse, type ProductSeo, type ProductSummary, type ProductTerm, type ProductsLiveResponse, type ProductsResponse, type ProjectDocumentContext, type PublicBill, type PublicBillPlank, type PublicBillPosition, type PublicBillResponse, type PublicBillRow, type PublicBillSponsor, type PublicBillStep, type PublicBillsResponse, type RedirectsResponse, type RunApplicationSurfaceResponse, type RunSurfaceResponse, SECTION_BANDS, SECTION_BLEEDS, SECTION_LAYOUTS, SITE_CHROME_LAYOUTS, SITE_PATH_MAX, SITE_RETURN_PATH_RE, type Section, type SectionBand, type SectionBleed, type SectionData, type SectionEmbed, type SectionLayout, type SectionLayoutType, type SectionLink, type SectionLinkTarget, type SectionMedia, type SectionOption, type SectionPetition, type SectionsResponse, type ShiftLiveCounts, type ShiftSubject, type ShiftsListRow, type ShiftsLiveResponse, type ShiftsResponse, type SiteAnalytics, type SiteArea, type SiteBill, type SiteBillFollow, type SiteBillResponse, type SiteChromeClosing, type SiteChromeLink, type SiteChromeResponse, type SiteFooterLayout, type SiteHeaderLayout, SiteMenuKey, type SiteModule, type SitePreviewResponse, type SiteResponse, type SiteTheme, type SiteThemeColors, type SiteThemeFont, type SiteThemeTokens, type SitemapResponse, SitemapUrlKind, type StatFigures, SurfaceCompleteInfoState, type SurfaceNotice, type SurfaceResponse, SurfaceRunApplicationState, SurfaceRunState, SurfaceVolunteerCancelState, TEMPLATE_SECTION_TYPES, type TemplateSectionType, type TermsResponse, type TypesResponse, UNNAMED_RECRUITER, VISITOR_COOKIE, VISITOR_HEADER, VISITOR_PROGRESS_PATH, VISITOR_RENEW_HEADER, VISITOR_RENEW_WINDOW_SECONDS, VISITOR_RETURN_PATH, VISITOR_SIGN_IN_PATH, VISITOR_SIGN_OUT_PATH, VISITOR_TOKEN_TTL_SECONDS, type Visitor, type VisitorExchangeRequest, type VisitorExchangeResponse, type VisitorResponse, type VolunteerCancelSurfaceResponse, advocacyEmbed, contentApiEmbedUrls, dataProps, decodeEntryCursor, embedLookCss, encodeEntryCursor, isSafeContentHref, isSitePath, maskSiteKey, petitionDistrictsShow, petitionHeaderFramesBlock, petitionHeaderHasMap, petitionHeaderIsDrawn, petitionHeaderIsLanding, petitionOfficialsEventOf, petitionOfficialsOf, projectDocument, projectedBlockProps, sectionProps, siteKeyKind, statFigureText, statTileFigure, topRecruiters };

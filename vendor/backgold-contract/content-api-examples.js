@@ -1327,32 +1327,26 @@ var runApplicationSurfaceExample = {
   state: "submitted",
   title: "Your application",
   module: null,
-  notice: "We already have your application. If something has changed, reply to the email we sent you."
+  notice: {
+    heading: "We already have your application",
+    body: "Pine Valley Liberty has your application for the 2026 cycle. If something has changed, reply to the email we sent you."
+  }
 };
 var policySurfaceExample = {
-  title: "Privacy policy",
-  html: "<p>This policy describes how Pine Valley Liberty handles the personal information supporters share through its pages.</p>"
+  title: "Privacy Policy",
+  html: '<h1>Privacy Policy</h1><p class="org">Pine Valley Liberty</p><p>This policy describes how Pine Valley Liberty handles the personal information supporters share through its pages.</p>'
 };
 var completeInfoSurfaceExample = {
   state: "open",
   title: "Two details for your gift",
-  first_name: "Dana",
-  gift_date: "2026-10-02",
-  fields: ["employer", "occupation"],
-  post: "/complete-info/4be1\u2026"
+  module: { ...siteModuleExample, html: '<section><div class="gg-fb"><h1>Two details for your gift</h1>\u2026</div></section>' },
+  notice: null
 };
 var volunteerCancelSurfaceExample = {
   state: "open",
   title: "Town hall greeters",
-  shift: {
-    title: "Town hall greeters",
-    starts_at: "2026-10-08T23:00:00.000Z",
-    ends_at: "2026-10-09T01:30:00.000Z",
-    timezone: "America/Chicago",
-    url: "/volunteer/town-hall-greeters",
-    waitlisted: false
-  },
-  post: "/volunteer/cancel/su_1.org_pv.3f9a\u2026"
+  module: { ...siteModuleExample, html: '<section><div class="gg-sh-panel">\u2026</div></section>' },
+  notice: null
 };
 var CONTENT_API_EXAMPLES = {
   SiteResponse: siteExample,

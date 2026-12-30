@@ -11,6 +11,8 @@
 //     errors carry it too), from a conditional GET /site when the known one is
 //     older than maxVersionAgeSeconds, or from setVersion (a webhook). It is
 //     kept in memory and in the store under `${scope}:version`.
+//   - A published answer that says `Cache-Control: no-store` (a shift whose
+//     card did not render) is answered and never stored.
 //   - A preview read — `{ preview: true }`, a `preview=1` query, or a path
 //     under /preview/ — needs a secret key or first-party reads, is refused
 //     locally without one, and never reads or writes the store.
@@ -539,7 +541,8 @@ export const createClient: CreateClient = (opts) => {
     throw await apiError(res)
   }
 
-  const read = async <T>(path: string, query: Query, opts: ReadOptions | undefined, onMissing: OnMissing): Promise<T | null> => {
+  /** `onNoStore` hears of a published answer the api said not to keep (`Cache-Control: no-store`), which is answered and not stored. */
+  const read = async <T>(path: string, query: Query, opts: ReadOptions | undefined, onMissing: OnMissing, onNoStore?: () => void): Promise<T | null> => {
     checkPath(path)
     const params = normalizeQuery(opts?.preview ? { ...query, preview: '1' } : query)
     const qs = new URLSearchParams(params).toString()
@@ -578,6 +581,10 @@ export const createClient: CreateClient = (opts) => {
       const at = answered ?? version
       const text = await res.text()
       const body = JSON.parse(text) as T
+      if (/\bno-store\b/i.test(res.headers.get('Cache-Control') ?? '')) {
+        onNoStore?.()
+        return body
+      }
       const read: CachedRead = { body: text, etag: res.headers.get('ETag') ?? etagOf(at), fetched_at: Date.now() }
       await storeSet(await readKey(at, path, qs), JSON.stringify(read))
       return body
@@ -674,6 +681,7 @@ export const createClient: CreateClient = (opts) => {
         { cursor: shiftsOpts.cursor, limit: shiftsOpts.limit === undefined ? undefined : String(shiftsOpts.limit), signup_module: shiftsOpts.signupModule },
         undefined,
         'throw',
+        shiftsOpts.onNoStore,
       ))!,
     bills: async (billsOpts = {}) =>
       (await read<PublicBillsResponse>(

@@ -217,7 +217,7 @@ if (found) {
 }
 ```
 
-**`shifts({ cursor?, limit?, signupModule? })`**: the organization's open volunteer shifts,
+**`shifts({ cursor?, limit?, signupModule?, onNoStore? })`**: the organization's open volunteer shifts,
 soonest first, one page at a time (1 to 50, default 20), with `next_cursor`.
 Each row has its title, `starts_at` and `ends_at` (show them in `timezone`),
 `location`, `capacity` (`null` for no limit), `signed_up`, `waitlisted`, its
@@ -227,7 +227,9 @@ for events, ask `GET /api/content/v1/shifts/live?ids=<id>,<id>` from the
 browser for `{ shifts: [{ id, signed_up, waitlisted, state }] }` (cached 30
 seconds, never by version). `signupModule` is for BackGold's own templates:
 the slug of the one shift on this page of the list whose signup card to send
-rendered, as its `signup_module`.
+rendered, as its `signup_module`. `onNoStore` is called when that card could
+not be rendered this time: the client does not store the answer, and a page
+drawn from it is not one to store.
 
 ```ts
 const { shifts } = await bg.shifts({ limit: 10 })
@@ -338,10 +340,11 @@ or mails (`/run`, an applicant's link, `/privacy` and `/sms-terms`, a donor's
 missing details, a shift's cancel link), for one of BackGold's own templates
 to draw in the site's look. The api answers them only to such a template on
 BackGold hosting: a client with a site key, and a custom site, get `null`.
-Each answers the page's `title` and, but for a policy, the `state` the page
-is in. The run door and an application carry their form as a `SiteModule`
-(`module`) while they are open; a policy (`privacy` or `sms-terms`) is its
-`html`. None is stored or held, so every call is one request: the three that
+Each answers the page's `title`, for the document alone: what is on the page
+draws its own heading. A policy (`privacy` or `sms-terms`) is its `html`;
+every other answers the `state` the page is in and exactly one of `module`, a
+`SiteModule` to place as it is, and `notice`, `{ heading, body }` in plain
+text to set in the site's type. None is stored or held, so every call is one request: the three that
 take a token are one person's, and what the other two show changes without
 moving the content version. `done` says the cancel was just sent (the page's
 address carries `?done=1`), so the answer thanks the volunteer.

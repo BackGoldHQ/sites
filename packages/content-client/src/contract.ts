@@ -182,9 +182,10 @@ export type {
   SiteResponse,
   SitemapResponse,
   SitemapUrlKind,
-  SurfaceCompleteInfoField,
   SurfaceCompleteInfoState,
+  SurfaceNotice,
   SurfacePolicyKind,
+  SurfaceResponse,
   SurfaceRunApplicationState,
   SurfaceRunState,
   SurfaceVolunteerCancelState,
@@ -193,7 +194,6 @@ export type {
   Visitor,
   VisitorExchangeResponse,
   VisitorResponse,
-  VolunteerCancelShift,
   VolunteerCancelSurfaceResponse,
 } from '@backgold/contract/content-api'
 
@@ -365,6 +365,12 @@ export interface ShiftsOptions {
    * answer of its own to store, so name only one the list holds.
    */
   signupModule?: string
+  /**
+   * Called when the api answers but says not to keep the answer: the card
+   * `signupModule` asked for could not be rendered this time. The client does
+   * not store it; do not store a page drawn from it either.
+   */
+  onNoStore?: () => void
 }
 
 /** What `volunteerCancelSurface()` takes. */
@@ -658,10 +664,11 @@ export interface BackgoldContent {
   live(): Promise<LiveStream | null>
   /**
    * `GET /surfaces/run`: the run-for-office door for the site to draw at
-   * `/run`: its title, whether the organization is taking applications, and
-   * the form as a `SiteModule` while it is, or the sentence to show in its
-   * place. Never stored, so every call is one request: what the door shows
-   * changes without moving the content version.
+   * `/run`. As every surface but a policy, it answers the page's `state`, its
+   * `title` (the document's: what is on the page draws its own heading) and
+   * exactly one of a `module` to place as it is and a `notice`, a heading and
+   * a body in plain text. Never stored, so every call is one request: what
+   * the door shows changes without moving the content version.
    *
    * This read and the four below are for one of BackGold's own templates on
    * BackGold hosting (a first-party client of a site in template mode): the
@@ -677,21 +684,22 @@ export interface BackgoldContent {
   runApplicationSurface(token: string): Promise<RunApplicationSurfaceResponse | null>
   /**
    * `GET /surfaces/policy/:kind`: the organization's `privacy` policy or
-   * `sms-terms` as BackGold writes it, the body's HTML with no page around
-   * it. Never stored, as the run door. For BackGold's own templates only;
+   * `sms-terms` as BackGold writes it, the body's HTML (its own h1
+   * included) with no page around it. Never stored, as the run door. For BackGold's own templates only;
    * null to any other reader.
    */
   policySurface(kind: SurfacePolicyKind): Promise<PolicySurfaceResponse | null>
   /**
-   * `GET /surfaces/complete-info/:token`: the details a donor's gift is
-   * missing, and where to post them. One person's, so never stored: every
+   * `GET /surfaces/complete-info/:token`: the form for the details a donor's
+   * gift is missing, which posts to the page's own address. One person's, so never stored: every
    * call is one request. An unknown or expired link answers the state
    * `inactive`. For BackGold's own templates only; null to any other reader.
    */
   completeInfoSurface(token: string): Promise<CompleteInfoSurfaceResponse | null>
   /**
-   * `GET /surfaces/volunteer-cancel/:token`: the shift a confirmation's
-   * cancel link names, and where to post the cancellation. One person's, so
+   * `GET /surfaces/volunteer-cancel/:token`: the page a shift confirmation's
+   * cancel link opens, a module in every state, whose form posts to the
+   * page's own address. One person's, so
    * never stored: every call is one request. A link that names no signup
    * answers the state `invalid`. For BackGold's own templates only; null to
    * any other reader.

@@ -57,7 +57,7 @@ interface Call {
   headers: Headers
   init: RequestInit | undefined
 }
-type Answer = { status: number; body?: unknown }
+type Answer = { status: number; body?: unknown; headers?: Record<string, string> }
 type Handler = (url: URL) => Answer
 
 const ok = (body: unknown): Answer => ({ status: 200, body })
@@ -138,7 +138,7 @@ function fakeApi(version = 184) {
         return new Response(null, { status: 304, headers: api.bare304 ? published : { ...common, ...published } })
       }
       const answer = (api.routes[path] ?? (() => notFound))(url)
-      return Response.json(answer.body ?? null, { status: answer.status, headers: { ...common, ...published } })
+      return Response.json(answer.body ?? null, { status: answer.status, headers: { ...common, ...published, ...answer.headers } })
     }) as typeof fetch,
     /** Calls whose path is `path`. */
     callsTo: (path: string) => api.calls.filter((c) => c.path === path),
@@ -1252,6 +1252,21 @@ describe('createClient: surfaces', () => {
     await client.shifts({ limit: 50, signupModule: 'phone-bank' })
     await client.shifts({ limit: 50, signupModule: 'phone-bank' })
     assert.deepEqual(api.callsTo('/shifts').map((call) => call.url.search), ['?limit=50', '?limit=50&signup_module=phone-bank'])
+  })
+
+  it('neither stores an answer the api says not to keep nor leaves the caller unaware of it', async () => {
+    const { api, rec, client } = setup(FIRST_PARTY)
+    let told = 0
+    const ask = () => client.shifts({ signupModule: 'phone-bank', onNoStore: () => told++ })
+    api.routes['/shifts'] = () => ({ ...ok(shiftsExample), headers: { 'Cache-Control': 'private, no-store' } })
+    assert.deepEqual(await ask(), shiftsExample)
+    assert.equal(told, 1)
+    assert.equal([...rec.keys].some((key) => key.includes('/shifts')), false)
+    api.routes['/shifts'] = () => ok(shiftsExample)
+    await ask()
+    await ask()
+    assert.equal(told, 1)
+    assert.equal(api.callsTo('/shifts').length, 2)
   })
 
   it('answers null where the api serves the reader no surface', async () => {
