@@ -1,0 +1,106 @@
+---
+// PetitionOfficials: who decides on a petition, grouped by where each stands,
+// and the next event the petition sends people to.
+//
+// In BackGold: the Who decides section. The organization lists the officials
+//   and marks each position with the vote or statement it rests on.
+// Reads: copy kicker, heading, lede, standHeading; `options.showHearing`
+//   (false leaves the event out); one row { officials: [{ name, title,
+//   stance ('supports', 'opposes' or null), source_url, source_label,
+//   noted_at }], positions: { org_name }, event: { name, label, starts_at,
+//   timezone, venue_name, city, state, is_online, page_url } or null }.
+// A position always shows its source, and its mark is a shape and a word as
+//   well as a color. An official who has not said is listed as such: never
+//   read a position into it.
+// The event's page, where an RSVP happens, is BackGold's: follow the link as
+//   given. The page may be read long after it was made, so a few lines of
+//   script write how far off the event is and take it away once its day is
+//   past; without script its date still reads plainly.
+// With no officials: nothing, the headings included.
+// Styles: src/styles/petition.css.
+import type { Section } from '@backgold/content'
+import { relFor } from '@backgold/astro/server'
+import Band from './Band.astro'
+import { STANDINGS, officialsOf } from '../../lib/petition'
+import { text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const view = officialsOf(section)
+const event = view?.event
+const kicker = text(section.copy.kicker)
+const heading = text(section.copy.heading)
+const lede = text(section.copy.lede)
+const standHeading = text(section.copy.standHeading)
+const Part = heading ? 'h3' : 'h2'
+const Group = !standHeading ? Part : heading ? 'h4' : 'h3'
+---
+{view && (
+  <Band section={section} class="officials">
+    {kicker && <p class="kicker">{kicker}</p>}
+    {heading && <h2>{heading}</h2>}
+    {lede && <p class="lede">{lede}</p>}
+    {event && (
+      <div class="tile officials-event" data-petition-event data-starts={event.startsAt} data-zone={event.timeZone}>
+        <p class="officials-event-label"><b>{event.label}</b> <span class="badge" data-petition-event-soon hidden></span></p>
+        <Part class="item-title">{event.name}</Part>
+        <p><time datetime={event.startsAt}>{event.when}</time></p>
+        {event.place && <p class="muted">{event.place}</p>}
+        {event.href && <p class="actions"><a class="button button-quiet" href={event.href} rel={relFor(event.href)}>Event details<span class="visually-hidden">: {event.name}</span></a></p>}
+      </div>
+    )}
+    {(standHeading || view.updated) && (
+      <div class="officials-head">
+        {standHeading && <Part class="item-title">{standHeading}</Part>}
+        {view.updated && <p class="fine">Updated {view.updated}</p>}
+      </div>
+    )}
+    <div class="officials-groups">
+      {view.groups.map((group) => (
+        <div>
+          <Group class="officials-standing" data-stance={group.key}>
+            <span class="officials-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={group.mark} /></svg></span>
+            <span><b>{group.members.length}</b> {group.members.length === 1 ? group.one : group.many}</span>
+          </Group>
+          <ul role="list">
+            {group.members.map((official) => (
+              <li>
+                <span><b>{official.title ?? official.name}</b>{official.title && <span class="muted"> {official.name}</span>}</span>
+                {official.source && <a href={official.source.href} rel={official.source.rel}>{official.source.label}<span class="visually-hidden"> for {official.name}’s position</span></a>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+    <details class="officials-how">
+      <summary>How we mark positions</summary>
+      <p>Every mark links to its source: a vote, or something the official said on the record.{view.markedBy && ` Positions are marked by ${view.markedBy}.`}</p>
+      <ul role="list">
+        {STANDINGS.map((standing) => (
+          <li data-stance={standing.key}>
+            <span class="officials-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={standing.mark} /></svg></span>
+            <span><b>{standing.one.charAt(0).toUpperCase() + standing.one.slice(1)}.</b> {standing.means}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  </Band>
+)}
+
+<script>
+  import { daysUntil } from '../../lib/petition-event'
+
+  for (const card of document.querySelectorAll<HTMLElement>('[data-petition-event]')) {
+    const words = daysUntil(card.dataset.starts ?? '', card.dataset.zone ?? '', new Date())
+    const soon = card.querySelector<HTMLElement>('[data-petition-event-soon]')
+    card.hidden = words === null
+    if (!soon || !words) continue
+    soon.textContent = words
+    soon.hidden = false
+  }
+</script>

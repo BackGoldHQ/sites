@@ -1,1 +1,215 @@
 /* The petition sections: districts, recruiters and officials. */
+
+/* Signers by district */
+.districts-columns {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+.districts-total {
+  font-size: var(--text-lg);
+}
+.districts-total strong {
+  display: block;
+  font-size: var(--h1);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.districts-elsewhere {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.75rem 0;
+  border-block: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.districts :is(.districts-list, .districts-elsewhere) b {
+  font-variant-numeric: tabular-nums;
+}
+/* The rows share the list's three columns, so every bar is drawn to one scale. */
+.districts-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  column-gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.districts-list li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 2.5rem;
+}
+.districts-list li > * {
+  grid-row: 1;
+}
+.districts-track {
+  grid-column: 2;
+}
+.districts-bar {
+  display: block;
+  min-width: 4px;
+  height: 1.125rem;
+  border-radius: 0 4px 4px 0;
+  background: var(--button);
+}
+.districts-list b {
+  grid-column: 3;
+  text-align: right;
+}
+/* A district too small to count: one fixed mark, and words that run back over the bar's column. */
+.districts-few .districts-bar {
+  width: 10px;
+  background: var(--muted);
+}
+.districts-few b {
+  grid-column: 2 / -1;
+  justify-self: end;
+  color: var(--muted);
+  font-weight: 500;
+}
+@media (min-width: 48rem) {
+  .districts-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 4rem;
+  }
+}
+
+/* Top recruiters */
+.recruiters .bg-section-inner > * {
+  max-width: 40rem;
+}
+.recruiters-list {
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.recruiters-list li {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) max-content;
+  gap: 0.75rem;
+  align-items: baseline;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.recruiters-list b {
+  overflow-wrap: anywhere;
+}
+.recruiters-rank,
+.recruiters-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.recruiters-count strong {
+  color: var(--ink);
+  font-size: var(--h3);
+}
+
+/* Who decides */
+.officials-event {
+  max-width: 40rem;
+  margin-top: 1.5rem;
+}
+.officials-event p {
+  margin-bottom: 0.25rem;
+}
+.officials-event .actions {
+  margin-top: 1rem;
+}
+.officials-event-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+.officials-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-top: 2.5rem;
+}
+.officials-head > * {
+  margin: 0;
+}
+.officials-groups {
+  display: grid;
+  gap: 2rem;
+  align-items: start;
+  margin: 1.25rem 0 2rem;
+}
+.officials ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Each mark's color is mixed from the band's ink, so it reads on a light ground and a dark one. */
+.officials [data-stance] {
+  --mark: var(--muted);
+}
+.officials [data-stance='supports'] {
+  --mark: color-mix(in srgb, #2f8f63 65%, var(--ink));
+}
+.officials [data-stance='opposes'] {
+  --mark: color-mix(in srgb, #dc2626 65%, var(--ink));
+}
+.officials-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 2px solid var(--mark);
+  border-radius: 50%;
+  color: var(--mark);
+}
+.officials-mark svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.officials-standing {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  padding-bottom: 0.75rem;
+  border-bottom: 3px solid var(--mark);
+  font-size: var(--h3);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.officials-groups li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.officials-groups li > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.officials-how p {
+  max-width: var(--measure);
+  margin: 0.75rem 0;
+}
+.officials-how li {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+}
+@media (min-width: 48rem) {
+  .officials-groups {
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  }
+}

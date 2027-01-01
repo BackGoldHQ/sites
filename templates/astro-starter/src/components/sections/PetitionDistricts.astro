@@ -1,0 +1,53 @@
+---
+// PetitionDistricts: how many of a petition's signers live in each city
+// council district, with a bar for each in the city's order.
+//
+// In BackGold: the Signers by district section. BackGold counts the signers
+//   when the page is read.
+// Reads: copy kicker, heading; one row { place: { name }, label_kind
+//   ('district' or 'ward'), districts: [{ label, count, few }], elsewhere,
+//   total }. `elsewhere` is the signers in none of the districts.
+// A district with fewer than ten signers comes as `few`, with no count, so
+//   that nobody can be picked out. It says "Fewer than 10" beside a mark of
+//   one fixed length: never estimate its number or size its bar.
+// With no row, or no signer in a district: nothing, the heading included.
+// Styles: src/styles/petition.css.
+import type { Section } from '@backgold/content'
+import Band from './Band.astro'
+import { districtsOf } from '../../lib/petition'
+import { text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const districts = districtsOf(section)
+const kicker = text(section.copy.kicker)
+const heading = text(section.copy.heading)
+---
+{districts && (
+  <Band section={section} class="districts">
+    {kicker && <p class="kicker">{kicker}</p>}
+    {heading && <h2>{heading}</h2>}
+    <div class="districts-columns">
+      <div>
+        <p class="districts-total"><strong>{districts.placed}</strong> {districts.sentence}</p>
+        {districts.elsewhere && <p class="districts-elsewhere"><span>Elsewhere</span> <b>{districts.elsewhere}</b></p>}
+      </div>
+      <div>
+        <ol class="districts-list" role="list" aria-label="Signers by council district">
+          {districts.rows.map((row) => (
+            <li class:list={[row.bar === null && 'districts-few']}>
+              <span>{row.name}<span class="visually-hidden">, </span></span>
+              <span class="districts-track" aria-hidden="true"><span class="districts-bar" style={row.bar ? `width:${row.bar}` : undefined}></span></span>
+              <b>{row.count}<span class="visually-hidden"> signers</span></b>
+            </li>
+          ))}
+        </ol>
+        {districts.anyFew && <p class="fine">We show a district’s number once it has ten signers.</p>}
+      </div>
+    </div>
+  </Band>
+)}

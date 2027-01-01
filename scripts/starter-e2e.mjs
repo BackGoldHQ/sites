@@ -1194,6 +1194,46 @@ let EVERY_SECTION = []
 const everySectionEmpty = () =>
   EVERY_SECTION.map((s) => ({ ...s, copy: { kicker: 'Nothing under this', heading: s.copy.heading }, media: {}, links: [], ...(s.data ? { data: { ...s.data, items: [] } } : {}) }))
 
+/** The starter's own pages for its petition sections, movement frames and anchor ids, by slug: their titles and sections. */
+const STARTER_SECTION_PAGES = TEMPLATE_NAME === 'astro-starter' ? { 'petition-sections': 'Petition sections', 'petition-sections-empty': 'Petition sections, empty', 'movement-frames': 'Movement frames' } : {}
+
+function starterSections(slug) {
+  const section = (type, id, copy, items, more = {}) => ({
+    id, type, band: 'plain', bleed: 'full', variant: null, copy, media: {}, links: [], options: {}, data: { source: 'fixture', items }, ...more,
+  })
+  const frame = (kind, id) => ({ embed: { iframe: `https://api.backgold.com/embed/${kind}/lp_sections/${id}`, script: 'https://secure.backgold.com/embed.js' } })
+  const districts = (id, items, more) => section('PetitionDistricts', id, { kicker: 'Who has signed', heading: 'Signers in every district' }, items, { ...frame('petition-districts', id), ...more })
+  const recruiters = (id, items, more) => section('PetitionRecruiters', id, { heading: 'Top recruiters' }, items, { ...frame('petition-recruiters', id), ...more })
+  const officials = (id, items, more) =>
+    section('PetitionOfficials', id, { kicker: 'Who decides', heading: 'Ten council members and the mayor', lede: 'They vote on the renewal this winter.', standHeading: 'Where they stand' }, items, { ...frame('petition-officials', id), ...more })
+  const past = { ...driveHearing(), starts_at: '2026-01-15T19:00:00.000Z' }
+  if (slug === 'petition-sections') {
+    return [
+      districts('districts', [DRIVE_DISTRICTS], { options: { anchorId: 'who-signed' } }),
+      recruiters('recruiters', DRIVE_RECRUITERS, { band: 'tint', options: { anchorId: '9 lives" onclick="x' } }),
+      officials('officials', [{ ...DRIVE_OFFICIALS, event: driveHearing() }]),
+      officials('officials-past', [{ ...DRIVE_OFFICIALS, event: past }], { band: 'contrast' }),
+      // No event asked for, and a position sent with no source to rest on.
+      officials('officials-quiet', [{ officials: [{ ...DRIVE_OFFICIALS.officials[0], stance: 'opposes' }], positions: { org_name: null }, event: driveHearing() }], { band: 'tint', options: { showHearing: false } }),
+    ]
+  }
+  if (slug === 'petition-sections-empty') {
+    return [
+      districts('no-row', []),
+      districts('no-districts', [{ ...DRIVE_DISTRICTS, districts: [] }]),
+      districts('nobody-placed', [{ ...DRIVE_DISTRICTS, total: 40, elsewhere: 40 }]),
+      recruiters('no-recruiters', []),
+      officials('no-officials', [{ officials: [], positions: { org_name: null }, event: driveHearing() }]),
+    ]
+  }
+  const tiles = [{ value: 'auto:total', label: 'Counted live' }, { value: '17', label: 'Counties with cameras' }]
+  return [
+    section('MovementMap', 'map', { kicker: 'Mapped', heading: 'Cameras on our streets' }, [...tiles, { group: 'category', value: 'alpr', label: 'Plate readers' }], frame('movement-map', 'map')),
+    section('MovementTicker', 'ticker', { heading: 'Live from the movement' }, tiles, frame('movement-ticker', 'ticker')),
+    section('MovementTicker', 'ticker-alone', { heading: 'Only the feed' }, [], frame('movement-ticker', 'ticker-alone')),
+  ]
+}
+
 /** The kitchen sink's sections, made by the api's own projection from the vendored contract (vendor/backgold-contract). */
 async function kitchenSink() {
   const shared = await import(pathToFileURL(join(ROOT, 'vendor/backgold-contract/content-api.js')).href)
@@ -2007,6 +2047,9 @@ function fixtureData(ex, kitchenSections) {
             id, slug, title, url: `/${slug}`, is_home: false, published_at: '2026-10-02T14:00:00.000Z', updated_at: '2026-10-02T14:00:00.000Z',
           }))
         : []),
+      ...Object.entries(STARTER_SECTION_PAGES).map(([slug, title]) => ({
+        id: `lp_${slug}`, slug, title, url: `/${slug}`, is_home: false, published_at: '2026-12-29T14:00:00.000Z', updated_at: '2026-12-29T14:00:00.000Z',
+      })),
       ...(MEMBERSHIP_PAGE ? [{ id: 'lp_membership', slug: 'membership-offers', title: 'Membership offers', url: '/membership-offers', is_home: false, published_at: '2026-12-29T14:00:00.000Z', updated_at: '2026-12-29T14:00:00.000Z' }] : []),
       ...(PARTY ? [{ id: 'lp_news', slug: 'news', title: 'News', url: '/news', is_home: false, published_at: '2026-10-02T14:00:00.000Z', updated_at: '2026-10-02T14:00:00.000Z' }] : []),
       ...(PARTY ? [{ id: 'lp_coverage', slug: 'coverage', title: 'Coverage', url: '/coverage', is_home: false, published_at: '2026-10-13T14:00:00.000Z', updated_at: '2026-10-13T14:00:00.000Z' }] : []),
@@ -2055,7 +2098,9 @@ function fixtureData(ex, kitchenSections) {
                     ? boardPage('lp_every', slug, 'Every section', EVERY_SECTION)
                     : slug === 'every-section-empty' && TEMPLATE_NAME === 'astro-starter'
                       ? boardPage('lp_every_empty', slug, 'Every section, empty', everySectionEmpty())
-                      : null,
+                      : Object.hasOwn(STARTER_SECTION_PAGES, slug)
+                        ? boardPage(`lp_${slug}`, slug, STARTER_SECTION_PAGES[slug], starterSections(slug))
+                        : null,
     entryAreas,
     entries: { post: [postSummary, secondSummary], endorsement: [endorsementSummary, quarryRoadSummary], newsletter: [issueSummary], video: videoSummaries },
     pageSize: { endorsement: 1 },
@@ -4100,10 +4145,9 @@ const ROW_TEXT = {
   Countdown: () => [],
   Leaderboard: () => [],
   SocialFeed: () => [],
-  // The starter places BackGold's frame for these three; the kit draws the rows.
-  PetitionDistricts: (i) => (ON_KIT ? [...i.districts.flatMap((d) => [`${i.label_kind === 'ward' ? 'Ward' : 'District'} ${d.label}`, d.few ? 'Fewer than 10' : d.count.toLocaleString('en-US')]), 'Elsewhere'] : []),
-  PetitionRecruiters: (i) => (ON_KIT ? [i.name, `${i.count.toLocaleString('en-US')} ${i.count === 1 ? 'signer' : 'signers'}`] : []),
-  PetitionOfficials: (i) => (ON_KIT ? [...i.officials.flatMap((o) => [o.name, o.title, o.stance && (o.source_label ?? 'Source')]), i.event?.name, i.event?.label] : []),
+  PetitionDistricts: (i) => [...i.districts.flatMap((d) => [`${i.label_kind === 'ward' ? 'Ward' : 'District'} ${d.label}`, d.few ? 'Fewer than 10' : d.count.toLocaleString('en-US')]), 'Elsewhere'],
+  PetitionRecruiters: (i) => [i.name, `${i.count.toLocaleString('en-US')} ${i.count === 1 ? 'signer' : 'signers'}`],
+  PetitionOfficials: (i) => [...i.officials.flatMap((o) => [o.name, o.title, o.stance && (o.source_label ?? 'Source')]), i.event?.name, i.event?.label],
   Blog: () => [],
 }
 /**
@@ -4111,7 +4155,6 @@ const ROW_TEXT = {
  * in BackGold); the starter renders nothing for them rather than an empty shell.
  */
 const ALWAYS_EMPTY = ['Leaderboard', 'SocialFeed']
-const PETITION_FRAMES = ['PetitionDistricts', 'PetitionRecruiters', 'PetitionOfficials']
 
 async function checkKitchenSink(origin, kitchen, disclaimer) {
   log('\nKitchen sink: one section of every type, made by the api projection')
@@ -4144,10 +4187,7 @@ async function checkKitchenSink(origin, kitchen, disclaimer) {
     const bad = /\b(undefined|null|NaN)\b|\[object Object\]/.exec(text) ?? /="(undefined|null|NaN|\[object Object\])"/.exec(markup)
     if (bad) failures.push(`${type}: renders the literal ${JSON.stringify(bad[0])}`)
     const heading = section.copy.heading ?? section.copy.title ?? section.copy.headline
-    // The starter's three petition sections are the frame alone, which draws the heading.
-    const framed = !ON_KIT && PETITION_FRAMES.includes(type)
-    if (framed && !(tags(markup, 'iframe')[0] ?? '').includes(section.embed.iframe)) failures.push(`${type}: expected BackGold's frame, ${section.embed.iframe}`)
-    if (heading && !framed && !text.includes(heading)) failures.push(`${type}: heading ${JSON.stringify(heading)} missing`)
+    if (heading && !text.includes(heading)) failures.push(`${type}: heading ${JSON.stringify(heading)} missing`)
 
     if (spec.role === 'compliance') {
       const frames = tags(markup, 'iframe')
@@ -4289,8 +4329,100 @@ async function checkEverySection(origin) {
   check(!published.includes('No component for'), 'a published page with that type carries no notice')
 }
 
+/**
+ * /petition-sections, /petition-sections-empty and /movement-frames
+ * (starterSections): the petition's three sections drawn from their rows with
+ * no frame, though each is sent one; the movement sections' frames; and a
+ * section's anchor id.
+ */
 async function checkStarterSections(origin, fixture, chrome) {
-  // The starter's petition sections, its movement frames and its sections' anchor ids.
+  log('\nThe starter’s petition sections, movement frames and anchor ids')
+  const res = await get(origin, '/petition-sections')
+  const html = await res.text()
+  const drawn = sectionsOf(html)
+  check(
+    res.status === 200 && drawn.map((s) => s.type).join() === 'PetitionDistricts,PetitionRecruiters,PetitionOfficials,PetitionOfficials,PetitionOfficials' && tags(html, 'iframe').length === 0,
+    `/petition-sections draws its five petition sections and no iframe (${res.status}, ${drawn.length} drawn)`,
+  )
+  const [districts, recruiters, officials, pastEvent, quiet] = drawn.map((s) => ({ html: s.html, text: plain(s.html) }))
+
+  const bars = [...districts.html.matchAll(/<li([^>]*)>([\s\S]*?)<\/li>/g)].map(([, attributes, row]) => ({
+    few: /districts-few/.test(attributes),
+    words: plain(row),
+    width: /class="districts-bar"[^>]*style="width:([\d.]+)%"/.exec(row)?.[1] ?? null,
+  }))
+  const counts = DRIVE_DISTRICTS.districts
+  check(
+    bars.length === counts.length && bars.every((bar, i) => bar.words.startsWith(`District ${i + 1}`) && (counts[i].few || (bar.words.includes(`${counts[i].count} signers`) && bar.width === ((counts[i].count / 520) * 100).toFixed(1)))),
+    'PetitionDistricts: every district in the city’s order, its count in words beside a bar scaled to the largest',
+  )
+  const few = bars.filter((_, i) => counts[i].few)
+  check(
+    few.length === 2 && few.every((bar) => bar.few && bar.width === null && bar.words.includes('Fewer than 10')) && districts.text.includes('once it has ten signers'),
+    'PetitionDistricts: a district under ten signers says so in words, its mark with no width of its own',
+  )
+  check(districts.text.includes('2,350 of 3,413 live in Pine Valley.') && districts.text.includes('Elsewhere 1,063'), 'PetitionDistricts: how many are placed, and how many live elsewhere')
+  check(
+    DRIVE_RECRUITERS.every((r) => recruiters.text.includes(`${r.rank} ${r.name} brought ${r.count} ${r.count === 1 ? 'signer' : 'signers'}`)),
+    'PetitionRecruiters: each neighbor by name as sent, with how many they brought, the most first',
+  )
+
+  const standings = (markup) => [...markup.matchAll(/<h[34]\b[^>]*data-stance="(\w+)"[^>]*>([\s\S]*?)<\/h[34]>/g)].map(([, key, inside]) => `${key}: ${plain(inside)}${/<path d="[^"]+"/.test(inside) ? ' + shape' : ''}`)
+  check(
+    standings(officials.html).join('; ') === 'supports: 3 support + shape; opposes: 2 oppose + shape; unsaid: 6 have not said + shape',
+    `PetitionOfficials: three groups, each marked with a shape and words (${standings(officials.html).join('; ')})`,
+  )
+  const positions = DRIVE_OFFICIALS.officials.filter((o) => o.stance)
+  check(
+    positions.every((o) => new RegExp(`<a href="${o.source_url}"[^>]*>${o.source_label ?? 'Source'}<span class="visually-hidden"> for ${o.name}`).test(officials.html)) && (officials.html.match(/example\.org\/minutes/g) ?? []).length === positions.length,
+    'PetitionOfficials: every position with the link it rests on, and no link for an official who has not said',
+  )
+  check(
+    officials.text.includes('Public Safety Committee: ALPR contract renewal') && /at 1:00 PM CST|at 2:00 PM CDT/.test(officials.text) && officials.html.includes('href="https://app.backgold.com/e/pine-valley/public-safety-committee"'),
+    'PetitionOfficials: the next event in its own time zone, with the link to its page',
+  )
+  check(
+    !quiet.html.includes('data-petition-event') && standings(quiet.html).join() === 'unsaid: 1 has not said + shape',
+    'PetitionOfficials: no event when showHearing is off, and a position with no source is not marked',
+  )
+  const levels = [...html.matchAll(/<h([1-6])\b/g)].map((m) => Number(m[1]))
+  check(levels.filter((l) => l === 1).length === 1 && levels.every((l, i) => l <= (levels[i - 1] ?? 0) + 1), `one <h1>, and no heading level skipped (${levels.join(' ')})`)
+
+  check(/<section id="who-signed"[^>]*data-type="PetitionDistricts"/.test(html), 'a section’s anchor id is its id')
+  check(!/<section[^>]*\bid=/.test(recruiters.html) && !html.includes('onclick='), 'an anchor id BackGold would not accept is left off')
+
+  const empty = await get(origin, '/petition-sections-empty')
+  const nothing = await empty.text()
+  check(empty.status === 200 && sectionsOf(nothing).length === 0 && !nothing.includes('Who has signed') && tags(nothing, 'iframe').length === 0, 'with nothing to show yet, none of the three draws anything, heading and frame included')
+
+  const moving = await (await get(origin, '/movement-frames')).text()
+  const [map, ticker, alone] = sectionsOf(moving).map((s) => s.html)
+  const frames = (markup) => tags(markup, 'iframe').map((t) => /\ssrc="([^"]*)"/.exec(t)?.[1]).join()
+  check(
+    frames(map) === 'https://api.backgold.com/embed/movement-map/lp_sections/map' && frames(ticker) === 'https://api.backgold.com/embed/movement-ticker/lp_sections/ticker' && frames(alone ?? '') === 'https://api.backgold.com/embed/movement-ticker/lp_sections/ticker-alone',
+    'MovementMap and MovementTicker place BackGold’s frame, the feed with no figures too',
+  )
+  check(
+    [map, ticker].every((markup) => plain(markup).includes('17 Counties with cameras') && !markup.includes('auto:') && !markup.includes('Counted live')) && !map.includes('Plate readers'),
+    'and keep the figures the organization wrote, with no live figure or legend row among them',
+  )
+
+  if (!chrome) return log('  (no CHROME_BIN: how far off the event is was not read in a browser)')
+  const browser = await headlessChrome(chrome)
+  try {
+    await browser.open(`${origin}/petition-sections`, 'light')
+    const cards = await browser.evaluate(`[...document.querySelectorAll('[data-petition-event]')].map((card) => card.hidden ? 'hidden' : card.querySelector('[data-petition-event-soon]').textContent)`)
+    check(cards.length === 2 && /^in 2[456] days$/.test(cards[0]) && cards[1] === 'hidden', `in the browser, the event says how far off it is, and one whose day is past is taken away (${cards.join(', ')})`)
+    const marks = await browser.evaluate(`[...document.querySelectorAll('.districts-few .districts-bar')].map((bar) => bar.getBoundingClientRect().width)`)
+    check(marks.length === 2 && marks.every((width) => width === 10), `the small districts' marks are one length (${marks.join(', ')})`)
+    for (const width of [375, 1280]) {
+      await browser.width(width)
+      const wide = await browser.evaluate('document.documentElement.scrollWidth')
+      check(wide <= width, `/petition-sections fits a ${width}px screen (${wide}px)`)
+    }
+  } finally {
+    await browser.close()
+  }
 }
 
 async function checkStarterCourses(origin, fixture, chrome) {

@@ -1,7 +1,9 @@
 ---
 // The band every section sits in: the same classes and data attributes
 // @backgold/astro's DefaultSection emits, so src/styles/site.css styles a
-// section of yours and a block type BackGold adds later the same way.
+// section of yours and a block type BackGold adds later the same way. A
+// section given an anchor id in BackGold (`options.anchorId`) carries it as
+// its `id`, so a link to `/about#platform` lands on it.
 import type { Section } from '@backgold/content'
 
 interface Props {
@@ -11,12 +13,17 @@ interface Props {
 
 const BANDS = ['plain', 'tint', 'panel', 'wash', 'contrast']
 const BLEEDS = ['full', 'contained']
+/** What BackGold accepts as an anchor id; any other value is left off. */
+const ANCHOR_ID = /^[A-Za-z][A-Za-z0-9_-]{0,40}$/
 
 const { section, class: className } = Astro.props
 const band = BANDS.includes(section.band) ? section.band : 'plain'
 const bleed = BLEEDS.includes(section.bleed) ? section.bleed : 'full'
+const anchorId = section.options?.anchorId
+const id = typeof anchorId === 'string' && ANCHOR_ID.test(anchorId) ? anchorId : undefined
 ---
 <section
+  id={id}
   class:list={['bg-section', `bg-band-${band}`, `bg-bleed-${bleed}`, className]}
   data-type={section.type}
   data-band={band}
