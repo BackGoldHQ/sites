@@ -221,7 +221,7 @@ This is the starter. An ejected template's files are in the list above.
 | `astro.config.mjs` | Astro with the Cloudflare adapter and `backgold()`, the integration from `@backgold/astro`. |
 | `wrangler.jsonc` | The Worker's config. On BackGold hosting it serves `npm run dev` and `npm run preview`, and the build's copy of it tells `backgold deploy` what to upload. |
 | `package.json` | The scripts: `dev`, `build`, `preview`, `deploy:backgold`, `types`, `check`. (`deploy` is the own-Cloudflare path.) |
-| `src/layouts/Site.astro` | Every page's frame: the head (`<Seo>`), the header with the primary menu, its button and, on the store's pages, the Cart link, the Top banner area, the page, the Above the footer area, the footer menu, social links and the legal line. It loads the stylesheets. |
+| `src/layouts/Site.astro` | Every page's frame: the head (`<Seo>`), the header with the primary menu (and Watch Live while the organization's stream is on), its button and, on the store's pages, the Cart link, the Top banner area, the page, the Above the footer area, the footer menu, social links and the legal line. It loads the stylesheets. |
 | `src/pages/[...path].astro` | Every address. It asks `resolveRoute` what the path is in BackGold and draws a page, a list, an entry, an author, a term or a feed itself. Any other address goes to the route readers, and one they have nothing for is the 404. |
 | `src/lib/routes/` | [The route readers](#the-route-readers): one file per kind of record page, and `index.ts`, the list of them. |
 | `src/pages/preview.astro` | Drafts, for BackGold's editor. |
@@ -235,7 +235,10 @@ This is the starter. An ejected template's files are in the list above.
 | `src/components/TreasurerReport.astro` | One published treasurer's report, for the Financials section. |
 | `src/components/Prose.astro` | Rich text, sanitized. |
 | `src/components/EntryArticle.astro`, `EntryCard.astro`, `FieldValue.astro` | One entry, an entry in a list, and a custom field by its kind. |
-| `src/components/EventPage.astro`, `BillsList.astro`, `BillPage.astro` | An event's page, the published bills and one bill. |
+| `src/components/NewsSearch.astro` | The search box on the news list ([section 5](#searching-the-news)). |
+| `src/components/EventPage.astro`, `EventTypePage.astro`, `EventTypeTabs.astro` | An event's page, one event type's page, and the tabs between the types ([section 5](#events)). |
+| `src/components/LivePage.astro`, `LocalTime.astro` | The organization's live stream, and a time on the reader's own clock ([section 5](#the-live-stream)). |
+| `src/components/BillsList.astro`, `BillPage.astro` | The published bills and one bill. |
 | `src/components/LessonPage.astro`, `LessonList.astro`, `LessonDoor.astro`, `LessonProgress.astro`, `CourseProgress.astro`, `Materials.astro` | A lesson's page, and the parts of a course and a lesson: the syllabus, a locked lesson's way in, marking one finished, how far the visitor is, and the files ([section 5](#courses-and-lessons)). |
 | `src/components/convention/` | A convention's pages and their parts, which the Convention sections draw too ([section 5](#conventions)). |
 | `src/components/store/` | The store's pages, a listing's card and buy box, and the Cart link ([section 5](#the-store)). |
@@ -245,9 +248,10 @@ This is the starter. An ejected template's files are in the list above.
 | `src/lib/format.ts`, `bills.ts`, `video.ts` | Text, date and price helpers, a bill in words, a YouTube or Vimeo address as its player. |
 | `src/lib/petition.ts`, `petition-event.ts` | What the three sections around a petition draw, read from their rows, and how far off the petition's event is. |
 | `src/lib/courses.ts`, `convention.ts`, `store.ts`, `cart.ts`, `shifts.ts` | Reading and wording for each of those areas: the addresses, the words, the figures, and for the store the cart. |
+| `src/lib/events.ts`, `live.ts`, `moment.ts`, `news-search.ts` | The event types and the calendar files, the live stream and the Watch Live link, a stream's times in words, and the news search. |
 | `src/lib/visitor.ts` | Where a visitor signs in, signs out and saves their place, on either kind of hosting. |
 | `src/styles/site.css` | The look everything shares: type, bands, buttons, cards, grids, the header and footer, and most sections. |
-| `src/styles/petition.css`, `courses.css`, `convention.css`, `store.css`, `volunteer.css`, `events.css` | What each of those areas adds to it. |
+| `src/styles/petition.css`, `courses.css`, `convention.css`, `store.css`, `volunteer.css`, `events.css` | What each of those areas adds to it. `events.css` has the event type tabs, the news search, the live page and the Watch Live dot; an event's own page is in `site.css`. |
 
 ### The route readers
 
@@ -259,7 +263,9 @@ address, so a page of its own always wins.
 
 | Reader | Addresses | Drawn by |
 | --- | --- | --- |
+| `events.ts` | `/events/<type>`; the calendar files `/events.ics` and `/events/<slug>.ics` | `EventTypePage.astro`; a file draws nothing |
 | `event.ts` | `/events/<slug>` | `EventPage.astro` |
+| `live.ts` | `/live` | `LivePage.astro` |
 | `convention.ts` | `/events/<slug>` for a convention, `/events/<slug>/program`, `/events/<slug>/register`; on a convention site `/`, `/packages`, `/program`, `/speakers`, `/sponsors`, `/register` | `convention/ConventionPage.astro`, `ConventionSubpage.astro` |
 | `store.ts` | `/store`, `/store/<slug>`, `/store/departments/<slug>`, `/collections/<slug>` | `store/StorePage.astro`, `ProductPage.astro`, `CollectionPage.astro` |
 | `volunteer.ts` | `/volunteer`, `/volunteer/<slug>` | `volunteer/ShiftList.astro`, `ShiftPage.astro` |
@@ -290,7 +296,7 @@ export const readEvent: RouteReader = async ({ bg, pathname, resolved, siteName 
 }
 ```
 
-Three more things an answer can carry:
+Four more things an answer can carry:
 
 - `noStore: true` when the page prints something that moves without a
   publish (a price, a count) or that is one visitor's. Without it the edge
@@ -298,7 +304,16 @@ Three more things an answer can carry:
 - `readsQuery`, the names of the query parameters the page reads, such as
   `'cursor'`. Without it a request for `?cursor=…` can be answered by the
   stored first page.
+- `page`, as `{ id, takes_donations }`, when the reader draws one of the
+  organization's BackGold pages at another address, as an event type's page
+  draws the events page. The menus then apply each link's **Shows on** rule
+  for that page. Leave it out when no BackGold page is behind the address.
 - `status`, when it is not 200.
+
+A reader that draws a page's own sections also sets
+`noStore: conventionOn(bg, page).draws`, as `events.ts` does, because on a
+convention site those sections can print prices. The catch-all already checks
+the areas of every answer.
 
 A reader is for a record BackGold holds. A page of words belongs in BackGold,
 as a page made of sections.
@@ -503,6 +518,22 @@ To have TypeScript know each type's fields, run `npm run types` with a site
 key in `BACKGOLD_SITE_KEY` ([section 8](#8-develop-locally) says where a
 key comes from). It writes `src/backgold.d.ts`.
 
+### Searching the news
+
+The news list (posts, podcasts and videos together, at `/news` or `/blog`)
+and its categories' and tags' lists carry a search box. It is a plain form
+that works without script: it sends the words as `?q=` to the news list,
+which shows the matching posts in place of the list, with a link back to all
+of them. A search from a tag's list covers all the news, not only that tag.
+
+BackGold does the matching, on titles and summaries, for a search of 2 to 80
+characters, and answers at most 20 of each type, so there is no next page.
+Anything shorter or longer shows the list as usual. An address with `q` is
+never stored.
+
+**What to restyle:** `NewsSearch.astro`, and `.news-search` and `.news-found`
+in `src/styles/events.css`. Keep the field's name, `q`, and the form a GET.
+
 ### Menus
 
 The organization edits one header menu and one footer menu. Draw them with
@@ -581,6 +612,14 @@ RSVP, the convention's registration and the volunteer shift's sign-up are
 BackGold's frames inside your page, and the store's checkout is BackGold's
 page. The sections below say, for each, what is yours and what is not.
 
+**The one exception is "Follow this bill"**, the card on a bill's page
+(`BillPage.astro`) for an organization that lets visitors follow its bills.
+It is the starter's own form: it sends an email address to BackGold's own
+follow route, with BackGold's bot check where BackGold runs one, and BackGold
+sends every email. It is drawn only on BackGold hosting. You may restyle it;
+keep its fields and its script as they are. It is not a pattern to copy:
+never build a sign-up, a donation, a signature or an RSVP that way.
+
 ### Petitions and movements
 
 The petition itself (the Petition section) is BackGold's frame: the
@@ -616,7 +655,51 @@ event to `/events/<slug>` on the site, so the site must draw a page there:
 the starter reads `client.event(slug)` (`src/lib/routes/event.ts`) and draws
 `EventPage.astro`, with BackGold's RSVP and tickets as the event's `embed`.
 An ended event keeps its page; a slug with no public event is the 404. An
-event that is a convention has a page of its own kind, below.
+event that is a convention has a page of its own kind
+([Conventions](#conventions)).
+
+| Address | What it is |
+| --- | --- |
+| `/events` | The organization's own page, made in BackGold with an EventsList section |
+| `/events/<type>` | That page, its first EventsList holding one type's upcoming events |
+| `/events/<slug>` | One event, with BackGold's RSVP and tickets frame |
+| `/events.ics` | Every upcoming event, up to 200, as one calendar file |
+| `/events/<slug>.ics` | One event as a calendar file |
+
+**Event types.** When two or more types have an upcoming event, the first
+EventsList on the events page shows them as tabs, each a link to the type's
+own address. The page's other sections are the same at every one. A type
+with no upcoming event, or one that does not exist, is the 404, and so is
+every type when the organization has no page at `/events` with an EventsList.
+While a type has an upcoming event, its page wins over an event with the same
+slug. Restyle `EventTypeTabs.astro` and `.event-tabs` in
+`src/styles/events.css`; the logic is in `src/lib/events.ts` and
+`src/lib/routes/events.ts`.
+
+**Calendar files** have nothing to style. An event's page links its own file,
+a convention's page does until the convention is over, and the events page's
+first list links the whole calendar. Each entry links to the event's page on
+the site; on a convention site, the site's own event links to the home page.
+
+### The live stream
+
+`/live` is the organization's YouTube stream, in one of three states: live
+now, with the player and YouTube's live chat beside it; coming up, with the
+stream's picture and when it starts; or off the air, with the newest videos.
+The address always has a page, an organization with no channel included. A
+page the organization publishes at `/live` is drawn in its place.
+
+The header's menu ends with **Watch Live** while the stream is live. There is
+nothing to set up: the link and the page change within about a minute of the
+stream starting or ending. A menu that already links to `/live` keeps its own
+link and gets no second one.
+
+**What to restyle:** `LivePage.astro`, and the `.live-*` classes in
+`src/styles/events.css`, where the dot beside Watch Live is too. The rule for
+the link is `withWatchLive` in `src/lib/live.ts`. The player and the chat are
+YouTube's own frames; who may chat is YouTube's to decide. Times are written
+in UTC, and in the reader's own time zone once the page's script runs: keep
+`LocalTime.astro` for them.
 
 ### Conventions
 
@@ -656,9 +739,10 @@ nothing on any other site. Three things about such a page:
   an ordinary section on it.
 
 Prices, seats and what is on sale move without a publish, so the convention's
-own pages and a page made with Convention sections are never stored, and a
-page that holds the registration frame is never indexed. The starter sees to
-both.
+own pages are never stored, and neither is any address that draws a
+Convention section, whether the section is on the page, above a list or in an
+area. A page that holds the registration frame is never indexed. The starter
+sees to both.
 
 **What to restyle:** `src/styles/convention.css`, and the markup in
 `src/components/convention/`. To change the order of the convention's page,
@@ -880,6 +964,9 @@ footer, anything that repeats on every page.
 | The newest posts | A Blog section (rows from the posts) | `sections/Blog.astro` |
 | Entries of one content type | A Collection section | `sections/Collection.astro` |
 | Upcoming events | An EventsList section | `sections/EventsList.astro` |
+| Events by type: tabs for rallies, trainings | The events page at `/events`, with an EventsList section | `src/components/EventTypeTabs.astro` |
+| A live stream, "Watch live" | The stream, at `/live` | `src/components/LivePage.astro` |
+| A search box over the news | The news list | `src/components/NewsSearch.astro` |
 | A conference: packages, program, speakers, sponsors | A convention, at its event's address; the Convention sections on a convention site | `src/components/convention/` |
 | A shop, a department, a product | The store's listings, departments and collections | `src/components/store/` |
 | A list of courses; a course's page; a lesson | A Classroom section; the course and its lessons | `sections/Classroom.astro`, `Course.astro`, `Lesson.astro` |
@@ -941,7 +1028,7 @@ For each section type the design uses, choose one:
 - **Restyle** when the starter's component already has the right markup and
   only the look differs. Change `src/styles/site.css`, or the area's own
   stylesheet beside it (`petition.css`, `courses.css`, `convention.css`,
-  `store.css`, `volunteer.css`). Sections carry
+  `store.css`, `volunteer.css`, `events.css`). Sections carry
   `bg-section bg-band-<band> bg-bleed-<bleed>` and `data-type="<Type>"`, so
   `[data-type='Hero']` targets one type.
 - **Rewrite the component** when the markup differs: a different order, an
@@ -1068,7 +1155,7 @@ another layout, the same file draws it unless you register one under
 | Blog (Blog) | The newest posts | `Blog.astro` | copy heading; reads the posts itself | The posts | `EntryCard.astro` |
 | Collection (Collection) | Entries of one type | `Collection.astro` | copy heading; rows title, summary, url, image_url, publish_at, terms, authors | The entries | `EntryCard.astro` |
 | ContentPost (Content piece) | One featured entry | `ContentPost.astro` | copy heading; one row title, slug, date | The entry | The feature |
-| EventsList (Upcoming events) | What is on | `EventsList.astro` | copy heading; rows title, starts_at, timezone, location, url; options.actions; with no rows, BackGold's events frame when it is sent | The events | The rows |
+| EventsList (Upcoming events) | What is on | `EventsList.astro` | copy heading; rows title, starts_at, timezone, location, url; options.actions; with no rows, BackGold's events frame when it is sent; on the events page, the types with an upcoming event | The events | The rows; on the events page, the tabs in `../EventTypeTabs.astro` ([section 5](#events)) |
 | VideoEmbed (Video) | A video | `VideoEmbed.astro` | copy caption; media url or videoUrl, videoPosterUrl | The section | The frame |
 | PdfEmbed (PDF) | A document in the page | `PdfEmbed.astro` | copy title, caption; media pdfUrl | The section | The frame |
 | Countdown (Countdown) | Time left | `Countdown.astro` | copy heading; one row deadline | The section, or a campaign's date | The numerals |
@@ -1472,7 +1559,8 @@ BackGold's frames and the law
       and advocacy modules and the Store section are BackGold's frames,
       placed with `<Embed>`.
 - [ ] The store's checkout, booking and joining are links to BackGold.
-      Nothing of yours takes a card, an address or consent.
+      Nothing of yours takes a card, an address or consent; the starter's own
+      Follow this bill card is unchanged but for its look.
 - [ ] `<Disclaimer>` is on every page, in the HTML the server sends.
 - [ ] Links and images go through `safeHref` and `safeSrc`; rich text
       through `Prose`, `renderMarkdown` or `sanitizeRichText`.
@@ -1490,6 +1578,13 @@ The organization's records, for each kind it has
 
 - [ ] `/events/<slug>` draws an event, and the 404 answers for an address
       that does not exist.
+- [ ] Events of two or more types: the tabs on `/events`, each type's page,
+      and Add to calendar on an event ([section 5](#events)).
+- [ ] The news: a search that finds something and one that finds nothing
+      ([section 5](#searching-the-news)).
+- [ ] `/live` looks right with nothing on and, when the organization goes
+      live, with the player and the chat; the header has room for Watch Live
+      ([section 5](#the-live-stream)).
 - [ ] A convention: its page, `/events/<slug>/program` and the registration
       frame at `/events/<slug>/register` (on a convention site, the site's
       own addresses, each linked from the header menu) look right before
@@ -1593,6 +1688,11 @@ Going live
 | Signing in on a deploy's preview address ends up on the live site | The portal sends a visitor back to the site's connected domain only. | Expected. Test signing in on the domain. |
 | A members-only lesson's door has no button | The site has no published page at `/join`. | Make one in BackGold with a Membership section, or change `JOIN_PAGE` in `src/lib/courses.ts`. |
 | A link to a lesson opens the video's own page, outside the course | The link uses `lesson.url`, the video entry's address. | Use `lessonPath(answer)`, or the lesson's row in the course ([section 5](#courses-and-lessons)). |
+| `/events/<type>` is the 404 | The type has no upcoming event, or the organization has no page at `/events` with an EventsList section. | Expected for the first. For the second, make the page in BackGold. |
+| The events page shows no tabs | Fewer than two types have an upcoming event, or the list is not the page's first EventsList. | Expected. |
+| `/events/<slug>` shows a list of events, not the event | The slug is also the name of an event type with an upcoming event, which wins. | Change the event's slug in BackGold. |
+| Watch Live is not in the header, or is still there | The stream is not live yet, or the change is less than about a minute old. | Wait a minute. A menu with its own link to `/live` gets no second one. |
+| A news search shows the whole list | The search is shorter than 2 characters or longer than 80. | Expected. |
 | `/store` is the 404 | The organization has no published listing. | Publish one in BackGold. |
 | `/store` shows a page, not the shop | A page is published at that address, and a page always wins. | Move the page, or link its visitors to a department or a collection. |
 | "We could not read the prices just now" in the store | The live read failed for that view; no old price is shown in its place. | Reload. If it persists, look for `The live prices could not be read` in the output of `npm run dev`. |
