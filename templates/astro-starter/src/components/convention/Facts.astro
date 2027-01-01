@@ -1,0 +1,49 @@
+---
+// A convention at a glance: its days and how far off they are, the place
+// with directions, and how many have registered and how many seats are left.
+// A fact BackGold does not have is left out; no seats are counted before
+// sales or once it is over.
+import { relFor, safeHref } from '@backgold/astro/server'
+import Band from '../sections/Band.astro'
+import { count, daysAway, daysOf, placeOf, type PartProps } from '../../lib/convention'
+
+type Props = PartProps
+
+const { section, event, convention } = Astro.props
+const days = daysOf(event)
+const away = daysAway(convention, event)
+const place = placeOf(event)
+const directions = safeHref(event.directions_url)
+const going = convention.going > 0 ? `${count(convention.going)} registered` : null
+const selling = convention.phase !== 'announced' && convention.phase !== 'after'
+const left = selling && convention.seats_left ? `${count(convention.seats_left)} ${convention.seats_left === 1 ? 'seat' : 'seats'} left` : null
+---
+{(days || place || going || left) && (
+  <Band section={section} class="convention-facts">
+    <h2 class="visually-hidden">At a glance</h2>
+    <ul role="list">
+      {days && (
+        <li>
+          <p class="kicker">{days.count === 1 ? 'One day' : `${days.count} days`}</p>
+          <p><strong>{days.label}</strong></p>
+          {away && <p class="muted">{away}</p>}
+        </li>
+      )}
+      {(place || directions) && (
+        <li>
+          <p class="kicker">Where</p>
+          {place && <p><strong>{place}</strong></p>}
+          {event.venue && event.address && <p class="muted">{event.address}</p>}
+          {directions && <p><a href={directions} rel={relFor(directions)}>Get directions</a></p>}
+        </li>
+      )}
+      {(going || left) && (
+        <li>
+          <p class="kicker">Registration</p>
+          {going && <p><strong>{going}</strong></p>}
+          {left && <p class="muted">{left}</p>}
+        </li>
+      )}
+    </ul>
+  </Band>
+)}

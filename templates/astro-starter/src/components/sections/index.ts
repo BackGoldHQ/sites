@@ -11,8 +11,8 @@
 // `sections`: they render as BackGold's own embed, which keeps contribution
 // limits, receipts and consent on BackGold's side. Do not add them there.
 //
-// The Convention sections are not listed either: they need pages this project
-// does not have (docs/CUSTOM-SITE-GUIDE.md, "Every section type").
+// The Convention sections draw the one event a convention site is bound to, and
+// nothing on any other site (src/lib/convention.ts).
 //
 // To give one layout a component of its own, add it as '<Type>:<layout>'
 // (for example 'Hero:split'); every other layout of the type keeps '<Type>'.
@@ -26,6 +26,14 @@ import Classroom from './Classroom.astro'
 import Collection from './Collection.astro'
 import Comparison from './Comparison.astro'
 import ContentPost from './ContentPost.astro'
+import ConventionFacts from './ConventionFacts.astro'
+import ConventionHero from './ConventionHero.astro'
+import ConventionPackages from './ConventionPackages.astro'
+import ConventionPages from './ConventionPages.astro'
+import ConventionProgram from './ConventionProgram.astro'
+import ConventionRegister from './ConventionRegister.astro'
+import ConventionSpeakers from './ConventionSpeakers.astro'
+import ConventionSponsors from './ConventionSponsors.astro'
 import Countdown from './Countdown.astro'
 import Course from './Course.astro'
 import Cta from './Cta.astro'
@@ -113,6 +121,14 @@ export const sections = {
   Scorecard,
   VoterTools,
   SampleBallot,
+  ConventionHero,
+  ConventionFacts,
+  ConventionPackages,
+  ConventionProgram,
+  ConventionSpeakers,
+  ConventionSponsors,
+  ConventionRegister,
+  ConventionPages,
 }
 
 /** The types that are BackGold's own frame, drawn by the package's DefaultSection. */

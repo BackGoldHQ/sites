@@ -1,0 +1,27 @@
+---
+// ConventionHero: the convention's name, days, place and picture, and what
+// can be done now (src/components/convention/Hero.astro); before sales, the
+// organization's email sign-up under it.
+//
+// In BackGold: the Convention hero section. Its copy kicker, heading and body
+//   and its photo (media photoUrl) replace the event's.
+// The section carries no data: it draws the event a convention site is bound
+//   to, read as the page is drawn, and nothing on any other site.
+// Opening a page, its title is the page's <h1> (`level` 1, LeadingHero.astro).
+import type { Section } from '@backgold/content'
+import Hero from '../convention/Hero.astro'
+import SignUp from '../convention/SignUp.astro'
+import { SITE_PATHS, siteConvention, sitePages } from '../../lib/convention'
+
+interface Props {
+  section: Section
+  variant?: string
+  /** 1 when it is the page's own heading. */
+  level?: 1 | 2
+}
+
+const { section, level } = Astro.props
+const bound = await siteConvention(Astro.locals.backgold, Astro.request)
+---
+{bound && <Hero {...bound} section={section} level={level} packagesHref={sitePages(bound.convention).packages ? SITE_PATHS.packages : null} />}
+{bound && <SignUp {...bound} />}

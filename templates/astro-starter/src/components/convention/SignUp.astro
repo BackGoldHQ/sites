@@ -1,0 +1,25 @@
+---
+// Before sales, on a convention site: the organization's own email sign-up
+// as the page's call, under the line that says when registration opens.
+// Reads: the sign-up among the event's areas (signupOf).
+// Leaves to BackGold: the sign-up is its frame, which takes the address and
+//   the consent; never build the form here.
+// Drawn once a page however many parts offer it, and nothing in any other
+// phase, on any other site, or with no sign-up set up.
+import { Embed } from '@backgold/astro/components'
+import Band from '../sections/Band.astro'
+import { claimSignUp, salesLine, signupOf, type ConventionRead } from '../../lib/convention'
+
+type Props = ConventionRead
+
+const { areas, event, convention, paths } = Astro.props
+const signup = paths.site && convention.phase === 'announced' ? signupOf(areas) : null
+const draws = signup !== null && claimSignUp(Astro.request)
+---
+{draws && signup.embed && (
+  <Band section={{ ...signup, band: 'tint', bleed: 'full', options: { anchorId: 'convention-updates' } }} class="convention-signup">
+    <h2>{salesLine(convention, event.timezone)}</h2>
+    <p class="lede">Leave your email to get updates about the convention.</p>
+    <Embed embed={signup.embed} title="Email sign-up" />
+  </Band>
+)}

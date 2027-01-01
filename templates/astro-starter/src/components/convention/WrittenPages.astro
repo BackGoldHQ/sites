@@ -1,0 +1,23 @@
+---
+// "Before you go" on a convention site: a card for each page the
+// organization wrote and linked in its header menu (hotels, questions,
+// rules), with its description. Draws nothing with none.
+import Band from '../sections/Band.astro'
+import Heading from './Heading.astro'
+import EntryCard from '../EntryCard.astro'
+import { writtenPages, type PartProps } from '../../lib/convention'
+
+type Props = Pick<PartProps, 'section' | 'event' | 'paths'>
+
+const { section, event, paths } = Astro.props
+const bg = Astro.locals.backgold
+const pages = bg.setup === null ? await writtenPages(bg.client) : []
+---
+{pages.length > 0 && (
+  <Band section={section} class="written-pages">
+    <Heading section={section} event={event} paths={paths} kicker={null} heading="Before you go" />
+    <div class="grid grid-3">
+      {pages.map((page) => <EntryCard level={3} card={{ title: page.title, href: page.href, summary: page.description, image: null, date: null, meta: null }} />)}
+    </div>
+  </Band>
+)}

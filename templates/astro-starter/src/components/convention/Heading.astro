@@ -1,0 +1,23 @@
+---
+// The top of a convention's part: the line over the heading, the heading and
+// the words under it. Each is the section's own (copy kicker, heading, body)
+// when the organization wrote one, else the part's. Where the heading is the
+// page's <h1> (`level` 1), the line over it is the convention's name, linking
+// back to its page.
+import Prose from '../Prose.astro'
+import type { PartProps } from '../../lib/convention'
+import { text } from '../../lib/format'
+
+interface Props extends Pick<PartProps, 'section' | 'event' | 'paths' | 'level'> {
+  /** Null draws no line unless the section has its own. */
+  kicker: string | null
+  heading: string
+}
+
+const { section, event, paths, level = 2, kicker, heading } = Astro.props
+const over = text(section.copy.kicker) ?? (level === 1 ? event.title : kicker)
+const Tag = level === 1 ? 'h1' : 'h2'
+---
+{over && <p class="kicker">{level === 1 ? <a href={paths.page}>{over}</a> : over}</p>}
+<Tag>{text(section.copy.heading) ?? heading}</Tag>
+<Prose value={section.copy.body} class="lede" />

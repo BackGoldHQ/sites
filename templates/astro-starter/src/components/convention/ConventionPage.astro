@@ -1,0 +1,39 @@
+---
+// A convention's page: at `/events/<slug>` on any site, in place of the
+// event's plain page, and at `/` on a convention site. Its parts in order,
+// each drawn only when the event holds it; while the convention is under way
+// the program comes first. To change the page, reorder them here; to restyle
+// it, src/styles/convention.css.
+//
+// Each part is a component of this folder, drawn by its Convention section
+// too, so a page the organization makes of sections looks the same.
+import Hero from './Hero.astro'
+import SignUp from './SignUp.astro'
+import Facts from './Facts.astro'
+import Packages from './Packages.astro'
+import AddOns from './AddOns.astro'
+import Program from './Program.astro'
+import Speakers from './Speakers.astro'
+import Sponsors from './Sponsors.astro'
+import WrittenPages from './WrittenPages.astro'
+import RegisterCall from './RegisterCall.astro'
+import { partSection, sitePages, type ConventionRead } from '../../lib/convention'
+
+type Props = ConventionRead
+
+const { areas, ...read } = Astro.props
+const { convention, paths } = read
+const during = convention.phase === 'during'
+const pages = sitePages(convention)
+---
+<Hero {...read} section={partSection('ConventionHero', 'contrast')} level={1} packagesHref="#packages" />
+<SignUp {...read} areas={areas} />
+{during && <Program {...read} section={partSection('ConventionProgram', 'tint')} />}
+<Facts {...read} section={partSection('ConventionFacts', 'plain')} />
+<Packages {...read} section={partSection('ConventionPackages', 'panel', 'packages')} moreHref={paths.site && pages.packages ? paths.packages : null} />
+{!paths.site && <AddOns {...read} section={partSection('ConventionAddOns', 'plain')} />}
+{!during && <Program {...read} section={partSection('ConventionProgram', 'tint')} />}
+<Speakers {...read} section={partSection('ConventionSpeakers', 'plain')} />
+<Sponsors {...read} section={partSection('ConventionSponsors', 'tint')} moreHref={paths.site ? paths.sponsors : null} />
+{paths.site && <WrittenPages {...read} section={partSection('ConventionPages', 'plain')} />}
+<RegisterCall {...read} section={partSection('ConventionRegister', 'contrast')} />

@@ -1,0 +1,51 @@
+---
+// The people on the published program: portrait (their initials without
+// one), name and role. In part, the first eight and a link to everyone; in
+// full, each with their biography and their sessions.
+// Draws nothing with no speaker.
+import { safeSrc } from '@backgold/astro/server'
+import Band from '../sections/Band.astro'
+import Prose from '../Prose.astro'
+import Heading from './Heading.astro'
+import { clockOf, type PartProps } from '../../lib/convention'
+
+interface Props extends PartProps {
+  full?: boolean
+}
+
+const SOME = 8
+
+const { section, event, convention, paths, level = 2, full = false } = Astro.props
+const { speakers, days } = convention.program
+const clock = clockOf(event.timezone)
+const people = speakers.slice(0, full ? undefined : SOME).map((person) => ({
+  ...person,
+  photo: safeSrc(person.photo_url),
+  initials: person.name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]!.toUpperCase()).join(''),
+  sessions: full ? days.flatMap((day) => day.sessions.filter((s) => s.speaker_ids.includes(person.id)).map((s) => ({ title: s.title, at: s.starts_at, when: [day.label, clock.time(s.starts_at)].filter(Boolean).join(', ') }))) : [],
+}))
+const Name = level === 1 ? 'h2' : 'h3'
+---
+{people.length > 0 && (
+  <Band section={section} class="speakers">
+    <Heading section={section} event={event} paths={paths} level={level} kicker="Speakers" heading="Who is speaking" />
+    <ul class:list={[full ? 'speaker-rows' : 'speaker-grid']} role="list">
+      {people.map((person) => (
+        <li>
+          {person.photo ? <img class="person-photo" src={person.photo} alt="" loading="lazy" decoding="async" /> : <div class="person-photo person-initials" aria-hidden="true">{person.initials}</div>}
+          <div>
+            <Name class="item-title">{person.name}</Name>
+            {person.title && <p class="muted">{person.title}</p>}
+            {full && <Prose value={person.bio} />}
+            {person.sessions.length > 0 && (
+              <ul class="speaker-sessions" role="list" aria-label={`${person.name}’s sessions`}>
+                {person.sessions.map((s) => <li><strong>{s.title}</strong> <time class="fine" datetime={s.at}>{s.when}</time></li>)}
+              </ul>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+    {speakers.length > people.length && Astro.url.pathname !== paths.speakers && <p class="more"><a href={paths.speakers}>Every speaker</a></p>}
+  </Band>
+)}

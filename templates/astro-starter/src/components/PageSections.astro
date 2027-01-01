@@ -1,6 +1,7 @@
 ---
 // A page's sections, in BackGold's order. A page has one <h1>: when it opens
-// with a Hero that has a headline, that headline is it; otherwise the page's
+// with a Hero that has a headline, or with the convention's on a convention
+// site, that headline is it; otherwise the page's
 // title (the site's name on the home page) is shown as the <h1> above the
 // sections. Every section, the leading Hero included, goes through
 // <Section>, which writes the preview marker the BackGold editor scrolls to.
@@ -11,6 +12,7 @@ import { Section } from '@backgold/astro/components'
 import LeadingHero from './LeadingHero.astro'
 import MissingSection from './MissingSection.astro'
 import { hasComponent, sections } from './sections'
+import { siteConvention } from '../lib/convention'
 import { text } from '../lib/format'
 
 interface Props {
@@ -20,11 +22,13 @@ interface Props {
 
 const { page, siteName } = Astro.props
 const [first, ...rest] = page.sections
-const heroLeads = first?.type === 'Hero' && text(first.copy.headline) !== null
+// A ConventionHero leads on a convention site alone: anywhere else it draws nothing.
+const conventionLeads = first?.type === 'ConventionHero' && (await siteConvention(Astro.locals.backgold, Astro.request)) !== null
+const heroLeads = conventionLeads || (first?.type === 'Hero' && text(first.copy.headline) !== null)
 const title = (page.page.is_home ? siteName : text(page.page.title)) ?? siteName
 const preview = /^\/preview\/?$/.test(Astro.url.pathname)
 ---
-{heroLeads && first ? <Section section={first} components={{ Hero: LeadingHero }} /> : (
+{heroLeads && first ? <Section section={first} components={{ Hero: LeadingHero, ConventionHero: LeadingHero }} /> : (
   <header class="page-header">
     <h1>{title}</h1>
   </header>

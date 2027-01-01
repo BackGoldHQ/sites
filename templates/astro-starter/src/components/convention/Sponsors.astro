@@ -1,0 +1,65 @@
+---
+// The convention's sponsors by tier, each its logo or its name, linked to its
+// website; then the sponsorships for sale, with what each includes and what
+// is left. With `moreHref` the sponsorships are left to that page.
+// Leaves to BackGold: a sponsorship is bought on the event's sponsor page
+//   there (`purchase_url`), linked only while one is for sale.
+// Once the convention is over, only the thanks. Draws nothing with neither.
+import { relFor, safeHref, safeSrc } from '@backgold/astro/server'
+import Band from '../sections/Band.astro'
+import Heading from './Heading.astro'
+import { count, hasSponsors, held, sponsorHref, type PartProps } from '../../lib/convention'
+import { formatPrice } from '../../lib/format'
+
+interface Props extends PartProps {
+  moreHref?: string | null
+}
+
+const { section, event, convention, paths, level = 2, moreHref = null } = Astro.props
+const { sponsors, phase } = convention
+const tiers = sponsors.tiers.filter((tier) => tier.sponsors.length > 0)
+const forSale = phase === 'after' || moreHref ? [] : sponsors.sponsorships
+const become = phase === 'after' ? null : sponsorHref(sponsors)
+// Under an <h1> the tiers are <h2>; a sponsorship sits one below "Become a sponsor".
+const Tier = level === 1 ? 'h2' : 'h3'
+const Name = tiers.length > 0 ? (level === 1 ? 'h3' : 'h4') : Tier
+---
+{hasSponsors(convention) && (
+  <Band section={section} class="sponsors">
+    <Heading section={section} event={event} paths={paths} level={level} kicker="Sponsors" heading={tiers.length > 0 ? 'With thanks to' : 'Become a sponsor'} />
+    {tiers.map((tier) => (
+      <div class="sponsor-tier">
+        <Tier class="item-title">{tier.name}</Tier>
+        <ul role="list">
+          {tier.sponsors.map((sponsor) => {
+            const logo = safeSrc(sponsor.logo_url)
+            const href = safeHref(sponsor.website_url)
+            const mark = logo ? <img src={logo} alt={sponsor.name} loading="lazy" decoding="async" /> : sponsor.name
+            return <li>{href ? <a href={href} rel={relFor(href)}>{mark}</a> : mark}</li>
+          })}
+        </ul>
+      </div>
+    ))}
+    {forSale.length > 0 && tiers.length > 0 && <Tier class="sponsor-sale">Become a sponsor</Tier>}
+    {forSale.length > 0 && (
+      <ul class="grid grid-3" role="list">
+        {forSale.map((s) => (
+          <li class="tile">
+            <Name class="item-title">{s.name}</Name>
+            {s.description && <p>{s.description}</p>}
+            <p class="price">{formatPrice(s.price_cents)}</p>
+            {s.sold_out ? <p><strong>Sold out</strong></p> : s.left !== null && <p><strong>{count(s.left)} left</strong></p>}
+            {s.benefits.length > 0 && <ul aria-label={`What ${s.name} includes`}>{s.benefits.map((b) => <li>{held(b)}</li>)}</ul>}
+          </li>
+        ))}
+      </ul>
+    )}
+    {(become || moreHref) && (
+      <p class="actions">
+        {become && <a class="button button-quiet" href={become} rel={relFor(become)}>Become a sponsor</a>}
+        {moreHref && <a class="button button-quiet" href={moreHref}>Every sponsor</a>}
+      </p>
+    )}
+    {forSale.length > 0 && !sponsors.sponsorships_open && <p class="muted">Sponsorships have closed.</p>}
+  </Band>
+)}

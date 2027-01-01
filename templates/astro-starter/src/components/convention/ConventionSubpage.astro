@@ -1,0 +1,31 @@
+---
+// One of a convention's pages beside its own: a part in full, its heading
+// the page's <h1> under the convention's name. `/events/<slug>/program` has
+// the program and, under it, every speaker; a convention site has a page for
+// its packages (with the add-ons), its program, its speakers, its sponsors
+// and its registration.
+import Packages from './Packages.astro'
+import AddOns from './AddOns.astro'
+import Program from './Program.astro'
+import Registration from './Registration.astro'
+import Speakers from './Speakers.astro'
+import Sponsors from './Sponsors.astro'
+import { partSection, type ConventionRead, type SiteView } from '../../lib/convention'
+
+interface Props extends ConventionRead {
+  view: Exclude<SiteView, 'home'>
+}
+
+const { view, areas, ...read } = Astro.props
+---
+{view === 'packages' && (
+  <>
+    <Packages {...read} section={partSection('ConventionPackages', 'plain', 'packages')} level={1} />
+    <AddOns {...read} section={partSection('ConventionAddOns', 'tint')} />
+  </>
+)}
+{view === 'program' && <Program {...read} section={partSection('ConventionProgram', 'plain')} level={1} full />}
+{view === 'program' && !read.paths.site && <Speakers {...read} section={partSection('ConventionSpeakers', 'tint', 'speakers')} full />}
+{view === 'speakers' && <Speakers {...read} section={partSection('ConventionSpeakers', 'plain')} level={1} full />}
+{view === 'sponsors' && <Sponsors {...read} section={partSection('ConventionSponsors', 'plain')} level={1} />}
+{view === 'register' && <Registration {...read} areas={areas} section={partSection('ConventionRegister', 'plain')} level={1} />}
