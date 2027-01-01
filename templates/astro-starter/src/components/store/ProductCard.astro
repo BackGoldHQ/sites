@@ -1,0 +1,30 @@
+---
+// One listing in a grid: its first picture, its name (the link, over the
+// whole card), its price and its availability. The last two are the live
+// answer's: with no live answer the card shows neither, and a listing the
+// answer leaves out is not on sale.
+import type { ProductSummary } from '@backgold/content'
+import { safeSrc } from '@backgold/astro/server'
+import { AVAILABILITY_WORDS, productPath, summaryNow, type LiveFigures } from '../../lib/store'
+
+interface Props {
+  product: ProductSummary
+  live: LiveFigures
+  /** The name's heading level: 2 under the page's h1, 3 under a section's h2. */
+  level?: 2 | 3
+}
+
+const { product, live, level = 2 } = Astro.props
+const Heading = level === 2 ? 'h2' : 'h3'
+const picture = safeSrc(product.photos[0]?.url)
+const now = summaryNow(live?.get(product.id)?.items ?? [])
+---
+<article class="card product-card" data-availability={now?.availability}>
+  {picture ? <img class="card-image" src={picture} alt="" loading="lazy" decoding="async" /> : <span class="card-image product-blank" aria-hidden="true"></span>}
+  <div class="card-body">
+    <Heading class="card-title"><a href={productPath(product.slug)}>{product.name}</a></Heading>
+    {now && <p class="price">{now.price}</p>}
+    {now && <p class="availability">{AVAILABILITY_WORDS[now.availability]}</p>}
+    {live && !now && <p class="availability">Not available right now</p>}
+  </div>
+</article>

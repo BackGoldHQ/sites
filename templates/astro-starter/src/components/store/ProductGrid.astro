@@ -1,0 +1,20 @@
+---
+// A grid of listings, each a ProductCard. When the live prices could not be
+// read it says so once, above the cards.
+import type { ProductSummary } from '@backgold/content'
+import ProductCard from './ProductCard.astro'
+import type { LiveFigures } from '../../lib/store'
+
+interface Props {
+  products: ProductSummary[]
+  live: LiveFigures
+  label: string
+  level?: 2 | 3
+}
+
+const { products, live, label, level = 2 } = Astro.props
+---
+{live === null && <p class="fine">We could not read the prices just now. Reload the page to try again.</p>}
+<ul class="grid product-grid" role="list" aria-label={label}>
+  {products.map((product) => <li><ProductCard product={product} live={live} level={level} /></li>)}
+</ul>

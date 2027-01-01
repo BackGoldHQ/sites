@@ -12,11 +12,16 @@
 // In a whole-site preview (BackGold's "Copy preview link": the middleware
 // draws the link's path with `locals.backgold.preview` set) the preview's
 // bar sits above it all.
+// On the store's addresses (/store and /collections) the header ends with the
+// Cart link, when the organization has a store: it shows once something is in
+// the visitor's cart (src/components/store/CartLink.astro).
 import type { Areas } from '@backgold/content'
 import { Analytics, Area, Disclaimer, Menu, MenuButton, PreviewBar, Seo } from '@backgold/astro/components'
 import { relFor, safeHref, safeSrc, type MenuPage } from '@backgold/astro/server'
 import { sections } from '../components/sections'
+import CartLink from '../components/store/CartLink.astro'
 import { brandCss } from '../lib/brand'
+import { isStorePath, storeCheckout } from '../lib/store'
 import '../styles/site.css'
 import '../styles/petition.css'
 import '../styles/courses.css'
@@ -41,7 +46,11 @@ if (bg.setup !== null) throw new Error('The site key is not configured; the setu
 
 const { site, legal, client } = bg
 const { page, areas = null, ...head } = Astro.props
-const [primary, footer] = await Promise.all([client.menu('primary'), client.menu('footer')])
+const [primary, footer, checkout] = await Promise.all([
+  client.menu('primary'),
+  client.menu('footer'),
+  isStorePath(Astro.url.pathname) ? storeCheckout(client) : null,
+])
 const name = site.name ?? site.domain
 const logo = safeSrc(site.brand.logo_url)
 const social = site.social.flatMap(({ platform, url }) => {
@@ -75,6 +84,7 @@ const social = site.social.flatMap(({ platform, url }) => {
             <MenuButton items={primary.items} page={page} class="button" />
           </>
         )}
+        {checkout && <CartLink checkout={checkout} />}
       </div>
     </header>
     <Area name="top_banner" areas={areas} components={sections} />

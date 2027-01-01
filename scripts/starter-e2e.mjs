@@ -2247,11 +2247,11 @@ function storeFixture() {
     question({ label: 'Gift message', type: 'textarea', help: 'Printed on the card in the box.', scope: 'order' }),
     question({ label: 'Chapter', type: 'select', options: ['Alder', 'Fenwick'], allow_other: true, scope: 'order' }),
   ]
-  // GET /products/live: the beanie at $20 now; the cap's read fails.
+  // GET /products/live: the beanie at $20 now; the cap's read fails, except for the starter, which asks for a page's listings in one read (its check fails one itself).
   const live = Object.fromEntries(
     products.map((p) => [
       p.id,
-      p.id === 'prd_cap'
+      p.id === 'prd_cap' && TEMPLATE_NAME !== 'astro-starter'
         ? 'fail'
         : {
             id: p.id,
@@ -4673,8 +4673,165 @@ async function checkStarterConvention(origin, fixture, chrome) {
   // The starter's convention pages and Convention sections.
 }
 
+/**
+ * The starter's store: /store, a department's shelf and its filters, a
+ * listing, a collection, and their 404s. Every figure on them is the live
+ * read's, made for each view, and no page is stored: the fixture's live
+ * answers are changed between two views and put back. With a Chrome, the cart:
+ * Add to cart (with the questions a listing asks), the header's count, and the
+ * hand-over to BackGold's checkout.
+ */
 async function checkStarterStore(origin, fixture, chrome) {
-  // The starter's store pages and cart.
+  log("\nThe starter's store: the shop, a department, a listing, a collection, live prices and the cart")
+  const { live } = fixture.data.store
+  const checkoutUrl = 'https://secure.backgold.com/s/pine-valley/checkout'
+  const main = (html) => html.slice(html.indexOf('<main'), html.indexOf('</main>'))
+  const cardsOf = (html) => [...main(html).matchAll(/<article class="card product-card"[\s\S]*?<a href="\/store\/([^"]+)"/g)].map((m) => m[1]).join()
+  const card = (html, slug) => plain(main(html).split('<article ').find((part) => part.includes(`href="/store/${slug}"`))?.split('</article>')[0] ?? '')
+  const view = async (path) => {
+    const res = await get(origin, path)
+    return { status: res.status, html: await res.text(), control: res.headers.get('cache-control') ?? '', cache: res.headers.get('x-backgold-cache'), reads: res.headers.get('x-backgold-reads-query') ?? '' }
+  }
+  const unstored = (page) => /no-store/.test(page.control) && page.cache !== 'HIT'
+
+  let page = await view('/store')
+  check(page.status === 200 && tags(page.html, 'h1').length === 1 && /<h1>Store<\/h1>/.test(page.html) && unstored(page), `/store is 200 with one <h1>, never stored (${page.status}, ${page.control}, ${page.cache})`)
+  check(cardsOf(page.html) === 'pine-valley-tee,yard-sign,window-decal,knit-beanie,chapter-cap,torch-pin,county-handbook', `it lists the seven listings, newest first (${cardsOf(page.html)})`)
+  check(/Only a few left/.test(card(page.html, 'yard-sign')) && /Sold out/.test(card(page.html, 'window-decal')) && /In stock/.test(card(page.html, 'pine-valley-tee')), 'a card gives its availability as words')
+  check(/\$20 /.test(card(page.html, 'knit-beanie')) && !/\$25/.test(card(page.html, 'knit-beanie')), `a card's price is the live one, not the catalog's (${card(page.html, 'knit-beanie')})`)
+  check(/Apparel 3/.test(plain(main(page.html))) && !/Posters/.test(main(page.html)) && /href="\/collections\/fall-drop"/.test(main(page.html)), 'it links the departments with something in them, and the collections')
+  check(!/store-filters/.test(page.html), 'the whole store has no filters')
+  const cart = tags(page.html, 'a').find((tag) => tag.includes('data-cart='))
+  check(!!cart && /\bhidden\b/.test(cart) && cart.includes('data-cart="pine-valley"') && cart.includes(`href="${checkoutUrl}"`), `the header's Cart link waits hidden, bound for BackGold's checkout (${cart})`)
+  check(!(await view('/about')).html.includes('data-cart='), 'a page that is not the store carries no Cart link')
+  check(new RegExp(`<link rel="canonical" href="${origin}/store"`).test(page.html) && page.html.includes('data-backgold-disclaimer'), 'its canonical is /store, and the legal line stays')
+
+  const shelf = '/store/departments/apparel'
+  page = await view(shelf)
+  check(page.status === 200 && cardsOf(page.html) === 'pine-valley-tee,knit-beanie,chapter-cap' && /href="\/store\/departments\/tees"/.test(page.html), `a department shows what is in it and under it (${page.status}, ${cardsOf(page.html)})`)
+  check(page.html.includes(`<a href="${shelf}?attr=fit:Unisex" rel="nofollow">Unisex <span class="muted">2</span></a>`) && page.html.includes(`<a href="${shelf}?attr=union:true" rel="nofollow">Yes `) && !/Clear filters/.test(page.html), 'its filters are links, each with its count')
+  check(page.reads.split(',').includes('attr') && unstored(page), `it names attr as a query it reads, and is never stored (${page.reads}, ${page.control})`)
+  const seen = fixture.state.seen.length
+  page = await view(`${shelf}?attr=fit:Unisex&attr=union:true&attr=Not%20A%20Key:x`)
+  const asked = fixture.state.seen.slice(seen).filter((r) => r.path === '/products').map((r) => new URLSearchParams(r.search).getAll('attr')).filter((attr) => attr.length > 0)
+  check(page.status === 200 && cardsOf(page.html) === 'pine-valley-tee,chapter-cap' && asked.every((attr) => attr.join('&') === 'fit:Unisex&union:true'), `the filters reach the catalog read, a malformed one dropped (${cardsOf(page.html)}, asked ${JSON.stringify(asked)})`)
+  check(page.html.includes(`<a href="${shelf}?attr=union:true" rel="nofollow" aria-current="true">Unisex `) && page.html.includes(`<a href="${shelf}">Clear filters</a>`), 'a chosen value is current and its link drops it, and all can be cleared')
+  const again = await view(`${shelf}?attr=fit:Unisex&attr=union:true&attr=Not%20A%20Key:x`)
+  check(unstored(page) && unstored(again) && cardsOf((await view(shelf)).html) === 'pine-valley-tee,knit-beanie,chapter-cap', `a filtered shelf is never stored, and never answers the bare one (${page.cache}, ${again.cache})`)
+  page = await view(`${shelf}?attr=fit:Fitted&attr=union:true`)
+  check(page.status === 200 && cardsOf(page.html) === '' && /Nothing in Apparel matches these filters/.test(page.html) && /aria-current="true">Fitted <span class="muted">0</.test(page.html), 'filters nothing matches say so, and can still be turned off')
+  page = await view(`${shelf}?attr=fit:Unisex&cursor=${Buffer.from('2026-10-01T00:00:00.000Z|1').toString('base64url')}`)
+  check(cardsOf(page.html) === 'chapter-cap' && page.html.includes(`<a href="${shelf}?attr=fit:Unisex">First page</a>`), 'a later page keeps the filters')
+
+  page = await view('/store/pine-valley-tee')
+  check(page.status === 200 && tags(page.html, 'h1').length === 1 && /<h1[^>]*>Pine Valley tee<\/h1>/.test(page.html) && unstored(page), `a listing's page is 200 with its name as the one <h1>, never stored (${page.status}, ${page.control})`)
+  const words = plain(main(page.html))
+  check(/\$25 was \$30/.test(words) && /In stock/.test(words) && /Ships to you/.test(words) && /L · Only a few left/.test(words), `it has the live price and the live compare-at price, the availability, and the items to choose from (${words.slice(0, 260)})`)
+  check(/Fabric 100% cotton/.test(words) && /Colors Navy, Gold/.test(words) && /Union printed Yes/.test(words) && !/Care/.test(words), 'its details leave a blank one out')
+  check(/href="\/collections\/fall-drop"/.test(main(page.html)) && cardsOf(page.html) === 'yard-sign,knit-beanie', `the related listings are under the collection they share (${cardsOf(page.html)})`)
+  const product = (html) => jsonLdBlocks(html).map((block) => JSON.parse(block)).flat().find((o) => o['@type'] === 'Product')
+  const data = product(page.html)
+  check(data?.url === `${origin}/store/pine-valley-tee` && data.offers.length === 3 && data.offers.every((o) => o.price === '25.00' && o.priceCurrency === 'USD') && data.offers[2].availability === 'https://schema.org/LimitedAvailability' && data.offers[2].gtin12 === '012345678905' && data.brand.name === 'Fenwick Print Co.', `it carries Product data with an Offer for each item (${JSON.stringify(data)?.slice(0, 200)})`)
+  check(/<form\b[^>]*\bhidden\b[^>]*data-buy/.test(page.html) && page.html.includes('href="https://secure.backgold.com/s/pine-valley/pine-valley-tee"') && (main(page.html).match(/A purchase is a political contribution to /g) ?? []).length === 2, "with scripts off the button is the listing's page on BackGold, and a contribution is said to be one beside either button")
+  const decal = main((await view('/store/window-decal')).html)
+  check(/Sold out/.test(plain(decal)) && !/data-buy|secure\.backgold\.com/.test(decal), 'a listing that is sold out says so and has no button')
+  const book = plain(main((await view('/store/county-handbook')).html))
+  check(!/political contribution|Ships|Pick up/.test(book), 'a download that is no contribution says nothing about shipping or contributions')
+
+  page = await view('/collections/fall-drop')
+  check(page.status === 200 && /<h1>Fall drop<\/h1>/.test(page.html) && /Collection · 3 items/.test(page.html) && cardsOf(page.html) === 'knit-beanie,pine-valley-tee,yard-sign' && /<strong>Choose it at checkout\.<\/strong>/.test(page.html) && unstored(page), `a collection keeps its own order and words, never stored (${page.status}, ${cardsOf(page.html)})`)
+  for (const path of ['/store/no-such-listing', '/store/departments/posters', '/store/departments/no-such-department', '/collections/no-such-collection', '/store/a/b']) {
+    const missing = await view(path)
+    check(missing.status === 404 && missing.html.includes('Page not found'), `${path} is the 404 (got ${missing.status})`)
+  }
+
+  // The live answers move with no new content version; the next view has them.
+  const { prd_beanie: beanie, prd_sign: sign, prd_tee: tee } = live
+  const store = fixture.data.store
+  try {
+    live.prd_beanie = { ...beanie, items: [{ ...beanie.items[0], price_cents: 1850, availability: 'out' }] }
+    page = await view('/store')
+    check(/\$18\.50 Sold out/.test(card(page.html, 'knit-beanie')), `a price and an availability that moved without a publish are on the next view of the shop (${card(page.html, 'knit-beanie')})`)
+    page = await view('/store/knit-beanie')
+    check(/\$18\.50/.test(plain(main(page.html))) && product(page.html).offers[0].price === '18.50' && product(page.html).offers[0].availability === 'https://schema.org/OutOfStock', "and of the listing's page, its Product data included")
+    check(/\$18\.50 Sold out/.test(card((await view('/collections/fall-drop')).html, 'knit-beanie')), "and of the collection's")
+    delete live.prd_sign
+    page = await view('/store/yard-sign')
+    check(/Not available right now/.test(plain(main(page.html))) && !/\$15|data-buy/.test(main(page.html)) && !product(page.html).offers, 'a listing the live answer leaves out is not available, with no price and no button')
+    live.prd_sign = { ...sign, questions: [{ label: 'Email', type: 'email', required: true, options: null, placeholder: null, help: null, body: null, allow_other: false, scope: 'order' }] }
+    page = await view('/store/yard-sign')
+    check(!/<form\b[^>]*data-buy/.test(page.html) && />Buy this item</.test(page.html) && !/type="email"/.test(main(page.html)), "a listing that asks for contact details is bought on BackGold's page")
+    live.prd_tee = 'fail'
+    page = await view('/store')
+    check(page.status === 200 && /We could not read the prices just now/.test(page.html) && !/\$\d/.test(plain(main(page.html))), 'when the live read fails the shop still draws, with no old price')
+    page = await view('/store/pine-valley-tee')
+    check(page.status === 200 && /We could not read the price just now/.test(page.html) && !/\$\d/.test(plain(main(page.html))) && />See the price and buy</.test(page.html) && !product(page.html).offers, "and a listing's page links to its price on BackGold")
+    Object.assign(live, { prd_beanie: beanie, prd_sign: sign, prd_tee: tee })
+    // An api with no catalog answers every store read with a 404.
+    fixture.data.store = null
+    await fetch(`${fixture.origin}/__bump`, { method: 'POST' })
+    await get(origin, '/api/backgold/revalidate', { method: 'POST', headers: { Authorization: `Bearer ${WEBHOOK_SECRET}` } })
+    for (const path of ['/store', '/store/pine-valley-tee', shelf, '/collections/fall-drop']) {
+      page = await view(path)
+      check(page.status === 404 && !page.html.includes('data-cart='), `with no catalog, ${path} is the 404 and there is no Cart link (got ${page.status})`)
+    }
+  } finally {
+    Object.assign(live, { prd_beanie: beanie, prd_sign: sign, prd_tee: tee })
+    fixture.data.store = store
+    await fetch(`${fixture.origin}/__bump`, { method: 'POST' })
+    await get(origin, '/api/backgold/revalidate', { method: 'POST', headers: { Authorization: `Bearer ${WEBHOOK_SECRET}` } })
+  }
+  if (!chrome) return
+
+  const linesOf = (href) => (href.includes('#cart=') ? JSON.parse(Buffer.from(href.split('#cart=')[1], 'base64url').toString('utf8')) : null)
+  const browser = await headlessChrome(chrome)
+  try {
+    const cartNow = `(() => { const link = document.querySelector('.cart-link'); return { href: link.getAttribute('href'), hidden: link.hidden, count: link.querySelector('[data-cart-count]').textContent, label: link.getAttribute('aria-label'), status: document.querySelector('[data-status]')?.textContent ?? '', kept: localStorage.getItem('gg-cart:pine-valley') } })()`
+    await browser.open(`${origin}/store/pine-valley-tee`, 'light')
+    let at = await browser.evaluate(cartNow)
+    check(at.hidden && at.href === checkoutUrl, 'with nothing in the cart the Cart link is hidden')
+    check(await browser.evaluate(`!document.querySelector('form[data-buy]').hidden && document.querySelector('[data-buy-link]').hidden`), 'the script puts Add to cart in place of the link')
+    await browser.evaluate(`(() => { const form = document.querySelector('form[data-buy]'); form.querySelector('[value="itm_tee_m"]').click(); form.elements.quantity.value = '2'; form.requestSubmit() })()`)
+    at = await browser.evaluate(cartNow)
+    check(!at.hidden && at.count === '2' && at.label === 'Cart, 2 items' && /^2 added to your cart/.test(at.status), `Add to cart says so, and the header counts it (${JSON.stringify(at)})`)
+    const tees = { variant_id: 'itm_tee_m', product_slug: 'pine-valley-tee', product_name: 'Pine Valley tee', variant_name: 'M', unit_price_cents: 2500, quantity: 2, photo_url: `${fixture.origin}/media/store/prd_tee.jpg`, needs_shipping: true }
+    check(at.href.startsWith(`${checkoutUrl}#cart=`) && JSON.stringify(linesOf(at.href)) === JSON.stringify([tees]), `the Cart link carries the line to BackGold's checkout after the # (${JSON.stringify(linesOf(at.href))})`)
+
+    await browser.open(`${origin}/store/torch-pin`, 'light')
+    await browser.evaluate(`(() => {
+      const form = document.querySelector('form[data-buy]')
+      form.elements.quantity.value = '2'
+      form.elements.quantity.dispatchEvent(new Event('input', { bubbles: true }))
+      form.requestSubmit()
+    })()`)
+    at = await browser.evaluate(cartNow)
+    check(at.count === '2' && at.status === '', 'a question that needs an answer holds the line back')
+    await browser.evaluate(`(() => {
+      const form = document.querySelector('form[data-buy]')
+      const fill = (field, value) => { field.value = value; field.dispatchEvent(new Event('change', { bubbles: true })) }
+      form.querySelectorAll('[data-units] [data-question="Engraving"] input').forEach((field, i) => fill(field, ['ALDER', 'FENWICK'][i]))
+      fill(form.querySelector('[data-question="Chapter"] select'), 'Other')
+      fill(form.querySelector('[data-question="Chapter"] [data-other-words]'), 'Marlow')
+      form.requestSubmit()
+    })()`)
+    at = await browser.evaluate(cartNow)
+    const pin = linesOf(at.href)?.[1]
+    check(at.count === '4' && pin?.variant_id === 'itm_pin' && JSON.stringify(pin.answers) === JSON.stringify({ order: { Chapter: 'Marlow' }, units: [{ Engraving: 'ALDER' }, { Engraving: 'FENWICK' }] }), `its answers go with the line, one engraving for each pin (${JSON.stringify(pin)})`)
+
+    const followed = await browser.evaluate(`(async () => {
+      window.addEventListener('click', (event) => event.preventDefault())
+      const go = document.querySelector('[data-status] a')
+      const before = go.getAttribute('href')
+      go.click()
+      const kept = localStorage.getItem('gg-cart:pine-valley')
+      const href = go.getAttribute('href')
+      await new Promise((done) => setTimeout(done, 50))
+      return { before, href, kept, hidden: document.querySelector('.cart-link').hidden }
+    })()`)
+    check(linesOf(followed.href)?.length === 2 && followed.before === followed.href && followed.kept === null && followed.hidden, `following Check out hands both lines over and forgets them here (${JSON.stringify({ ...followed, before: undefined, href: undefined })})`)
+  } finally {
+    await browser.close()
+  }
 }
 
 async function checkStarterVolunteer(origin, fixture, chrome) {

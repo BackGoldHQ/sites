@@ -1,0 +1,229 @@
+---
+// A listing's price, availability and Add to cart. The figures are `live`,
+// the `productsLive` answer read for this view:
+//
+// - no answer: it says so, with a link to the listing on BackGold, which has
+//   the price;
+// - nothing on sale, or everything sold out: the words, and no button;
+// - else the price (a higher compare-at price struck beside it), the
+//   availability, the choice of item when there is more than one (one that is
+//   sold out cannot be chosen), how many, the questions the listing asks, and
+//   Add to cart.
+//
+// Add to cart keeps the line in this browser (src/lib/cart.ts) and offers
+// Check out, which is BackGold's: nothing here takes a name, an address or a
+// card. Without the script, and for a listing whose questions are BackGold's
+// to ask, the button is a link to the listing's page there (`buy_url`).
+import type { ProductDetail } from '@backgold/content'
+import { relFor, safeHref } from '@backgold/astro/server'
+import Question from './Question.astro'
+import { formatPrice } from '../../lib/format'
+import { AVAILABILITY_WORDS, asksOnlyHere, checkoutOf, contributionLine, itemsNow, keyed, shipLine, summaryNow, type LiveFigures } from '../../lib/store'
+
+interface Props {
+  product: ProductDetail
+  live: LiveFigures
+  siteName: string
+}
+
+const { product, live, siteName } = Astro.props
+const now = live?.get(product.id)
+const items = itemsNow(product, now)
+const summary = summaryNow(items)
+const onSale = summary !== null && summary.availability !== 'out'
+const first = items.find((i) => i.availability !== 'out')
+const onePrice = items.every((i) => i.price_cents === items[0]?.price_cents)
+const struck = (item: (typeof items)[number] | undefined) => (item && item.compare_at_cents !== null && item.compare_at_cents > item.price_cents ? formatPrice(item.compare_at_cents) : null)
+const was = onePrice ? struck(first ?? items[0]) : null
+const ship = shipLine(product)
+const buy = safeHref(product.buy_url)
+
+const questions = now?.questions ?? []
+const ofOrder = keyed(questions.filter((q) => q.scope === 'order'))
+const ofUnit = keyed(questions.filter((q) => q.scope === 'unit'))
+const unitNotes = ofUnit.filter((q) => q.question.type === 'note')
+const unitAsks = ofUnit.filter((q) => q.question.type !== 'note')
+const checkout = onSale && asksOnlyHere(questions) ? checkoutOf(product.buy_url) : null
+---
+<section class="tile buy" aria-label="Price and availability">
+  {summary && (
+    <p class="price buy-price">{summary.price}{was && <> <s class="muted"><span class="visually-hidden">was </span>{was}</s></>}</p>
+  )}
+  {summary && <p class="availability">{AVAILABILITY_WORDS[summary.availability]}</p>}
+  {live && !summary && <p class="availability">Not available right now</p>}
+  {!live && <p>We could not read the price just now.</p>}
+  {ship && <p class="fine">{ship}</p>}
+
+  {checkout && (
+    <form
+      hidden
+      data-buy
+      data-org={checkout.org}
+      data-checkout={checkout.url}
+      data-slug={product.slug}
+      data-name={product.name}
+      data-photo={product.photos[0]?.url}
+      data-ships={product.ships && product.ship_to !== 'store' ? '' : undefined}
+    >
+      {items.length > 1 ? (
+        <fieldset class="buy-items">
+          <legend>Choose one</legend>
+          {items.map((item) => (
+            <label class="buy-item">
+              <input type="radio" name="item" value={item.id} data-name={item.name} data-price={item.price_cents} checked={item.id === first?.id} disabled={item.availability === 'out'} />
+              <span>
+                {item.name}
+                {!onePrice && <> · {formatPrice(item.price_cents)}{struck(item) && <> <s class="muted"><span class="visually-hidden">was </span>{struck(item)}</s></>}</>}
+                {item.availability !== 'in_stock' && <> · {AVAILABILITY_WORDS[item.availability]}</>}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      ) : (
+        <input type="hidden" name="item" value={first?.id} data-name={first?.name} data-price={first?.price_cents} />
+      )}
+      <label class="buy-quantity"><span>Quantity</span><input type="number" name="quantity" value="1" min="1" max="99" step="1" required inputmode="numeric" /></label>
+      {ofOrder.length > 0 && <div class="questions" data-order>{ofOrder.map((q) => <Question question={q.question} name={q.key} />)}</div>}
+      {unitNotes.map((q) => <Question question={q.question} name={q.key} />)}
+      {unitAsks.length > 0 && (
+        <>
+          <div class="questions" data-units></div>
+          <template data-unit>
+            <fieldset class="questions"><legend></legend>{unitAsks.map((q) => <Question question={q.question} name={q.key} />)}</fieldset>
+          </template>
+        </>
+      )}
+      {product.counts_as_contribution && <p class="fine">{contributionLine(siteName)}</p>}
+      <button class="button" type="submit">Add to cart</button>
+      <p data-status role="status"></p>
+    </form>
+  )}
+  {buy && (onSale || !live) && (
+    <div data-buy-link>
+      {product.counts_as_contribution && <p class="fine">{contributionLine(siteName)}</p>}
+      <a class="button" href={buy} rel={relFor(buy)}>{live ? 'Buy this item' : 'See the price and buy'}</a>
+    </div>
+  )}
+</section>
+
+{checkout && (
+  <script>
+    import { addToCart, checkoutHref, type Answers, type CartLine } from '../../lib/cart'
+
+    /** The checkout takes names up to this long. */
+    const NAME_MAX = 255
+
+    /** What a question holds: the words, the ticked values of a list, or null when it is left blank. "Other" is what was typed beside it. */
+    function answerOf(question: HTMLElement): string | string[] | null {
+      const other = question.querySelector<HTMLInputElement>('[data-other-words]')?.value.trim() ?? ''
+      if (question.dataset.type === 'checkbox') return question.querySelector('input')!.checked ? 'Yes' : 'No'
+      if (question.dataset.type === 'checkboxes') {
+        const ticked = [...question.querySelectorAll<HTMLInputElement>('fieldset input:checked')].map((tick) => ('other' in tick.dataset ? other : tick.value)).filter(Boolean)
+        return ticked.length > 0 ? ticked : null
+      }
+      const select = question.querySelector('select')
+      if (select) return (select.selectedOptions[0]?.hasAttribute('data-other') ? other : select.value) || null
+      return question.querySelector<HTMLInputElement>('input, textarea')!.value.trim() || null
+    }
+
+    function answersIn(root: Element): Answers {
+      const answers: Answers = {}
+      for (const question of root.querySelectorAll<HTMLElement>('[data-question]')) {
+        const answer = answerOf(question)
+        if (answer !== null) answers[question.dataset.question!] = answer
+      }
+      return answers
+    }
+
+    /** Shows the "Other" words while Other is chosen, and asks for a tick where a list needs one. */
+    function settle(question: HTMLElement) {
+      const words = question.querySelector<HTMLInputElement>('[data-other-words]')
+      if (words) {
+        const chosen = question.querySelector('input[data-other]:checked, option[data-other]:checked') !== null
+        words.hidden = !chosen
+        words.required = chosen
+      }
+      const list = question.querySelector('fieldset[data-required]')
+      list?.querySelector('input')?.setCustomValidity(list.querySelector('input:checked') ? '' : 'Choose at least one.')
+    }
+
+    for (const form of document.querySelectorAll<HTMLFormElement>('[data-buy]')) {
+      const { org, checkout, slug, name, photo } = form.dataset as Record<string, string>
+      const quantity = form.querySelector<HTMLInputElement>('[name="quantity"]')!
+      const order = form.querySelector('[data-order]')
+      const units = form.querySelector('[data-units]')
+      const unit = form.querySelector<HTMLTemplateElement>('[data-unit]')
+      const status = form.querySelector<HTMLElement>('[data-status]')!
+      const link = form.parentElement!.querySelector<HTMLElement>('[data-buy-link]')
+      const settleAll = () => form.querySelectorAll<HTMLElement>('[data-question]').forEach(settle)
+
+      /** One set of the per-unit questions for each of the quantity; what was typed in the others stays. */
+      function drawUnits() {
+        if (!units || !unit) return
+        const wanted = Math.min(Math.max(Math.floor(quantity.valueAsNumber) || 1, 1), 99)
+        while (units.children.length > wanted) units.lastElementChild!.remove()
+        while (units.children.length < wanted) units.append(unit.content.cloneNode(true))
+        ;[...units.children].forEach((set, i) => {
+          const legend = set.querySelector('legend')!
+          legend.textContent = `Item ${i + 1} of ${wanted}`
+          legend.hidden = wanted === 1
+        })
+        settleAll()
+      }
+
+      quantity.addEventListener('input', drawUnits)
+      form.addEventListener('change', (event) => {
+        const question = (event.target as Element).closest<HTMLElement>('[data-question]')
+        if (question) settle(question)
+      })
+      form.addEventListener('submit', (event) => {
+        event.preventDefault()
+        const item = form.querySelector<HTMLInputElement>('[name="item"]:checked, [name="item"][type="hidden"]')
+        if (!item) return
+        const line: CartLine = {
+          variant_id: item.value,
+          product_slug: slug!,
+          product_name: name!.slice(0, NAME_MAX),
+          variant_name: (item.dataset.name || name!).slice(0, NAME_MAX),
+          unit_price_cents: Number(item.dataset.price),
+          quantity: quantity.valueAsNumber,
+          photo_url: photo ?? null,
+          needs_shipping: 'ships' in form.dataset,
+        }
+        const asksOrder = order?.querySelector('[data-question]')
+        if (asksOrder || units) {
+          line.answers = {
+            ...(asksOrder ? { order: answersIn(order!) } : {}),
+            ...(units ? { units: [...units.children].map(answersIn) } : {}),
+          }
+        }
+        const result = addToCart(org!, line)
+        if (result === 'full') {
+          status.textContent = 'That is more than one cart can hold. Check out what is in it, then come back for more.'
+          return
+        }
+        if (result === 'blocked') {
+          status.textContent = 'This browser is not letting the site keep a cart. Use the button below to buy this item.'
+          if (link) link.hidden = false
+          return
+        }
+        const added = line.quantity
+        form.reset()
+        units?.replaceChildren()
+        drawUnits()
+        settleAll()
+        const go = document.createElement('a')
+        go.textContent = 'Check out'
+        go.href = checkoutHref(org!, checkout!)
+        go.dataset.cart = org
+        go.dataset.checkout = checkout
+        status.replaceChildren(added > 1 ? `${added} added to your cart. ` : 'Added to your cart. ', go)
+      })
+
+      drawUnits()
+      settleAll()
+      form.hidden = false
+      if (link) link.hidden = true
+    }
+  </script>
+)}

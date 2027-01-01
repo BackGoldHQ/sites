@@ -1,0 +1,111 @@
+---
+// The store at /store, and one department of it at
+// /store/departments/<slug>: the departments with something in them, each
+// with its count, beside the grid of listings (above it on a phone), then
+// the next page and, on the store's first page, the collections.
+//
+// A department's page also has the filters its listings can be narrowed by
+// (the read's `facets`): each value is a link that adds or drops it in the
+// address (`?attr=`), so they work with scripts off. A department with
+// nothing to filter by has no panel.
+//
+// The listings are the client's `products()`; their prices and availability
+// are `live`, read for this view (src/lib/store.ts).
+import type { ProductDepartment, ProductsResponse } from '@backgold/content'
+import { safeSrc } from '@backgold/astro/server'
+import ProductGrid from './ProductGrid.astro'
+import { STORE_PATH, collectionPath, contributionLine, departmentLinks, departmentPath, filterGroups, type Filter, type LiveFigures } from '../../lib/store'
+
+interface Props {
+  shop: ProductsResponse
+  live: LiveFigures
+  /** The department being shown; null for the whole store. */
+  department: ProductDepartment | null
+  filters: Filter[]
+  siteName: string
+  /** The first page's address on a later one, and the next page's when there is one. */
+  first: string | null
+  more: string | null
+}
+
+const { shop, live, department, filters, siteName, first, more } = Astro.props
+const here = department ? departmentPath(department.slug) : STORE_PATH
+const links = departmentLinks(shop.departments, department)
+const groups = department ? filterGroups(shop.facets ?? [], filters, here) : []
+const collections = department || first ? [] : shop.collections.filter((c) => c.count > 0)
+---
+<div class="listing store">
+  <header class="page-header">
+    <p class="kicker">{department ? <a href={STORE_PATH}>Store</a> : siteName}</p>
+    <h1>{department?.label ?? 'Store'}</h1>
+    {shop.products.some((p) => p.counts_as_contribution) && <p class="fine store-contribution">{contributionLine(siteName)}</p>}
+  </header>
+
+  <div class:list={[(links.length > 0 || groups.length > 0) && 'store-columns']}>
+    {(links.length > 0 || groups.length > 0) && (
+      <div class="store-side">
+        {links.length > 0 && (
+          <nav aria-label="Departments">
+            <h2 class="store-side-title">Departments</h2>
+            <ul class="store-links" role="list">
+              <li><a href={STORE_PATH} aria-current={department ? undefined : 'page'}>Everything</a></li>
+              {links.map((link) => (
+                <li class:list={[link.under && 'store-link-under']}><a href={link.href} aria-current={link.current ? 'page' : undefined}>{link.label} <span class="muted">{link.count}</span></a></li>
+              ))}
+            </ul>
+          </nav>
+        )}
+        {(groups.length > 0 || filters.length > 0) && (
+          <nav class="store-filters" aria-label="Filters">
+            {filters.length > 0 && <p class="store-clear"><a href={here}>Clear filters</a></p>}
+            {groups.map((group) => (
+              <>
+                <h2 class="store-side-title" id={`filter-${group.key}`}>{group.label}</h2>
+                <ul class="store-links" role="list" aria-labelledby={`filter-${group.key}`}>
+                  {group.links.map((link) => (
+                    <li><a href={link.href} rel="nofollow" aria-current={link.chosen ? 'true' : undefined}>{link.label} <span class="muted">{link.count}</span></a></li>
+                  ))}
+                </ul>
+              </>
+            ))}
+          </nav>
+        )}
+      </div>
+    )}
+
+    <div class="store-main">
+      {shop.products.length > 0 ? (
+        <ProductGrid products={shop.products} live={live} label={department?.label ?? 'Everything in the store'} />
+      ) : (
+        <p class="empty">{filters.length > 0 ? `Nothing in ${department?.label} matches these filters.` : 'There is nothing more past here.'}</p>
+      )}
+      {(first || more) && (
+        <nav class="pager" aria-label="Pages of the store">
+          {first && <a href={first}>First page</a>}
+          {more && <a href={more} rel="next">More</a>}
+        </nav>
+      )}
+    </div>
+  </div>
+
+  {collections.length > 0 && (
+    <section class="store-collections" aria-labelledby="store-collections">
+      <h2 id="store-collections">Collections</h2>
+      <div class="grid grid-3">
+        {collections.map((collection) => {
+          const cover = safeSrc(collection.cover?.url)
+          return (
+            <article class="card">
+              {cover && <img class="card-image" src={cover} alt="" loading="lazy" decoding="async" />}
+              <div class="card-body">
+                <h3 class="card-title"><a href={collectionPath(collection.slug)}>{collection.title}</a></h3>
+                {collection.intro && <p class="card-summary">{collection.intro}</p>}
+                <p class="card-date">{collection.count} {collection.count === 1 ? 'item' : 'items'}</p>
+              </div>
+            </article>
+          )
+        })}
+      </div>
+    </section>
+  )}
+</div>
