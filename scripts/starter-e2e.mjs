@@ -5409,6 +5409,18 @@ async function checkStarterEvents(origin, fixture, chrome) {
     one.status === 200 && /^text\/calendar/.test(one.type) && one.formed && one.events.length === 1 && dinner.SUMMARY === 'Get-out-the-vote dinner' && dinner.DTSTART === '20261101T183000Z' && /^\d{8}T\d{6}Z$/.test(dinner.DTEND) && dinner.DTEND > dinner.DTSTART && dinner.LOCATION?.startsWith('Fenwick Union Depot') && dinner.URL === `${origin}/events/gotv-dinner`,
     `/events/gotv-dinner.ics is that one event (${one.status}, ${JSON.stringify(dinner)})`,
   )
+  const fields = fixture.data.events.fields
+  try {
+    fixture.data.events.fields = { ...fields, 'gotv-dinner': { title: 'Dinner\u0000 and\u0007\tdancing\r\nall\u001b night\u007f\u0085', venue: 'The\u0001 Depot', address: '1\u000b Main\u000c St' } }
+    await fetch(`${fixture.origin}/__bump`, { method: 'POST' })
+    await get(origin, '/api/backgold/revalidate', { method: 'POST', headers: { Authorization: `Bearer ${WEBHOOK_SECRET}` } })
+    const odd = await calendar('/events/gotv-dinner.ics')
+    check(odd.formed && odd.events[0]?.SUMMARY === 'Dinner and dancing\\nall night' && odd.events[0].LOCATION === 'The Depot\\, 1 Main St', `control characters are dropped from a calendar file, its line breaks escaped (${JSON.stringify(odd.events[0])})`)
+  } finally {
+    fixture.data.events.fields = fields
+    await fetch(`${fixture.origin}/__bump`, { method: 'POST' })
+    await get(origin, '/api/backgold/revalidate', { method: 'POST', headers: { Authorization: `Bearer ${WEBHOOK_SECRET}` } })
+  }
   check((await view('/events/no-such-event.ics')).status === 404, 'a calendar file for no event is a 404')
   let page = await view('/events/gotv-dinner')
   check(/<a href="\/events\/gotv-dinner\.ics">Add to calendar<\/a>/.test(page.main), "an event's page links its calendar file")

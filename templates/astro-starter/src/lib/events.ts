@@ -103,8 +103,14 @@ type CalendarEvent = Pick<EventsListRow, 'id' | 'title' | 'starts_at' | 'ends_at
 /** An event without an end is an hour long. */
 const HOUR_MS = 3_600_000
 
-/** Text as an iCalendar value: backslashes, commas, semicolons and line breaks escaped. */
-const escaped = (value: string): string => value.replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1').replace(/\r\n|\r|\n/g, '\\n')
+/** Text as an iCalendar value: backslashes, commas, semicolons and line breaks escaped, a tab as a space, and every other control character, which the format does not allow, dropped. */
+const escaped = (value: string): string =>
+  value
+    .replace(/\\/g, '\\\\')
+    .replace(/([,;])/g, '\\$1')
+    .replace(/\r\n|\r|\n/g, '\\n')
+    .replace(/\t/g, ' ')
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, '')
 
 /** A moment as iCalendar writes UTC: `20261101T183000Z`. */
 const utc = (date: Date): string => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
