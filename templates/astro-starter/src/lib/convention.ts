@@ -339,7 +339,7 @@ export function offerOf(p: Package, c: Convention, zone: string | null): Package
   return {
     price: p.state === 'code' ? null : formatPrice(p.price_cents),
     next: selling && p.next_window ? `then ${formatPrice(p.next_window.price_cents)}${after ? ` after ${after}` : ''}` : null,
-    left: p.state === 'on_sale' && p.seats_left ? `${count(p.seats_left)} left` : null,
+    left: p.state === 'on_sale' && !before && p.seats_left ? `${count(p.seats_left)} left` : null,
     state: states[p.state],
     canChoose: p.state === 'on_sale' && !before,
     needsCode: p.state === 'code' && !before,

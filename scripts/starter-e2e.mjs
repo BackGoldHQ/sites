@@ -1258,21 +1258,20 @@ async function kitchenSink() {
   if (petition) petition.data = { ...(petition.data ?? { source: 'petition', items: [] }), petition: KITCHEN_PETITION }
   // The template sections the starter draws, each once with its rows, and the
   // Financials again from the treasurer's published reports.
-  const kitOnly = new Set(shared.CONVENTION_SECTION_TYPES)
+  const conventionSections = new Set(shared.CONVENTION_SECTION_TYPES)
   // Drawn by the starter from GET /courses, not from words or rows of their own (checkStarterCourses).
   const fromCourses = ['Course', 'Lesson']
   const [report] = shared.projectDocument({ content: [TREASURER_REPORT_BLOCK] }, { ...origins, orgSlug: 'pine-valley', embedUrls: shared.contentApiEmbedUrls(origins) })
-  EVERY_SECTION = [...sections.filter((s) => shared.TEMPLATE_SECTION_TYPES.includes(s.type) && !kitOnly.has(s.type) && !fromCourses.includes(s.type)), report]
+  EVERY_SECTION = [...sections.filter((s) => shared.TEMPLATE_SECTION_TYPES.includes(s.type) && !conventionSections.has(s.type) && !fromCourses.includes(s.type)), report]
   return {
     blocks: shared.CONTENT_API_BLOCKS,
     areaBlocks: shared.CONTENT_API_AREA_BLOCKS,
-    // Drawn by a template on the kit only: the public starter binds no event,
-    // so these fall through to DefaultSection.
-    kitOnly,
+    // Types only a template on the kit draws, which the starter leaves to DefaultSection: none.
+    kitOnly: new Set(),
     // Drawn from the event a convention site is bound to. The kitchen sink's
     // site names none, so its document holds none of them;
-    // checkConventionSections draws all eight.
-    conventionSections: new Set(shared.CONVENTION_SECTION_TYPES),
+    // checkConventionSections, and the starter's checkStarterConvention, draw them.
+    conventionSections,
     doc,
     sections,
   }
@@ -2847,6 +2846,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     if (parts[0] === 'events' && parts[2] === 'convention' && parts.length === 3) {
       const convention = data.events.conventions?.[parts[1]]
       if (!convention) return missing()
+      if (convention === 'fail') return send(503, { error: 'Try again', code: 'UNAVAILABLE' })
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS })
       // The example's speaker portrait sits under /lp-assets/ on api.backgold.com: the fixture's stand-in too.
       return res.end(JSON.stringify(convention).replace(UPLOADS, `${state.origin}/media/`).replace(/https:\/\/api\.backgold\.com\/lp-assets\//g, `${state.origin}/media/`))
@@ -4700,8 +4700,261 @@ async function checkCourseLook(origin, fixture, chrome) {
   }
 }
 
+/**
+ * The starter's conventions: the candidate forum's page, program and
+ * registration at /events/candidate-forum (the fixture answers its
+ * convention read with the contract's example), a plain event beside it, and
+ * the phases; then the same site bound to that event (/__site-event), with
+ * the convention's pages at its own addresses and the organization's pages
+ * made of Convention sections. Unbound again, the site is what it was.
+ */
 async function checkStarterConvention(origin, fixture, chrome) {
-  // The starter's convention pages and Convention sections.
+  const path = '/events/candidate-forum'
+  const control = (to) => fetch(`${fixture.origin}${to}`, { method: 'POST' })
+  const republish = async () => {
+    const hook = await signedWebhook(origin, fixture.bump(fixture.state.headline), WEBHOOK_SECRET)
+    if (hook.status !== 204) throw new Error(`the webhook answered ${hook.status}`)
+  }
+  const read = async (to) => {
+    const res = await get(origin, to)
+    const html = await res.text()
+    const main = html.slice(html.indexOf('<main'), html.lastIndexOf('</main>'))
+    return {
+      status: res.status,
+      html,
+      main,
+      words: plain(main),
+      h1: [...main.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => plain(m[1])).join(' | '),
+      title: plain(/<title>([\s\S]*?)<\/title>/.exec(html)?.[1] ?? ''),
+      canonical: /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1]?.replace(origin, ''),
+      noindex: /<meta name="robots" content="noindex"/.test(html),
+      unstored: /no-store/.test(res.headers.get('cache-control') ?? '') && res.headers.get('x-backgold-cache') !== 'HIT',
+      location: res.headers.get('location'),
+      types: sectionsOf(html).map((s) => s.type),
+    }
+  }
+  const linked = (page, href) => page.main.includes(`href="${href}"`)
+  const frameOf = (page) => /<iframe[^>]*data-bg-embed[^>]*src="([^"]+)"/.exec(page.main)?.[1]?.replace(/&amp;/g, '&') ?? ''
+  const inOrder = (page) => [...page.main.matchAll(/<h([1-6])\b/g)].map((m) => Number(m[1])).every((level, i, all) => level <= (all[i - 1] ?? 0) + 1)
+  const event = 'Harlow County candidate forum'
+  const held = fixture.data.events.conventions['candidate-forum']
+  const look = async (browser, width, to, name) => {
+    await browser.width(width)
+    await browser.open(`${origin}${to}`, 'light')
+    const over = await browser.evaluate('document.documentElement.scrollWidth - window.innerWidth')
+    check(over <= 0, `${width}: ${name} has no horizontal scroll (${over}px over)`)
+    if (SHOTS) await browser.shot(join(SHOTS, `convention-${name}-${width}.png`))
+  }
+
+  log('\nThe starter’s convention page (/events/candidate-forum)')
+  let page = await read(path)
+  check(page.status === 200 && page.unstored && page.h1 === event, `${path} is the convention's page, its name the one <h1>, never stored (${page.status}, ${page.h1})`)
+  check(page.canonical === path && page.title.startsWith(event) && !page.noindex && /<meta name="description" content="October 14, 2026 · Harlow Civic Hall"/.test(page.html), `its head has its title, its day and its own address (${page.title}, ${page.canonical})`)
+  check(
+    page.types.join() === 'ConventionHero,ConventionFacts,ConventionPackages,ConventionAddOns,ConventionProgram,ConventionSpeakers,ConventionSponsors,ConventionRegister' && inOrder(page),
+    `each part it holds is drawn once, its headings in order (${page.types.join(', ')})`,
+  )
+  check(page.words.includes('$75 · Early price until Sep 30') && page.words.includes('then $100 after Sep 30') && page.words.includes('12 left'), 'it prints the price, how long it lasts, the next one and what is left')
+  check(page.words.includes('88 registered') && page.words.includes('12 seats left') && page.words.includes('Get directions'), 'the facts count who has registered and the seats left, with directions')
+  const offers = Object.fromEntries([...page.main.matchAll(/<td\b[^>]*data-package="([^"]+)"[^>]*>([\s\S]*?)<\/td>/g)].map((m) => [m[1], m[2]]))
+  check(offers.ett_7c2?.includes(`href="${path}/register?package=ett_7c2"`) && /Choose<span[^>]*> Dinner seat</.test(offers.ett_7c2), 'a package on sale has Choose, naming it, to the registration')
+  check(plain(offers.ett_7c3 ?? '') === 'Sold by access code Register with your code' && !offers.ett_7c3.includes('package='), 'one sold by access code shows no price and nothing to choose')
+  check(
+    /<table[^>]*role="table"/.test(page.main) && tags(page.main, 'th').filter((t) => t.includes('scope="row"')).length === 5 && /<th scope="row"[^>]*>Receptions<\/th>\s*<td[^>]*>Not included<\/td>\s*<td[^>]*>Included<\/td>/.test(page.main),
+    'the comparison is a table: a row for each thing a seat includes, in words',
+  )
+  check(page.words.includes('Reception before dinner') && page.words.includes('Included in Host committee · With a package or on its own') && page.words.includes('31 left'), 'the add-on says what includes it, how it is sold and what is left')
+  check(page.words.includes('Reception with the candidates') && page.words.includes('Main hall · Dana Whitfield') && linked(page, `${path}/program`), 'the program is outlined, with the whole of it at /program')
+  check(page.words.includes('Rail Street Hardware') && page.words.includes('$1,000') && page.words.includes('Included seats × 8') && linked(page, held.convention.sponsors.purchase_url), 'the sponsors are thanked, and a sponsorship leads to BackGold’s page for it')
+  check(linked(page, `${path}/register`) && !/<(form|iframe|input)\b/.test(page.main), 'Register leads to the registration, and the page has no form or frame of its own')
+
+  page = await read(`${path}/program`)
+  check(page.status === 200 && page.unstored && page.h1 === 'The program, day by day' && page.canonical === `${path}/program` && inOrder(page), `/program is the whole program, never stored (${page.status}, ${page.h1})`)
+  check(page.words.includes('Every candidate on the county ballot, five minutes each.') && page.words.includes('Chairs the county party and its rules committee.') && /<time datetime="2026-10-17T22:30:00.000Z">\d/.test(page.main), 'each session with its time and description, then the speakers in full')
+  page = await read(`${path}/register?package=ett_7c2`)
+  check(page.status === 200 && page.unstored && page.noindex && page.h1 === 'Register', `/register is the registration, never stored or indexed (${page.status}, ${page.h1})`)
+  check(frameOf(page) === `https://secure.backgold.com/embed/e/pine-valley/candidate-forum?package=ett_7c2` && page.words.includes('Your package: Dinner seat · $75') && !/<(form|input)\b/.test(page.main), `it is BackGold's frame, opened on the package the address names (${frameOf(page)})`)
+  page = await read(`${path}/register?package=ett_not_this_event`)
+  check(frameOf(page) === 'https://secure.backgold.com/embed/e/pine-valley/candidate-forum' && !page.words.includes('Your package'), 'a package it does not list is dropped')
+
+  page = await read('/events/gotv-dinner')
+  check(page.status === 200 && page.types.length === 0 && frameOf(page).includes('/embed/e/pine-valley/gotv-dinner'), 'an event that is no convention keeps its plain page and frame')
+  for (const to of ['/events/gotv-dinner/program', '/events/gotv-dinner/register', '/events/no-such-event/register', '/packages']) {
+    page = await read(to)
+    check(page.status === 404, `${to} is the 404 (${page.status})`)
+  }
+
+  const phase = (name) => control(`/__convention?phase=${name}`)
+  try {
+    fixture.data.events.conventions['candidate-forum'] = 'fail'
+    page = await read(path)
+    check(page.status === 200 && page.types.length === 0 && frameOf(page).includes('/embed/e/pine-valley/candidate-forum') && page.unstored, `a failed convention read draws the event's plain page, not stored (${page.status})`)
+    page = await read(`${path}/register`)
+    check(page.status === 404, `and /register is the 404 (${page.status})`)
+    fixture.data.events.conventions['candidate-forum'] = held
+
+    await phase('announced')
+    page = await read(path)
+    check(page.words.includes('Registration opens August 1, 2026') && !page.main.includes(`${path}/register`) && !/closed/i.test(page.words) && !page.words.includes('12 left') && !page.words.includes('seats left') && !page.words.includes('31 left'), 'before sales it says when registration opens, offers none, counts nothing left and never says closed')
+    page = await read(`${path}/register`)
+    check(frameOf(page) === '' && page.words.includes('Registration opens August 1, 2026') && page.words.includes('The packages') && !page.words.includes('Choose'), 'and /register lists the packages with no frame')
+    await control('/__convention?shape=announced')
+    page = await read(path)
+    check(page.words.includes('Registration is not open yet') && !/registration (has )?closed/i.test(page.words), 'with no day to give it says registration is not open yet, though every package reads closed')
+    await control('/__convention?shape=full')
+    await phase('sold_out')
+    page = await read(path)
+    check(page.words.includes('Sold out') && page.words.includes('See what is left') && !page.main.includes(`class="button" href="${path}/register"`), 'sold out, it says so, and leads to what is left')
+    await phase('during')
+    page = await read(path)
+    check(page.types.indexOf('ConventionProgram') < page.types.indexOf('ConventionFacts') && linked(page, `${path}/register`), 'under way, the program comes first and registration is still open')
+    await phase('after')
+    page = await read(path)
+    check(page.words.includes('This convention has ended.') && !page.words.includes('$') && !page.main.includes(`${path}/register`) && page.words.includes('Rail Street Hardware'), 'over, it says so, with no price and no registration, and keeps its thanks')
+  } finally {
+    fixture.data.events.conventions['candidate-forum'] = held
+    await control('/__convention?shape=full')
+    await phase('on_sale')
+  }
+
+  log('\nThe starter as a convention site (site.event: the candidate forum)')
+  const unbound = (await read('/')).html
+  const ALL = ['ConventionHero', 'ConventionFacts', 'ConventionPackages', 'ConventionProgram', 'ConventionSpeakers', 'ConventionSponsors', 'ConventionRegister', 'ConventionPages']
+  const own = fixture.data.page
+  const base = own('home', fixture.state.headline)
+  // A page of the eight sections (at their plain layouts, or the fuller ones) on whatever site is asked, and two pages for "Before you go".
+  const sectionsPage = (slug, fuller) => ({
+    ...base,
+    page: { ...base.page, id: `lp_${slug}`, slug, title: 'Every convention section', url: `/${slug}`, is_home: false },
+    sections: ALL.map((type) => ({ id: `${slug}-${type}`, type, band: 'plain', bleed: 'full', variant: fuller[type] ?? null, copy: type === 'ConventionFacts' || type === 'ConventionHero' ? {} : { heading: `Own words for ${type}` }, media: {}, links: [], options: {} })),
+  })
+  const unwrite = withWrittenPages(fixture, { PageResponse: base }, [
+    { slug: 'hotel-and-travel', title: 'Hotel and travel', description: 'The room block and the airport.' },
+    { slug: 'questions', title: 'Questions', description: null },
+  ])
+  const written = fixture.data.page
+  const made = {
+    'convention-sections': sectionsPage('convention-sections', {}),
+    'convention-sections-full': sectionsPage('convention-sections-full', { ConventionPackages: 'full', ConventionProgram: 'full', ConventionSpeakers: 'grid', ConventionRegister: 'frame' }),
+  }
+  fixture.data.page = (slug, headline) => made[slug] ?? written(slug, headline)
+  const pages = fixture.data.pages
+  fixture.data.pages = [...pages, ...Object.values(made).map(({ page: { id, slug, title, url } }) => ({ ...pages[0], id, slug, title, url, is_home: false }))]
+  try {
+    await republish()
+    page = await read('/convention-sections')
+    check(page.status === 200 && page.types.length === 0 && page.h1 === 'Every convention section', `on a site bound to no event the eight Convention sections draw nothing (${page.types.join(', ')})`)
+
+    await control('/__site-event?slug=candidate-forum')
+    await republish()
+    page = await read('/')
+    check(page.status === 200 && page.unstored && page.h1 === event && page.title === event && page.canonical === '/', `/ is the convention's page, never stored (${page.status}, ${page.title}, ${page.canonical})`)
+    check(['/packages', '/program', '/sponsors', '/register', '/register?package=ett_7c2'].every((to) => linked(page, to)) && !page.main.includes('/events/candidate-forum'), 'its links are the site’s own addresses')
+    check(page.words.includes('Before you go') && page.words.includes('Hotel and travel The room block and the airport.') && linked(page, '/questions'), 'it lists the pages the organization wrote')
+    for (const [to, h1, words] of [
+      ['/packages', 'Choose a package', 'Reception before dinner'],
+      ['/program', 'The program, day by day', 'Every candidate on the county ballot'],
+      ['/speakers', 'Who is speaking', 'Chairs the county party'],
+      ['/sponsors', 'With thanks to', 'Included seats × 8'],
+      ['/register', 'Register', 'Harlow Civic Hall'],
+    ]) {
+      page = await read(to)
+      check(page.status === 200 && page.unstored && page.h1 === h1 && page.words.includes(words) && page.canonical === to && page.noindex === (to === '/register') && inOrder(page) && page.title.endsWith(` · ${event}`), `${to} is its own page, never stored (${page.status}, ${page.h1}, ${page.title})`)
+    }
+    check(frameOf(page).startsWith('https://secure.backgold.com/embed/e/pine-valley/candidate-forum'), 'and /register is BackGold’s frame')
+    for (const [from, to] of [[path, '/'], [`${path}/register?package=ett_7c2`, '/register?package=ett_7c2'], [`${path}/program`, '/program']]) {
+      page = await read(from)
+      check(page.status === 302 && page.location === to, `${from} leads to ${to} (${page.status} ${page.location})`)
+    }
+    page = await read('/events/gotv-dinner')
+    check(page.status === 200 && frameOf(page).includes('gotv-dinner'), 'another event keeps its page')
+
+    page = await read('/convention-sections')
+    check(page.types.join() === ALL.join() && page.h1 === event && inOrder(page), `bound, each of the eight sections draws, the hero the page's <h1> (${page.types.join(', ')})`)
+    check(ALL.slice(2).every((type) => page.words.includes(`Own words for ${type}`)) && page.words.includes('$75 · Early price until Sep 30') && page.words.includes('Hotel and travel'), 'each under the organization’s own heading, with the event’s facts')
+    page = await read('/convention-sections-full?package=ett_7c2')
+    check(page.words.includes('Add to your registration') && page.words.includes('Every candidate on the county ballot') && page.words.includes('Chairs the county party') && frameOf(page).endsWith('?package=ett_7c2'), 'the fuller layouts draw the add-ons, every session, the biographies and the registration frame')
+
+    await control('/__convention-pages?pages=on')
+    await republish()
+    page = await read('/')
+    check(page.h1 === event && page.words.includes('What happens each day') && page.words.includes('Questions about the weekend') && !page.types.includes('ConventionSpeakers'), 'a home the organization made answers in place of the convention’s page')
+    await control('/__convention-pages?pages=off')
+
+    await control('/__convention?shape=announced')
+    await control('/__convention?signup=on')
+    await republish()
+    for (const to of ['/', '/register']) {
+      page = await read(to)
+      check(
+        frameOf(page).startsWith(`${fixture.origin}/embed/convention-signup/`) && page.html.split('/embed/convention-signup/').length === 2 && page.words.includes('Registration is not open yet') && !page.html.includes('/embed/e/') && !/<(form|input)\b/.test(page.main),
+        `before sales ${to} draws the organization's sign-up, BackGold's frame, once on the page, and no registration`,
+      )
+    }
+    if (chrome) {
+      if (SHOTS) mkdirSync(SHOTS, { recursive: true })
+      const browser = await headlessChrome(chrome)
+      try {
+        for (const width of [1280, 375]) await look(browser, width, '/', 'site-announced')
+      } finally {
+        await browser.close()
+      }
+    }
+
+    await control('/__convention?signup=off')
+    await control('/__convention?shape=full')
+    await phase('on_sale')
+    await control('/__convention?shape=thin')
+    await republish()
+    page = await read('/')
+    check(page.status === 200 && page.types.join() === 'ConventionHero,ConventionFacts,ConventionPackages,ConventionPages,ConventionRegister' && !['/packages', '/program', '/speakers', '/sponsors'].some((to) => linked(page, to)), `with one package and nothing else, the home links no page it does not have (${page.types.join(', ')})`)
+    const missing = []
+    for (const to of ['/packages', '/program', '/speakers', '/sponsors']) missing.push((await read(to)).status)
+    check(missing.every((status) => status === 404) && (await read('/register')).status === 200, `and only its registration exists beside it (${missing.join(', ')})`)
+    await control('/__convention?shape=full')
+
+    await control('/__site-event?slug=no-such-event')
+    await republish()
+    page = await read('/')
+    check(page.status === 200 && page.h1 === 'This convention’s page is not open yet.' && page.noindex && page.unstored, `while its event has no public page, / says so, never indexed (${page.status}, ${page.h1})`)
+    page = await read('/packages')
+    check(page.status === 404, `and /packages is the 404 (${page.status})`)
+  } finally {
+    fixture.data.page = written
+    fixture.data.pages = pages
+    unwrite()
+    await control('/__convention-pages?pages=off')
+    await control('/__convention?signup=off')
+    await control('/__convention?shape=full')
+    await phase('on_sale')
+    await control('/__site-event?slug=')
+    await republish()
+  }
+  check((await read('/')).html === unbound, 'unbound again, / is the home page it was, byte for byte')
+
+  if (!chrome) return
+  if (SHOTS) mkdirSync(SHOTS, { recursive: true })
+  const browser = await headlessChrome(chrome)
+  fixture.data.events.fields = { 'candidate-forum': { image_url: 'https://api.backgold.com/api/media-files/med_forum' } }
+  await republish()
+  try {
+    for (const width of [1280, 375]) {
+      await look(browser, width, path, 'page')
+      const table = await browser.evaluate(`(() => {
+        const box = (el) => el.getBoundingClientRect()
+        const cells = (i) => [...document.querySelectorAll('.packages-table [style*="--package: ' + i + '"]')].map(box)
+        const [first, second] = [cells(0), cells(1)]
+        return { beside: first.every((c, i) => c.right <= second[i].left + 1 && Math.abs(c.top - second[i].top) < 1), stacked: Math.max(...first.map((c) => c.bottom)) <= Math.min(...second.map((c) => c.top)), choose: box(document.querySelector('.package-offer .button')).height }
+      })()`)
+      check((width === 1280 ? table.beside : table.stacked) && table.choose >= 40, `${width}: the packages are ${width === 1280 ? 'side by side' : 'one after the other, each whole'} (${JSON.stringify(table)})`)
+      await look(browser, width, `${path}/program`, 'program')
+      await look(browser, width, `${path}/register?package=ett_7c2`, 'register')
+    }
+  } finally {
+    await browser.close()
+    delete fixture.data.events.fields
+    await republish()
+  }
 }
 
 /**
