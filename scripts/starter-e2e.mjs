@@ -4645,6 +4645,7 @@ async function checkCoursePages(origin, fixture, { hosted }) {
   check(saved.course === 'reading-the-budget' && saved.lesson === 'the-levy-line' && saved.completed === true, `BackGold was told (${JSON.stringify(saved)})`)
   page = await read(levy, signedIn)
   check(page.words.includes('2 of 3 lessons finished') && /data-finish="true" hidden/.test(page.html) && !page.words.includes('Picks up at'), 'and the lesson reads finished')
+  check(page.words.includes('This lesson · Finished · 7:00'), 'in words in the list of lessons too, where it is the one being read')
   page = await read(courseAt, signedIn)
   check(page.words.includes('2 of 3 lessons finished') && page.words.split('Finished ·').length === 3 && /<progress max="3" value="2"/.test(page.html), 'as does the syllabus, on both lessons')
   check(unstored(page) && page.words.includes('Course workbook (PDF, 180 KB)'), `which is never stored, and lists the course's own materials (${page.cache}, X-Backgold-Cache: ${page.edge})`)

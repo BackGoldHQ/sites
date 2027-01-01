@@ -1,7 +1,8 @@
 ---
 // A course's lessons in order, on its syllabus and beside a lesson: the
 // number (a check once the visitor finished it), the title, a word for where
-// it stands and its length. Every lesson is a link, a locked one too: its
+// it stands and its length. A finished lesson always says so in words, beside
+// the word of the one being read or of a locked one. Every lesson is a link, a locked one too: its
 // page says how to open it.
 import type { CourseDetail } from '@backgold/content'
 import { safeHref } from '@backgold/astro/server'
@@ -33,6 +34,8 @@ const rows = course.lessons.map((lesson, i) => ({
             : lesson.access === 'public' && course.access !== 'public'
               ? 'Free'
               : null,
+  // The check is hidden from a screen reader, so the words say it where `word` says something else.
+  also: lesson.completed && (lesson.slug === current || lesson.locked) ? 'Finished' : null,
 }))
 ---
 {rows.length > 0 ? (
@@ -41,7 +44,7 @@ const rows = course.lessons.map((lesson, i) => ({
       <li class:list={['lesson-row', row.here && 'lesson-here', row.finished && 'lesson-finished']}>
         <span class="lesson-number" aria-hidden="true">{row.finished ? '✓' : row.number}</span>
         <span class="lesson-name">{row.href ? <a href={row.href} aria-current={row.here ? 'page' : undefined}>{row.title}</a> : row.title}</span>
-        <span class="lesson-facts">{[row.word, row.length].filter(Boolean).join(' · ')}</span>
+        <span class="lesson-facts">{[row.word, row.also, row.length].filter(Boolean).join(' · ')}</span>
       </li>
     ))}
   </ol>
