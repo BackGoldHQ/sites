@@ -4880,7 +4880,11 @@ async function checkStarterVolunteer(origin, fixture, chrome) {
     const html = await res.text()
     return { status: res.status, cache: res.headers.get('x-backgold-cache'), control: res.headers.get('cache-control') ?? '', html, main: html.slice(html.indexOf('<main'), html.indexOf('</main>')) }
   }
-  const moving = /spots? left|signed up\b|waitlist|>\s*(Full|Closed|Open)\b/i
+  // Every status line is there, and empty; no count is anywhere else.
+  const unsaid = (main) => {
+    const lines = [...main.matchAll(/<p class="shift-status"[^>]*>([^<]*)</g)].map((m) => m[1])
+    return lines.length > 0 && lines.every((words) => words === '') && !/spots? left|\d signed up|waitlist/i.test(plain(main))
+  }
   const shiftFrames = (html) => tags(html, 'iframe').filter((t) => t.includes('/embed/shift/'))
 
   // The list, in the feed's two pages.
@@ -4892,7 +4896,7 @@ async function checkStarterVolunteer(origin, fixture, chrome) {
   check(order.join() === first.map((s) => s.slug).join(), `it lists the feed's page of shifts in its order, each linking to its page (${order.join()})`)
   check(tags(page.main, 'time').length === first.length * 2 && page.main.includes(`datetime="${first[0].starts_at}"`) && /\d:00 [AP]M to/.test(plain(page.main)) && /M[DS]T/.test(plain(page.main)), "each with its start and end as <time>, in the shift's own zone")
   check(page.html.includes('data-bg-area="above_footer"'), '/volunteer carries the areas of a page that holds events')
-  check(!moving.test(page.main.replace(/<script\b[\s\S]*?<\/script>/g, '')), 'and prints no count and no state, which move without a publish')
+  check(unsaid(page.main), 'and prints no count and no state, which move without a publish')
   check(new RegExp(`data-shifts-live="${fixture.origin.replace(/[.]/g, '\\.')}/api/content/v1/shifts/live" data-key="${SITE_KEY}"`).test(page.html) && !page.html.includes(SECRET_KEY), "the browser is given the api's live address and the publishable key, never the secret one")
   page = await read('/volunteer')
   check(page.cache === 'HIT', `/volunteer is stored (${page.cache})`)
@@ -4915,11 +4919,11 @@ async function checkStarterVolunteer(origin, fixture, chrome) {
     `its sign-up is BackGold's frame, at the feed's address, and no form of the site's own (${frames})`,
   )
   check(page.main.includes('<p>Bring water and good shoes.</p>') && page.main.includes('<p>First-timers walk with a captain.</p>') && page.main.includes('Alder Grange Hall') && page.main.includes('href="/events/door-knock"'), 'with its place, its notes and the event it belongs to')
-  check(!moving.test(page.main.replace(/<script\b[\s\S]*?<\/script>/g, '')), 'and no count or state in it')
+  check(unsaid(page.main), 'and no count or state in it')
   page = await read(`/volunteer/${open.slug}`)
   check(page.cache === 'HIT', `a shift's page is stored (${page.cache})`)
   page = await read('/volunteer/last-canvass')
-  check(page.status === 200 && /class="shift-status"[^>]*>Ended</.test(page.main), 'a shift past its end, on a page past the first of the feed, says Ended')
+  check(page.status === 200 && /class="shift-status"[^>]*>Ended</.test(page.main) && shiftFrames(page.main).length === 0, 'a shift past its end, on a page past the first of the feed, says Ended and has no sign-up')
   const bare = shifts.find((s) => !s.signup_embed)
   page = await read(`/volunteer/${bare.slug}`)
   check(page.status === 200 && shiftFrames(page.main).length === 0 && page.main.includes(`href="${bare.signup_url}"`), 'a shift with no frame links to its sign-up page on BackGold')
@@ -4946,7 +4950,7 @@ async function checkStarterVolunteer(origin, fixture, chrome) {
   check(!fixture.state.seen.some((r) => r.search.includes('signup_module')), 'the starter never asks for a rendered sign-up card')
 
   if (!chrome) return log('  (no Chrome: what the browser writes in is not checked)')
-  const browser = await headlessChrome(chrome)
+  let browser = await headlessChrome(chrome)
   const before = { ...open }
   try {
     const statuses = async (path) => {
@@ -4955,8 +4959,10 @@ async function checkStarterVolunteer(origin, fixture, chrome) {
     }
     let said = await statuses('/volunteer')
     check(said === '7 of 12 spots left | Full, with a waitlist | 2 signed up | Full', `in Chrome each shift says where it stands (${said})`)
-    // People sign up: nothing is published, and the same stored page says so.
+    // People sign up: nothing is published, and the same stored page says so to the next visitor (a browser keeps the counts 30 seconds).
     Object.assign(open, { signed_up: 12, state: 'full' })
+    await browser.close()
+    browser = await headlessChrome(chrome)
     said = await statuses('/volunteer')
     check(said.startsWith('Full | ') && (await read('/volunteer')).cache === 'HIT', `a shift that fills says so on the stored page, with no publish (${said})`)
     said = await statuses(`/volunteer/${open.slug}`)

@@ -3,7 +3,9 @@
 // shift's own zone), where, the event it belongs to, where it stands
 // (ShiftStatus.astro) and the organizer's notes, then BackGold's sign-up card
 // as a frame (`signup_embed`). The fields, the consent, the waitlist and the
-// confirmation are BackGold's: never build a sign-up form here.
+// confirmation are BackGold's: never build a sign-up form here. A shift that
+// has ended has no sign-up; one that ends while its page is stored keeps the
+// frame, which says so itself.
 //
 // A shift kept for some people only carries a `lock` for everyone else. The
 // page then says who it is for and how to get in, in place of the frame:
@@ -24,7 +26,7 @@ import { embedPlan, relFor, safeHref } from '@backgold/astro/server'
 import ShiftLive from './ShiftLive.astro'
 import ShiftStatus from './ShiftStatus.astro'
 import ShiftTime from './ShiftTime.astro'
-import { VOLUNTEER_PATH, lockSentence, shiftPath } from '../../lib/shifts'
+import { VOLUNTEER_PATH, hasEnded, lockSentence, shiftPath } from '../../lib/shifts'
 import { signInHref, signInReady, signOutHref } from '../../lib/visitor'
 
 interface Props {
@@ -64,23 +66,25 @@ const framed = !shift.lock && !(gated && onBackgold) && embedPlan(shift.signup_e
     </section>
   )}
 
-  <section class="shift-signup" aria-labelledby="shift-signup">
-    <h2 id="shift-signup">Sign up</h2>
-    {shift.lock && (
-      <div class="shift-lock">
-        <p>{lockSentence(shift.lock)}</p>
-        {signsIn && !visitor && <p class="actions"><a class="button" href={signInHref(path, shift.title)}>Sign in with your email</a></p>}
-        {signsIn && visitor && <p class="fine">Signed in as {visitor.first_name ?? visitor.email}. <a href={signOutHref(path)}>Sign out</a></p>}
-        {!signsIn && onBackgold && <p class="actions"><a class="button" href={onBackgold} rel={relFor(onBackgold)}>Sign in and sign up</a></p>}
-      </div>
-    )}
-    {framed && <Embed embed={shift.signup_embed} title={`Sign up: ${shift.title}`} />}
-    {!shift.lock && !framed && (
-      onBackgold
-        ? <p class="actions"><a class="button" href={onBackgold} rel={relFor(onBackgold)}>Sign up for this shift</a></p>
-        : <p>Sign-up is not open here right now.</p>
-    )}
-  </section>
+  {!hasEnded(shift) && (
+    <section class="shift-signup" aria-labelledby="shift-signup">
+      <h2 id="shift-signup">Sign up</h2>
+      {shift.lock && (
+        <div class="shift-lock">
+          <p>{lockSentence(shift.lock)}</p>
+          {signsIn && !visitor && <p class="actions"><a class="button" href={signInHref(path, shift.title)}>Sign in with your email</a></p>}
+          {signsIn && visitor && <p class="fine">Signed in as {visitor.first_name ?? visitor.email}. <a href={signOutHref(path)}>Sign out</a></p>}
+          {!signsIn && onBackgold && <p class="actions"><a class="button" href={onBackgold} rel={relFor(onBackgold)}>Sign in and sign up</a></p>}
+        </div>
+      )}
+      {framed && <Embed embed={shift.signup_embed} title={`Sign up: ${shift.title}`} />}
+      {!shift.lock && !framed && (
+        onBackgold
+          ? <p class="actions"><a class="button" href={onBackgold} rel={relFor(onBackgold)}>Sign up for this shift</a></p>
+          : <p>Sign-up is not open here right now.</p>
+      )}
+    </section>
+  )}
 
   <p class="more"><a href={VOLUNTEER_PATH}>All shifts</a></p>
   <ShiftLive />

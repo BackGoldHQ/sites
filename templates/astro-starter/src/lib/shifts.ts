@@ -52,8 +52,10 @@ export function shiftTimes(shift: ShiftsListRow): ShiftTimes | null {
   const write = (at: Date, fields: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { ...fields, timeZone }).format(at)
   const day = write(start, DAY)
   const endDay = write(end, DAY)
-  const clock = write(end, { ...CLOCK, timeZoneName: 'short' })
-  return { day, from: write(start, CLOCK), to: endDay === day ? clock : `${endDay}, ${clock}` }
+  // A clock time never breaks across two lines ("12:00", then "PM").
+  const time = (at: Date, fields: Intl.DateTimeFormatOptions) => write(at, fields).replace(/\s/g, '\u00a0')
+  const clock = time(end, { ...CLOCK, timeZoneName: 'short' })
+  return { day, from: time(start, CLOCK), to: endDay === day ? clock : `${endDay}, ${clock}` }
 }
 
 // ── Who it is for ────────────────────────────────────────────────────────────
