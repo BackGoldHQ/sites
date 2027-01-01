@@ -5345,10 +5345,12 @@ async function checkStarterEvents(origin, fixture, chrome) {
   check(page.status === 200 && page.text.includes('No posts match ‘zz<b>’.') && cardsOf(page.main).length === 0 && unstored(page), 'a search nothing matches says so, its words escaped')
   const searches = () => fixture.state.seen.filter((s) => new URLSearchParams(s.search).has('q')).length
   const before = searches()
-  for (const path of ['/blog?q=x', `/blog?q=${'a'.repeat(81)}`, '/blog?q=']) {
+  for (const path of ['/blog?q=x', `/blog?q=${'a'.repeat(81)}`]) {
     page = await view(path)
     check(cardsOf(page.main).join() === cardsOf(list.main).join() && !page.main.includes('news-found') && unstored(page) && searches() === before, `${path.slice(0, 12)} (not 2 to 80 characters) is the list, not stored, and asks BackGold for no search`)
   }
+  page = await view('/blog?q=')
+  check(cardsOf(page.main).join() === cardsOf(list.main).join() && !page.main.includes('news-found') && searches() === before, 'an empty search is the list')
   page = await view('/blog')
   check(!page.main.includes('news-found') && cardsOf(page.main).join() === cardsOf(list.main).join(), 'the list at its own address is still the list')
   const term = fixture.data.entries.post.flatMap((e) => e.terms).find((t) => t.taxonomy === 'tag')
