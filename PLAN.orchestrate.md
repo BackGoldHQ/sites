@@ -132,7 +132,7 @@ code does now.
 - [x] T3 `starter-convention`
 - [x] T4 `starter-store`
 - [x] T5 `starter-volunteer`
-- [ ] T6 `starter-events-search-live` (after T2: both edit the catch-all's list and entry blocks)
+- [x] T6 `starter-events-search-live` (after T2: both edit the catch-all's list and entry blocks)
 - [ ] T7 `starter-docs` (after T1 to T6)
 - [ ] T8 `starter-audit`, then its fixes
 - [ ] Gate: `pnpm -r lint`, `pnpm -r test`, `astro check` on the starter, `node scripts/starter-e2e.mjs`, and the e2e for the templates whose fixtures the script shares
