@@ -489,7 +489,7 @@ ones, so never type either address in a component.)
 | --- | --- |
 | `GET /auth/sign-in?to=<path>&title=<text>` | `302` to the portal's door for this site, which sends the visitor back to `<SITE_URL>/auth/visitor?to=<path>`. A locked entry links here ("Sign in with your email"). |
 | `GET /auth/visitor?code=<code>&to=<path>` | The way back: redeems the portal's one-minute code with the secret key, keeps the visitor's token in the `bg_visitor` cookie (`HttpOnly`, `Secure`, `SameSite=Lax`, thirty days), and `302`s to the path. A used or expired code: a short "That sign-in link has expired" page. |
-| `POST /auth/progress` | JSON `{ course, lesson, completed?, position_seconds? }` from the site's own pages: saves where the visitor is in a lesson and answers BackGold's JSON. `401` without the cookie. A lesson without its script posts the same fields as a form with a `return` path, and goes back to that path (`303`), or to the sign-in door without the cookie. |
+| `POST /auth/progress` | JSON `{ course, lesson, completed?, position_seconds? }` from the site's own pages: saves where the visitor is in a lesson and answers BackGold's JSON. `401` without the cookie, `413` for a body over 2048 bytes. A lesson without its script posts the same fields as a form with a `return` path, and goes back to that path (`303`), or to the sign-in door without the cookie. |
 | `GET /auth/sign-out?to=<path>` | Clears the cookie and `302`s to the path. |
 
 To turn it on:

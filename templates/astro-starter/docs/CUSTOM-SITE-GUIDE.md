@@ -221,7 +221,7 @@ This is the starter. An ejected template's files are in the list above.
 | `astro.config.mjs` | Astro with the Cloudflare adapter and `backgold()`, the integration from `@backgold/astro`. |
 | `wrangler.jsonc` | The Worker's config. On BackGold hosting it serves `npm run dev` and `npm run preview`, and the build's copy of it tells `backgold deploy` what to upload. |
 | `package.json` | The scripts: `dev`, `build`, `preview`, `deploy:backgold`, `types`, `check`. (`deploy` is the own-Cloudflare path.) |
-| `src/layouts/Site.astro` | Every page's frame: the head (`<Seo>`), the header with the primary menu (and Watch Live while the organization's stream is on), its button and, on the store's pages, the Cart link, the Top banner area, the page, the Above the footer area, the footer menu, social links and the legal line. It loads the stylesheets. |
+| `src/layouts/Site.astro` | Every page's frame: the head (`<Seo>`), the header with the primary menu (and Watch Live while the organization's stream is on), its button and, on the store's pages, the Cart link, the Top banner area, the page, the Above the footer area, the footer menu, social links and the legal line. It loads the stylesheets. The Cart link is drawn from the `checkout` prop, which the catch-all passes on the store's addresses; a page of your own on a store address that uses `<Site>` directly passes it too, from `storeCheckout` in `src/lib/store.ts`. |
 | `src/pages/[...path].astro` | Every address. It asks `resolveRoute` what the path is in BackGold and draws a page, a list, an entry, an author, a term or a feed itself. Any other address goes to the route readers, and one they have nothing for is the 404. |
 | `src/lib/routes/` | [The route readers](#the-route-readers): one file per kind of record page, and `index.ts`, the list of them. |
 | `src/pages/preview.astro` | Drafts, for BackGold's editor. |
@@ -316,6 +316,15 @@ A reader that draws a page's own sections also sets
 `noStore: conventionOn(bg, page).draws`, as `events.ts` does, because on a
 convention site those sections can print prices. The catch-all already checks
 the areas of every answer.
+
+**A read that is allowed to fail** is made in a route reader or in the page's
+frontmatter, and calls `doNotStore()` from `@backgold/astro/server` when it
+fails, so the edge does not keep the page that lacks it. Do not make it in the
+layout or a component: a page's headers are sent before those run, and by then
+it is too late to say so. The catch-all makes two such reads for what is drawn
+further down: the types for the events page's tabs (`readTabs`,
+`src/lib/events.ts`) and the store's checkout for the Cart link
+(`storeCheckout`, `src/lib/store.ts`).
 
 A reader is for a record BackGold holds. A page of words belongs in BackGold,
 as a page made of sections.

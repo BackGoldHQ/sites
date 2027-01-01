@@ -337,6 +337,11 @@ at one of them is drawn instead. The guide, section 5, has each in full.
 - **A reader of your own** that draws a BackGold page's sections names the
   page in `page` and sets `noStore` from `conventionOn`, as
   `src/lib/routes/events.ts` does.
+- **A read that is allowed to fail** goes in a route reader or the page's
+  frontmatter and calls `doNotStore()` there, never in the layout or a
+  component: a page's headers are sent before those run. In the catch-all,
+  `readTabs` (the events page's tabs) and `storeCheckout` (the store's
+  checkout) are the examples.
 - **Conventions.** The registration, with its codes, add-ons and payment, is
   BackGold's frame; the sign-up before sales and buying a sponsorship are
   BackGold's too. On a convention site the header menu is the organization's:
