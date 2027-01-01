@@ -993,6 +993,11 @@ interface LessonProgressResponse {
  * One upcoming event as an EventsList section's data row carries it (the
  * block's row fields in CONTENT_API_BLOCKS), and as GET /events lists it.
  * `url` and `tickets_url` are the event's own page on BackGold.
+ *
+ * A read that asks with `?shared=1` also carries the events connected
+ * organizations share and this one lists on its site. Such a row has
+ * `shared_by`, and its `url` is the page on that organization's own address:
+ * a site links out to it, since GET /events/:slug does not answer for it.
  */
 interface EventsListRow {
     id: string;
@@ -1014,6 +1019,8 @@ interface EventsListRow {
     /** The event's pinned location, for a map; null when it has none (sections batch 3, 2026-10-14). */
     lat: number | null;
     lng: number | null;
+    /** The name of the organization that shares the event; absent on the org's own, and on every read without `shared=1`. */
+    shared_by?: string;
 }
 /** An event type with at least one upcoming event (in a window: one event in it), and how many. */
 interface EventTypeSummary {
@@ -1026,7 +1033,9 @@ interface EventTypeSummary {
  * a time. `types` counts every upcoming event by type, whatever `?type=`
  * narrowed the page to. With `?from=&to=` (a window of at most 42 days) the
  * list is instead every public event starting inside the window, ended ones
- * included, and `types` counts those.
+ * included, and `types` counts those. With `?shared=1` the list and the
+ * counts also take in the events shared with the org that it lists on its
+ * site (an ended one only when its organization shares past events).
  */
 interface EventsResponse {
     events: EventsListRow[];
@@ -1616,7 +1625,7 @@ declare const LIVE_STREAM_CACHE_CONTROL = "public, max-age=60";
  * RSVP and tickets. Unlisted events open from their link, and ended events
  * stay readable (their page outlives them).
  */
-interface EventDetail extends EventsListRow {
+interface EventDetail extends Omit<EventsListRow, 'shared_by'> {
     slug: string;
     /** Sanitized rich text (prose HTML) or plain paragraphs, as the operator wrote it; null when empty. */
     description: string | null;
@@ -2078,6 +2087,11 @@ type ContentApiRowField = string
  | {
     prop: string;
     as: 'number';
+}
+/** The prop's string; the row has no such key when it is blank or missing. */
+ | {
+    prop: string;
+    as: 'present';
 }
 /** The prop's string, else one derived from the row's place. */
  | {
@@ -3180,6 +3194,10 @@ declare const CONTENT_API_BLOCKS: {
                     readonly lng: {
                         readonly prop: "lng";
                         readonly as: "number";
+                    };
+                    readonly shared_by: {
+                        readonly prop: "sharedBy";
+                        readonly as: "present";
                     };
                 };
             }];
