@@ -37,7 +37,10 @@ it is the starter, and every file that draws anything is in `src/`.
    placed with `<Embed>` from `@backgold/astro/components`. Style around the
    frame. The store's checkout, booking and joining are BackGold's pages:
    link to them. Never collect money, signatures, RSVPs, sign-ups, cards,
-   addresses or consent in a form of yours.
+   addresses or consent in a form of yours. The one form the starter draws
+   itself is "Follow this bill" in `BillPage.astro`, which posts to
+   BackGold's own follow route on BackGold hosting. Keep its fields and
+   script as they are, and never copy the pattern.
 4. **Never commit or print a token.** A deploy token (`bg_deploy_…`), a
    secret site key (`bg_site_sk_…`) and a webhook secret (`whsec_…`) are
    secrets. They live in the environment or in `.dev.vars`, which is
@@ -144,14 +147,14 @@ it; do not paste the mock's copy into components to fill the gap.
   with `page`, the three `<Area>`s, `<Disclaimer>` and `<Analytics />`.
 - Pages: `src/pages/[...path].astro` draws what `resolveRoute` says the
   address is. Change how a kind is drawn; do not add addresses with copy.
-- Record pages (events, conventions, the store, volunteer shifts, lessons,
-  bills): restyle the components "Record pages the starter draws" names,
+- Record pages (events, conventions, the live stream, the store, volunteer
+  shifts, lessons, bills): restyle the components "Record pages the starter draws" names,
   below. To add a kind, write a reader in `src/lib/routes/` and add it to
   `readers` in `index.ts` there; the catch-all does not change (guide,
   section 4, "The route readers").
 - Styles: `src/styles/site.css` for what everything shares, and the area's
   own file beside it (`petition.css`, `courses.css`, `convention.css`,
-  `store.css`, `volunteer.css`).
+  `store.css`, `volunteer.css`, `events.css`).
 - One `<h1>` per page (`PageSections.astro` decides which).
 
 ### 6. Wire /preview
@@ -189,8 +192,10 @@ test what the mock does not show:
   organization can add any of them, and no "No component for …" notice on
   `/preview`;
 - an entry list, an entry, an event's page, the 404;
-- each kind of record the organization has: a convention, a listing and the
-  cart, a course and a locked lesson, a volunteer shift.
+- each kind of record the organization has: an event type's page, a
+  convention, a listing and the cart, a course and a locked lesson, a
+  volunteer shift;
+- a news search with and without matches, and `/live` with nothing on.
 
 ### 9. Deploy to a preview
 
@@ -260,7 +265,9 @@ out. The guide's "Every section type" has the fields side by side.
 | Offices, shops, parking | Locations | `Locations.astro` |
 | The team, open roles | TeamGrid | `TeamGrid.astro` |
 | Latest posts; entries of one type; one featured entry | Blog; Collection; ContentPost | the same names |
-| Upcoming events | EventsList | `EventsList.astro` |
+| Upcoming events; tabs by event type | EventsList; for the tabs, on the page at `/events` | `EventsList.astro`, `../EventTypeTabs.astro` |
+| A live stream | The stream itself, at `/live` | `../LivePage.astro` |
+| A search over the news | The news list, which has one | `../NewsSearch.astro` |
 | A video; a PDF; a countdown | VideoEmbed; PdfEmbed; Countdown | the same names |
 | A course list | Classroom | `Classroom.astro` |
 | A course's page: what it covers, its lessons, a progress bar | The course itself, at `/courses/<course>`; Course, on another page | `Course.astro`, `../LessonList.astro` |
@@ -312,12 +319,24 @@ at one of them is drawn instead. The guide, section 5, has each in full.
 | Address | Components | Restyle |
 | --- | --- | --- |
 | `/events/<slug>` | `EventPage.astro` | `site.css` |
+| `/events/<type>` | `EventTypePage.astro`, `EventTypeTabs.astro` | `events.css` |
+| `/events.ics`, `/events/<slug>.ics` | none: calendar files | nothing |
+| `/live` | `LivePage.astro` | `events.css` |
 | `/events/<slug>` of an event with packages or sessions, and `/program` and `/register` under it; a convention site's `/`, `/packages`, `/program`, `/speakers`, `/sponsors`, `/register` | `convention/` | `convention.css`; the order in `ConventionPage.astro` |
 | `/store`, `/store/<slug>`, `/store/departments/<slug>`, `/collections/<slug>` | `store/` | `store.css` |
 | `/volunteer`, `/volunteer/<slug>` | `volunteer/` | `volunteer.css` |
 | `/courses/<course>`, `/courses/<course>/<lesson>` | `sections/Course.astro`, `LessonPage.astro` | `courses.css` |
 | `/bills`, `/bills/<slug>` | `BillsList.astro`, `BillPage.astro` | `site.css` |
 
+- **Event types.** The organization's page at `/events` is drawn, its first
+  EventsList narrowed to the type. Make that page in BackGold first; without
+  it no type has an address.
+- **The live stream.** The player and the chat are YouTube's frames. Watch
+  Live joins the header's menu by itself while the stream is live, so leave
+  room for it and do not type a link to `/live`.
+- **A reader of your own** that draws a BackGold page's sections names the
+  page in `page` and sets `noStore` from `conventionOn`, as
+  `src/lib/routes/events.ts` does.
 - **Conventions.** The registration, with its codes, add-ons and payment, is
   BackGold's frame; the sign-up before sales and buying a sponsorship are
   BackGold's too. On a convention site the header menu is the organization's:
