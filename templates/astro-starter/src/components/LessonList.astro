@@ -2,8 +2,12 @@
 // A course's lessons in order, on its syllabus and beside a lesson: the
 // number (a check once the visitor finished it), the title, a word for where
 // it stands and its length. A finished lesson always says so in words, beside
-// the word of the one being read or of a locked one. Every lesson is a link, a locked one too: its
-// page says how to open it.
+// the word of the one being read or of a locked one. Every lesson is a link, a
+// locked one too: its page says how to open it.
+//
+// The row of the lesson being read carries its number (`data-lesson-here`) and
+// its words finished and not (`data-finished`, `data-open`), for
+// LessonProgress.astro's script to follow the lesson being marked.
 import type { CourseDetail } from '@backgold/content'
 import { safeHref } from '@backgold/astro/server'
 import { clockOf, lockWord } from '../lib/courses'
@@ -15,6 +19,7 @@ interface Props {
 }
 
 const { course, current } = Astro.props
+const facts = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · ')
 const rows = course.lessons.map((lesson, i) => ({
   number: i + 1,
   title: lesson.title,
@@ -41,10 +46,10 @@ const rows = course.lessons.map((lesson, i) => ({
 {rows.length > 0 ? (
   <ol class="lesson-list" role="list">
     {rows.map((row) => (
-      <li class:list={['lesson-row', row.here && 'lesson-here', row.finished && 'lesson-finished']}>
+      <li class:list={['lesson-row', row.here && 'lesson-here', row.finished && 'lesson-finished']} data-lesson-here={row.here ? row.number : undefined}>
         <span class="lesson-number" aria-hidden="true">{row.finished ? '✓' : row.number}</span>
         <span class="lesson-name">{row.href ? <a href={row.href} aria-current={row.here ? 'page' : undefined}>{row.title}</a> : row.title}</span>
-        <span class="lesson-facts">{[row.word, row.also, row.length].filter(Boolean).join(' · ')}</span>
+        <span class="lesson-facts" data-finished={row.here ? facts(row.word, 'Finished', row.length) : undefined} data-open={row.here ? facts(row.word, row.length) : undefined}>{facts(row.word, row.also, row.length)}</span>
       </li>
     ))}
   </ol>

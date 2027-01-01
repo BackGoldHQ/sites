@@ -9,9 +9,16 @@
 // every 15 seconds of play, and marks the lesson finished at the end. Vimeo's
 // player reports nothing here, so a Vimeo lesson is finished by the button.
 //
+// Once saved, the page says what it would after a reload: the form on show, the
+// lesson's own row in the <section>'s LessonList.astro, and every
+// CourseProgress.astro of the course. Pressing a button moves the focus to the
+// other one, which is how a screen reader hears the change, so none of these
+// is a live region: it would be read out twice.
+//
 // Restyle the markup freely. The script finds its parts by the two forms'
-// `data-finish`, by CourseProgress.astro's `data-` attributes, and by the
-// <video> or the frame marked `data-youtube` in the same <section>.
+// `data-finish`, by the `data-` attributes of CourseProgress.astro and
+// LessonList.astro (and the row's `.lesson-number`), and by the <video> or the
+// frame marked `data-youtube` in the same <section>.
 import type { LessonResponse } from '@backgold/content'
 import { lessonPath } from '../lib/courses'
 import { progressPath } from '../lib/visitor'
@@ -70,15 +77,32 @@ const forms = [
           return res.json()
         })
       }
+      // The same words as lengthOf in src/lib/courses.ts.
+      var lengthOf = function (seconds) {
+        if (!seconds || seconds <= 0) return ''
+        var minutes = Math.max(1, Math.round(seconds / 60))
+        var hours = Math.floor(minutes / 60)
+        return [hours > 0 && hours + ' h', minutes % 60 > 0 && (minutes % 60) + ' min'].filter(Boolean).join(' ')
+      }
       var show = function (done, answer) {
         finish.hidden = done
         undo.hidden = !done
-        var place = section.querySelector('[data-course-progress]')
-        if (!place || !answer.course) return
-        place.querySelector('progress').value = answer.course.completed
-        place.querySelector('[data-count]').textContent = answer.course.completed + ' of ' + answer.course.total + ' lessons finished'
-        var left = place.querySelector('[data-left]')
-        if (left) left.remove()
+        var row = section.querySelector('[data-lesson-here]')
+        if (row) {
+          var number = row.querySelector('.lesson-number')
+          var facts = row.querySelector('[data-finished]')
+          row.classList.toggle('lesson-finished', done)
+          if (number) number.textContent = done ? '✓' : row.getAttribute('data-lesson-here')
+          if (facts) facts.textContent = facts.getAttribute(done ? 'data-finished' : 'data-open')
+        }
+        if (!answer.course) return
+        document.querySelectorAll('[data-course-progress]').forEach(function (place) {
+          if (place.getAttribute('data-course-progress') !== finish.elements.course.value) return
+          var left = lengthOf(answer.course.seconds_left)
+          place.querySelector('progress').value = answer.course.completed
+          place.querySelector('[data-count]').textContent = answer.course.completed + ' of ' + answer.course.total + ' lessons finished'
+          place.querySelector('[data-left]').textContent = left && ' · ' + left + ' left'
+        })
       }
       ;[finish, undo].forEach(function (form) {
         form.addEventListener('submit', function (event) {

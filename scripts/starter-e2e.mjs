@@ -4728,12 +4728,19 @@ async function checkCourseLook(origin, fixture, chrome) {
         button.focus()
         button.click()
         for (let i = 0; i < 100 && other.closest('form').hidden; i++) await new Promise((r) => setTimeout(r, 50))
-        return { path: location.pathname, swapped: button.closest('form').hidden && !other.closest('form').hidden, focus: document.activeElement === other, count: document.querySelector('[data-count]').textContent, bar: document.querySelector('[data-course-progress] progress').value }
+        const said = (from) => ['[data-lesson-here]', '[data-course-progress]'].map((part) => from.querySelector(part).textContent.replace(/\\s+/g, ' ').trim()).join(' | ')
+        const reloaded = new DOMParser().parseFromString(await (await fetch(location.href)).text(), 'text/html')
+        const row = document.querySelector('[data-lesson-here]')
+        return { said: said(document), server: said(reloaded), marked: row.classList.contains('lesson-finished'), stayed: window.__stayed === true, live: document.querySelectorAll('main :is([aria-live], [role="status"], [role="alert"])').length, swapped: button.closest('form').hidden && !other.closest('form').hidden, focus: document.activeElement === other, count: document.querySelector('[data-count]').textContent, bar: document.querySelector('[data-course-progress] progress').value }
       })()`)
+      await browser.evaluate('window.__stayed = true')
       const done = await press(true)
       check(done.swapped && done.focus && done.count === '2 of 3 lessons finished' && done.bar === 2 && fixture.state.progress.at(-1)?.completed === true, `${width}: Mark as finished saves in place, moves the count and keeps the focus (${JSON.stringify(done)})`)
+      check(done.stayed && done.marked && done.said.startsWith('✓The levy lineThis lesson · Finished · 7:00 | ') && done.said === done.server, `${width}: the lesson's row reads finished with no reload, in the words a reload has (${done.said})`)
       const undone = await press(false)
       check(undone.swapped && undone.focus && undone.count === '1 of 3 lessons finished' && fixture.state.progress.at(-1)?.completed === false, `${width}: and its undo puts it back (${JSON.stringify(undone)})`)
+      check(undone.stayed && !undone.marked && undone.said.startsWith('2The levy lineThis lesson · 7:00 | ') && undone.said.endsWith('7 min left') && undone.said === undone.server, `${width}: its row and what is left of the course with it (${undone.said})`)
+      check(done.live === 0 && undone.live === 0, `${width}: and the change is said by the focus alone, with no live region to repeat it`)
     }
   } finally {
     await browser.close()
