@@ -24,17 +24,20 @@ it is the starter, and every file that draws anything is in `src/`.
 
 1. **Never hard-code a page that should be editable.** Every address the
    site serves is a BackGold page made of sections, drawn by the catch-all
-   route. Do not add a file under `src/pages/` that holds page copy. Routes
-   of your own are for records only: entries, events, bills, products.
+   route. Do not add a file under `src/pages/` that holds page copy.
+   Addresses of your own are for records only (entries, events, bills,
+   products, shifts), each a reader in `src/lib/routes/`.
 2. **Never type content into code.** No headlines, body copy, menu labels,
    prices, plan names, dates, names, phone numbers, addresses, social links
    or fallback text. Read them from the section, the menu, the entry, the
    site. An empty field draws nothing. The disclaimer ("Paid for by …")
    comes from `<Disclaimer>` and stays on every page, in the server's HTML.
 3. **Never rebuild a BackGold frame.** Donate, form, petition, RSVP,
-   sign-up, poll, store checkout and advocacy modules are embeds, placed
-   with `<Embed>` from `@backgold/astro/components`. Style around the frame.
-   Never collect money, signatures, sign-ups or consent in a form of yours.
+   convention registration, sign-up, poll and advocacy modules are embeds,
+   placed with `<Embed>` from `@backgold/astro/components`. Style around the
+   frame. The store's checkout, booking and joining are BackGold's pages:
+   link to them. Never collect money, signatures, RSVPs, sign-ups, cards,
+   addresses or consent in a form of yours.
 4. **Never commit or print a token.** A deploy token (`bg_deploy_…`), a
    secret site key (`bg_site_sk_…`) and a webhook secret (`whsec_…`) are
    secrets. They live in the environment or in `.dev.vars`, which is
@@ -90,8 +93,8 @@ Use "Sections you can use" below, and the tables in the guide, section 6.
 For each region name one of: a
 section type (and a layout, if the design has more than one shape of that
 type), a menu, an area (`top_banner`, `sidebar`, `above_footer`), the brand
-or theme, an entry type, a record (event, bill, product), a BackGold frame,
-or decoration that is CSS only.
+or theme, an entry type, a record (event, convention, product, course,
+volunteer shift, bill), a BackGold frame, or decoration that is CSS only.
 
 To see what a section type carries, read the starter's component for it in
 `src/components/sections/`, the `Section` type in
@@ -141,6 +144,14 @@ it; do not paste the mock's copy into components to fill the gap.
   with `page`, the three `<Area>`s, `<Disclaimer>` and `<Analytics />`.
 - Pages: `src/pages/[...path].astro` draws what `resolveRoute` says the
   address is. Change how a kind is drawn; do not add addresses with copy.
+- Record pages (events, conventions, the store, volunteer shifts, lessons,
+  bills): restyle the components "Record pages the starter draws" names,
+  below. To add a kind, write a reader in `src/lib/routes/` and add it to
+  `readers` in `index.ts` there; the catch-all does not change (guide,
+  section 4, "The route readers").
+- Styles: `src/styles/site.css` for what everything shares, and the area's
+  own file beside it (`petition.css`, `courses.css`, `convention.css`,
+  `store.css`, `volunteer.css`).
 - One `<h1>` per page (`PageSections.astro` decides which).
 
 ### 6. Wire /preview
@@ -177,7 +188,9 @@ test what the mock does not show:
 - a page with each section type the design does not use, since the
   organization can add any of them, and no "No component for …" notice on
   `/preview`;
-- an entry list, an entry, an event's page, the 404.
+- an entry list, an entry, an event's page, the 404;
+- each kind of record the organization has: a convention, a listing and the
+  cart, a course and a locked lesson, a volunteer shift.
 
 ### 9. Deploy to a preview
 
@@ -250,6 +263,10 @@ out. The guide's "Every section type" has the fields side by side.
 | Upcoming events | EventsList | `EventsList.astro` |
 | A video; a PDF; a countdown | VideoEmbed; PdfEmbed; Countdown | the same names |
 | A course list | Classroom | `Classroom.astro` |
+| A course's page: what it covers, its lessons, a progress bar | The course itself, at `/courses/<course>`; Course, on another page | `Course.astro`, `../LessonList.astro` |
+| A lesson: a video, notes, downloads, "next lesson" | The lesson itself, at `/courses/<course>/<lesson>`; Lesson, on another page | `Lesson.astro`, `../LessonDoor.astro`, `../LessonProgress.astro` |
+| A conference's packages, program, speakers, sponsors | The event itself, at `/events/<slug>`; on a convention site, the eight Convention sections | `Convention*.astro`, `../convention/` |
+| Signers by district; top recruiters; who decides | PetitionDistricts; PetitionRecruiters; PetitionOfficials | the same names |
 | Where the money goes | Financials | `Financials.astro` |
 | Raised toward a goal; amounts to give | Progress; QuickDonate | the same names |
 | Posts to share | ShareKit | `ShareKit.astro` |
@@ -257,7 +274,9 @@ out. The guide's "Every section type" has the fields side by side.
 | Places organized; figures of a movement | Map; MovementMap, MovementTicker | the same names |
 | A bar across the top of every page | TakeoverBanner, in the Top banner area | `TakeoverBanner.astro` |
 | A contact form, any form; a newsletter sign-up; a poll | FormBlock; SignupCapture; PollBlock | BackGold's frame |
-| A donate form, petition, shop, event sign-up, calendar, "contact your legislator" | Donate, Petition, Store, Event, Calendar, Advocacy | BackGold's frame |
+| A donate form, petition, event sign-up, calendar, "contact your legislator" | Donate, Petition, Event, Calendar, Advocacy | BackGold's frame |
+| A shop | The store itself, at `/store`; a Store section on another page is BackGold's frame | `../store/` |
+| Volunteer shifts | The shifts themselves, at `/volunteer` | `../volunteer/` |
 
 - **Rows that are not typed in the section.** Booking's come from the
   organization's booking links, Membership's from its membership program,
@@ -270,10 +289,55 @@ out. The guide's "Every section type" has the fields side by side.
 - **Prices.** Services prices are the organization's words: draw them as
   typed. Booking and Membership prices are cents: use `formatPrice`, which
   never rounds. Never work out or invent one.
-- **No starter component:** Course, Lesson and the Convention sections need
-  pages this project does not have. Leaderboard and SocialFeed draw nothing,
-  because BackGold sends no rows for them. Tell the person if the design
-  needs one of these; do not fake it.
+- **Around a petition.** Keep "Fewer than 10" and its fixed mark in
+  `PetitionDistricts.astro`: never estimate the number or size its bar. Print
+  recruiters' names as sent. In `PetitionOfficials.astro` keep each source
+  link, and a shape and a word on each mark.
+- **Movement map and ticker.** With an `embed` the frame draws the heading,
+  the figures and the map's source itself: write none of them beside it.
+- **Anchors.** `Band` writes a section's anchor id (`options.anchorId`) as its
+  `id`, so keep `Band`. BackGold's frames drawn by `DefaultSection` have none.
+- **Draws nothing, or not here.** Leaderboard and SocialFeed draw nothing,
+  because BackGold sends no rows for them. The Convention sections draw on a
+  convention site only. The starter has no open times for a Booking section,
+  no page for Run for office or the privacy and SMS terms, and one layout of
+  most types. Tell the person if the design needs one of these; do not fake
+  it.
+
+### Record pages the starter draws
+
+These addresses need no page in BackGold; a page the organization publishes
+at one of them is drawn instead. The guide, section 5, has each in full.
+
+| Address | Components | Restyle |
+| --- | --- | --- |
+| `/events/<slug>` | `EventPage.astro` | `site.css` |
+| `/events/<slug>` of an event with packages or sessions, and `/program` and `/register` under it; a convention site's `/`, `/packages`, `/program`, `/speakers`, `/sponsors`, `/register` | `convention/` | `convention.css`; the order in `ConventionPage.astro` |
+| `/store`, `/store/<slug>`, `/store/departments/<slug>`, `/collections/<slug>` | `store/` | `store.css` |
+| `/volunteer`, `/volunteer/<slug>` | `volunteer/` | `volunteer.css` |
+| `/courses/<course>`, `/courses/<course>/<lesson>` | `sections/Course.astro`, `LessonPage.astro` | `courses.css` |
+| `/bills`, `/bills/<slug>` | `BillsList.astro`, `BillPage.astro` | `site.css` |
+
+- **Conventions.** The registration, with its codes, add-ons and payment, is
+  BackGold's frame; the sign-up before sales and buying a sponsorship are
+  BackGold's too. On a convention site the header menu is the organization's:
+  tell the person which pages to link.
+- **The store.** Keep the `liveFigures` read, `noStore`, the contribution
+  sentence and the `CartLine` shape. Never print a price or an availability
+  from a catalog read, and never a count of what is left. The checkout is
+  BackGold's; do not build one.
+- **Volunteer shifts.** Never build a sign-up form. Do not print `signed_up`,
+  `waitlisted` or `state` from the server: the page is stored, and
+  `ShiftLive.astro` reads them in the browser.
+- **Courses.** BackGold decides who may open a lesson and sends a locked one
+  with no video or notes. Draw what arrives: never hide content with CSS,
+  never decide access in a component, and keep locked lessons in the list as
+  links. In `LessonProgress.astro` keep both forms, their hidden fields and
+  the `data-` attributes. Link to a lesson with `lessonPath(answer)` or its
+  row's `url`, never `lesson.url`, which is the video entry's own address.
+- **Signing in.** Never write `/auth/…` or `/_backgold/…` in a component. Use
+  `signInReady`, `signInHref`, `signOutHref` and `progressPath` from
+  `src/lib/visitor.ts`: which routes work depends on where the site runs.
 
 ### Worked example: a services business
 
@@ -321,6 +385,44 @@ A design studio's one-page mock has six regions. The plan:
    picture, no booking links (the section disappears), a long answer, and
    the page in BackGold's editor beside the live one.
 
+### Worked example: a business that teaches a course
+
+A pottery studio's mock has a landing page, a course page with a "Watch the
+first lesson free" button, and a lesson page with a video and a list of
+lessons beside it. The other lessons are for paying members.
+
+| Region in the mock | In BackGold | What you write |
+| --- | --- | --- |
+| Landing page: headline, picture, button | A page with a Hero; the button links to the course | `Hero.astro` restyled |
+| "What you will learn", "Questions" | Issues and Faq on the same page | CSS |
+| The course page: picture, summary, numbered lessons with lengths | The course: its title, summary, picture and body | `Course.astro` and `LessonList.astro` restyled, in `courses.css` |
+| "Watch the first lesson free" | Lesson 1's access is anyone | Nothing: signed out, the course's button is "Start" and opens lesson 1 |
+| A padlock on lessons 2 to 6 | The course's access is members | The mark in `LessonList.astro` |
+| The lesson page: video, notes, worksheet, next | The lesson: its video, body and materials | `Lesson.astro` restyled |
+| "Join for $29 a month" on a locked lesson | A page at `/join` with a Membership section | `LessonDoor.astro` restyled; the price is on the page it links to |
+
+1. **In BackGold** (the person, or you if they ask): the membership program,
+   the course and its lessons in order, who may open the course and lesson 1,
+   the landing page, and the page at `/join`. Without that page published the
+   members door has no button.
+2. **Draw the padlock** where the row already knows. Keep the words: a mark
+   alone tells a screen reader nothing. In `LessonList.astro`, add
+   `locked: lesson.locked` to each row, then:
+
+   ```astro
+   <span class="lesson-number" aria-hidden="true">{row.finished ? '✓' : row.locked ? '🔒' : row.number}</span>
+   ```
+3. **Leave the price out of the door.** The mock's "$29 a month" is the
+   membership program's price. It is drawn by the Membership section from
+   BackGold, and paid on BackGold's join page. Do not type it in the door and
+   do not build a checkout.
+4. **Check it** signed out: lesson 1 plays, lesson 2 shows the door and no
+   video in the page's source, the door's button opens `/join`. Check a
+   course with no lessons and a lesson with no video or notes. Signing in
+   comes back to the site's own domain, so check progress there after the
+   promote: sign in as a member, stop a video partway and reload, finish a
+   lesson, see it on the course page, sign out.
+
 ## Finished-site checklist
 
 The full list is in the guide, section 12. The lines that decide it:
@@ -329,7 +431,10 @@ The full list is in the guide, section 12. The lines that decide it:
       page copy in `src/pages/`.
 - [ ] No typed-in content or fallback words in any component.
 - [ ] Menus, the three areas and the disclaimer are drawn from BackGold.
-- [ ] BackGold's frames are placed with `<Embed>` and not imitated.
+- [ ] BackGold's frames are placed with `<Embed>` and not imitated, and
+      checkout, booking and joining are links to BackGold.
+- [ ] Each kind of record the organization has (events, a convention, the
+      store, shifts, courses, bills) has been opened at its own address.
 - [ ] Brand colors come from the custom properties; every band is readable.
 - [ ] Emptying an optional field breaks nothing.
 - [ ] `/preview` draws drafts with the live route's components, carries the
@@ -355,7 +460,7 @@ The full list is in the guide, section 12. The lines that decide it:
   first error.
 - **A page looks wrong on the deploy and right locally.** Guide, section 4,
   "What BackGold hosting changes": cookies, bindings, the paths BackGold
-  keeps, the `/auth/` routes.
+  keeps. A link to `/auth/` typed by hand is the 404 there.
 - **The editor's preview is wrong.** Guide, section 7.
 - **A client method or a prop does not behave as you expect.** Read its
   source and README in `node_modules/@backgold/…` for the version this
