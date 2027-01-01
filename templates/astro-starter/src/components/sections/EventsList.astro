@@ -34,7 +34,7 @@ const events = rows(section).flatMap((row) => {
 })
 const bg = Astro.locals.backgold
 // Null anywhere but the events page's first list.
-const tabs = events.length > 0 && bg.setup === null ? await eventTabs(bg.client, section, Astro.url.pathname) : null
+const tabs = events.length > 0 && bg.setup === null ? await eventTabs(bg.client, Astro.request, section, Astro.url.pathname) : null
 ---
 <Band section={section} class="events">
   {heading && <h2>{heading}</h2>}

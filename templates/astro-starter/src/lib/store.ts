@@ -10,16 +10,18 @@
 // server with the site's own client, so it works the same on BackGold hosting
 // and on a Cloudflare account of your own, and with scripts off.
 
-import type {
-  BackgoldContent,
-  ProductDepartment,
-  ProductDetail,
-  ProductFacet,
-  ProductItem,
-  ProductLive,
-  ProductQuestion,
-  ProductSummary,
+import {
+  BackgoldApiError,
+  type BackgoldContent,
+  type ProductDepartment,
+  type ProductDetail,
+  type ProductFacet,
+  type ProductItem,
+  type ProductLive,
+  type ProductQuestion,
+  type ProductSummary,
 } from '@backgold/content'
+import { doNotStore } from '@backgold/astro/server'
 import { formatPrice } from './format'
 
 export const STORE_PATH = '/store'
@@ -271,9 +273,19 @@ export function checkoutOf(buyUrl: string): Checkout | null {
   return org && /^https?:$/.test(protocol) ? { org, url: `${origin}/s/${org}/checkout` } : null
 }
 
-/** The organization's checkout, read off its newest listing; null when it has no store. The header draws no Cart link then, nor when the read fails. */
+/**
+ * The organization's checkout, read off its newest listing; null when it has no
+ * store. The header draws no Cart link then, nor when the read fails, and a
+ * page drawn after a failed read is not stored. That has to be said before the
+ * page's headers are sent, so its route asks (src/pages/[...path].astro), not
+ * the layout.
+ */
 export async function storeCheckout(client: BackgoldContent): Promise<Checkout | null> {
-  const shop = await client.products({ limit: 1 }).catch(() => null)
+  const shop = await client.products({ limit: 1 }).catch((error: unknown) => {
+    // An api with no catalog (a 404) has no store to wait for.
+    if (!(error instanceof BackgoldApiError && error.status === 404)) doNotStore()
+    return null
+  })
   const listing = shop?.products[0]
   return listing ? checkoutOf(listing.buy_url) : null
 }

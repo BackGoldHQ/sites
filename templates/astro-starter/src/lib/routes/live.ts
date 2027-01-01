@@ -7,10 +7,11 @@
 // The stream is `liveStreamOf` (read at most once a minute, whatever the
 // content version; a failed read is a channel off the air). The stored copy of
 // every page is keyed on it, so the page changes within that minute of the
-// stream starting or ending, and nothing here turns storing off. The newest
-// videos are the video type's entries, whose areas the page draws.
+// stream starting or ending. The newest videos are the video type's entries,
+// whose areas the page draws. When they or their list's address cannot be read
+// the page is drawn without them, and not stored.
 
-import { liveStreamOf } from '@backgold/astro/server'
+import { doNotStore, liveStreamOf } from '@backgold/astro/server'
 import LivePage from '../../components/LivePage.astro'
 import { LIVE_PATH, streamView, type StreamView } from '../live'
 import { momentWords } from '../moment'
@@ -29,12 +30,18 @@ function headOf(stream: StreamView | null, channel: string, siteName: string): R
   return { title: `Next live: ${stream.title} · ${siteName}`, description: `${channel} goes live${when ? ` on ${when}` : ''}: ${stream.title}. Watch the stream here.`, image: stream.still, canonicalPath }
 }
 
+/** The page without what could not be read, for this answer alone. */
+function without(): null {
+  doNotStore()
+  return null
+}
+
 export const readLive: RouteReader = async ({ bg, pathname, resolved, siteName, orgName }) => {
   if (resolved.kind !== 'not_found' || pathname.replace(/\/+$/, '') !== LIVE_PATH) return null
   const [live, newest, types] = await Promise.all([
     liveStreamOf(bg),
-    bg.client.entries('video', { limit: NEWEST }).catch(() => null),
-    bg.client.types().catch(() => null),
+    bg.client.entries('video', { limit: NEWEST }).catch(without),
+    bg.client.types().catch(without),
   ])
   const stream = live ? streamView(live, new URL(bg.siteUrl).hostname) : null
   const channel = stream?.channel ?? orgName

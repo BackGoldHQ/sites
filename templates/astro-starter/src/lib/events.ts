@@ -9,8 +9,8 @@
 // A calendar file is iCalendar (RFC 5545): one VEVENT an event, its times in
 // UTC, which a calendar app shows in its owner's zone.
 
-import type { BackgoldContent, EventDetail, EventsListRow, EventsResponse, PageResponse, Section } from '@backgold/content'
-import { resolveRoute } from '@backgold/astro/server'
+import { BackgoldApiError, type BackgoldContent, type EventDetail, type EventsListRow, type EventsResponse, type PageResponse, type Section } from '@backgold/content'
+import { doNotStore, resolveRoute } from '@backgold/astro/server'
 
 /** The organization's events page, a page of its own in BackGold. */
 export const EVENTS_PATH = '/events'
@@ -47,6 +47,35 @@ export async function upcomingTypes(client: BackgoldContent): Promise<EventType[
   return types.filter((type) => type.upcoming > 0)
 }
 
+const tabReads = new WeakMap<Request, Promise<EventType[]>>()
+
+/**
+ * The types for a request's tabs, read once. Types that cannot be read are no
+ * types, and the page is not stored: the list still draws, without its tabs.
+ * A page's components run after its headers are sent, too late to say that, so
+ * the events page's route asks for these first (`readTabs`, and
+ * src/lib/routes/events.ts for a type's page).
+ */
+export function tabTypes(client: BackgoldContent, request: Request): Promise<EventType[]> {
+  let read = tabReads.get(request)
+  if (!read) {
+    read = upcomingTypes(client).catch((error: unknown) => {
+      // An api with no such read (a 404) has no types to wait for.
+      if (!(error instanceof BackgoldApiError && error.status === 404)) doNotStore()
+      return []
+    })
+    tabReads.set(request, read)
+  }
+  return read
+}
+
+const atEventsPage = (pathname: string): boolean => pathname.replace(/\/+$/, '') === EVENTS_PATH
+
+/** For a page's route, before it draws: the types its tabs will show, when the page is the events page with a list for them. */
+export async function readTabs(client: BackgoldContent, request: Request, page: PageResponse): Promise<void> {
+  if (atEventsPage(page.page.url) && typedList(page)) await tabTypes(client, request)
+}
+
 /** What the events page's list shows beside its events. */
 export interface EventTabs {
   /** The types to choose between; empty with fewer than two. */
@@ -57,13 +86,12 @@ export interface EventTabs {
 
 /**
  * The tabs for `section`, when it is the events page's `typedList` and `pathname` is that page or one of its types'; null for any other list.
- * Types that cannot be read are no types: the list still draws.
  */
-export async function eventTabs(client: BackgoldContent, section: Section, pathname: string): Promise<EventTabs | null> {
+export async function eventTabs(client: BackgoldContent, request: Request, section: Section, pathname: string): Promise<EventTabs | null> {
   const current = eventTypeKeyOf(pathname)
-  if (current === null && pathname.replace(/\/+$/, '') !== EVENTS_PATH) return null
+  if (current === null && !atEventsPage(pathname)) return null
   if (typedList(await eventsPage(client))?.id !== section.id) return null
-  const types = await upcomingTypes(client).catch(() => [])
+  const types = await tabTypes(client, request)
   return { types: types.length > 1 ? types : [], current }
 }
 

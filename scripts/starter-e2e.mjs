@@ -2554,7 +2554,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
   const courses = data.courses ?? ACADEMY_COURSES
   // `progress`: what the lesson pages saved, as the api took it; `done`, the lessons it marked finished.
   // `live`: the organization's YouTube stream as GET /live answers it (liveStream), `live`, `upcoming` or `off`.
-  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25, billsFollow: 'published', billsCheck: 'off', challenge: 'pass', challenges: [], modules, framedType: null, unrendered: false, runClosed: false, cards: true, ownDoor: null }
+  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25, failing: null, billsFollow: 'published', billsCheck: 'off', challenge: 'pass', challenges: [], modules, framedType: null, unrendered: false, runClosed: false, cards: true, ownDoor: null }
   // The candidate forum's convention as the contract's example draws it, for /__convention?shape=full.
   state.conventionExample = structuredClone(data.events?.conventions?.['candidate-forum']?.convention ?? null)
   const MOUNT = '/api/content/v1'
@@ -2783,6 +2783,8 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
 
     const parts = path.split('/').filter(Boolean).map(decodeURIComponent)
     const missing = () => send(404, { error: 'Not found', code: 'NOT_FOUND' })
+    // `failing`, set by a check: the reads the api cannot answer for now.
+    if (state.failing?.(path, url.searchParams)) return send(503, { error: 'Try again', code: 'UNAVAILABLE' })
     // A read with the site preview token: the fixture's drafts (sitePreviewAnswer); any other read the live answers.
     if (req.headers['x-backgold-preview'] === SITE_PREVIEW_TOKEN && key === SECRET_KEY) {
       const draft = sitePreviewAnswer(data, state, parts, url)
@@ -5128,6 +5130,32 @@ async function checkStarterStore(origin, fixture, chrome) {
     page = await view('/store/pine-valley-tee')
     check(page.status === 200 && /We could not read the price just now/.test(page.html) && !/class="price/.test(main(page.html)) && />See the price and buy</.test(page.html) && !product(page.html).offers, "and a listing's page links to its price on BackGold")
     Object.assign(live, { prd_beanie: beanie, prd_sign: sign, prd_tee: tee })
+    // A page the organization publishes at /store is a stored one, with the Cart link.
+    const { page: written, pages } = fixture.data
+    const republish = async () => {
+      await fetch(`${fixture.origin}/__bump`, { method: 'POST' })
+      await get(origin, '/api/backgold/revalidate', { method: 'POST', headers: { Authorization: `Bearer ${WEBHOOK_SECRET}` } })
+    }
+    try {
+      const joined = written('join')
+      fixture.data.pages = [...pages, { ...pages.find((p) => p.slug === 'join'), id: 'lp_store', slug: 'store', title: 'Our store', url: '/store' }]
+      fixture.data.page = (slug, headline) => (slug === 'store' ? { ...joined, page: { ...joined.page, id: 'lp_store', slug, title: 'Our store', url: '/store' } } : written(slug, headline))
+      await republish()
+      page = await view('/store')
+      check(/<h1>Our store<\/h1>/.test(page.html) && page.html.includes('data-cart=') && (await view('/store')).cache === 'HIT', 'a page of their own at /store has the Cart link, and is stored')
+      fixture.state.failing = (path) => path === '/products'
+      await republish()
+      for (let time = 0; time < 2; time++) {
+        page = await view('/store')
+        check(page.status === 200 && !page.html.includes('data-cart=') && unstored(page), `when the catalog cannot be read it draws without the link, and is not stored (${page.status}, ${page.control}, ${page.cache})`)
+      }
+      fixture.state.failing = null
+      check((await view('/store')).html.includes('data-cart='), 'and the next view has it again')
+    } finally {
+      fixture.state.failing = null
+      Object.assign(fixture.data, { page: written, pages })
+      await republish()
+    }
     // An api with no catalog answers every store read with a 404.
     fixture.data.store = null
     await fetch(`${fixture.origin}/__bump`, { method: 'POST' })
@@ -5354,6 +5382,11 @@ async function checkStarterEvents(origin, fixture, chrome) {
     }
   }
 
+  const republish = async () => {
+    const hook = await signedWebhook(origin, fixture.bump(fixture.state.headline), WEBHOOK_SECRET)
+    if (hook.status !== 204) throw new CheckFailed(`the webhook answered ${hook.status}`)
+  }
+
   // Calendar files. Each line is at most 75 bytes; a folded one is read back whole.
   const calendar = async (path) => {
     const res = await get(origin, path)
@@ -5388,6 +5421,18 @@ async function checkStarterEvents(origin, fixture, chrome) {
   const first = lists(page.html)
   check(page.status === 200 && tabsOf(first[0]) === '*All /events, Meetings /events/meeting, Volunteer /events/volunteer, Fundraisers /events/fundraiser', `/events has a tab for each type with an upcoming event, All current (${tabsOf(first[0])})`)
   check(page.html.split('class="event-tabs"').length === 2 && page.html.split('href="/events.ics"').length === 2 && first[0].includes('<a href="/events.ics">Add every event to your calendar</a>'), 'the tabs and the link to the whole calendar are on its first list alone')
+  check((await view('/events')).cache === 'HIT', 'and the page is stored')
+  try {
+    fixture.state.failing = (path, query) => path === '/events' && query.get('limit') === '1'
+    await republish()
+    for (let time = 0; time < 2; time++) {
+      page = await view('/events')
+      check(page.status === 200 && titlesOf(lists(page.html)[0]).length > 0 && !/class="event-tabs"/.test(page.html) && /no-store/.test(page.control) && page.cache !== 'HIT', `when the types cannot be read the list draws without its tabs, and the page is not stored (${page.status}, ${page.control}, ${page.cache})`)
+    }
+  } finally {
+    fixture.state.failing = null
+  }
+  check(tabsOf((await view('/events')).html).startsWith('*All /events, '), 'and the next view has them again')
   const issues = await view('/issues')
   check(lists(issues.html).length > 0 && !/class="event-tabs"|events\.ics/.test(issues.html), 'an events list on another page has neither')
   page = await view('/events/volunteer')
@@ -5411,10 +5456,6 @@ async function checkStarterEvents(origin, fixture, chrome) {
   }
 
   // The menus on a type's page follow the events page; a convention site's calendar names the home for its own event.
-  const republish = async () => {
-    const hook = await signedWebhook(origin, fixture.bump(fixture.state.headline), WEBHOOK_SECRET)
-    if (hook.status !== 204) throw new CheckFailed(`the webhook answered ${hook.status}`)
-  }
   const menu = fixture.data.menus.primary
   const only = { id: 'nav_events_only', label: 'Host an event', kind: 'page', target: { kind: 'page', slug: 'issues' }, url: '/issues', external: false, header_button: false, shows_on: { rule: 'only_pages', pages: [{ id: 'lp_events', url: '/events' }] }, children: [] }
   try {
@@ -5507,6 +5548,18 @@ async function checkStarterEvents(origin, fixture, chrome) {
     check(videos.join(' ') === '/videos/ask-the-treasurer /videos/reading-the-levy /videos/the-budget-hearing' && !page.main.includes('All videos'), `and has the three newest videos, and no link to a list BackGold names no address for (${videos.join(' ')})`)
     check(noWatchLink(page) && noWatchLink(await view('/')), 'and no header links to it')
     await look('off')
+    check((await view('/live')).cache === 'HIT', 'and the page is stored')
+    try {
+      fixture.state.failing = (path) => path === '/entries/video'
+      await republish()
+      for (let time = 0; time < 2; time++) {
+        page = await view('/live')
+        check(page.status === 200 && page.h1 === 'Not live right now' && !page.main.includes('href="/videos/') && /no-store/.test(page.control) && page.cache !== 'HIT', `when the videos cannot be read /live still draws, and is not stored (${page.status}, ${page.control}, ${page.cache})`)
+      }
+    } finally {
+      fixture.state.failing = null
+    }
+    check((await view('/live')).main.includes('href="/videos/ask-the-treasurer"') && (await view('/live')).cache === 'HIT', 'and once they can, the page is whole and stored again')
 
     await to('live')
     page = await view('/live')

@@ -37,6 +37,11 @@
 // stored, whether the section is a page's own, a list's intro's or an area's;
 // a page that holds the registration is never indexed.
 //
+// A page's components run after its headers are sent, so what must be read
+// before the answer is known to be one to store is read here: the tabs of the
+// events page (src/lib/events.ts) and the store's checkout, which the layout's
+// Cart link leads to (src/lib/store.ts).
+//
 // Every read is made for the signed-in visitor (`visitorReads`), so an entry
 // kept for people the organization knows opens for them; locked, it is its
 // teaser with a way to sign in (src/lib/visitor.ts) when the site signs
@@ -55,8 +60,10 @@ import Course from '../components/sections/Course.astro'
 import { conventionOn } from '../lib/convention'
 import { COURSE_TYPE, courseFor, pageSection } from '../lib/courses'
 import { SEARCH_PARAM, searchNews, searchOf } from '../lib/news-search'
+import { readTabs } from '../lib/events'
 import { readRoute, type RouteHead } from '../lib/routes'
 import { entryCard } from '../lib/section'
+import { isStorePath, storeCheckout } from '../lib/store'
 import { signInHref, signInReady, signOutHref } from '../lib/visitor'
 
 const bg = Astro.locals.backgold
@@ -183,10 +190,12 @@ const door =
 // A course's own page is its syllabus; null for any other entry, and for a course its lessons cannot be read for, which is drawn as the entry it is.
 const courseSection = resolved.kind === 'entry' && resolved.type.key === COURSE_TYPE ? pageSection('Course', resolved.entry.slug) : null
 const course = courseSection && (await courseFor(courseSection, Astro))
+if (resolved.kind === 'page') await readTabs(client, Astro.request, resolved.page)
+const checkout = isStorePath(pathname) ? await storeCheckout(client) : null
 const avatar = resolved.kind === 'author' ? safeSrc(resolved.author.avatar_url) : null
 const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_url) : null
 ---
-<Site {...head} page={menuPage} areas={areas}>
+<Site {...head} page={menuPage} areas={areas} checkout={checkout}>
   {resolved.kind === 'page' && (
     <div class:list={['layout', sidebar && 'layout-split']}>
       <div class="layout-main"><PageSections page={resolved.page} siteName={siteName} /></div>

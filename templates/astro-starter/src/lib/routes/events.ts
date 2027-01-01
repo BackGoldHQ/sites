@@ -20,7 +20,7 @@ import { BackgoldApiError, type BackgoldContent, type EventsListRow, type Sectio
 import { drawnInstead, safeSrc } from '@backgold/astro/server'
 import EventTypePage from '../../components/EventTypePage.astro'
 import { SITE_PATHS, conventionOn } from '../convention'
-import { EVENTS_CALENDAR_PATH, calendarEntry, calendarFile, eventPath, eventTypeKeyOf, eventTypePath, eventsPage, typedList, upcomingTypes } from '../events'
+import { EVENTS_CALENDAR_PATH, calendarEntry, calendarFile, eventPath, eventTypeKeyOf, eventTypePath, eventsPage, tabTypes, typedList, upcomingTypes } from '../events'
 import type { RouteAnswer, RouteContext, RouteReader } from './index'
 
 const EVENT_CALENDAR_PATH = /^\/events\/([A-Za-z0-9_-]{1,200})\.ics$/
@@ -87,7 +87,7 @@ async function narrowed(client: BackgoldContent, section: Section, type: string)
   return { ...section, data: { source: section.data?.source ?? 'events', items: events } }
 }
 
-async function typeAnswer({ bg, siteName }: RouteContext, key: string): Promise<RouteAnswer | null> {
+async function typeAnswer({ bg, request, siteName }: RouteContext, key: string): Promise<RouteAnswer | null> {
   const types = await upcomingTypes(bg.client).catch(absent)
   const type = types?.find((t) => t.key === key)
   const own = type ? await eventsPage(bg.client) : null
@@ -95,6 +95,7 @@ async function typeAnswer({ bg, siteName }: RouteContext, key: string): Promise<
   if (!type || !own || !list) return null
   const typed = await narrowed(bg.client, list, type.key)
   const page = { ...own, sections: own.sections.map((section) => (section === list ? typed : section)) }
+  await tabTypes(bg.client, request)
   // BackGold counts the view as one of the events page.
   drawnInstead({ kind: 'page', page })
   return {
