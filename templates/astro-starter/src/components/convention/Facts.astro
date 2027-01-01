@@ -1,11 +1,12 @@
 ---
-// A convention at a glance: its days and how far off they are, the place
-// with directions, and how many have registered and how many seats are left.
+// A convention at a glance: its days, how far off they are and its calendar
+// file (/events/<slug>.ics, until it is over), the place with directions, and how many have registered and how many seats are left.
 // A fact BackGold does not have is left out; no seats are counted before
 // sales or once it is over.
 import { relFor, safeHref } from '@backgold/astro/server'
 import Band from '../sections/Band.astro'
 import { count, daysAway, daysOf, placeOf, type PartProps } from '../../lib/convention'
+import { eventCalendarPath } from '../../lib/events'
 
 type Props = PartProps
 
@@ -27,6 +28,7 @@ const left = selling && convention.seats_left ? `${count(convention.seats_left)}
           <p class="kicker">{days.count === 1 ? 'One day' : `${days.count} days`}</p>
           <p><strong>{days.label}</strong></p>
           {away && <p class="muted">{away}</p>}
+          {convention.phase !== 'after' && <p><a href={eventCalendarPath(event.slug)}>Add to calendar</a></p>}
         </li>
       )}
       {(place || directions) && (

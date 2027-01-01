@@ -2,7 +2,9 @@
 //
 // `/events.ics` is every upcoming event (up to 200) as one calendar file, and
 // `/events/<slug>.ics` one event's. Each entry links to the event's page on
-// this site. A slug the organization has no public event for answers null.
+// this site, which on a convention site is the home page for the event the
+// site is bound to. A slug the organization has no public event for answers
+// null.
 //
 // `/events/<type>`, when no page or entry is published there, is the
 // organization's own events page (src/components/EventTypePage.astro) with
@@ -17,6 +19,7 @@
 import { BackgoldApiError, type BackgoldContent, type EventsListRow, type Section } from '@backgold/content'
 import { drawnInstead, safeSrc } from '@backgold/astro/server'
 import EventTypePage from '../../components/EventTypePage.astro'
+import { SITE_PATHS } from '../convention'
 import { EVENTS_CALENDAR_PATH, calendarEntry, calendarFile, eventPath, eventTypeKeyOf, eventTypePath, eventsPage, typedList, upcomingTypes } from '../events'
 import type { RouteAnswer, RouteContext, RouteReader } from './index'
 
@@ -46,6 +49,9 @@ function slugOf(row: EventsListRow): string | null {
   }
 }
 
+/** The event's page on this site, in full. */
+const pageUrl = (bg: RouteContext['bg'], slug: string): string => new URL(slug === bg.site.event?.slug ? SITE_PATHS.page : eventPath(slug), bg.siteUrl).toString()
+
 async function wholeCalendar({ bg, siteName }: RouteContext): Promise<Response | null> {
   const entries: string[][] = []
   let cursor: string | undefined
@@ -54,7 +60,7 @@ async function wholeCalendar({ bg, siteName }: RouteContext): Promise<Response |
     if (!read) return null
     for (const row of read.events) {
       const slug = slugOf(row)
-      if (slug) entries.push(calendarEntry(row, new URL(eventPath(slug), bg.siteUrl).toString()))
+      if (slug) entries.push(calendarEntry(row, pageUrl(bg, slug)))
     }
     if (!read.next_cursor) break
     cursor = read.next_cursor
@@ -65,7 +71,7 @@ async function wholeCalendar({ bg, siteName }: RouteContext): Promise<Response |
 async function eventCalendar({ bg }: RouteContext, slug: string): Promise<Response | null> {
   const found = await bg.client.event(slug)
   if (!found) return null
-  const entry = calendarEntry(found.event, new URL(eventPath(found.event.slug), bg.siteUrl).toString())
+  const entry = calendarEntry(found.event, pageUrl(bg, found.event.slug))
   return entry.length > 0 ? calendarResponse(calendarFile([entry]), `${slug}.ics`) : null
 }
 
