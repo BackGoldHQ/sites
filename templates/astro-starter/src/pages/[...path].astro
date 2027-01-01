@@ -16,7 +16,8 @@
 // 404. A new kind of page is a new reader; nothing here changes for it.
 //
 // A page passes itself to the layout as `{ id, takes_donations }`, so the
-// menus apply each link's Shows on rule; every other route passes null. A
+// menus apply each link's Shows on rule; a reader's answer passes the page it
+// names (an event type's, the events page), and every other route null. A
 // page, an entry, a list and a tag pass their areas to the layout (Top banner
 // and Above the footer); a page and an entry also draw their Sidebar beside
 // the main column when it has an item, and are one column when it has none.
@@ -151,7 +152,7 @@ switch (resolved.kind) {
     head = answer ? answer.head : { title: `Page not found · ${siteName}`, canonicalPath: pathname, noindex: true }
 }
 const menuPage: MenuPage | null =
-  resolved.kind === 'page' ? { id: resolved.page.page.id, takes_donations: resolved.page.page.takes_donations } : null
+  resolved.kind === 'page' ? { id: resolved.page.page.id, takes_donations: resolved.page.page.takes_donations } : (answer?.page ?? null)
 const areas: Areas | null =
   resolved.kind === 'page'
     ? resolved.page.areas

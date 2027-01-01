@@ -100,6 +100,7 @@ async function typeAnswer({ bg, siteName }: RouteContext, key: string): Promise<
       image: safeSrc(page.page.meta.image_url) ?? undefined,
       canonicalPath: eventTypePath(type.key),
     },
+    page: { id: page.page.id, takes_donations: page.page.takes_donations },
     areas: page.areas,
   }
 }

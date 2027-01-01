@@ -13,7 +13,7 @@
 // `readers`. The catch-all needs no change.
 
 import type { Areas } from '@backgold/content'
-import type { BackgoldReady, Resolved } from '@backgold/astro/server'
+import type { BackgoldReady, MenuPage, Resolved } from '@backgold/astro/server'
 import type { AstroComponentFactory } from 'astro/runtime/server/index.js'
 import { readBills } from './bills'
 import { readConvention } from './convention'
@@ -55,6 +55,8 @@ export interface RouteAnswer {
   head: RouteHead
   /** The read's areas (Top banner, Above the footer); none when left out. */
   areas?: Areas | null
+  /** The BackGold page the answer is drawn from, for the menus' Shows on rules; no page when left out. */
+  page?: MenuPage | null
   /** 200 when left out. */
   status?: number
   /** Answers `Cache-Control: no-store`: the page is never stored. */
