@@ -188,7 +188,7 @@ keeps every page editable, and asks you before anything goes live.
 | `SITE_URL` | variable | set it in production | The site's public address. Used for canonical links, the sitemap and feeds. Blank means the address each request arrives on, as the visitor's `Host` header names it, so the same page can be cached and indexed under several addresses. |
 | `BACKGOLD_API_ORIGIN` | variable | no | Where the Content API lives. Keep `https://api.backgold.com`. |
 | `BACKGOLD_CACHE` | KV namespace | no (created by the Deploy button) | Where the site keeps its BackGold reads and the last content version, shared by every copy of the Worker. Without it each copy keeps them in memory only: a new copy reads everything from BackGold again, and the webhook's version reaches only the copy that received it until the others re-check. |
-| `BACKGOLD_SECRET_KEY` | secret | for previews and visitors signing in | A secret key, `bg_site_sk_…`, from **Developer → Keys**. The one secret serves both: the `/preview` page reads drafts with it, and the `/auth/` routes redeem the giving portal's sign-in codes and save lesson progress with it (see [Visitors signing in](#visitors-signing-in)). It never reaches a page or the cache. Without it `/preview` answers 503, every `/auth/` address answers 404, and gated entries show their teaser. |
+| `BACKGOLD_SECRET_KEY` | secret | for previews and visitors signing in | A secret key, `bg_site_sk_…`, from **Developer → Keys**. The one secret serves both: the `/preview` page reads drafts with it, and the `/auth/` routes redeem the giving portal's sign-in codes and save lesson progress with it (see [Visitors signing in](#visitors-signing-in)). It never reaches a page or the cache. Without it `/preview` answers 503, every `/auth/` address answers 404, gated entries and lessons stay locked with no way to sign in, and a gated volunteer shift links to its page on BackGold. |
 | `BACKGOLD_WEBHOOK_SECRET` | secret | for the webhook | The webhook endpoint's signing secret, `whsec_…`, from **Developer → Webhooks**. |
 | `BACKGOLD_REBUILD_HOOK_URL` | secret | no | A URL to POST after each content change, for a site you also rebuild statically (a pipeline trigger). This starter does not need it: it renders on request. Do not add it unless you have such a pipeline. |
 
@@ -234,23 +234,53 @@ Everything you see is in `src/`, and none of it is generated:
 
 ```
 src/
-  layouts/Site.astro           the head, header, menus and header button, Top banner,
-                               Above the footer, footer and legal line
-  pages/[...path].astro        every address: pages, lists, entries, authors, tags, feeds,
-                               an event's page at /events/<slug>, the published bills at
-                               /bills and a bill's page at /bills/<slug>; the Sidebar
+  layouts/Site.astro           the head, header, menus and header button, the store's Cart
+                               link, Top banner, Above the footer, footer and legal line
+  pages/[...path].astro        every address: pages, lists, entries, courses, authors, tags
+                               and feeds itself, the rest through lib/routes/; the Sidebar
                                beside a page or an entry
   pages/preview.astro          drafts, opened from BackGold's "Preview on your site"
   pages/404.astro              the not-found page
   pages/backgold-setup.astro   shown until the site key is set
+  pages/auth/                  visitors signing in (see below)
+  lib/routes/                  one reader per kind of record page, and index.ts, their list
   components/sections/         one component per section type, and index.ts
   components/EntryArticle.astro, EntryCard.astro, EventPage.astro, BillsList.astro,
              BillPage.astro, FieldValue.astro, PageSections.astro, LeadingHero.astro,
-             TreasurerReport.astro, MissingSection.astro
-  styles/site.css              the whole look
-  lib/brand.ts                 the brand colours and the five band grounds
-  lib/bills.ts                 a published bill's stage, sponsors and steps in words
+             TreasurerReport.astro, Prose.astro, NotFound.astro, MissingSection.astro
+  components/LessonPage.astro, LessonList.astro, LessonDoor.astro, LessonProgress.astro,
+             CourseProgress.astro, Materials.astro
+                               a lesson's page, and the parts of a course and a lesson
+  components/convention/       a convention's pages and their parts
+  components/store/            the store's pages, the buy box and the Cart link
+  components/volunteer/        the volunteer shifts and a shift's page
+  styles/site.css              the look everything shares
+  styles/petition.css, courses.css, convention.css, store.css, volunteer.css, events.css
+                               what each of those areas adds to it
+  lib/brand.ts                 the brand colors and the five band grounds
+  lib/section.ts, format.ts, video.ts
+                               reading a section safely; words, dates and prices; players
+  lib/petition.ts, petition-event.ts, courses.ts, convention.ts, store.ts, cart.ts,
+      shifts.ts, bills.ts      what each area reads, and how it is worded
+  lib/visitor.ts               where a visitor signs in, signs out and saves their place
 ```
+
+- **Record pages.** BackGold has an address for more than pages and posts.
+  The starter draws each of these wherever the organization has published no
+  page of its own:
+
+  | Address | |
+  | --- | --- |
+  | `/events/<slug>` | An event, with BackGold's RSVP and tickets frame. |
+  | `/events/<slug>`, `/events/<slug>/program`, `/events/<slug>/register` | A convention (an event with packages or a published program): its page, its whole program, and BackGold's registration frame. A site BackGold binds to one event has these at `/`, `/packages`, `/program`, `/speakers`, `/sponsors` and `/register`. |
+  | `/store`, `/store/<slug>`, `/store/departments/<slug>`, `/collections/<slug>` | The store, with prices read for every view and a cart in the visitor's browser. The checkout is BackGold's. |
+  | `/volunteer`, `/volunteer/<slug>` | The volunteer shifts, each with BackGold's sign-up frame. |
+  | `/courses/<course>`, `/courses/<course>/<lesson>` | A course's syllabus and its lessons. |
+  | `/bills`, `/bills/<slug>` | The bills the organization has published. |
+
+  [The guide](docs/CUSTOM-SITE-GUIDE.md#the-route-readers) says which files
+  draw each, how to add a kind of page, and, area by area, what to restyle
+  and what stays BackGold's.
 
 - **Sections.** A page in BackGold is an ordered list of sections, each with a
   `type` (Hero, About, Issues, …). `src/components/sections/index.ts` maps
@@ -261,18 +291,24 @@ src/
   - a business or a practice: Services, Booking, Faq, Portfolio, CaseStudies,
     Stories, Resources, Pathways, Comparison, Membership, MediaKit, Locations;
   - posts, events, people and courses: Blog, Collection, ContentPost,
-    EventsList, TeamGrid, Classroom;
+    EventsList, TeamGrid, Classroom, Course, Lesson;
   - money and campaigns: Financials, Progress, QuickDonate, ShareKit,
     PlatformPlanks, CandidateRoster, Scorecard, VoterTools, SampleBallot, Map,
-    MovementMap, MovementTicker, Leaderboard, SocialFeed.
+    MovementMap, MovementTicker, PetitionDistricts, PetitionRecruiters,
+    PetitionOfficials, Leaderboard, SocialFeed;
+  - a site bound to one convention: ConventionHero, ConventionFacts,
+    ConventionPackages, ConventionProgram, ConventionSpeakers,
+    ConventionSponsors, ConventionRegister, ConventionPages.
 
   The list sections (Services, Booking and the like) draw nothing until they
   have rows, and each file opens with the fields it reads.
   [The guide](docs/CUSTOM-SITE-GUIDE.md#every-section-type) has the whole
   table. A type you do not list (including one BackGold adds later) renders
   through the package's `DefaultSection`, and `/preview` names the file to
-  add for it. Course, Lesson and the convention sections are such types: they
-  need pages this starter does not have.
+  add for it. What the starter leaves out is listed
+  [there too](docs/CUSTOM-SITE-GUIDE.md#what-the-starter-does-not-draw).
+- **Anchors.** A section's anchor id, set in BackGold, is its `id` on the
+  page, so a menu can link to `/about#platform`. `Band.astro` writes it.
 - **Layouts.** A section's `variant` is the Layout chosen for it in BackGold.
   `<Section>` looks it up as `'<Type>:<layout>'` first, then `'<Type>'`, so
   you can give one layout a component of its own (`'Hero:split'` in
@@ -282,11 +318,11 @@ src/
   `tint`, `panel`, `wash`, `contrast`), and a `bleed` (`full` edge to edge, or
   `contained` as a card). They arrive as the classes `bg-band-<band>` and
   `bg-bleed-<bleed>`; `site.css` maps them to grounds.
-- **Colours.** `src/lib/brand.ts` turns the brand colours set in BackGold into
+- **Colors.** `src/lib/brand.ts` turns the brand colors set in BackGold into
   CSS custom properties: `--bg-brand-primary`, `--bg-brand-secondary`,
   `--bg-brand-accent`, and for each band `--band-<band>` with its `-ink`,
-  `-muted`, `-link`, `-button` and `-button-ink`. It picks each text colour so
-  it meets WCAG AA contrast on its ground, whatever the brand colours are.
+  `-muted`, `-link`, `-button` and `-button-ink`. It picks each text color so
+  it meets WCAG AA contrast on its ground, whatever the brand colors are.
   Inside a section, use the short names `--ink`, `--muted`, `--link`,
   `--button` and `--button-ink`.
 - **Type.** The system font stack and a fluid type scale, set at the top of
@@ -376,19 +412,22 @@ the organization changes a content type.
 
 ## Donations, forms and petitions are embeds
 
-**Money and consent never pass through partner code.** Donate, form, petition
-and RSVP modules arrive as an embed, never as fields to rebuild. They always
-render from BackGold, so contribution limits, receipts and text-message
-consent stay on BackGold's side.
+**Money and consent never pass through partner code.** Donate, form, petition,
+RSVP, registration and sign-up modules arrive as an embed, never as fields to
+rebuild. They always render from BackGold, so contribution limits, receipts
+and text-message consent stay on BackGold's side.
 
 That is why there is no `Donate.astro`, `FormBlock.astro` or `Petition.astro`
-in `src/components/sections/`: those sections (and the store, events,
-calendar, polls and advocacy modules) render through the package's `Embed`,
-which places BackGold's own frame and sizes it. Style the section around it
-(its heading, its band, its spacing) but never cover, restyle or imitate what
-is inside the frame, and never collect donations, signatures, RSVPs or consent
-in a form of your own. Links to the organization's own donate, events and
-store pages are followed exactly as BackGold gives them.
+in `src/components/sections/`: those sections (and the Store, Event, Calendar,
+poll and advocacy sections) render through the package's `Embed`, which places
+BackGold's own frame and sizes it. The frames inside the starter's own record
+pages (an event's RSVP, a convention's registration, a shift's sign-up) are
+placed the same way, and the store's cart is handed to BackGold's checkout.
+Style the section around a frame (its heading, its band, its spacing) but
+never cover, restyle or imitate what is inside it, and never collect
+donations, signatures, RSVPs, sign-ups, cards, addresses or consent in a form
+of your own. Links to the organization's own donate, events and store pages
+are followed exactly as BackGold gives them.
 
 ## The legal line
 
@@ -421,17 +460,21 @@ Nothing here runs an A/B test, but the three things one needs are in place:
 
 ## Visitors signing in
 
-An entry the organization keeps for people it knows (its access is
-`signed_in`, `members` or a tag) reads as its teaser: the title and summary,
-no body and no media. A visitor signs in with their email through BackGold's
-giving portal, and the site then reads that entry for them. This starter does
-it with four server routes under `src/pages/auth/` and the site's secret key:
+An entry, a lesson or a volunteer shift the organization keeps for people it
+knows (its access is `signed_in`, `members` or a tag) reads as its teaser: an
+entry's title and summary, no body and no media. A visitor signs in with their
+email through BackGold's giving portal, and the site then reads it for them
+and keeps their place in its courses. On a Cloudflare account of your own this
+starter does it with four server routes under `src/pages/auth/` and the site's
+secret key. (On BackGold hosting `@backgold/astro` serves the same four under
+`/_backgold/` with nothing to set up. `src/lib/visitor.ts` links to the right
+ones, so never type either address in a component.)
 
 | Route | |
 | --- | --- |
 | `GET /auth/sign-in?to=<path>&title=<text>` | `302` to the portal's door for this site, which sends the visitor back to `<SITE_URL>/auth/visitor?to=<path>`. A locked entry links here ("Sign in with your email"). |
 | `GET /auth/visitor?code=<code>&to=<path>` | The way back: redeems the portal's one-minute code with the secret key, keeps the visitor's token in the `bg_visitor` cookie (`HttpOnly`, `Secure`, `SameSite=Lax`, thirty days), and `302`s to the path. A used or expired code: a short "That sign-in link has expired" page. |
-| `POST /auth/progress` | JSON `{ course, lesson, completed?, position_seconds? }` from the site's own pages: saves where the visitor is in a lesson and answers BackGold's JSON. `401` without the cookie. |
+| `POST /auth/progress` | JSON `{ course, lesson, completed?, position_seconds? }` from the site's own pages: saves where the visitor is in a lesson and answers BackGold's JSON. `401` without the cookie. A lesson without its script posts the same fields as a form with a `return` path, and goes back to that path (`303`), or to the sign-in door without the cookie. |
 | `GET /auth/sign-out?to=<path>` | Clears the cookie and `302`s to the path. |
 
 To turn it on:
