@@ -33,8 +33,9 @@
 // list and with no pager; anything else under `q` shows the list. The answer
 // to an address with `q` is never stored.
 //
-// On a convention site, a page made with Convention sections is never stored,
-// and one that holds the registration is never indexed.
+// On a convention site, an address that draws a Convention section is never
+// stored, whether the section is a page's own, a list's intro's or an area's;
+// a page that holds the registration is never indexed.
 //
 // Every read is made for the signed-in visitor (`visitorReads`), so an entry
 // kept for people the organization knows opens for them; locked, it is its
@@ -83,9 +84,16 @@ if (answer instanceof Response) return answer
 if (answer?.status) Astro.response.status = answer.status
 if (answer?.readsQuery) Astro.response.headers.set(READS_QUERY_HEADER, answer.readsQuery)
 if (answer?.noStore) Astro.response.headers.set('Cache-Control', 'no-store')
-// Convention sections print prices, counts and the phase as of this request.
-const convention = resolved.kind === 'page' ? conventionOn(bg, resolved.page) : null
-if (convention?.draws) Astro.response.headers.set('Cache-Control', 'no-store')
+const areas: Areas | null =
+  resolved.kind === 'page'
+    ? resolved.page.areas
+    : resolved.kind === 'entry' || resolved.kind === 'index' || resolved.kind === 'term'
+      ? resolved.areas
+      : (answer?.areas ?? null)
+// Convention sections print prices, counts and the phase as of this request, in an area or a list's intro as on a page.
+const ownSections = resolved.kind === 'page' ? resolved.page.sections : resolved.kind === 'index' ? (resolved.intro?.sections ?? []) : []
+const convention = conventionOn(bg, { sections: ownSections, areas })
+if (convention.draws) Astro.response.headers.set('Cache-Control', 'no-store')
 const missing = !drawn && !answer
 if (missing) Astro.response.status = 404
 
@@ -110,7 +118,7 @@ switch (resolved.kind) {
       description: page.meta.description ?? undefined,
       image: safeSrc(page.meta.image_url) ?? firstImage ?? undefined,
       canonicalPath: page.url,
-      noindex: convention?.registers,
+      noindex: convention.registers,
       jsonLd: jsonLdFor({ site, siteUrl, kind: 'page', page }),
     }
     break
@@ -153,12 +161,6 @@ switch (resolved.kind) {
 }
 const menuPage: MenuPage | null =
   resolved.kind === 'page' ? { id: resolved.page.page.id, takes_donations: resolved.page.page.takes_donations } : (answer?.page ?? null)
-const areas: Areas | null =
-  resolved.kind === 'page'
-    ? resolved.page.areas
-    : resolved.kind === 'entry' || resolved.kind === 'index' || resolved.kind === 'term'
-      ? resolved.areas
-      : (answer?.areas ?? null)
 const sidebar = (resolved.kind === 'page' || resolved.kind === 'entry') && areaEntriesOf(areas, 'sidebar').length > 0
 // The news list's search (above); null on any other list, which has none.
 const news =

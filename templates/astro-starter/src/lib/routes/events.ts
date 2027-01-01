@@ -19,7 +19,7 @@
 import { BackgoldApiError, type BackgoldContent, type EventsListRow, type Section } from '@backgold/content'
 import { drawnInstead, safeSrc } from '@backgold/astro/server'
 import EventTypePage from '../../components/EventTypePage.astro'
-import { SITE_PATHS } from '../convention'
+import { SITE_PATHS, conventionOn } from '../convention'
 import { EVENTS_CALENDAR_PATH, calendarEntry, calendarFile, eventPath, eventTypeKeyOf, eventTypePath, eventsPage, typedList, upcomingTypes } from '../events'
 import type { RouteAnswer, RouteContext, RouteReader } from './index'
 
@@ -108,6 +108,7 @@ async function typeAnswer({ bg, siteName }: RouteContext, key: string): Promise<
     },
     page: { id: page.page.id, takes_donations: page.page.takes_donations },
     areas: page.areas,
+    noStore: conventionOn(bg, page).draws,
   }
 }
 
