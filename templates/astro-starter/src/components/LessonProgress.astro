@@ -1,0 +1,185 @@
+---
+// Saving a signed-in visitor's place in a lesson: Mark as finished, and its
+// undo. Both are real forms, so they work without script: the site saves and
+// comes back to the lesson. Where they post is ../lib/visitor.ts's
+// `progressPath`: this project's own server, never BackGold from the browser.
+//
+// The script sends the same forms in place, and for a video it can follow (an
+// uploaded file, or YouTube) saves where the visitor stopped, on pause and
+// every 15 seconds of play, and marks the lesson finished at the end. Vimeo's
+// player reports nothing here, so a Vimeo lesson is finished by the button.
+//
+// Once saved, the page says what it would after a reload: the form on show, the
+// lesson's own row in the <section>'s LessonList.astro, and every
+// CourseProgress.astro of the course. Pressing a button moves the focus to the
+// other one, which is how a screen reader hears the change, so none of these
+// is a live region: it would be read out twice.
+//
+// Restyle the markup freely. The script finds its parts by the two forms'
+// `data-finish`, by the `data-` attributes of CourseProgress.astro and
+// LessonList.astro (and the row's `.lesson-number`), and by the <video> or the
+// frame marked `data-youtube` in the same <section>.
+import type { LessonResponse } from '@backgold/content'
+import { lessonPath } from '../lib/courses'
+import { progressPath } from '../lib/visitor'
+
+interface Props {
+  answer: LessonResponse
+  finished: boolean
+  /** The player says when the video ends. */
+  follows: boolean
+}
+
+const { answer, finished, follows } = Astro.props
+const { lesson, course } = answer
+const action = progressPath()
+const forms = [
+  { completed: 'true', hidden: finished },
+  { completed: 'false', hidden: !finished },
+]
+---
+<div class="lesson-progress">
+  {forms.map((form) => (
+    <form method="post" action={action} data-finish={form.completed} hidden={form.hidden}>
+      <input type="hidden" name="course" value={course.slug} />
+      <input type="hidden" name="lesson" value={lesson.slug} />
+      <input type="hidden" name="completed" value={form.completed} />
+      <input type="hidden" name="return" value={lessonPath(answer)} />
+      {form.completed === 'true' ? (
+        <>
+          <button class="button" type="submit">Mark as finished</button>
+          {follows && <span class="fine">Watching to the end does it for you.</span>}
+        </>
+      ) : (
+        <>
+          <strong>✓ Finished</strong>
+          <button class="button button-quiet" type="submit">Mark as not finished</button>
+        </>
+      )}
+    </form>
+  ))}
+  <script is:inline>
+    ;(function (root) {
+      var section = root.closest('section')
+      var finish = root.querySelector('[data-finish="true"]')
+      var undo = root.querySelector('[data-finish="false"]')
+      var save = function (fields, leaving) {
+        fields.course = finish.elements.course.value
+        fields.lesson = finish.elements.lesson.value
+        return fetch(finish.getAttribute('action'), {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(fields),
+          keepalive: !!leaving,
+        }).then(function (res) {
+          if (!res.ok) throw new Error(String(res.status))
+          return res.json()
+        })
+      }
+      // The same words as lengthOf in src/lib/courses.ts.
+      var lengthOf = function (seconds) {
+        if (!seconds || seconds <= 0) return ''
+        var minutes = Math.max(1, Math.round(seconds / 60))
+        var hours = Math.floor(minutes / 60)
+        return [hours > 0 && hours + ' h', minutes % 60 > 0 && (minutes % 60) + ' min'].filter(Boolean).join(' ')
+      }
+      var show = function (done, answer) {
+        finish.hidden = done
+        undo.hidden = !done
+        var row = section.querySelector('[data-lesson-here]')
+        if (row) {
+          var number = row.querySelector('.lesson-number')
+          var facts = row.querySelector('[data-finished]')
+          row.classList.toggle('lesson-finished', done)
+          if (number) number.textContent = done ? '✓' : row.getAttribute('data-lesson-here')
+          if (facts) facts.textContent = facts.getAttribute(done ? 'data-finished' : 'data-open')
+        }
+        if (!answer.course) return
+        document.querySelectorAll('[data-course-progress]').forEach(function (place) {
+          if (place.getAttribute('data-course-progress') !== finish.elements.course.value) return
+          var left = lengthOf(answer.course.seconds_left)
+          place.querySelector('progress').value = answer.course.completed
+          place.querySelector('[data-count]').textContent = answer.course.completed + ' of ' + answer.course.total + ' lessons finished'
+          place.querySelector('[data-left]').textContent = left && ' · ' + left + ' left'
+        })
+      }
+      ;[finish, undo].forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+          event.preventDefault()
+          var done = form === finish
+          save({ completed: done })
+            .then(function (answer) {
+              show(done, answer)
+              ;(done ? undo : finish).querySelector('button').focus()
+            })
+            // Not saved (signed out since, or no network): the form's own post says so.
+            .catch(function () {
+              form.submit()
+            })
+        })
+      })
+
+      var ended = function () {
+        save({ completed: true }).then(
+          function (answer) {
+            show(true, answer)
+          },
+          function () {},
+        )
+      }
+      var stoppedAt = function (seconds, leaving) {
+        if (seconds >= 1) save({ position_seconds: Math.floor(seconds) }, leaving).catch(function () {})
+      }
+
+      var video = section.querySelector('video')
+      if (video) {
+        var last = 0
+        video.addEventListener('play', function () {
+          last = Date.now()
+        })
+        video.addEventListener('timeupdate', function () {
+          if (video.paused || Date.now() - last < 15000) return
+          last = Date.now()
+          stoppedAt(video.currentTime)
+        })
+        video.addEventListener('pause', function () {
+          if (!video.ended) stoppedAt(video.currentTime, true)
+        })
+        video.addEventListener('ended', ended)
+      }
+
+      var frame = section.querySelector('iframe[data-youtube]')
+      if (frame) {
+        var timer
+        var follow = function () {
+          var player = new window.YT.Player(frame, {
+            events: {
+              onStateChange: function (event) {
+                clearInterval(timer)
+                if (event.data === window.YT.PlayerState.ENDED) ended()
+                if (event.data === window.YT.PlayerState.PAUSED) stoppedAt(player.getCurrentTime(), true)
+                if (event.data === window.YT.PlayerState.PLAYING) {
+                  timer = setInterval(function () {
+                    stoppedAt(player.getCurrentTime())
+                  }, 15000)
+                }
+              },
+            },
+          })
+        }
+        // YouTube's script calls this one name when it is ready; another lesson on the page may be waiting on it too.
+        var before = window.onYouTubeIframeAPIReady
+        window.onYouTubeIframeAPIReady = function () {
+          if (before) before()
+          follow()
+        }
+        if (!before) {
+          var api = document.createElement('script')
+          api.src = 'https://www.youtube.com/iframe_api'
+          document.head.appendChild(api)
+        }
+      }
+    })(document.currentScript.parentElement)
+  </script>
+</div>

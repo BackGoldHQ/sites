@@ -1,0 +1,48 @@
+---
+// One question a listing asks before it goes in the cart (an engraving, a
+// size for a gift, a choice), drawn by its type. `data-question` names the
+// answer for the checkout; BuyBox.astro's script reads it. A note asks
+// nothing. Contact details and consent are never asked here: a listing that
+// needs them is bought on BackGold's page (`asksOnlyHere`, src/lib/store.ts).
+import type { ProductQuestion } from '@backgold/content'
+
+interface Props {
+  question: ProductQuestion
+  /** The name its answer goes to the checkout under. */
+  name: string
+}
+
+const { question, name } = Astro.props
+const { type, label, required, placeholder, help } = question
+const options = question.options ?? []
+const choosesOne = type === 'select' || type === 'radio'
+const star = required ? ' *' : ''
+---
+{type === 'note' ? (
+  <div class="fine">{(question.body ?? '').split(/\n{2,}/).filter((p) => p.trim()).map((p) => <p>{p}</p>)}</div>
+) : (
+  <div class="question" data-question={name} data-type={type}>
+    {type === 'checkbox' && <label class="question-tick"><input type="checkbox" value="Yes" required={required} /> {label}{star}</label>}
+    {type === 'checkboxes' && (
+      <fieldset data-required={required ? '' : undefined}>
+        <legend>{label}{star}</legend>
+        {options.map((option) => <label class="question-tick"><input type="checkbox" value={option} /> {option}</label>)}
+        {question.allow_other && <label class="question-tick"><input type="checkbox" value="" data-other /> Other</label>}
+      </fieldset>
+    )}
+    {choosesOne && (
+      <label>
+        <span>{label}{star}</span>
+        <select required={required}>
+          <option value="">Choose one</option>
+          {options.map((option) => <option value={option}>{option}</option>)}
+          {question.allow_other && <option value="Other" data-other>Other</option>}
+        </select>
+      </label>
+    )}
+    {type === 'textarea' && <label><span>{label}{star}</span><textarea rows="3" required={required} placeholder={placeholder ?? undefined}></textarea></label>}
+    {(type === 'text' || type === 'date') && <label><span>{label}{star}</span><input type={type} required={required} placeholder={placeholder ?? undefined} /></label>}
+    {question.allow_other && (choosesOne || type === 'checkboxes') && <input type="text" aria-label={`${label}: other`} placeholder="Other" data-other-words hidden />}
+    {help && <p class="fine">{help}</p>}
+  </div>
+)}

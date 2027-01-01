@@ -11,9 +11,8 @@
 // `sections`: they render as BackGold's own embed, which keeps contribution
 // limits, receipts and consent on BackGold's side. Do not add them there.
 //
-// Course, Lesson and the Convention sections are not listed either: they need
-// pages this project does not have (docs/CUSTOM-SITE-GUIDE.md, "Every section
-// type").
+// The Convention sections draw the one event a convention site is bound to, and
+// nothing on any other site (src/lib/convention.ts).
 //
 // To give one layout a component of its own, add it as '<Type>:<layout>'
 // (for example 'Hero:split'); every other layout of the type keeps '<Type>'.
@@ -27,7 +26,16 @@ import Classroom from './Classroom.astro'
 import Collection from './Collection.astro'
 import Comparison from './Comparison.astro'
 import ContentPost from './ContentPost.astro'
+import ConventionFacts from './ConventionFacts.astro'
+import ConventionHero from './ConventionHero.astro'
+import ConventionPackages from './ConventionPackages.astro'
+import ConventionPages from './ConventionPages.astro'
+import ConventionProgram from './ConventionProgram.astro'
+import ConventionRegister from './ConventionRegister.astro'
+import ConventionSpeakers from './ConventionSpeakers.astro'
+import ConventionSponsors from './ConventionSponsors.astro'
 import Countdown from './Countdown.astro'
+import Course from './Course.astro'
 import Cta from './Cta.astro'
 import EventsList from './EventsList.astro'
 import Faq from './Faq.astro'
@@ -35,6 +43,7 @@ import Financials from './Financials.astro'
 import Hero from './Hero.astro'
 import Issues from './Issues.astro'
 import Leaderboard from './Leaderboard.astro'
+import Lesson from './Lesson.astro'
 import Locations from './Locations.astro'
 import MapSection from './Map.astro'
 import MediaKit from './MediaKit.astro'
@@ -43,7 +52,9 @@ import MovementMap from './MovementMap.astro'
 import MovementTicker from './MovementTicker.astro'
 import Pathways from './Pathways.astro'
 import PdfEmbed from './PdfEmbed.astro'
-import PetitionFrame from './PetitionFrame.astro'
+import PetitionDistricts from './PetitionDistricts.astro'
+import PetitionOfficials from './PetitionOfficials.astro'
+import PetitionRecruiters from './PetitionRecruiters.astro'
 import PlatformPlanks from './PlatformPlanks.astro'
 import Portfolio from './Portfolio.astro'
 import Progress from './Progress.astro'
@@ -85,9 +96,9 @@ export const sections = {
   Leaderboard,
   SocialFeed,
   MovementTicker,
-  PetitionDistricts: PetitionFrame,
-  PetitionRecruiters: PetitionFrame,
-  PetitionOfficials: PetitionFrame,
+  PetitionDistricts,
+  PetitionRecruiters,
+  PetitionOfficials,
   TakeoverBanner,
   Services,
   Booking,
@@ -102,12 +113,22 @@ export const sections = {
   MediaKit,
   Locations,
   Classroom,
+  Course,
+  Lesson,
   Financials,
   ShareKit,
   QuickDonate,
   Scorecard,
   VoterTools,
   SampleBallot,
+  ConventionHero,
+  ConventionFacts,
+  ConventionPackages,
+  ConventionProgram,
+  ConventionSpeakers,
+  ConventionSponsors,
+  ConventionRegister,
+  ConventionPages,
 }
 
 /** The types that are BackGold's own frame, drawn by the package's DefaultSection. */

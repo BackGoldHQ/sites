@@ -1,0 +1,71 @@
+---
+// The published program, day by day: each session's time in the event's zone
+// (the zone said once a day), its title, room and speakers, its kind and
+// track, who may attend where that differs from most, and the places left.
+// As an outline, each day's first five sessions and a link to the rest; whole
+// (`full`), every session with its description, and links to each day.
+// Draws nothing with no session, except as a page of its own, which says so.
+import Band from '../sections/Band.astro'
+import Heading from './Heading.astro'
+import { clockOf, commonGate, count, dayId, hasSessions, sessionWords, type PartProps } from '../../lib/convention'
+
+interface Props extends PartProps {
+  full?: boolean
+}
+
+const OUTLINE = 5
+
+const { section, event, convention, paths, level = 2, full = false } = Astro.props
+const { program } = convention
+const days = program.days.filter((day) => day.sessions.length > 0)
+const clock = clockOf(event.timezone)
+const common = commonGate(convention)
+const sessionsIn = (n: number) => (n === 1 ? '1 session' : `${count(n)} sessions`)
+// Under an <h1> the days are <h2> and the sessions <h3>.
+const Day = level === 1 ? 'h2' : 'h3'
+const Title = level === 1 ? 'h3' : 'h4'
+---
+{(days.length > 0 || level === 1) && (
+  <Band section={section} class="program">
+    <Heading section={section} event={event} paths={paths} level={level} kicker="Program" heading={full ? 'The program, day by day' : 'Each day’s first sessions'} />
+    {!hasSessions(convention) && <p class="empty">The program is not published yet.</p>}
+    {common && <p class="muted">Who may attend: {common.gate}{common.always ? '.' : ', unless a session says otherwise.'}</p>}
+    {full && days.length > 1 && (
+      <nav aria-label="Program days">
+        <ul class="program-days" role="list">
+          {days.map((day) => <li><a href={`#${dayId(day.date)}`}>{day.label}</a> <span class="fine">{sessionsIn(day.sessions.length)}</span></li>)}
+        </ul>
+      </nav>
+    )}
+    {days.map((day) => (
+      <div class="program-day">
+        <Day class="item-title" id={full ? dayId(day.date) : undefined}>{day.label}</Day>
+        <p class="fine">Times in {clock.zone}</p>
+        <ol class="event-list" role="list">
+          {day.sessions.slice(0, full ? undefined : OUTLINE).map((session) => {
+            const { where, facts } = sessionWords(session, program, common?.gate)
+            const ends = clock.time(session.ends_at)
+            return (
+              <li class="event program-session">
+                <p class="event-when"><time datetime={session.starts_at}>{clock.time(session.starts_at)}</time>{ends && <> to <time datetime={session.ends_at}>{ends}</time></>}</p>
+                <div>
+                  <Title class="event-title">{session.title}</Title>
+                  {where && <p class="event-where">{where}</p>}
+                  {facts.length > 0 && <p class="fine">{facts.join(' · ')}</p>}
+                  {full && session.description && (
+                    <details>
+                      <summary>About this session<span class="visually-hidden">: {session.title}</span></summary>
+                      <p>{session.description}</p>
+                    </details>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+        {!full && day.sessions.length > OUTLINE && <p class="fine">And {sessionsIn(day.sessions.length - OUTLINE).replace(' ', ' more ')}.</p>}
+      </div>
+    ))}
+    {!full && Astro.url.pathname !== paths.program && <p class="more"><a href={paths.program}>The whole program</a></p>}
+  </Band>
+)}

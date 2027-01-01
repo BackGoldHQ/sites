@@ -1,0 +1,23 @@
+---
+// The closing call: while registration is open, the price line and a
+// Register button; before sales, the day it opens, with nothing to press.
+// Draws nothing in any other phase.
+import Band from '../sections/Band.astro'
+import Heading from './Heading.astro'
+import { salesLine, type PartProps } from '../../lib/convention'
+import { text } from '../../lib/format'
+
+type Props = PartProps
+
+const { section, event, convention, paths } = Astro.props
+const line = salesLine(convention, event.timezone)
+const open = convention.phase === 'on_sale'
+const announced = convention.phase === 'announced'
+---
+{(open || announced) && (
+  <Band section={section} class="register-call">
+    <Heading section={section} event={event} paths={paths} kicker={event.title} heading={open ? 'Register' : line!} />
+    {line && (open || text(section.copy.heading)) && <p class="convention-line">{line}</p>}
+    {open && <p class="actions"><a class="button" href={paths.register}>Register</a></p>}
+  </Band>
+)}

@@ -1,0 +1,56 @@
+---
+// A convention's opening: its name, its days, the place, the event's words
+// and picture, and what can be done now. On sale, Register and the price
+// line; before sales, when registration opens, with no way to register; sold
+// out or ended, it says so.
+//
+// Reads: the event and its convention (src/lib/convention.ts); the section's
+//   own words and picture, when it has them, in place of the event's.
+// Leaves to BackGold: registering (the Register link leads to its frame).
+import { safeSrc } from '@backgold/astro/server'
+import Band from '../sections/Band.astro'
+import Prose from '../Prose.astro'
+import { daysOf, placeOf, salesLine, type PartProps } from '../../lib/convention'
+import { formatWhen, text } from '../../lib/format'
+import { media } from '../../lib/section'
+
+interface Props extends PartProps {
+  /** Where the packages are; null when nothing shows more of them than this page. */
+  packagesHref: string | null
+}
+
+const { section, event, convention, paths, level = 2, packagesHref } = Astro.props
+const { phase, offer } = convention
+const bg = Astro.locals.backgold
+const host = bg.setup === null ? text(bg.orgName) : null
+const kicker = text(section.copy.kicker) ?? (paths.site ? host : null)
+const days = daysOf(event)
+const when = days?.count === 1 ? formatWhen(event.starts_at, event.timezone) : days && [days.label, days.weekdays].filter(Boolean).join(' · ')
+const where = [placeOf(event), event.venue && event.address].filter(Boolean).join(' · ')
+const picture = media(section, 'photoUrl') ?? { url: safeSrc(event.image_url), alt: '' }
+const line = salesLine(convention, event.timezone)
+const status = { after: 'This convention has ended.', sold_out: 'Sold out' }[phase as string]
+const selling = offer.packages.some((p) => p.state === 'on_sale')
+const registers = phase === 'on_sale' || (phase === 'during' && selling)
+const packagesLabel = phase === 'sold_out' ? (selling ? 'See what is left' : null) : phase === 'on_sale' || phase === 'announced' ? 'See the packages' : null
+const packages = offer.packages.length > 0 && packagesLabel && packagesHref
+const Title = level === 1 ? 'h1' : 'h2'
+---
+<Band section={section} class:list={['hero', 'convention-hero', picture.url && 'hero-split']}>
+  <div>
+    {kicker && <p class="kicker">{kicker}</p>}
+    <Title class="hero-headline">{text(section.copy.heading) ?? event.title}</Title>
+    {when && <p class="event-when"><time datetime={event.starts_at}>{when}</time></p>}
+    {where && <p class="event-where">{where}</p>}
+    <Prose value={text(section.copy.body) ?? event.description} class="hero-lede" />
+    {status && <p class="convention-status">{status}</p>}
+    {(registers || packages) && (
+      <p class="actions">
+        {registers && <a class="button" href={paths.register}>Register</a>}
+        {packages && <a class="button button-quiet" href={packages}>{packagesLabel}</a>}
+      </p>
+    )}
+    {line && <p class="convention-line">{line}</p>}
+  </div>
+  {picture.url && <img class="hero-image" src={picture.url} alt={picture.alt} decoding="async" fetchpriority="high" />}
+</Band>

@@ -1,0 +1,55 @@
+---
+// What moves on the volunteer pages, read in the visitor's browser when a page
+// is opened and written into each ShiftStatus.astro line: the spots left, and
+// whether the shift is full, closed or over. It asks BackGold's
+// `GET /shifts/live?ids=` (50 shifts at most, the same number a page lists),
+// at the address src/lib/shifts.ts gives. A shift's end is also read off the
+// clock. A shift BackGold does not answer for, or a failed read, leaves its
+// line empty.
+//
+// Place it once, after the lines. It carries counts only, never who.
+import { shiftsLive } from '../../lib/shifts'
+
+const bg = Astro.locals.backgold
+const live = bg.setup === null ? shiftsLive(bg) : null
+---
+<div hidden data-shifts-live={live?.url ?? ''} data-key={live?.key ?? undefined}></div>
+<script>
+  interface Counts {
+    id: string
+    signed_up: number
+    state: string
+  }
+
+  const source = document.querySelector<HTMLElement>('[data-shifts-live]')
+  const lines = [...document.querySelectorAll<HTMLElement>('[data-shift]')]
+  const ended = (line: HTMLElement) => Date.parse(line.dataset.ends ?? '') <= Date.now()
+
+  function words(line: HTMLElement, counts: Counts): string {
+    if (counts.state === 'closed') return 'Closed'
+    if (counts.state === 'full') return 'Full'
+    if (counts.state === 'waitlist') return 'Full, with a waitlist'
+    const capacity = Number(line.dataset.capacity)
+    const left = capacity - counts.signed_up
+    if (capacity > 0 && left > 0) return `${left} of ${capacity} ${capacity === 1 ? 'spot' : 'spots'} left`
+    return counts.signed_up > 0 ? `${counts.signed_up} signed up` : ''
+  }
+
+  for (const line of lines) if (ended(line)) line.textContent = 'Ended'
+
+  const open = lines.filter((line) => !ended(line))
+  const url = source?.dataset.shiftsLive
+  if (url && open.length > 0) {
+    const key = source.dataset.key
+    const ids = open.map((line) => encodeURIComponent(line.dataset.shift!)).join(',')
+    fetch(`${url}?ids=${ids}`, { headers: { Accept: 'application/json', ...(key ? { Authorization: `Bearer ${key}` } : {}) } })
+      .then((res) => (res.ok ? (res.json() as Promise<{ shifts?: Counts[] }>) : null))
+      .then((body) => {
+        for (const counts of body?.shifts ?? []) {
+          const line = open.find((one) => one.dataset.shift === counts.id)
+          if (line) line.textContent = words(line, counts)
+        }
+      })
+      .catch(() => {})
+  }
+</script>

@@ -1,0 +1,42 @@
+---
+// PetitionRecruiters: the neighbors whose own link brought the most signers
+// to a petition, the most first.
+//
+// In BackGold: the Top recruiters section. BackGold counts who signed through
+//   whose link, and sends as many rows as the section shows.
+// Reads: copy heading; rows { rank, name, count }. `name` is already what the
+//   public may see, a first name and a last initial, or "A neighbor" for
+//   someone with no name to show: print it as it comes.
+// The link a signer shares is theirs, on BackGold's petition.
+// With no rows: nothing, the heading included.
+// Styles: src/styles/petition.css.
+import type { Section } from '@backgold/content'
+import Band from './Band.astro'
+import { recruitersOf } from '../../lib/petition'
+import { text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section } = Astro.props
+const heading = text(section.copy.heading)
+const recruiters = recruitersOf(section)
+---
+{recruiters.length > 0 && (
+  <Band section={section} class="recruiters">
+    {heading && <h2>{heading}</h2>}
+    <p class="muted">Signers who came through a neighbor’s link. First name and last initial.</p>
+    <ol class="recruiters-list" role="list" aria-label="Neighbors who brought the most signers">
+      {recruiters.map((row) => (
+        <li>
+          <span class="recruiters-rank">{row.rank}</span>
+          <b>{row.name}</b>
+          <span class="recruiters-count"><span class="visually-hidden">brought </span><strong>{row.count}</strong> {row.noun}</span>
+        </li>
+      ))}
+    </ol>
+    <p class="fine">Share your link to appear here.</p>
+  </Band>
+)}

@@ -1,0 +1,91 @@
+---
+// One volunteer shift's page at /volunteer/<slug>: what it is, when (in the
+// shift's own zone), where, the event it belongs to, where it stands
+// (ShiftStatus.astro) and the organizer's notes, then BackGold's sign-up card
+// as a frame (`signup_embed`). The fields, the consent, the waitlist and the
+// confirmation are BackGold's: never build a sign-up form here. A shift that
+// has ended has no sign-up; one that ends while its page is stored keeps the
+// frame, which says so itself.
+//
+// A shift kept for some people only carries a `lock` for everyone else. The
+// page then says who it is for and how to get in, in place of the frame:
+//
+// - signed out, the site's own sign-in (src/lib/visitor.ts), when it signs
+//   visitors in;
+// - signed in and still locked, who is signed in, and the way out;
+// - on a site that signs no one in, the shift's page on BackGold.
+//
+// For someone it is open to, such a shift signs up on its page on BackGold:
+// the frame is a document on BackGold's own address, which cannot tell who
+// signed in on this one, so it would show them the lock. On BackGold hosting
+// that page is this one, and the frame is drawn. The link to BackGold's page
+// also stands in for a frame BackGold did not send.
+import type { EventDetail, ShiftsListRow } from '@backgold/content'
+import { Embed } from '@backgold/astro/components'
+import { embedPlan, relFor, safeHref } from '@backgold/astro/server'
+import ShiftLive from './ShiftLive.astro'
+import ShiftStatus from './ShiftStatus.astro'
+import ShiftTime from './ShiftTime.astro'
+import { VOLUNTEER_PATH, hasEnded, lockSentence, shiftPath } from '../../lib/shifts'
+import { signInHref, signInReady, signOutHref } from '../../lib/visitor'
+
+interface Props {
+  shift: ShiftsListRow
+  /** The public event the shift belongs to; null for a shift on its own. */
+  event: EventDetail | null
+}
+
+const { shift, event } = Astro.props
+const { visitor, siteUrl } = Astro.locals.backgold
+const path = shiftPath(shift.slug)
+const notes = (shift.notes ?? '').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
+const map = shift.location ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shift.location)}` : null
+
+const signsIn = signInReady(Astro.locals)
+// BackGold's page for the shift, unless this site is where it lives.
+const signupUrl = safeHref(shift.signup_url)
+const onBackgold = signupUrl && new URL(signupUrl, siteUrl).origin !== new URL(siteUrl).origin ? signupUrl : null
+// An api that does not gate shifts sends no `access`.
+const gated = Boolean(shift.access) && shift.access !== 'public'
+const framed = !shift.lock && !(gated && onBackgold) && embedPlan(shift.signup_embed) !== null
+---
+<article class="entry shift">
+  <header class="entry-header">
+    <p class="kicker"><a href={VOLUNTEER_PATH}>Volunteer</a></p>
+    <h1>{shift.title}</h1>
+    <ShiftTime shift={shift} />
+    {shift.location && <p class="shift-where">{shift.location}{map && <> · <a href={map} rel={relFor(map)}>Open in maps</a></>}</p>}
+    {event && <p>Part of <a href={`/events/${encodeURIComponent(event.slug)}`}>{event.title}</a></p>}
+    <ShiftStatus shift={shift} />
+  </header>
+
+  {notes.length > 0 && (
+    <section class="shift-notes" aria-labelledby="shift-notes">
+      <h2 id="shift-notes">What to know</h2>
+      {notes.map((text) => <p>{text}</p>)}
+    </section>
+  )}
+
+  {!hasEnded(shift) && (
+    <section class="shift-signup" aria-labelledby="shift-signup">
+      <h2 id="shift-signup">Sign up</h2>
+      {shift.lock && (
+        <div class="shift-lock">
+          <p>{lockSentence(shift.lock)}</p>
+          {signsIn && !visitor && <p class="actions"><a class="button" href={signInHref(path, shift.title)}>Sign in with your email</a></p>}
+          {signsIn && visitor && <p class="fine">Signed in as {visitor.first_name ?? visitor.email}. <a href={signOutHref(path)}>Sign out</a></p>}
+          {!signsIn && onBackgold && <p class="actions"><a class="button" href={onBackgold} rel={relFor(onBackgold)}>Sign in and sign up</a></p>}
+        </div>
+      )}
+      {framed && <Embed embed={shift.signup_embed} title={`Sign up: ${shift.title}`} />}
+      {!shift.lock && !framed && (
+        onBackgold
+          ? <p class="actions"><a class="button" href={onBackgold} rel={relFor(onBackgold)}>Sign up for this shift</a></p>
+          : <p>Sign-up is not open here right now.</p>
+      )}
+    </section>
+  )}
+
+  <p class="more"><a href={VOLUNTEER_PATH}>All shifts</a></p>
+  <ShiftLive />
+</article>

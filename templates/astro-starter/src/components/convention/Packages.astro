@@ -1,0 +1,79 @@
+---
+// The packages side by side: what each costs, what is left or why it cannot
+// be chosen, and what a seat of each includes, in the order the organization
+// set. One table: on a phone its stylesheet stacks it a package at a time
+// (each cell carries its package's place as `--package`), so the roles are
+// written out to keep it a table for a screen reader there too.
+//
+// Reads: the convention's packages. Each price, count and state is BackGold's
+//   as of this request.
+// Leaves to BackGold: choosing one only opens the registration on it; a
+//   package sold by access code names no price, and its code is asked for there.
+// Draws nothing with no packages, and once the convention is over.
+// Styles: src/styles/convention.css.
+import Band from '../sections/Band.astro'
+import Heading from './Heading.astro'
+import { chooseHref, count, heldBy, includedKinds, offerOf, saysNotOpen, type PartProps } from '../../lib/convention'
+
+interface Props extends PartProps {
+  /** Where the packages have a page of their own, when this is not it. */
+  moreHref?: string | null
+  /** Listed where registration is not open: nothing to choose, and the page already says so. */
+  listed?: boolean
+}
+
+const { section, event, convention, paths, level, moreHref = null, listed = false } = Astro.props
+const packages = convention.phase === 'after' ? [] : convention.offer.packages
+const offers = packages.map((p) => ({ p, offer: offerOf(p, convention, event.timezone) }))
+const kinds = includedKinds(packages)
+const described = packages.some((p) => p.description)
+const at = (i: number) => `--package: ${i}`
+---
+{packages.length > 0 && (
+  <Band section={section} class="packages">
+    <Heading section={section} event={event} paths={paths} level={level} kicker="Packages" heading={convention.phase === 'announced' || listed ? 'The packages' : 'Choose a package'} />
+    {!listed && saysNotOpen(convention, event.timezone) && <p class="convention-line">Registration is not open yet</p>}
+    <div class="packages-scroll" role="region" aria-label="The packages compared" tabindex="0">
+      <table class="packages-table" role="table" style={`--packages: ${packages.length}`}>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader"><span class="visually-hidden">Compare</span></th>
+            {packages.map((p, i) => <th scope="col" role="columnheader" style={at(i)}>{p.name}</th>)}
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {described && (
+            <tr role="row">
+              <th scope="row" role="rowheader">About</th>
+              {packages.map((p, i) => <td role="cell" class="fine" style={at(i)}>{p.description}</td>)}
+            </tr>
+          )}
+          <tr role="row">
+            <th scope="row" role="rowheader">Price</th>
+            {offers.map(({ p, offer }, i) => (
+              <td role="cell" class="package-offer" data-package={p.id} style={at(i)}>
+                {offer.price && <p class="price">{offer.price}</p>}
+                {offer.next && <p class="fine">{offer.next}</p>}
+                {p.members_only && <p><strong>Members only</strong></p>}
+                {offer.left && <p><strong>{offer.left}</strong></p>}
+                {offer.state && <p><strong>{offer.state}</strong></p>}
+                {!listed && offer.canChoose && <p><a class="button button-quiet" href={chooseHref(paths, p)}>Choose<span class="visually-hidden"> {p.name}</span></a></p>}
+                {!listed && offer.needsCode && <p><a href={paths.register}>Register with your code</a></p>}
+              </td>
+            ))}
+          </tr>
+          {kinds.map(({ kind, label }) => (
+            <tr role="row">
+              <th scope="row" role="rowheader">{label}</th>
+              {packages.map((p, i) => {
+                const n = heldBy(p, kind)
+                return <td role="cell" data-label={label} class:list={[n === 0 && 'muted']} style={at(i)}>{n === 0 ? 'Not included' : n === 1 ? 'Included' : count(n)}</td>
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    {moreHref && <p class="more"><a href={moreHref}>Packages and add-ons</a></p>}
+  </Band>
+)}

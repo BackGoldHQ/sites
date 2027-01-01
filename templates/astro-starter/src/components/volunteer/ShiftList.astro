@@ -1,0 +1,52 @@
+---
+// The shifts the organization is recruiting for, at /volunteer: soonest first,
+// each a link to its page with when and where it is, where it stands
+// (ShiftStatus.astro) and, for a shift kept for some people only, who it is
+// for. A page of 50: "More shifts" goes on to the next, "First page" back from
+// a later one. With none it says so.
+import type { ShiftsListRow } from '@backgold/content'
+import ShiftLive from './ShiftLive.astro'
+import ShiftStatus from './ShiftStatus.astro'
+import ShiftTime from './ShiftTime.astro'
+import { VOLUNTEER_PATH, lockLabel, shiftPath } from '../../lib/shifts'
+
+interface Props {
+  shifts: ShiftsListRow[]
+  /** The next page's cursor; null on the last page. */
+  next: string | null
+  /** This page's cursor; null on the first page. */
+  cursor: string | null
+  siteName: string
+}
+
+const { shifts, next, cursor, siteName } = Astro.props
+const more = next ? `${VOLUNTEER_PATH}?cursor=${encodeURIComponent(next)}` : null
+---
+<div class="listing">
+  <header class="page-header">
+    <h1>Volunteer</h1>
+    {shifts.length > 0 && <p class="lede">Volunteer shifts with {siteName}, soonest first. Pick one to sign up.</p>}
+  </header>
+  {shifts.length > 0 ? (
+    <ul class="shift-list" role="list">
+      {shifts.map((shift) => (
+        <li class="shift-row">
+          <h2 class="shift-title"><a href={shiftPath(shift.slug)}>{shift.title}</a></h2>
+          <ShiftTime shift={shift} />
+          {shift.location && <p class="shift-where">{shift.location}</p>}
+          {shift.lock && <p><span class="badge">{lockLabel(shift.lock)}</span></p>}
+          <ShiftStatus shift={shift} />
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p class="empty">{cursor || more ? 'There are no shifts on this page.' : `${siteName} has no volunteer shifts right now. New ones show here as soon as they are posted.`}</p>
+  )}
+  {(cursor || more) && (
+    <nav class="pager" aria-label="Pages of shifts">
+      {cursor && <a href={VOLUNTEER_PATH}>First page</a>}
+      {more && <a href={more} rel="next">More shifts</a>}
+    </nav>
+  )}
+  {shifts.length > 0 && <ShiftLive />}
+</div>

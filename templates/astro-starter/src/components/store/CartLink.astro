@@ -1,0 +1,53 @@
+---
+// The header's Cart link, on the store's pages (src/layouts/Site.astro): how
+// many things are in the cart this browser keeps, and the way to BackGold's
+// checkout, which the link hands the cart to (src/lib/cart.ts). It is hidden
+// while the cart is empty, and with scripts off, where there is no cart.
+//
+// The script also serves the Check out link Add to cart offers
+// (BuyBox.astro): any link with `data-cart` and `data-checkout`. Following one,
+// in this tab or a new one, forgets the cart here.
+import type { Checkout } from '../../lib/store'
+
+interface Props {
+  checkout: Checkout
+}
+
+const { checkout } = Astro.props
+---
+<a class="cart-link" href={checkout.url} data-cart={checkout.org} data-checkout={checkout.url} hidden>Cart <span class="cart-count" data-cart-count>0</span></a>
+
+<script>
+  import { CART_CHANGED, cartCount, checkoutHref, forgetCart } from '../../lib/cart'
+
+  type CartLink = HTMLAnchorElement & { dataset: { cart: string; checkout: string } }
+
+  function draw() {
+    for (const link of document.querySelectorAll<CartLink>('a[data-cart]')) {
+      link.href = checkoutHref(link.dataset.cart, link.dataset.checkout)
+      const shown = link.querySelector('[data-cart-count]')
+      if (!shown) continue
+      const count = cartCount(link.dataset.cart)
+      shown.textContent = String(count)
+      link.setAttribute('aria-label', `Cart, ${count} ${count === 1 ? 'item' : 'items'}`)
+      link.hidden = count === 0
+    }
+  }
+
+  /** The link's address is set from the cart, which is forgotten in the same click; the links are drawn again once the browser has taken the address. */
+  function handOver(event: MouseEvent) {
+    const link = event.target instanceof Element ? event.target.closest<CartLink>('a[data-cart]') : null
+    if (!link || event.button > 1) return
+    link.href = checkoutHref(link.dataset.cart, link.dataset.checkout)
+    forgetCart(link.dataset.cart)
+    setTimeout(draw, 0)
+  }
+
+  document.addEventListener('click', handOver)
+  document.addEventListener('auxclick', handOver)
+  document.addEventListener(CART_CHANGED, draw)
+  // Another tab changed the cart, or the page came back from the browser's history.
+  window.addEventListener('storage', draw)
+  window.addEventListener('pageshow', draw)
+  draw()
+</script>

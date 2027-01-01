@@ -1,0 +1,32 @@
+---
+// One collection at /collections/<slug>, from the client's
+// `collection(slug)`: its cover, its title and intro, its listings in the
+// order the organization gave them (one that is not published is not in the
+// answer), then its longer words and the way back to the store. Prices and
+// availability are `live`, read for this view.
+import type { CollectionDetail } from '@backgold/content'
+import { renderMarkdown, safeSrc } from '@backgold/astro/server'
+import ProductGrid from './ProductGrid.astro'
+import { STORE_PATH, type LiveFigures } from '../../lib/store'
+
+interface Props {
+  collection: CollectionDetail
+  live: LiveFigures
+}
+
+const { collection, live } = Astro.props
+const cover = safeSrc(collection.cover?.url)
+const count = collection.products.length
+const body = collection.body.markdown.trim() ? renderMarkdown(collection.body.markdown) : null
+---
+<div class="listing store">
+  {cover && <img class="collection-cover" src={cover} alt="" decoding="async" />}
+  <header class="page-header">
+    <p class="kicker">Collection · {count} {count === 1 ? 'item' : 'items'}</p>
+    <h1>{collection.title}</h1>
+    {collection.intro && <p class="lede">{collection.intro}</p>}
+  </header>
+  {count > 0 ? <ProductGrid products={collection.products} live={live} label={collection.title} /> : <p class="empty">Nothing in this collection yet.</p>}
+  {body && <div class="prose collection-body" set:html={body} />}
+  <p class="more"><a href={STORE_PATH}>Everything in the store</a></p>
+</div>

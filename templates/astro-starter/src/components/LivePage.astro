@@ -1,0 +1,77 @@
+---
+// The page at /live, drawn inside the layout by the catch-all
+// (src/lib/routes/live.ts answers the address), in one of three states:
+//
+//   live      YouTube's player, the stream's title, since when, a link to it
+//             on YouTube, and YouTube's live chat beside them (under them on a
+//             phone).
+//   upcoming  the stream's picture, linking to it on YouTube, its title and
+//             when it starts.
+//   off       "Not live right now", and the newest videos as cards.
+//
+// The player and the chat are YouTube's own frames; who may chat, and the
+// signing in, are YouTube's. Times are on the reader's clock (LocalTime.astro).
+import type { Entry } from '@backgold/content'
+import EntryCard from './EntryCard.astro'
+import LocalTime from './LocalTime.astro'
+import type { StreamView } from '../lib/live'
+import { momentWords } from '../lib/moment'
+import { entryCard } from '../lib/section'
+
+interface Props {
+  /** The stream while it is live or coming up; null while nothing is on. */
+  stream: StreamView | null
+  /** Who goes live: the channel's name, or the organization's. */
+  channel: string
+  /** The newest videos; empty for an organization with none. */
+  videos: Entry[]
+  /** The videos' list; null without one. */
+  allVideos: string | null
+}
+
+const { stream, channel, videos, allVideos } = Astro.props
+const since = stream ? momentWords(stream.startedAt, 'time', 'UTC') : null
+const starts = stream ? momentWords(stream.startsAt, 'day', 'UTC') : null
+---
+<div class="listing live">
+  {stream?.status === 'live' && (
+    <div class="live-stage">
+      <div class="live-player">
+        <iframe src={stream.player} title={stream.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      </div>
+      <div class="live-words">
+        <h1>{stream.title}</h1>
+        <p class="live-status"><span class="live-dot" aria-hidden="true"></span><span>Live now{since && <>, since <LocalTime at={stream.startedAt} form="time" /></>}</span></p>
+        <p class="actions"><a class="button button-quiet" href={stream.watch} rel="noopener">Open on YouTube</a></p>
+      </div>
+      <iframe class="live-chat" src={stream.chat} title={`Live chat: ${stream.title}`}></iframe>
+    </div>
+  )}
+
+  {stream?.status === 'upcoming' && (
+    <div class="live-next">
+      <a class="live-still" href={stream.watch} rel="noopener"><img src={stream.still} alt={`${stream.title} on YouTube`} /></a>
+      <div class="live-words">
+        <h1>{stream.title}</h1>
+        <p class="live-status"><span>Next live: {starts ? <LocalTime at={stream.startsAt} form="day" /> : 'soon'}</span></p>
+        <p class="actions"><a class="button button-quiet" href={stream.watch} rel="noopener">Open on YouTube</a></p>
+      </div>
+    </div>
+  )}
+
+  {!stream && (
+    <>
+      <header class="page-header">
+        <h1>Not live right now</h1>
+        <p class="lede">When {channel} goes live, the stream plays here.</p>
+      </header>
+      {videos.length > 0 && (
+        <section aria-labelledby="newest-videos">
+          <h2 id="newest-videos">Newest videos</h2>
+          <div class="grid grid-3">{videos.map((video) => <EntryCard card={entryCard(video)} level={3} />)}</div>
+          {allVideos && <p class="more"><a href={allVideos}>All videos</a></p>}
+        </section>
+      )}
+    </>
+  )}
+</div>

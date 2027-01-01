@@ -25,18 +25,34 @@ registered in `src/template.ts`, styles go in `src/styles/template.css`, and
 the kit's source is in `node_modules/@backgold/template-kit/src`. Otherwise it
 is the starter, and every file that draws anything is in `src/`.
 
+In the starter, look here first:
+
+- `src/components/sections/index.ts`: which component draws each section type.
+- `src/lib/routes/index.ts`: which reader answers each record's address
+  (events, conventions, the live stream, the store, volunteer shifts,
+  lessons, bills). A new kind of page is a new reader there.
+- `src/styles/`: `site.css` for what everything shares, then one stylesheet
+  per area.
+- The comment at the top of the file you are about to change: what it reads,
+  and what it leaves to BackGold.
+
+The guide, section 5, says for each area what to restyle and what to keep,
+and "What the starter does not draw" in section 6 says what is missing.
+
 ## Rules
 
 The skill states each of these in full. Follow them all.
 
 1. Never hard-code a page that should be editable. Every address the site
-   serves is a BackGold page made of sections. Routes of your own are for
-   records only: entries, events, bills, products.
+   serves is a BackGold page made of sections. Addresses of your own are for
+   records only: entries, events, bills, products, shifts.
 2. Never type content into code: no headlines, copy, menu labels, prices,
    dates, names or fallback text. An empty field draws nothing.
-3. Never rebuild a BackGold frame. Donate, form, petition, RSVP, sign-up,
-   poll, store checkout and advocacy modules are embeds. Never collect money,
-   signatures, sign-ups or consent in a form of yours.
+3. Never rebuild a BackGold frame. Donate, form, petition, RSVP,
+   registration, sign-up, poll and advocacy modules are embeds, and the
+   store's checkout is BackGold's page. Never collect money, signatures,
+   RSVPs, sign-ups, cards, addresses or consent in a form of yours. Keep the
+   starter's Follow this bill card as it is, and never copy it.
 4. Never commit or print a token. A deploy token (`bg_deploy_…`), a secret
    site key (`bg_site_sk_…`) and a webhook secret (`whsec_…`) live in the
    environment or in `.dev.vars`, which is git-ignored. Never ask the person

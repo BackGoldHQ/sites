@@ -1,0 +1,48 @@
+/* The volunteer pages: the list at /volunteer and a shift's page (src/components/volunteer/). */
+
+.shift-list {
+  list-style: none;
+  padding: 0;
+  margin: 1.5rem 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.shift-row {
+  padding: 1.25rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.shift-row p {
+  margin: 0.25rem 0 0;
+}
+.shift-title {
+  margin: 0;
+  font-size: var(--h3);
+}
+.shift-when {
+  font-weight: 600;
+}
+.shift-where {
+  color: var(--muted);
+}
+/* Where a shift stands: written when the page is opened, and no gap until then. */
+.shift-status {
+  font-weight: 700;
+}
+.shift-status:empty {
+  display: none;
+}
+
+.shift section {
+  margin-top: 2rem;
+}
+.shift section h2 {
+  font-size: var(--h3);
+}
+/* Who a shift is kept for, and the way in, where the sign-up would be. */
+.shift-lock {
+  padding: 1.25rem 1.5rem;
+  border: 2px solid var(--link);
+  border-radius: var(--radius);
+}
+.shift-lock > :last-child {
+  margin-bottom: 0;
+}

@@ -1,0 +1,23 @@
+---
+// How far the signed-in visitor is in a course: a <progress> and the same in
+// words. Nothing for a visitor who has not signed in, or a course with no
+// lessons. LessonProgress.astro's script moves it when a lesson is finished
+// on the page (`data-course-progress`, the course's slug; `data-count`;
+// `data-left`, empty when nothing is left or no lesson has a length).
+import type { CourseDetail } from '@backgold/content'
+import { lengthOf } from '../lib/courses'
+
+interface Props {
+  course: CourseDetail
+}
+
+const { course } = Astro.props
+const { progress } = course
+const left = lengthOf(progress?.seconds_left)
+---
+{progress && progress.total > 0 && (
+  <div class="course-progress" data-course-progress={course.slug}>
+    <progress max={progress.total} value={progress.completed} aria-label={`Your progress in ${course.title}`}></progress>
+    <p class="fine"><span data-count>{progress.completed} of {progress.total} lessons finished</span><span data-left>{left && ` · ${left} left`}</span></p>
+  </div>
+)}

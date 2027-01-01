@@ -1,0 +1,13 @@
+---
+// A convention site's home while its event cannot be read (it has no public
+// page yet): one line, and nothing to press. Never indexed.
+interface Props {
+  orgName: string
+}
+
+const { orgName } = Astro.props
+---
+<header class="page-header not-found">
+  <p class="kicker">{orgName}</p>
+  <h1>This convention’s page is not open yet.</h1>
+</header>

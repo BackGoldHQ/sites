@@ -1,0 +1,51 @@
+---
+// What can be added to a registration: each add-on's price, what it is, how
+// it is sold, which packages already include it, and what is left. They are
+// grouped as BackGold groups them, the ones with no group last.
+// Leaves to BackGold: they are chosen in its registration, not here.
+// Draws nothing with none, and once the convention is over.
+import type { ConventionAddon } from '@backgold/content'
+import Band from '../sections/Band.astro'
+import Heading from './Heading.astro'
+import { count, includedIn, type PartProps } from '../../lib/convention'
+import { formatPrice } from '../../lib/format'
+
+type Props = PartProps
+
+const { section, event, convention, paths } = Astro.props
+const { phase, offer } = convention
+const SOLD: Record<ConventionAddon['sold_with'], string> = {
+  package: 'Only with a package',
+  alone: 'Only on its own',
+  either: 'With a package or on its own',
+}
+const groups = new Map<string, ConventionAddon[]>()
+for (const addon of phase === 'after' ? [] : offer.addons) {
+  const label = addon.group?.label ?? ''
+  groups.set(label, [...(groups.get(label) ?? []), addon])
+}
+const listed = [...groups].sort(([a], [b]) => Number(a === '') - Number(b === ''))
+---
+{listed.length > 0 && (
+  <Band section={section} class="add-ons">
+    <Heading section={section} event={event} paths={paths} kicker="Add-ons" heading="Add to your registration" />
+    {listed.map(([label, addons]) => (
+      <div class="add-on-group">
+        <h3>{label || 'More'}</h3>
+        <ul class="staff-list" role="list">
+          {addons.map((addon) => (
+            <li class="money-line">
+              <div>
+                <strong>{addon.name}</strong>
+                {addon.description && <p class="muted">{addon.description}</p>}
+                <p class="fine">{[...includedIn(addon, offer), SOLD[addon.sold_with]].join(' · ')}</p>
+                {addon.sold_out ? <p><strong>Sold out</strong></p> : phase !== 'announced' && addon.seats_left ? <p><strong>{count(addon.seats_left)} left</strong></p> : null}
+              </div>
+              <span class="price">{formatPrice(addon.price_cents)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </Band>
+)}

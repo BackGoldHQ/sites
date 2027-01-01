@@ -1,0 +1,29 @@
+---
+// ConventionPackages: the packages side by side
+// (src/components/convention/Packages.astro). The Full layout has the
+// add-ons under them; the other links to /packages, where they are.
+//
+// In BackGold: the Convention packages section. Its copy kicker, heading and
+//   body replace the component's words.
+// The section carries no data: it draws the event a convention site is bound
+//   to, read as the page is drawn, and nothing on any other site.
+import type { Section } from '@backgold/content'
+import AddOns from '../convention/AddOns.astro'
+import Packages from '../convention/Packages.astro'
+import { partSection, siteConvention, sitePages } from '../../lib/convention'
+import { text } from '../../lib/format'
+
+interface Props {
+  section: Section
+  variant?: string
+}
+
+const { section, variant } = Astro.props
+const full = variant === 'full'
+const bound = await siteConvention(Astro.locals.backgold, Astro.request)
+const more = !full && bound && sitePages(bound.convention).packages && !/^\/packages\/?$/.test(Astro.url.pathname)
+// "See the packages" and a menu can link to #packages.
+const anchored = { ...section, options: { ...section.options, anchorId: text(section.options?.anchorId) ?? 'packages' } }
+---
+{bound && <Packages {...bound} section={anchored} moreHref={more ? bound.paths.packages : null} />}
+{bound && full && <AddOns {...bound} section={partSection('ConventionAddOns', section.band)} />}

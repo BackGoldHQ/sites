@@ -1,9 +1,14 @@
 ---
-// MovementMap: a kicker, a heading, the figures the organization wrote for
-// it, and where the data comes from. BackGold's hosted pages also draw a live
-// map from a public dataset; this section shows the figures only. A figure
-// BackGold fills in live is left out (see literalStat).
+// MovementMap: BackGold's live map, or the figures of a movement.
+// With an `embed` (the section names a data source): BackGold's frame alone.
+// The frame draws the kicker, the heading, the map, the figures and where the
+// data comes from, so this section writes none of them.
+// With no `embed`: the kicker, the heading, the figures the organization
+// wrote, and where the data comes from. A figure BackGold fills in live is
+// left out (see literalStat), and so are the map's legend rows
+// (`group: 'category'`), which are names and not figures.
 import type { Section } from '@backgold/content'
+import { Embed } from '@backgold/astro/components'
 import Band from './Band.astro'
 import { links, rows } from '../../lib/section'
 import { literalStat, text } from '../../lib/format'
@@ -17,11 +22,16 @@ const { section } = Astro.props
 const kicker = text(section.copy.kicker)
 const heading = text(section.copy.heading)
 const stats = rows(section)
+  .filter((row) => row.group !== 'category')
   .map((row) => ({ value: literalStat(row.value), label: text(row.label), note: text(row.note) }))
   .filter((stat) => stat.value !== null)
 const [source] = links(section)
 ---
-{(heading || stats.length > 0) && (
+{section.embed ? (
+  <Band section={section} class="stats">
+    <div style="--bg-embed-height:44rem"><Embed embed={section.embed} title={heading ?? 'Map'} /></div>
+  </Band>
+) : (heading || stats.length > 0) && (
   <Band section={section} class="stats">
     {kicker && <p class="kicker">{kicker}</p>}
     {heading && <h2>{heading}</h2>}

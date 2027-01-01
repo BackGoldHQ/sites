@@ -1,0 +1,62 @@
+---
+// A convention's registration: its days and place, the package the address
+// names (`?package=`, only one this convention lists), then BackGold's
+// registration frame at the page's width.
+//
+// Leaves to BackGold: all of registering. Seats, add-ons, guests, names,
+//   what the law asks for, consent and the charge are the frame's: never
+//   build a registration form here.
+// While the convention is only announced, and in a preview of the whole site,
+//   there is nothing to register for: one line says so in place of the frame,
+//   over the packages as a list and, before sales, the organization's email
+//   sign-up.
+import type { Areas } from '@backgold/content'
+import { Embed } from '@backgold/astro/components'
+import { relFor, safeHref } from '@backgold/astro/server'
+import Band from '../sections/Band.astro'
+import Heading from './Heading.astro'
+import Packages from './Packages.astro'
+import SignUp from './SignUp.astro'
+import { PACKAGE_PARAM, chosenPackage, daysOf, held, offerOf, partSection, placeOf, salesLine, type PartProps } from '../../lib/convention'
+
+interface Props extends PartProps {
+  areas: Areas
+}
+
+const { section, event, convention, paths, level, areas } = Astro.props
+const bg = Astro.locals.backgold
+const preview = bg.setup === null && !!bg.preview
+const closed = convention.phase === 'announced' || preview
+const line = preview ? 'Registration is not available in a preview' : salesLine(convention, event.timezone)
+const chosen = closed ? null : chosenPackage(convention, Astro.url.searchParams.get(PACKAGE_PARAM))
+const price = chosen && offerOf(chosen, convention, event.timezone).price
+const elsewhere = safeHref(event.url)
+
+/** BackGold's frame, opened on the chosen package. */
+function opened(iframe: string | null): string | null {
+  if (!iframe || !chosen || !URL.canParse(iframe)) return iframe
+  const url = new URL(iframe)
+  url.searchParams.set(PACKAGE_PARAM, chosen.id)
+  return url.toString()
+}
+---
+<Band section={section} class="registration">
+  <Heading section={section} event={event} paths={paths} level={level} kicker={event.title} heading="Register" />
+  <p class="lede">{[daysOf(event)?.label, placeOf(event)].filter(Boolean).join(' · ')}</p>
+  {closed ? (
+    <p class="convention-line">{line}</p>
+  ) : (
+    <>
+      {chosen && (
+        <div class="tile registration-package">
+          <p><span class="muted">Your package:</span> <strong>{[chosen.name, price].filter(Boolean).join(' · ')}</strong></p>
+          {chosen.entitlements.length > 0 && <p class="fine">{chosen.entitlements.map(held).join(' · ')}</p>}
+        </div>
+      )}
+      <Embed embed={{ ...event.embed, iframe: opened(event.embed.iframe) }} title={`Register: ${event.title}`} />
+      {elsewhere && <p class="fine">If the registration does not show here, <a href={elsewhere} rel={relFor(elsewhere)}>register on the event’s page on BackGold</a>.</p>}
+    </>
+  )}
+</Band>
+{closed && <Packages section={partSection('ConventionPackages', 'tint', 'packages')} event={event} convention={convention} paths={paths} listed />}
+{closed && <SignUp areas={areas} event={event} convention={convention} paths={paths} />}

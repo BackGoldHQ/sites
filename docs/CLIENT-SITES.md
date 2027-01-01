@@ -133,9 +133,10 @@ which applies `wrangler.jsonc`'s `vars`. The starter's
 
 Everything the client sees is in `src/`, none of it generated:
 `src/layouts/Site.astro` (head, header, menus, areas, footer, legal line),
-`src/pages/[...path].astro` (every address), `src/pages/preview.astro`,
-`src/components/sections/` with its `index.ts` map, and
-`src/styles/site.css`. The starter's
+`src/pages/[...path].astro` (every address) with `src/lib/routes/` (one
+reader per kind of record page), `src/pages/preview.astro`,
+`src/components/sections/` with its `index.ts` map, and `src/styles/`
+(`site.css`, and a stylesheet per area). The starter's
 [Restyle it](../templates/astro-starter/README.md#restyle-it) section is the
 map. Work in a client repository:
 
@@ -303,7 +304,12 @@ page) and the whole program at `/events/<slug>/program`. Which page an event
 gets follows from what the event holds, never from a setting. A template
 draws its own with `conventionPage` in its config. None of the three
 addresses is ever stored, since each prints live prices, counts or the
-convention's phase. The public starter draws the RSVP page for every event.
+convention's phase. The public starter draws the same pages plainly, at the
+same addresses, with no maps: an event's RSVP page, or the convention's page,
+its program and its registration. It also draws `/events/<type>`, the
+calendar files `/events.ics` and `/events/<slug>.ics`, the volunteer shifts at
+`/volunteer` and `/volunteer/<slug>` (signing up is BackGold's frame) and the
+live stream at `/live`.
 
 **The bill pages.** An organization that uses BackGold's Bills publishes the
 bills it follows, and BackGold links each to `/bills/<slug>` on its site. A
@@ -339,7 +345,9 @@ organization's name, the header leads with the convention's pages and Register,
 the footer's first column lists them, and the organization's other calls (a
 donate strip, a closing call, a takeover banner, an email sign-up band) are
 not drawn: one event, one call. While the event is not public yet, `/` is a
-calm holding page. None of these pages is stored.
+calm holding page. None of these pages is stored. The public starter draws
+the same addresses and redirects, and leaves the header, the footer and the
+organization's other calls as they are on any site.
 
 ### Sections, layouts, bands, areas and menus
 
@@ -409,6 +417,12 @@ attributes, each value with its count), each value a plain link that toggles
 `GET /products` (`products({ attr })` in `@backgold/content`). It is links
 only, so it works with scripts off; a filtered page is never stored at the
 edge.
+
+The public starter draws the same addresses in its own files
+(`templates/astro-starter/src/components/store/`, `src/lib/store.ts`), with
+the same cart and checkout. It reads the prices and the availability on the
+server for every view, so none of its store pages is stored, and a page
+published at `/store` is drawn whole in place of the shop.
 
 ### The legal line
 

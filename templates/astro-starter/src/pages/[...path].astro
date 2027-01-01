@@ -2,30 +2,22 @@
 // Every address on the site. resolveRoute reads what the path is from
 // BackGold (a page, a type's list, an entry, an author, a term, a feed), so
 // a content type the organization adds gets its pages with no change here.
-// Redirects were already answered by the middleware. A kind this page does
-// not draw (a course's lesson, `lesson`) is the 404, as an unknown path is.
+// Redirects were already answered by the middleware.
 //
-// `/events/<slug>` that is no page and no entry is that event's own page
-// (src/components/EventPage.astro), read with the client's `event(slug)`:
-// BackGold links every event there, an ended one included. A slug the
-// organization has no public event for is the 404.
-//
-// `/bills` that is no page of the organization's own is the list of the bills
-// it has published (src/components/BillsList.astro, the client's `bills()`,
-// 25 a page with `?cursor=`), and `/bills/<slug>` one bill's page
-// (src/components/BillPage.astro, the client's `bill(slug)`): its position
-// when it has one, ComityNews's summary, where the bill stands, and
-// BackGold's contact-your-legislators module when the organization published
-// one for it. A slug with no published bill is the 404. For an organization
-// with Bills and nothing published yet, `/bills` says so and is not indexed;
-// for one without Bills (the answer names no legislature and lists nothing)
-// it is the 404. The edge cache keys `cursor` only when it is an entry
-// list's, which a bills cursor is not, so the list names `cursor` as a query
-// it reads (READS_QUERY_HEADER): the stored first page never answers a later
-// one, and a later page is never stored.
+// An address that is none of those, or a kind this page does not draw (a
+// course's lesson, `lesson`), goes to the route readers
+// (src/lib/routes/index.ts), one per kind of page BackGold has an address
+// for: an event type's page and the calendar files (events.ts), an event's own
+// page at `/events/<slug>` (event.ts), the live stream at `/live` (live.ts),
+// the published bills at `/bills` and `/bills/<slug>` (bills.ts) and the rest
+// of the list there. The first answer is the
+// page: its component drawn in the layout with its head, areas, status and
+// headers, or a Response sent as it is. With no answer the address is the
+// 404. A new kind of page is a new reader; nothing here changes for it.
 //
 // A page passes itself to the layout as `{ id, takes_donations }`, so the
-// menus apply each link's Shows on rule; every other route passes null. A
+// menus apply each link's Shows on rule; a reader's answer passes the page it
+// names (an event type's, the events page), and every other route null. A
 // page, an entry, a list and a tag pass their areas to the layout (Top banner
 // and Above the footer); a page and an entry also draw their Sidebar beside
 // the main column when it has an item, and are one column when it has none.
@@ -35,25 +27,43 @@
 // podcasts and videos together, at the organization's blog base: `/news`, or
 // `/blog` on an organization that kept it) opens with its intro when a
 // published page sits at its address: that page's sections, above the list.
+// That list and its terms' lists carry a search box
+// (src/components/NewsSearch.astro) that sends `?q=` to the list: 2 to 80
+// characters list the matching posts, at most 20 of each type, in place of the
+// list and with no pager; anything else under `q` shows the list. The answer
+// to an address with `q` is never stored.
+//
+// On a convention site, an address that draws a Convention section is never
+// stored, whether the section is a page's own, a list's intro's or an area's;
+// a page that holds the registration is never indexed.
+//
+// A page's components run after its headers are sent, so what must be read
+// before the answer is known to be one to store is read here: the tabs of the
+// events page (src/lib/events.ts) and the store's checkout, which the layout's
+// Cart link leads to (src/lib/store.ts).
+//
 // Every read is made for the signed-in visitor (`visitorReads`), so an entry
 // kept for people the organization knows opens for them; locked, it is its
 // teaser with a way to sign in (src/lib/visitor.ts) when the site signs
 // visitors in.
-import { BackgoldApiError, type Areas, type PageResponse } from '@backgold/content'
+import type { Areas, PageResponse } from '@backgold/content'
 import { Area } from '@backgold/astro/components'
 import { READS_QUERY_HEADER, areaEntriesOf, atomFeed, isBlogType, jsonLdFor, pagerOf, relFor, resolveRoute, safeHref, safeSrc, type MenuPage, type ResolvedType } from '@backgold/astro/server'
 import Site from '../layouts/Site.astro'
 import EntryArticle from '../components/EntryArticle.astro'
 import EntryCard from '../components/EntryCard.astro'
-import BillPage from '../components/BillPage.astro'
-import BillsList from '../components/BillsList.astro'
-import EventPage from '../components/EventPage.astro'
+import NewsSearch from '../components/NewsSearch.astro'
 import NotFound from '../components/NotFound.astro'
 import PageSections from '../components/PageSections.astro'
 import { sections } from '../components/sections'
-import { leadSentences, paragraphsOf } from '../lib/bills'
-import { formatWhen } from '../lib/format'
+import Course from '../components/sections/Course.astro'
+import { conventionOn } from '../lib/convention'
+import { COURSE_TYPE, courseFor, pageSection } from '../lib/courses'
+import { SEARCH_PARAM, searchNews, searchOf } from '../lib/news-search'
+import { readTabs } from '../lib/events'
+import { readRoute, type RouteHead } from '../lib/routes'
 import { entryCard } from '../lib/section'
+import { isStorePath, storeCheckout } from '../lib/store'
 import { signInHref, signInReady, signOutHref } from '../lib/visitor'
 
 const bg = Astro.locals.backgold
@@ -70,33 +80,28 @@ if (resolved.kind === 'feed') {
     headers: { 'Content-Type': 'application/atom+xml; charset=utf-8' },
   })
 }
-/** `/events/<slug>`, with the slugs the api accepts. */
-const EVENT_PATH = /^\/events\/([A-Za-z0-9_-]{1,200})\/?$/
-const eventSlug = resolved.kind === 'not_found' ? (EVENT_PATH.exec(pathname)?.[1] ?? null) : null
-const found = eventSlug ? await client.event(eventSlug) : null
-/** `/bills/<slug>`, with the slugs the api gives bills (`136-hb-96`). */
-const BILL_PATH = /^\/bills\/([a-z0-9-]{1,100})\/?$/
-const billSlug = resolved.kind === 'not_found' ? (BILL_PATH.exec(pathname)?.[1] ?? null) : null
-const bill = billSlug ? await client.bill(billSlug) : null
-const billsCursor = Astro.url.searchParams.get('cursor') || null
-/** The published bills, or null when the api has no such read (a 404); any other failed read throws. */
-const billsRead = () =>
-  client.bills(billsCursor ? { cursor: billsCursor } : {}).catch((error: unknown) => {
-    if (error instanceof BackgoldApiError && error.status === 404) return null
-    throw error
-  })
-const billsAnswer = resolved.kind === 'not_found' && /^\/bills\/?$/.test(pathname) ? await billsRead() : null
-// An organization without Bills is told no legislature and no bills: it has no list to draw.
-const bills = billsAnswer && (billsAnswer.total > 0 || billsAnswer.bills.length > 0 || billsAnswer.legislature !== null) ? billsAnswer : null
-if (bills) {
-  Astro.response.headers.set(READS_QUERY_HEADER, 'cursor')
-  if (billsCursor) Astro.response.headers.set('Cache-Control', 'no-store')
-}
-const orgName = bg.orgName || siteName
 
-/** The kinds this page draws; any other is answered as not found, unless the path is an event's, a bill's or the bills list. */
+/** The kinds this page draws itself; any other is a route reader's, or the 404. */
 const DRAWN: readonly string[] = ['page', 'index', 'entry', 'author', 'term']
-const missing = !DRAWN.includes(resolved.kind) && !found && !bill && !bills
+const drawn = DRAWN.includes(resolved.kind)
+const answer = drawn
+  ? null
+  : await readRoute({ bg, url: Astro.url, pathname, request: Astro.request, resolved, siteName, orgName: bg.orgName || siteName })
+if (answer instanceof Response) return answer
+if (answer?.status) Astro.response.status = answer.status
+if (answer?.readsQuery) Astro.response.headers.set(READS_QUERY_HEADER, answer.readsQuery)
+if (answer?.noStore) Astro.response.headers.set('Cache-Control', 'no-store')
+const areas: Areas | null =
+  resolved.kind === 'page'
+    ? resolved.page.areas
+    : resolved.kind === 'entry' || resolved.kind === 'index' || resolved.kind === 'term'
+      ? resolved.areas
+      : (answer?.areas ?? null)
+// Convention sections print prices, counts and the phase as of this request, in an area or a list's intro as on a page.
+const ownSections = resolved.kind === 'page' ? resolved.page.sections : resolved.kind === 'index' ? (resolved.intro?.sections ?? []) : []
+const convention = conventionOn(bg, { sections: ownSections, areas })
+if (convention.draws) Astro.response.headers.set('Cache-Control', 'no-store')
+const missing = !drawn && !answer
 if (missing) Astro.response.status = 404
 
 /**
@@ -110,7 +115,7 @@ function typeName(type: ResolvedType, base: string, intro: PageResponse | null =
   return intro?.page.title?.trim() || words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-let head: { title?: string; description?: string; image?: string; canonicalPath: string; noindex?: boolean; jsonLd?: object[] }
+let head: RouteHead
 switch (resolved.kind) {
   case 'page': {
     const { page, sections } = resolved.page
@@ -120,6 +125,7 @@ switch (resolved.kind) {
       description: page.meta.description ?? undefined,
       image: safeSrc(page.meta.image_url) ?? firstImage ?? undefined,
       canonicalPath: page.url,
+      noindex: convention.registers,
       jsonLd: jsonLdFor({ site, siteUrl, kind: 'page', page }),
     }
     break
@@ -158,38 +164,20 @@ switch (resolved.kind) {
     }
     break
   default:
-    head = found
-      ? {
-          title: `${found.event.title} · ${siteName}`,
-          description: [formatWhen(found.event.starts_at, found.event.timezone), found.event.venue ?? found.event.location].filter(Boolean).join(' · ') || undefined,
-          image: safeSrc(found.event.image_url) ?? undefined,
-          canonicalPath: `/events/${found.event.slug}`,
-        }
-      : bill
-        ? {
-            title: `${bill.bill.citation}: ${bill.bill.title} · ${siteName}`,
-            description: paragraphsOf(bill.bill.summary).length > 0 ? leadSentences(bill.bill.summary!) : `${bill.bill.citation}: where it stands in the ${bill.legislature ?? 'legislature'}.`,
-            canonicalPath: `/bills/${bill.bill.slug}`,
-          }
-        : bills
-          ? {
-              title: `Bills · ${siteName}`,
-              description: `Bills before the ${bills.legislature ?? 'legislature'} that ${orgName} follows.`,
-              canonicalPath: '/bills',
-              ...(bills.bills.length === 0 ? { noindex: true } : {}),
-            }
-          : { title: `Page not found · ${siteName}`, canonicalPath: pathname, noindex: true }
+    head = answer ? answer.head : { title: `Page not found · ${siteName}`, canonicalPath: pathname, noindex: true }
 }
 const menuPage: MenuPage | null =
-  resolved.kind === 'page' ? { id: resolved.page.page.id, takes_donations: resolved.page.page.takes_donations } : null
-const areas: Areas | null =
-  resolved.kind === 'page'
-    ? resolved.page.areas
-    : resolved.kind === 'entry' || resolved.kind === 'index' || resolved.kind === 'term'
-      ? resolved.areas
-      : (found?.areas ?? null)
+  resolved.kind === 'page' ? { id: resolved.page.page.id, takes_donations: resolved.page.page.takes_donations } : (answer?.page ?? null)
 const sidebar = (resolved.kind === 'page' || resolved.kind === 'entry') && areaEntriesOf(areas, 'sidebar').length > 0
-const pager = pagerOf(resolved, pathname)
+// The news list's search (above); null on any other list, which has none.
+const news =
+  (resolved.kind === 'index' || resolved.kind === 'term') && resolved.type === 'blog'
+    ? { action: `/${encodeURIComponent(resolved.base)}`, label: `Search ${resolved.base.replace(/-/g, ' ')}`, q: resolved.kind === 'index' ? searchOf(Astro.url.searchParams) : null }
+    : null
+const found = news?.q ? await searchNews(client, news.q, bg.visitorReads) : null
+if (news && resolved.kind === 'index') Astro.response.headers.set(READS_QUERY_HEADER, SEARCH_PARAM)
+if (Astro.url.searchParams.has(SEARCH_PARAM)) Astro.response.headers.set('Cache-Control', 'no-store')
+const pager = found ? { newest: null, older: null } : pagerOf(resolved, pathname)
 // A gated entry's line about signing in: the way in for someone signed out, who is signed in for everyone else.
 const door =
   resolved.kind !== 'entry' || resolved.entry.access === 'public' || !signInReady(Astro.locals)
@@ -199,10 +187,15 @@ const door =
       : resolved.entry.locked
         ? { signIn: signInHref(pathname, resolved.entry.title) }
         : null
+// A course's own page is its syllabus; null for any other entry, and for a course its lessons cannot be read for, which is drawn as the entry it is.
+const courseSection = resolved.kind === 'entry' && resolved.type.key === COURSE_TYPE ? pageSection('Course', resolved.entry.slug) : null
+const course = courseSection && (await courseFor(courseSection, Astro))
+if (resolved.kind === 'page') await readTabs(client, Astro.request, resolved.page)
+const checkout = isStorePath(pathname) ? await storeCheckout(client) : null
 const avatar = resolved.kind === 'author' ? safeSrc(resolved.author.avatar_url) : null
 const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_url) : null
 ---
-<Site {...head} page={menuPage} areas={areas}>
+<Site {...head} page={menuPage} areas={areas} checkout={checkout}>
   {resolved.kind === 'page' && (
     <div class:list={['layout', sidebar && 'layout-split']}>
       <div class="layout-main"><PageSections page={resolved.page} siteName={siteName} /></div>
@@ -217,7 +210,17 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
       ) : (
         <header class="page-header"><h1>{typeName(resolved.type, resolved.base)}</h1></header>
       )}
-      {resolved.entries.length > 0 ? (
+      {/* A list with nothing in it has nothing to search. */}
+      {news && (found || resolved.cursor || resolved.entries.length > 0) && <NewsSearch {...news} />}
+      {found && news ? (
+        <>
+          <p class="news-found">
+            <span role="status">{found.length === 0 ? 'No posts match' : found.length === 1 ? '1 post matches' : `${found.length} posts match`} ‘{news.q}’.</span>{' '}
+            <a href={news.action}>Show them all</a>
+          </p>
+          {found.length > 0 && <div class="grid grid-3">{found.map((entry) => <EntryCard card={entryCard(entry)} />)}</div>}
+        </>
+      ) : resolved.entries.length > 0 ? (
         <div class="grid grid-3">{resolved.entries.map((entry) => <EntryCard card={entryCard(entry)} />)}</div>
       ) : (
         <p class="empty">Nothing published yet.</p>
@@ -233,7 +236,13 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
 
   {resolved.kind === 'entry' && (
     <div class:list={['layout', sidebar && 'layout-split']}>
-      <div class="layout-main"><EntryArticle entry={resolved.entry} type={resolved.type} door={door} /></div>
+      <div class="layout-main">
+        {courseSection && course ? (
+          <Course section={courseSection} course={course} level={1} />
+        ) : (
+          <EntryArticle entry={resolved.entry} type={resolved.type} door={door} />
+        )}
+      </div>
       {sidebar && <div class="layout-rail"><Area name="sidebar" areas={areas} components={sections} class="rail" /></div>}
     </div>
   )}
@@ -258,6 +267,7 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
         <p class="kicker">{resolved.taxonomy.label}</p>
         <h1>{resolved.term.label}</h1>
       </header>
+      {news && <NewsSearch {...news} />}
       {resolved.entries.length > 0 ? (
         <div class="grid grid-3">{resolved.entries.map((entry) => <EntryCard card={entryCard(entry)} />)}</div>
       ) : (
@@ -272,11 +282,7 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
     </div>
   )}
 
-  {found && <EventPage event={found.event} />}
-
-  {bill && <BillPage read={bill} orgName={orgName} />}
-
-  {bills && <BillsList bills={bills} cursor={billsCursor} orgName={orgName} />}
+  {answer && <answer.component {...answer.props} />}
 
   {missing && <NotFound />}
 </Site>

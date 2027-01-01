@@ -1,0 +1,16 @@
+---
+// Where a shift stands, in words: "7 of 12 spots left", "Full", "Closed",
+// "Ended". The page is stored and all but the last of these move without a
+// publish, so the server writes only "Ended", and ShiftLive.astro writes the
+// rest when the page is opened. Until then, and with scripts off, the line is
+// empty and takes no room; the sign-up frame says it all itself.
+import type { ShiftsListRow } from '@backgold/content'
+import { hasEnded } from '../../lib/shifts'
+
+interface Props {
+  shift: ShiftsListRow
+}
+
+const { shift } = Astro.props
+---
+<p class="shift-status" data-shift={shift.id} data-ends={shift.ends_at} data-capacity={shift.capacity ?? undefined}>{hasEnded(shift) ? 'Ended' : ''}</p>

@@ -1194,6 +1194,51 @@ let EVERY_SECTION = []
 const everySectionEmpty = () =>
   EVERY_SECTION.map((s) => ({ ...s, copy: { kicker: 'Nothing under this', heading: s.copy.heading }, media: {}, links: [], ...(s.data ? { data: { ...s.data, items: [] } } : {}) }))
 
+/** The starter's own pages for its petition sections, movement frames and anchor ids, by slug: their titles and sections. */
+const STARTER_SECTION_PAGES = TEMPLATE_NAME === 'astro-starter' ? { 'petition-sections': 'Petition sections', 'petition-sections-empty': 'Petition sections, empty', 'movement-frames': 'Movement frames' } : {}
+
+function starterSections(slug) {
+  const section = (type, id, copy, items, more = {}) => ({
+    id, type, band: 'plain', bleed: 'full', variant: null, copy, media: {}, links: [], options: {}, data: { source: 'fixture', items }, ...more,
+  })
+  const frame = (kind, id) => ({ embed: { iframe: `https://api.backgold.com/embed/${kind}/lp_sections/${id}`, script: 'https://secure.backgold.com/embed.js' } })
+  const districts = (id, items, more) => section('PetitionDistricts', id, { kicker: 'Who has signed', heading: 'Signers in every district' }, items, { ...frame('petition-districts', id), ...more })
+  const recruiters = (id, items, more) => section('PetitionRecruiters', id, { heading: 'Top recruiters' }, items, { ...frame('petition-recruiters', id), ...more })
+  const officials = (id, items, more) =>
+    section('PetitionOfficials', id, { kicker: 'Who decides', heading: 'Ten council members and the mayor', lede: 'They vote on the renewal this winter.', standHeading: 'Where they stand' }, items, { ...frame('petition-officials', id), ...more })
+  const past = { ...driveHearing(), starts_at: '2026-01-15T19:00:00.000Z' }
+  if (slug === 'petition-sections') {
+    return [
+      districts('districts', [DRIVE_DISTRICTS], { options: { anchorId: 'who-signed' } }),
+      recruiters('recruiters', DRIVE_RECRUITERS, { band: 'tint', options: { anchorId: '9 lives" onclick="x' } }),
+      officials('officials', [{ ...DRIVE_OFFICIALS, event: driveHearing() }]),
+      officials('officials-past', [{ ...DRIVE_OFFICIALS, event: past }], { band: 'contrast' }),
+      // No event asked for, and a position sent with no source to rest on.
+      officials('officials-quiet', [{ officials: [{ ...DRIVE_OFFICIALS.officials[0], stance: 'opposes' }], positions: { org_name: null }, event: driveHearing() }], { band: 'tint', options: { showHearing: false } }),
+    ]
+  }
+  if (slug === 'petition-sections-empty') {
+    return [
+      districts('no-row', []),
+      districts('no-districts', [{ ...DRIVE_DISTRICTS, districts: [] }]),
+      districts('nobody-placed', [{ ...DRIVE_DISTRICTS, total: 40, elsewhere: 40 }]),
+      recruiters('no-recruiters', []),
+      officials('no-officials', [{ officials: [], positions: { org_name: null }, event: driveHearing() }]),
+    ]
+  }
+  const tiles = [{ value: 'auto:total', label: 'Counted live' }, { value: '17', label: 'Counties with cameras' }]
+  const map = (id, more) =>
+    section('MovementMap', id, { kicker: 'Mapped', heading: 'Cameras on our streets' }, [...tiles, { group: 'category', value: 'alpr', label: 'Plate readers' }], { links: [{ label: 'OpenStreetMap', url: 'https://www.openstreetmap.org' }], ...more })
+  const ticker = (id, heading, more) => section('MovementTicker', id, { heading }, tiles, more)
+  return [
+    map('map', { ...frame('movement-map', 'map'), options: { anchorId: 'the-map' } }),
+    ticker('ticker', 'Live from the movement', { ...frame('movement-ticker', 'ticker'), options: { anchorId: 'the-feed' } }),
+    ticker('ticker-untitled', null, frame('movement-ticker', 'ticker-untitled')),
+    map('map-figures'),
+    ticker('ticker-figures', 'Live from the movement'),
+  ]
+}
+
 /** The kitchen sink's sections, made by the api's own projection from the vendored contract (vendor/backgold-contract). */
 async function kitchenSink() {
   const shared = await import(pathToFileURL(join(ROOT, 'vendor/backgold-contract/content-api.js')).href)
@@ -1213,19 +1258,20 @@ async function kitchenSink() {
   if (petition) petition.data = { ...(petition.data ?? { source: 'petition', items: [] }), petition: KITCHEN_PETITION }
   // The template sections the starter draws, each once with its rows, and the
   // Financials again from the treasurer's published reports.
-  const kitOnly = new Set(['Course', 'Lesson', ...shared.CONVENTION_SECTION_TYPES])
+  const conventionSections = new Set(shared.CONVENTION_SECTION_TYPES)
+  // Drawn by the starter from GET /courses, not from words or rows of their own (checkStarterCourses).
+  const fromCourses = ['Course', 'Lesson']
   const [report] = shared.projectDocument({ content: [TREASURER_REPORT_BLOCK] }, { ...origins, orgSlug: 'pine-valley', embedUrls: shared.contentApiEmbedUrls(origins) })
-  EVERY_SECTION = [...sections.filter((s) => shared.TEMPLATE_SECTION_TYPES.includes(s.type) && !kitOnly.has(s.type)), report]
+  EVERY_SECTION = [...sections.filter((s) => shared.TEMPLATE_SECTION_TYPES.includes(s.type) && !conventionSections.has(s.type) && !fromCourses.includes(s.type)), report]
   return {
     blocks: shared.CONTENT_API_BLOCKS,
     areaBlocks: shared.CONTENT_API_AREA_BLOCKS,
-    // Drawn by a template on the kit only: the public starter has no page for
-    // a lesson and binds no event, so these fall through to DefaultSection.
-    kitOnly,
+    // Types only a template on the kit draws, which the starter leaves to DefaultSection: none.
+    kitOnly: new Set(),
     // Drawn from the event a convention site is bound to. The kitchen sink's
     // site names none, so its document holds none of them;
-    // checkConventionSections draws all eight.
-    conventionSections: new Set(shared.CONVENTION_SECTION_TYPES),
+    // checkConventionSections, and the starter's checkStarterConvention, draw them.
+    conventionSections,
     doc,
     sections,
   }
@@ -1272,7 +1318,8 @@ function calendarMonthOf(date) {
  * from the run: one that belongs to the door-knock event, with notes; one
  * full with a waitlist; and one with no sign-up frame beside it, as an api
  * older than the frame sends its rows (its page links to `signup_url`
- * instead). The frames are the fixture's stand-in (shiftStubFrame).
+ * instead). The frames are the fixture's stand-in (shiftStubFrame). The
+ * starter's run has more (starterShifts).
  */
 function fixtureShifts() {
   const at = (days, hour) => {
@@ -1309,8 +1356,38 @@ function fixtureShifts() {
     }),
     row('phone-bank-night', 'Phone bank night', 5, 1, { location: 'Harlow Civic Hall', capacity: 8, signed_up: 8, waitlisted: 3, state: 'waitlist' }),
     row('market-table', 'Table at the farmers market', 11, 15, { location: 'Fenwick square', signed_up: 2, signup_embed: undefined }),
+    ...(TEMPLATE_NAME === 'astro-starter' ? starterShifts(row) : []),
   ]
 }
+
+/** How many shifts a page of GET /shifts holds in the starter's run, so its list has a second page. */
+const STARTER_SHIFTS_PAGE = 4
+
+/**
+ * The starter's own shifts: one full; one kept for people signed in, open to
+ * the fixture's visitor; one kept for members, whom the visitor is not among;
+ * and one that ended yesterday, as a copy of the feed stored before its end
+ * still holds it.
+ */
+function starterShifts(row) {
+  const lock = (reason) => ({ access: reason, lock: { reason, tag_label: null, org_name: 'Pine Valley Liberty' } })
+  return [
+    row('sign-crew', 'Saturday sign crew', 12, 14, { location: '14 Rail Street', capacity: 6, signed_up: 6, state: 'full', access: 'public', lock: null }),
+    row('captains-night', 'Precinct captains’ night', 13, 23, lock('signed_in')),
+    row('members-canvass', 'Members’ canvass', 14, 16, lock('members')),
+    row('last-canvass', 'The last canvass', -1, 10, { access: 'public', lock: null }),
+  ]
+}
+
+/**
+ * Two more upcoming events in the starter's run, each slugged like an event
+ * type: `fundraiser`, a type with an upcoming event, and `rally`, one with
+ * none. The second has what a calendar file escapes and folds.
+ */
+const STARTER_EVENTS = [
+  { id: 'evt_s1', title: 'How to run a fundraiser', starts_at: '2026-12-05T17:00:00.000Z', ends_at: '2026-12-05T19:30:00.000Z', location: 'Alder Grange Hall', type: 'volunteer', url: 'https://events.example.org/fundraiser' },
+  { id: 'evt_s2', title: 'Rally for open books; speakers, music and a potluck supper — bring a dish, a neighbor and a chair', starts_at: '2026-12-12T01:00:00.000Z', location: 'Courthouse lawn, Fenwick', type: 'meeting', url: 'https://events.example.org/rally' },
+]
 
 function fixtureData(ex, kitchenSections) {
   const legal = ex.SiteResponse.legal
@@ -1629,6 +1706,7 @@ function fixtureData(ex, kitchenSections) {
       tickets_url: 'https://events.example.org/gotv-dinner/tickets',
     }),
     eventRow({ id: 'evt_w4', title: 'New member night', starts_at: '2026-12-03T19:30:00.000Z', is_virtual: true, type: 'volunteer', registration_closed: true, url: 'https://events.example.org/new-member-night' }),
+    ...(TEMPLATE_NAME === 'astro-starter' ? STARTER_EVENTS.map(eventRow) : []),
   ]
   const eventTypes = [
     { key: 'meeting', label: 'Meetings', upcoming: 1 },
@@ -1636,6 +1714,7 @@ function fixtureData(ex, kitchenSections) {
     { key: 'fundraiser', label: 'Fundraisers', upcoming: 1 },
     // A type with no upcoming event: no tab, and its address is a 404.
     { key: 'rally', label: 'Rallies', upcoming: 0 },
+    ...(TEMPLATE_NAME === 'astro-starter' ? [{ key: 'debate', label: 'Debates', upcoming: 0 }] : []),
   ]
   // GET /events/live: a count, a count with seats left, a zero, and evt_w2 left out.
   const live = { evt_w1: { going: 142, seats_left: null }, evt_w3: { going: 88, seats_left: 12 }, evt_w4: { going: 0, seats_left: null } }
@@ -2007,6 +2086,9 @@ function fixtureData(ex, kitchenSections) {
             id, slug, title, url: `/${slug}`, is_home: false, published_at: '2026-10-02T14:00:00.000Z', updated_at: '2026-10-02T14:00:00.000Z',
           }))
         : []),
+      ...Object.entries(STARTER_SECTION_PAGES).map(([slug, title]) => ({
+        id: `lp_${slug}`, slug, title, url: `/${slug}`, is_home: false, published_at: '2026-12-29T14:00:00.000Z', updated_at: '2026-12-29T14:00:00.000Z',
+      })),
       ...(MEMBERSHIP_PAGE ? [{ id: 'lp_membership', slug: 'membership-offers', title: 'Membership offers', url: '/membership-offers', is_home: false, published_at: '2026-12-29T14:00:00.000Z', updated_at: '2026-12-29T14:00:00.000Z' }] : []),
       ...(PARTY ? [{ id: 'lp_news', slug: 'news', title: 'News', url: '/news', is_home: false, published_at: '2026-10-02T14:00:00.000Z', updated_at: '2026-10-02T14:00:00.000Z' }] : []),
       ...(PARTY ? [{ id: 'lp_coverage', slug: 'coverage', title: 'Coverage', url: '/coverage', is_home: false, published_at: '2026-10-13T14:00:00.000Z', updated_at: '2026-10-13T14:00:00.000Z' }] : []),
@@ -2055,7 +2137,9 @@ function fixtureData(ex, kitchenSections) {
                     ? boardPage('lp_every', slug, 'Every section', EVERY_SECTION)
                     : slug === 'every-section-empty' && TEMPLATE_NAME === 'astro-starter'
                       ? boardPage('lp_every_empty', slug, 'Every section, empty', everySectionEmpty())
-                      : null,
+                      : Object.hasOwn(STARTER_SECTION_PAGES, slug)
+                        ? boardPage(`lp_${slug}`, slug, STARTER_SECTION_PAGES[slug], starterSections(slug))
+                        : null,
     entryAreas,
     entries: { post: [postSummary, secondSummary], endorsement: [endorsementSummary, quarryRoadSummary], newsletter: [issueSummary], video: videoSummaries },
     pageSize: { endorsement: 1 },
@@ -2195,11 +2279,11 @@ function storeFixture() {
     question({ label: 'Gift message', type: 'textarea', help: 'Printed on the card in the box.', scope: 'order' }),
     question({ label: 'Chapter', type: 'select', options: ['Alder', 'Fenwick'], allow_other: true, scope: 'order' }),
   ]
-  // GET /products/live: the beanie at $20 now; the cap's read fails.
+  // GET /products/live: the beanie at $20 now; the cap's read fails, except for the starter, which asks for a page's listings in one read (its check fails one itself).
   const live = Object.fromEntries(
     products.map((p) => [
       p.id,
-      p.id === 'prd_cap'
+      p.id === 'prd_cap' && TEMPLATE_NAME !== 'astro-starter'
         ? 'fail'
         : {
             id: p.id,
@@ -2371,8 +2455,8 @@ function previewDraft(page) {
         id: 'Petition-draft', type: 'Petition', band: 'plain', bleed: 'full', variant: null,
         copy: { heading: 'Put every party on the ballot' }, media: {}, links: [], options: {},
       },
-      // A type the starter has no component for (checkEverySection).
-      ...(TEMPLATE_NAME === 'astro-starter' ? [{ id: 'Course-draft', type: 'Course', band: 'plain', bleed: 'full', variant: null, copy: {}, media: {}, links: [], options: {} }] : []),
+      // A type no template has a component for (checkEverySection).
+      ...(TEMPLATE_NAME === 'astro-starter' ? [{ id: 'InventedType-draft', type: 'InventedType', band: 'plain', bleed: 'full', variant: null, copy: {}, media: {}, links: [], options: {} }] : []),
     ],
     areas,
   }
@@ -2466,10 +2550,11 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
   const plain = fixtureData(examples, kitchenSections)
   const based = blogBase === 'news' ? newsBaseData(plain, examples) : plain
   // `academy`: the organization is an academy on the academy template's starter (withAcademy).
-  const data = academy ? withAcademy(based, examples) : withBusiness(withNonprofit(withCandidate(based, examples), examples), examples)
+  const data = academy ? withAcademy(based, examples) : withStarterCourses(withBusiness(withNonprofit(withCandidate(based, examples), examples), examples))
+  const courses = data.courses ?? ACADEMY_COURSES
   // `progress`: what the lesson pages saved, as the api took it; `done`, the lessons it marked finished.
   // `live`: the organization's YouTube stream as GET /live answers it (liveStream), `live`, `upcoming` or `off`.
-  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25, billsFollow: 'published', billsCheck: 'off', challenge: 'pass', challenges: [], modules, framedType: null, unrendered: false, runClosed: false, cards: true, ownDoor: null }
+  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25, failing: null, billsFollow: 'published', billsCheck: 'off', challenge: 'pass', challenges: [], modules, framedType: null, unrendered: false, runClosed: false, cards: true, ownDoor: null }
   // The candidate forum's convention as the contract's example draws it, for /__convention?shape=full.
   state.conventionExample = structuredClone(data.events?.conventions?.['candidate-forum']?.convention ?? null)
   const MOUNT = '/api/content/v1'
@@ -2698,6 +2783,8 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
 
     const parts = path.split('/').filter(Boolean).map(decodeURIComponent)
     const missing = () => send(404, { error: 'Not found', code: 'NOT_FOUND' })
+    // `failing`, set by a check: the reads the api cannot answer for now.
+    if (state.failing?.(path, url.searchParams)) return send(503, { error: 'Try again', code: 'UNAVAILABLE' })
     // A read with the site preview token: the fixture's drafts (sitePreviewAnswer); any other read the live answers.
     if (req.headers['x-backgold-preview'] === SITE_PREVIEW_TOKEN && key === SECRET_KEY) {
       const draft = sitePreviewAnswer(data, state, parts, url)
@@ -2749,7 +2836,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     }
     if (parts[0] === 'courses' && parts[3] === 'progress' && parts.length === 4 && req.method === 'POST') {
       if (!visitor) return send(401, { error: 'Sign in to save your place.', code: 'VISITOR_REQUIRED' }, PRIVATE)
-      const course = ACADEMY_COURSES.find((c) => c.slug === parts[1])
+      const course = courses.find((c) => c.slug === parts[1])
       if (!course || !course.lessons.some((l) => l.slug === parts[2])) return missing()
       const saved = jsonBody()
       state.progress.push({ course: parts[1], lesson: parts[2], ...saved })
@@ -2773,6 +2860,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     if (parts[0] === 'events' && parts[2] === 'convention' && parts.length === 3) {
       const convention = data.events.conventions?.[parts[1]]
       if (!convention) return missing()
+      if (convention === 'fail') return send(503, { error: 'Try again', code: 'UNAVAILABLE' })
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS })
       // The example's speaker portrait sits under /lp-assets/ on api.backgold.com: the fixture's stand-in too.
       return res.end(JSON.stringify(convention).replace(UPLOADS, `${state.origin}/media/`).replace(/https:\/\/api\.backgold\.com\/lp-assets\//g, `${state.origin}/media/`))
@@ -2809,6 +2897,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
     }
     if (parts[0] === 'preview') {
       if (key !== SECRET_KEY) return send(403, { error: 'Preview needs a secret site key', code: 'SECRET_KEY_REQUIRED' })
+      if (data.courses && parts[1] === COURSE_PREVIEW_TOKEN) return send(200, courseDraft(courses[0], data.entryAreas), { 'Cache-Control': 'private, no-store' })
       if (parts[1] !== PREVIEW_TOKEN) return send(400, { error: 'Bad preview token', code: 'BAD_PREVIEW_TOKEN' })
       const draft = previewDraft(data.page('home', 'A draft headline, not yet published'))
       return send(200, draft, { 'Cache-Control': 'private, no-store' })
@@ -2897,7 +2986,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
           .filter((e) => !after || key(e) < `${after[1]}|${after[2]}`)
         const shown = matching.slice(0, limit)
         const last = shown[shown.length - 1]
-        body = { entries: shown, next_cursor: matching.length > limit ? Buffer.from(key(last)).toString('base64url') : null }
+        body = { entries: shown, next_cursor: matching.length > limit ? Buffer.from(key(last)).toString('base64url') : null, ...(data.listAreas ? { areas: data.listAreas } : {}) }
         break
       }
       case 'courses': {
@@ -2905,12 +2994,14 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         // reader reads them: the visitor's own answer (courseFor) is private.
         if (visitor) Object.assign(headers, PRIVATE)
         if (parts.length === 1) {
-          body = { courses: ACADEMY_COURSES.map((c) => courseSummary(courseFor(c, visitor, state.done))), next_cursor: null, areas: data.entryAreas }
+          body = { courses: courses.map((c) => courseSummary(courseFor(c, visitor, state.done))), next_cursor: null, areas: data.entryAreas }
           break
         }
-        const found = ACADEMY_COURSES.find((c) => c.slug === parts[1])
+        const found = courses.find((c) => c.slug === parts[1])
         if (!found || parts.length > 3) break
         const course = courseFor(found, visitor, state.done)
+        // The starter's courses carry their materials, empty while locked.
+        if (course.locked && course.materials) course.materials = []
         if (parts.length === 2) {
           body = { course, areas: data.entryAreas }
           break
@@ -2922,11 +3013,12 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         body = {
           lesson: {
             // The free lesson's copies are ready; an open signed-in lesson's are not yet, so it plays the original.
-            id: row.id, slug: row.slug, type: 'video', title: row.title, summary: null, url: row.url, hero: null, media_url: row.locked ? null : lessonMedia(row.slug),
-            renditions: !row.locked && row.access === 'public' ? lessonRenditions(row.slug) : null,
+            id: row.id, slug: row.slug, type: 'video', title: row.title, summary: null, url: data.courses ? `/videos/${row.slug}` : row.url, hero: null, media_url: row.locked ? null : (found.imported ?? lessonMedia(row.slug)),
+            renditions: !row.locked && row.access === 'public' && !found.imported ? lessonRenditions(row.slug) : null,
             publish_at: course.publish_at, updated_at: course.updated_at, terms: [], authors: [], access: row.access, locked: row.locked,
             lock: row.lock, duration_seconds: row.duration_seconds, body: { markdown: row.locked ? '' : 'Where each dollar of the levy lands.' }, fields: {},
           },
+          ...(data.courses ? { materials: row.locked ? [] : (found.handouts ?? []) } : {}),
           course,
           previous: near(course.lessons[at - 1]),
           next: near(course.lessons[at + 1]),
@@ -2978,6 +3070,16 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         // GET /shifts: the open volunteer shifts, for an organization that has a feed (the nonprofit's); an older api has none, a 404.
         if (!data.shifts || parts.length !== 1) return missing()
         body = { shifts: data.shifts.slice(0, Number(url.searchParams.get('limit') ?? 20)), next_cursor: null }
+        if (TEMPLATE_NAME === 'astro-starter') {
+          // Paged, and read for a visitor: the shift kept for people signed in opens, with its place.
+          const cursor = url.searchParams.get('cursor')
+          const from = cursor === null ? 0 : Number(/^shift-(\d+)$/.exec(cursor)?.[1])
+          if (Number.isNaN(from)) return send(400, { error: 'cursor is not one this API returned', code: 'BAD_CURSOR' })
+          const upTo = from + STARTER_SHIFTS_PAGE
+          const mine = (shift) => (visitor && shift.lock?.reason === 'signed_in' ? { ...shift, lock: null, location: 'The county office' } : shift)
+          body = { shifts: data.shifts.slice(from, upTo).map(mine), next_cursor: upTo < data.shifts.length ? `shift-${upTo}` : null }
+          if (visitor) Object.assign(headers, PRIVATE)
+        }
         // The one shift the template Worker names carries its card, which is one moment's.
         if (template && url.searchParams.has('signup_module')) {
           const slug = url.searchParams.get('signup_module')
@@ -4100,10 +4202,9 @@ const ROW_TEXT = {
   Countdown: () => [],
   Leaderboard: () => [],
   SocialFeed: () => [],
-  // The starter places BackGold's frame for these three; the kit draws the rows.
-  PetitionDistricts: (i) => (ON_KIT ? [...i.districts.flatMap((d) => [`${i.label_kind === 'ward' ? 'Ward' : 'District'} ${d.label}`, d.few ? 'Fewer than 10' : d.count.toLocaleString('en-US')]), 'Elsewhere'] : []),
-  PetitionRecruiters: (i) => (ON_KIT ? [i.name, `${i.count.toLocaleString('en-US')} ${i.count === 1 ? 'signer' : 'signers'}`] : []),
-  PetitionOfficials: (i) => (ON_KIT ? [...i.officials.flatMap((o) => [o.name, o.title, o.stance && (o.source_label ?? 'Source')]), i.event?.name, i.event?.label] : []),
+  PetitionDistricts: (i) => [...i.districts.flatMap((d) => [`${i.label_kind === 'ward' ? 'Ward' : 'District'} ${d.label}`, d.few ? 'Fewer than 10' : d.count.toLocaleString('en-US')]), 'Elsewhere'],
+  PetitionRecruiters: (i) => [i.name, `${i.count.toLocaleString('en-US')} ${i.count === 1 ? 'signer' : 'signers'}`],
+  PetitionOfficials: (i) => [...i.officials.flatMap((o) => [o.name, o.title, o.stance && (o.source_label ?? 'Source')]), i.event?.name, i.event?.label],
   Blog: () => [],
 }
 /**
@@ -4111,7 +4212,6 @@ const ROW_TEXT = {
  * in BackGold); the starter renders nothing for them rather than an empty shell.
  */
 const ALWAYS_EMPTY = ['Leaderboard', 'SocialFeed']
-const PETITION_FRAMES = ['PetitionDistricts', 'PetitionRecruiters', 'PetitionOfficials']
 
 async function checkKitchenSink(origin, kitchen, disclaimer) {
   log('\nKitchen sink: one section of every type, made by the api projection')
@@ -4144,10 +4244,7 @@ async function checkKitchenSink(origin, kitchen, disclaimer) {
     const bad = /\b(undefined|null|NaN)\b|\[object Object\]/.exec(text) ?? /="(undefined|null|NaN|\[object Object\])"/.exec(markup)
     if (bad) failures.push(`${type}: renders the literal ${JSON.stringify(bad[0])}`)
     const heading = section.copy.heading ?? section.copy.title ?? section.copy.headline
-    // The starter's three petition sections are the frame alone, which draws the heading.
-    const framed = !ON_KIT && PETITION_FRAMES.includes(type)
-    if (framed && !(tags(markup, 'iframe')[0] ?? '').includes(section.embed.iframe)) failures.push(`${type}: expected BackGold's frame, ${section.embed.iframe}`)
-    if (heading && !framed && !text.includes(heading)) failures.push(`${type}: heading ${JSON.stringify(heading)} missing`)
+    if (heading && !text.includes(heading)) failures.push(`${type}: heading ${JSON.stringify(heading)} missing`)
 
     if (spec.role === 'compliance') {
       const frames = tags(markup, 'iframe')
@@ -4282,11 +4379,1237 @@ async function checkEverySection(origin) {
   const left = sectionsOf(empty).map((s) => s.type)
   check(empty.includes('<h1>Every section, empty</h1>') && left.length === 0, `with headings alone every one draws nothing${left.length ? ` (drawn: ${left.join(', ')})` : ''}`)
 
-  const notice = 'No component for Course: add src/components/sections/Course.astro'
+  const notice = 'No component for InventedType: add src/components/sections/InventedType.astro'
   const draft = await (await get(origin, `/preview?bg_preview=${PREVIEW_TOKEN}&path=/`)).text()
   check(draft.split(notice).length === 2 && draft.split('No component for').length === 2, '/preview names the one type the starter has no component for, and no frame')
   const published = await (await get(origin, '/kitchen-sink')).text()
-  check(!published.includes('No component for'), 'a published page with that type carries no notice')
+  check(!published.includes('No component for'), 'a published page carries no such notice')
+}
+
+/**
+ * /petition-sections, /petition-sections-empty and /movement-frames
+ * (starterSections): the petition's three sections drawn from their rows with
+ * no frame, though each is sent one; the movement sections' frames; and a
+ * section's anchor id.
+ */
+async function checkStarterSections(origin, fixture, chrome) {
+  log('\nThe starter’s petition sections, movement frames and anchor ids')
+  const res = await get(origin, '/petition-sections')
+  const html = await res.text()
+  const drawn = sectionsOf(html)
+  check(
+    res.status === 200 && drawn.map((s) => s.type).join() === 'PetitionDistricts,PetitionRecruiters,PetitionOfficials,PetitionOfficials,PetitionOfficials' && tags(html, 'iframe').length === 0,
+    `/petition-sections draws its five petition sections and no iframe (${res.status}, ${drawn.length} drawn)`,
+  )
+  const [districts, recruiters, officials, pastEvent, quiet] = drawn.map((s) => ({ html: s.html, text: plain(s.html) }))
+
+  const bars = [...districts.html.matchAll(/<li([^>]*)>([\s\S]*?)<\/li>/g)].map(([, attributes, row]) => ({
+    few: /districts-few/.test(attributes),
+    words: plain(row),
+    width: /class="districts-bar"[^>]*style="width:([\d.]+)%"/.exec(row)?.[1] ?? null,
+  }))
+  const counts = DRIVE_DISTRICTS.districts
+  check(
+    bars.length === counts.length && bars.every((bar, i) => bar.words.startsWith(`District ${i + 1}`) && (counts[i].few || (bar.words.includes(`${counts[i].count} signers`) && bar.width === ((counts[i].count / 520) * 100).toFixed(1)))),
+    'PetitionDistricts: every district in the city’s order, its count in words beside a bar scaled to the largest',
+  )
+  const few = bars.filter((_, i) => counts[i].few)
+  check(
+    few.length === 2 && few.every((bar) => bar.few && bar.width === null && bar.words.includes('Fewer than 10')) && districts.text.includes('once it has ten signers'),
+    'PetitionDistricts: a district under ten signers says so in words, its mark with no width of its own',
+  )
+  check(districts.text.includes('2,350 of 3,413 live in Pine Valley.') && districts.text.includes('Elsewhere 1,063'), 'PetitionDistricts: how many are placed, and how many live elsewhere')
+  check(
+    DRIVE_RECRUITERS.every((r) => recruiters.text.includes(`${r.rank} ${r.name} brought ${r.count} ${r.count === 1 ? 'signer' : 'signers'}`)),
+    'PetitionRecruiters: each neighbor by name as sent, with how many they brought, the most first',
+  )
+
+  const standings = (markup) => [...markup.matchAll(/<h[34]\b[^>]*data-stance="(\w+)"[^>]*>([\s\S]*?)<\/h[34]>/g)].map(([, key, inside]) => `${key}: ${plain(inside)}${/<path d="[^"]+"/.test(inside) ? ' + shape' : ''}`)
+  check(
+    standings(officials.html).join('; ') === 'supports: 3 support + shape; opposes: 2 oppose + shape; unsaid: 6 have not said + shape',
+    `PetitionOfficials: three groups, each marked with a shape and words (${standings(officials.html).join('; ')})`,
+  )
+  const positions = DRIVE_OFFICIALS.officials.filter((o) => o.stance)
+  check(
+    positions.every((o) => new RegExp(`<a href="${o.source_url}"[^>]*>${o.source_label ?? 'Source'}<span class="visually-hidden"> for ${o.name}`).test(officials.html)) && (officials.html.match(/example\.org\/minutes/g) ?? []).length === positions.length,
+    'PetitionOfficials: every position with the link it rests on, and no link for an official who has not said',
+  )
+  check(
+    officials.text.includes('Public Safety Committee: ALPR contract renewal') && /at 1:00 PM CST|at 2:00 PM CDT/.test(officials.text) && officials.html.includes('href="https://app.backgold.com/e/pine-valley/public-safety-committee"'),
+    'PetitionOfficials: the next event in its own time zone, with the link to its page',
+  )
+  check(
+    !quiet.html.includes('data-petition-event') && standings(quiet.html).join() === 'unsaid: 1 has not said + shape',
+    'PetitionOfficials: no event when showHearing is off, and a position with no source is not marked',
+  )
+  const levels = [...html.matchAll(/<h([1-6])\b/g)].map((m) => Number(m[1]))
+  check(levels.filter((l) => l === 1).length === 1 && levels.every((l, i) => l <= (levels[i - 1] ?? 0) + 1), `one <h1>, and no heading level skipped (${levels.join(' ')})`)
+
+  check(/<section id="who-signed"[^>]*data-type="PetitionDistricts"/.test(html), 'a section’s anchor id is its id')
+  check(!/<section[^>]*\bid=/.test(recruiters.html) && !html.includes('onclick='), 'an anchor id BackGold would not accept is left off')
+
+  const empty = await get(origin, '/petition-sections-empty')
+  const nothing = await empty.text()
+  check(empty.status === 200 && sectionsOf(nothing).length === 0 && !nothing.includes('Who has signed') && tags(nothing, 'iframe').length === 0, 'with nothing to show yet, none of the three draws anything, heading and frame included')
+
+  const moving = await (await get(origin, '/movement-frames')).text()
+  const sections = sectionsOf(moving)
+  const framed = [
+    ['movement-map/lp_sections/map', 'Cameras on our streets', 'the-map'],
+    ['movement-ticker/lp_sections/ticker', 'Live from the movement', 'the-feed'],
+    ['movement-ticker/lp_sections/ticker-untitled', 'Live activity', null],
+  ]
+  check(sections.length === 5, `/movement-frames draws its five movement sections (${sections.length} drawn)`)
+  check(
+    framed.every(([address, title], i) => {
+      const [frame, ...more] = tags(sections[i].html, 'iframe')
+      return more.length === 0 && frame?.includes(`src="https://api.backgold.com/embed/${address}"`) && frame.includes(`title="${title}"`)
+    }),
+    'MovementMap and MovementTicker with an embed place BackGold’s frame, titled with the section’s heading or a plain name',
+  )
+  // The text a framed section writes, its scripts and styles aside.
+  const written = framed.map((_, i) => plain(sections[i].html.replace(/<style\b[\s\S]*?<\/style>/g, '')))
+  check(written.every((words) => words === '') && framed.every((_, i) => !/<h[1-6]\b|<a\b/.test(sections[i].html)), `and write no heading, figure or source of their own beside it (${JSON.stringify(written)})`)
+  check(framed.every(([, , id], i) => (/<section\b[^>]*\sid="([^"]*)"/.exec(sections[i].html)?.[1] ?? null) === id), 'a framed section carries its anchor id')
+  const [mapFigures, tickerFigures] = sections.slice(3).map((s) => s.html)
+  check(
+    [mapFigures, tickerFigures].every((markup) => tags(markup, 'iframe').length === 0 && plain(markup).includes('17 Counties with cameras') && !markup.includes('auto:') && !markup.includes('Counted live')) &&
+      mapFigures.includes('>Cameras on our streets</h2>') && plain(mapFigures).includes('Mapped') && mapFigures.includes('href="https://www.openstreetmap.org"') && !mapFigures.includes('Plate readers') &&
+      tickerFigures.includes('>Live from the movement</h2>'),
+    'with no embed, each draws its heading and the figures the organization wrote, the map its source too, with no live figure or legend row among them',
+  )
+
+  if (!chrome) return log('  (no CHROME_BIN: how far off the event is was not read in a browser)')
+  const browser = await headlessChrome(chrome)
+  try {
+    await browser.open(`${origin}/petition-sections`, 'light')
+    const cards = await browser.evaluate(`[...document.querySelectorAll('[data-petition-event]')].map((card) => card.hidden ? 'hidden' : card.querySelector('[data-petition-event-soon]').textContent)`)
+    check(cards.length === 2 && /^in 2[456] days$/.test(cards[0]) && cards[1] === 'hidden', `in the browser, the event says how far off it is, and one whose day is past is taken away (${cards.join(', ')})`)
+    const marks = await browser.evaluate(`[...document.querySelectorAll('.districts-few .districts-bar')].map((bar) => bar.getBoundingClientRect().width)`)
+    check(marks.length === 2 && marks.every((width) => width === 10), `the small districts' marks are one length (${marks.join(', ')})`)
+    for (const width of [375, 1280]) {
+      await browser.width(width)
+      const wide = await browser.evaluate('document.documentElement.scrollWidth')
+      check(wide <= width, `/petition-sections fits a ${width}px screen (${wide}px)`)
+    }
+  } finally {
+    await browser.close()
+  }
+}
+
+// ── The starter's courses ────────────────────────────────────────────────────
+
+/** The preview link of a course whose title is being edited (GET /preview/:token, an entry's draft). */
+const COURSE_PREVIEW_TOKEN = 'tok_e2e_course'
+const courseDraft = (course, areas) => ({ entry: { ...courseEntry(course), title: 'Reading the Budget, Revised', body: { markdown: '' }, fields: {} }, areas })
+
+/** A handout, as the api lists a lesson's or a course's `materials`. */
+const HANDOUT = { title: 'Budget worksheet', url: 'https://api.backgold.com/api/media-files/med_worksheet.pdf', file_name: 'worksheet.pdf', content_type: 'application/pdf', size_bytes: 184320 }
+
+/**
+ * The starter's organization teaches: the fixture's courses (the budget
+ * course with a workbook, and a handout for each of its lessons), one with no
+ * lessons yet and one free lesson on YouTube, beside a page at /join. Any
+ * other template's data is returned as it is.
+ */
+function withStarterCourses(data) {
+  if (TEMPLATE_NAME !== 'astro-starter') return data
+  const open = { publish_at: '2026-09-05T12:00:00.000Z', updated_at: '2026-09-05T12:00:00.000Z', hero: null, access: 'public', locked: false, lock: null, progress: null, body: { markdown: '' }, materials: [] }
+  const lesson = { id: 'les_welcome', slug: 'welcome', title: 'Welcome', summary: null, url: '/courses/first-look/welcome', hero: null, duration_seconds: null, position: 1, access: 'public', locked: false, lock: null, completed: false, completed_at: null, position_seconds: null }
+  const courses = [
+    {
+      ...ACADEMY_COURSE,
+      hero: { url: 'https://api.backgold.com/api/media-files/med_course-cover' },
+      materials: [{ ...HANDOUT, title: 'Course workbook' }],
+      handouts: [HANDOUT, { ...HANDOUT, title: 'Not a link', url: 'javascript:alert(1)' }],
+    },
+    { ...ACADEMY_MEMBERS_COURSE, materials: [] },
+    { ...open, id: 'crs_soon', slug: 'coming-soon', title: 'Coming Soon', summary: 'The first lesson is being filmed.', url: '/courses/coming-soon', lesson_count: 0, total_seconds: null, lessons: [] },
+    // A slug this site asks no lessons for (src/lib/courses.ts).
+    { ...open, id: 'crs_dotted', slug: 'budget-v2.0', title: 'The Budget, Second Edition', summary: 'The new edition of the budget course.', url: '/courses/budget-v2.0', lesson_count: 0, total_seconds: null, lessons: [] },
+    // The video the Content API's own example names.
+    { ...open, id: 'crs_first', slug: 'first-look', title: 'A First Look', summary: null, url: '/courses/first-look', lesson_count: 1, total_seconds: null, lessons: [lesson], imported: 'https://www.youtube.com/watch?v=pV7c4Lh2TmQ' },
+  ]
+  const home = data.pages[0]
+  const join = { ...home, id: 'lp_join', slug: 'join', title: 'Join', url: '/join', is_home: false, takes_donations: false }
+  return {
+    ...withCourseEntries(data, courses),
+    courses,
+    pages: [...data.pages, join],
+    page: (slug, headline) => {
+      if (slug !== 'join') return data.page(slug, headline)
+      const every = data.page('every-section', headline)
+      return { ...every, page: { ...every.page, id: 'lp_join', slug, title: 'Join', url: '/join' }, sections: EVERY_SECTION.filter((s) => s.type === 'Membership') }
+    },
+  }
+}
+
+/**
+ * The starter's courses both ways a site on it runs: on a site key, signing
+ * visitors in through its own /auth/ routes, and as BackGold hosts it
+ * (first-party, on a Worker of its own against the same fixture), through
+ * @backgold/astro's /_backgold/ routes with no key.
+ */
+async function checkStarterCourses(origin, fixture, chrome) {
+  await checkCoursePages(origin, fixture, { hosted: false })
+  const hosted = await startFirstPartyWorker(join(work, 'site'), fixture, 'courses')
+  try {
+    await checkCoursePages(hosted.origin, fixture, { hosted: true })
+  } finally {
+    await killTree(hosted.child)
+  }
+  check(!readFileSync(join(work, 'wrangler-courses.log'), 'utf8').includes(WEBHOOK_SECRET), 'no secret reached the hosted Worker’s log')
+  if (chrome) await checkCourseLook(origin, fixture, chrome)
+}
+
+/** The syllabus, a lesson, the locked lessons' doors and saved progress in the HTML alone, signed out and signed in. */
+async function checkCoursePages(origin, fixture, { hosted }) {
+  log(`\nThe starter’s courses, ${hosted ? 'as BackGold hosts it (/_backgold/)' : 'on site keys (/auth/)'}`)
+  const base = hosted ? '/_backgold' : '/auth'
+  const back = hosted ? 'return' : 'to'
+  const signInTo = (path, title) => `${base}/sign-in?${new URLSearchParams({ [back]: path, title })}`
+  const linked = (html, href) => html.includes(`href="${href.replace(/&/g, '&amp;')}"`)
+  const read = async (path, reader = get) => {
+    const res = await reader(origin, path)
+    const html = await res.text()
+    return { status: res.status, html, words: plain(html.slice(html.indexOf('<main'), html.lastIndexOf('</main>'))), cache: res.headers.get('cache-control') ?? '', edge: res.headers.get('x-backgold-cache') }
+  }
+  const unstored = (page) => /no-store/.test(page.cache) && page.edge === null
+  const levy = lessonAt('the-levy-line')
+  const notes = 'Where each dollar of the levy lands.'
+
+  // The other set of routes answers 404, so a page that linked to it would strand the visitor.
+  const other = await get(origin, `${hosted ? '/auth' : '/_backgold'}/sign-in`)
+  check(other.status === 404, `${hosted ? '/auth/' : '/_backgold/'} answers 404 here (${other.status})`)
+
+  let page = await read(courseAt)
+  check(page.status === 200 && /<h1[^>]*>Reading the Budget<\/h1>/.test(page.html) && tags(page.html, 'h1').length === 1, `a course's page is its syllabus, the course its one <h1> (${page.status})`)
+  const hrefs = ACADEMY_COURSE.lessons.map((l) => l.url)
+  check(hrefs.every((href) => linked(page.html, href)), 'with a link to every lesson')
+  check(['Free · 5:00', 'Sign in to open · 7:00', 'For members · 7:00', '3 lessons · 19 min'].every((w) => page.words.includes(w)), 'each with what it takes to open it and its length')
+  check(linked(page.html, signInTo(courseAt, 'Reading the Budget')) && !/<progress\b/.test(page.html) && !page.words.includes('Course workbook'), 'signed out, a way to sign in, no progress, and no materials of a course not open to them')
+  for (const href of [...hrefs, '/courses', ...ACADEMY_MEMBERS_COURSE.lessons.map((l) => l.url)]) {
+    const { status } = await read(href)
+    check(status === 200, `${href} is 200 (${status})`)
+  }
+  page = await read(lessonAt('no-such-lesson'))
+  check(page.status === 404, `a lesson the course does not have is the 404 (${page.status})`)
+
+  page = await read('/courses/coming-soon')
+  check(page.status === 200 && page.words.includes('The first lesson is being filmed.') && page.words.includes('No lessons published yet.') && page.words.includes('0 lessons'), 'a course with no lessons says so')
+  check(!/class="lesson-list"|<progress\b|class="button"/.test(sectionsOf(page.html).find((s) => s.type === 'Course').html) && !/\b(undefined|null|NaN)\b/.test(page.words), 'and draws no empty list, no bar and no button')
+
+  page = await read('/courses/budget-v2.0')
+  check(page.status === 200 && tags(page.html, 'h1').length === 1 && /<h1[^>]*>The Budget, Second Edition<\/h1>/.test(page.html) && page.words.includes('The new edition of the budget course.') && !/class="lesson-list"/.test(page.html), `a course whose slug its lessons cannot be read by is drawn as its entry, with one <h1> (${page.status})`)
+
+  page = await read(lessonAt('where-the-money-goes'))
+  const sources = tags(page.html, 'source')
+  check(page.status === 200 && /<h1[^>]*>Where the money goes<\/h1>/.test(page.html) && tags(page.html, 'h1').length === 1 && page.words.includes(notes) && page.words.includes('Lesson 1 of 3 · 5:00'), 'the free lesson opens for anyone, with its notes')
+  check(new RegExp(`<link rel="canonical" href="[^"]*${lessonAt('where-the-money-goes')}"`).test(page.html), 'its canonical address is the one under its course')
+  check(
+    sources.length === 3 && /size=720"/.test(sources[0]) && /media="\(max-width: 48rem\)"/.test(sources[0]) && /size=1080"/.test(sources[1]) && /goes\.mp4"/.test(sources[2]),
+    'its player has the small copy for a phone, the large one, then the original',
+  )
+  check(page.words.includes('Budget worksheet (PDF, 180 KB)') && !page.html.includes('javascript:') && !page.words.includes('Not a link'), 'its materials are listed, an unsafe address left out')
+  check(/<a [^>]*rel="next"/.test(page.html) && linked(page.html, levy) && !/<a [^>]*rel="prev"/.test(page.html), 'the first lesson has a next and no previous')
+  check(!/<form\b[^>]*data-finish/.test(page.html), 'signed out, there is nothing to mark')
+  page = await read(lessonAt('where-the-money-goes'))
+  check(page.edge === 'HIT', `and its page is a stored one (X-Backgold-Cache: ${page.edge})`)
+
+  page = await read(levy)
+  check(page.status === 200 && page.words.includes('Sign in to open this lesson') && linked(page.html, signInTo(levy, 'The levy line, in Reading the Budget')), 'a locked lesson is a page with its door, back to the lesson after signing in')
+  check(!/<video\b|\.mp4/.test(page.html) && !page.words.includes(notes) && !page.words.includes('Budget worksheet'), 'and not its video, notes or materials')
+  check(/<a [^>]*rel="prev"/.test(page.html) && /<a [^>]*rel="next"/.test(page.html), 'the middle lesson has a previous and a next')
+  page = await read(lessonAt('asking-at-the-hearing'))
+  check(page.words.includes(`This lesson is for members of ${ACADEMY_ORG}.`) && linked(page.html, '/join') && !/<form\b|\$\d/.test(page.html.slice(page.html.indexOf('class="tile lesson-door"'), page.html.indexOf('class="lesson-side"'))), 'a members lesson leads to the page about joining, with no form or price of its own')
+  check(/<a [^>]*rel="prev"/.test(page.html) && !/<a [^>]*rel="next"/.test(page.html), 'the last lesson has a previous and no next')
+
+  const door = await get(origin, signInTo(levy, 'The levy line'))
+  check(door.status === 302 && new URL(door.headers.get('location')).pathname === '/site-signin', `the door's link goes to BackGold's sign-in (${door.status})`)
+  const landed = await get(origin, `${base}/visitor?${new URLSearchParams({ code: ACADEMY_CODE, [back]: levy })}`)
+  check(landed.status === 302 && landed.headers.get('location').replace('#signed-in', '') === levy && landed.headers.getSetCookie().some((c) => c.startsWith(`bg_visitor=${ACADEMY_TOKEN};`)), `and comes back to the lesson signed in (${landed.headers.get('location')})`)
+
+  page = await read(levy, signedIn)
+  check(page.html.includes('the-levy-line.mp4#t=72"') && page.words.includes('Picks up at 1:12, where you stopped.') && page.words.includes(notes), 'signed in, the lesson opens where the visitor stopped, with no script')
+  check(unstored(page), `and is never stored (${page.cache}, X-Backgold-Cache: ${page.edge})`)
+  check(page.words.includes('1 of 3 lessons finished') && /<form method="post" action="[^"]*" data-finish="false" hidden/.test(page.html) && page.html.includes(`action="${base}/progress"`), 'with the visitor’s progress and Mark as finished')
+  page = await read(lessonAt('asking-at-the-hearing'), signedIn)
+  check(page.words.includes('Join to open this lesson') && page.words.includes('You are signed in as Robin.') && linked(page.html, `${base}/sign-out?${new URLSearchParams({ [back]: lessonAt('asking-at-the-hearing') })}`), 'a members lesson stays locked for them, naming who is signed in and the way out')
+
+  // The form as the page without script sends it: every hidden field of the one on show.
+  page = await read(levy, signedIn)
+  const form = /<form\b[^>]*data-finish="true"[^>]*>([\s\S]*?)<\/form>/.exec(page.html)[1]
+  const fields = new URLSearchParams([...form.matchAll(/name="([^"]+)" value="([^"]*)"/g)].map((m) => [m[1], decode(m[2])]))
+  const post = (headers, body = fields) => get(origin, `${base}/progress`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: origin, ...headers }, body: body.toString() })
+  let res = await post({ Cookie: COOKIE })
+  check(res.status === 303 && res.headers.get('location') === levy, `Mark as finished saves without script and comes back to the lesson (${res.status}, ${res.headers.get('location')})`)
+  const saved = fixture.state.progress.at(-1)
+  check(saved.course === 'reading-the-budget' && saved.lesson === 'the-levy-line' && saved.completed === true, `BackGold was told (${JSON.stringify(saved)})`)
+  page = await read(levy, signedIn)
+  check(page.words.includes('2 of 3 lessons finished') && /data-finish="true" hidden/.test(page.html) && !page.words.includes('Picks up at'), 'and the lesson reads finished')
+  check(page.words.includes('This lesson · Finished · 7:00'), 'in words in the list of lessons too, where it is the one being read')
+  page = await read(courseAt, signedIn)
+  check(page.words.includes('2 of 3 lessons finished') && page.words.split('Finished ·').length === 3 && /<progress max="3" value="2"/.test(page.html), 'as does the syllabus, on both lessons')
+  check(unstored(page) && page.words.includes('Course workbook (PDF, 180 KB)'), `which is never stored, and lists the course's own materials (${page.cache}, X-Backgold-Cache: ${page.edge})`)
+  page = await read(courseAt)
+  check(!/<progress\b/.test(page.html) && !page.words.includes('Finished') && !page.words.includes('Robin'), 'and no one else sees it')
+
+  res = await post({})
+  check(res.status === 303 && res.headers.get('location').startsWith(`${base}/sign-in?`), `without the cookie the form leads to the sign-in door (${res.headers.get('location')})`)
+  res = await post({ Cookie: COOKIE, Origin: 'https://evil.example' })
+  check(res.status === 403, `and one from another site is refused (${res.status})`)
+  res = await post({ Cookie: COOKIE }, new URLSearchParams({ ...Object.fromEntries(fields), return: '//evil.example/' }))
+  check(res.status === 303 && res.headers.get('location') === '/', `its way back never leaves the site (${res.headers.get('location')})`)
+  if (!hosted) {
+    // Neither body below is ever finished, so an answer shows the route did not wait for it.
+    const unfinished = (headers, start) =>
+      new Promise((done, failed) => {
+        const { hostname, port } = new URL(origin)
+        const req = httpRequest({ hostname, port, path: '/auth/progress', method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: origin, ...headers } }, (answer) => {
+          done(answer.statusCode)
+          answer.resume()
+          req.destroy()
+        })
+        req.on('error', failed)
+        req.setTimeout(15000, () => req.destroy(new Error('no answer while the body was unfinished')))
+        req.write(start)
+      })
+    const told = fixture.state.progress.length
+    const declared = await unfinished({ 'Content-Length': '1000000' }, 'course=reading-the-budget')
+    check(declared === 413, `a body whose Content-Length is over 2048 is refused before it is read (${declared})`)
+    const endless = await unfinished({ 'Transfer-Encoding': 'chunked', Cookie: COOKIE }, `course=${'a'.repeat(4000)}`)
+    check(endless === 413 && fixture.state.progress.length === told, `and one with no length is read no further than that (${endless})`)
+  }
+  // The lesson goes back as it was, for what reads the fixture next.
+  res = await signedIn(origin, `${base}/progress`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify({ course: 'reading-the-budget', lesson: 'the-levy-line', completed: false }) })
+  const undone = await res.json()
+  check(res.status === 200 && undone.course.completed === 1, `the script's JSON undoes it and is answered with the course's progress (${JSON.stringify(undone.course)})`)
+
+  page = await read('/courses/first-look/welcome', signedIn)
+  const frame = tags(page.html, 'iframe').find((t) => t.includes('youtube')) ?? ''
+  check(/youtube-nocookie\.com\/embed\/pV7c4Lh2TmQ\?[^"]*enablejsapi=1/.test(frame) && /\bdata-youtube\b/.test(frame), `a lesson on YouTube plays in its player, which says where it stopped (${frame})`)
+
+  if (!hosted) {
+    page = await read(`/preview?bg_preview=${COURSE_PREVIEW_TOKEN}&path=${courseAt}`)
+    check(page.status === 200 && /<h1[^>]*>Reading the Budget, Revised<\/h1>/.test(page.html) && hrefs.every((href) => linked(page.html, href)), 'a course’s draft previews as its syllabus: the draft’s title over the published lessons')
+  }
+
+  page = await read(`/blog/${GATED_SLUG}`)
+  check(linked(page.html, signInTo(`/blog/${GATED_SLUG}`, 'The members briefing')), 'a gated entry’s sign-in link works here too')
+  const kitchen = sectionsOf((await read('/kitchen-sink')).html)
+  const pinned = (type) => kitchen.find((s) => s.type === type)?.html ?? ''
+  check(/<h2[^>]*>Reading the Budget<\/h2>/.test(pinned('Course')) && /<h2[^>]*>Where the money goes<\/h2>/.test(pinned('Lesson')), 'on a page, the Course and Lesson sections draw the course they were given, under an <h2>')
+}
+
+/** The same pages in Chrome at 1280 and 375: nothing scrolls sideways, and the lesson's script saves in place. */
+async function checkCourseLook(origin, fixture, chrome) {
+  log('\nThe starter’s courses in Chrome at 1280 and 375')
+  if (SHOTS) mkdirSync(SHOTS, { recursive: true })
+  const browser = await headlessChrome(chrome)
+  try {
+    for (const width of [1280, 375]) {
+      await browser.width(width)
+      await browser.clearCookies()
+      const look = async (path, name) => {
+        await browser.open(`${origin}${path}`, 'light')
+        const over = await browser.evaluate('document.documentElement.scrollWidth - window.innerWidth')
+        check(over <= 0, `${width}: ${name} has no horizontal scroll (${over}px over)`)
+        if (SHOTS) await browser.shot(join(SHOTS, `${name}-${width}.png`))
+      }
+      await look(courseAt, 'course-signed-out')
+      await look(lessonAt('where-the-money-goes'), 'lesson-free')
+      await look(lessonAt('the-levy-line'), 'lesson-locked-sign-in')
+      await look(lessonAt('asking-at-the-hearing'), 'lesson-locked-members')
+      await browser.open(`${origin}/auth/visitor?code=${ACADEMY_CODE}&to=${encodeURIComponent(courseAt)}`, 'light')
+      await look(courseAt, 'course-signed-in')
+      await look(lessonAt('the-levy-line'), 'lesson-signed-in')
+      const press = (finish) => browser.evaluate(`(async () => {
+        const [button, other] = ['${finish}', '${!finish}'].map((v) => document.querySelector('[data-finish="' + v + '"] button'))
+        button.focus()
+        button.click()
+        for (let i = 0; i < 100 && other.closest('form').hidden; i++) await new Promise((r) => setTimeout(r, 50))
+        const said = (from) => ['[data-lesson-here]', '[data-course-progress]'].map((part) => from.querySelector(part).textContent.replace(/\\s+/g, ' ').trim()).join(' | ')
+        const reloaded = new DOMParser().parseFromString(await (await fetch(location.href)).text(), 'text/html')
+        const row = document.querySelector('[data-lesson-here]')
+        return { said: said(document), server: said(reloaded), marked: row.classList.contains('lesson-finished'), stayed: window.__stayed === true, live: document.querySelectorAll('main :is([aria-live], [role="status"], [role="alert"])').length, swapped: button.closest('form').hidden && !other.closest('form').hidden, focus: document.activeElement === other, count: document.querySelector('[data-count]').textContent, bar: document.querySelector('[data-course-progress] progress').value }
+      })()`)
+      await browser.evaluate('window.__stayed = true')
+      const done = await press(true)
+      check(done.swapped && done.focus && done.count === '2 of 3 lessons finished' && done.bar === 2 && fixture.state.progress.at(-1)?.completed === true, `${width}: Mark as finished saves in place, moves the count and keeps the focus (${JSON.stringify(done)})`)
+      check(done.stayed && done.marked && done.said.startsWith('✓The levy lineThis lesson · Finished · 7:00 | ') && done.said === done.server, `${width}: the lesson's row reads finished with no reload, in the words a reload has (${done.said})`)
+      const undone = await press(false)
+      check(undone.swapped && undone.focus && undone.count === '1 of 3 lessons finished' && fixture.state.progress.at(-1)?.completed === false, `${width}: and its undo puts it back (${JSON.stringify(undone)})`)
+      check(undone.stayed && !undone.marked && undone.said.startsWith('2The levy lineThis lesson · 7:00 | ') && undone.said.endsWith('7 min left') && undone.said === undone.server, `${width}: its row and what is left of the course with it (${undone.said})`)
+      check(done.live === 0 && undone.live === 0, `${width}: and the change is said by the focus alone, with no live region to repeat it`)
+    }
+  } finally {
+    await browser.close()
+  }
+}
+
+/**
+ * The starter's conventions: the candidate forum's page, program and
+ * registration at /events/candidate-forum (the fixture answers its
+ * convention read with the contract's example), a plain event beside it, and
+ * the phases; then the same site bound to that event (/__site-event), with
+ * the convention's pages at its own addresses and the organization's pages
+ * made of Convention sections. Unbound again, the site is what it was.
+ */
+async function checkStarterConvention(origin, fixture, chrome) {
+  const path = '/events/candidate-forum'
+  const control = (to) => fetch(`${fixture.origin}${to}`, { method: 'POST' })
+  const republish = async () => {
+    const hook = await signedWebhook(origin, fixture.bump(fixture.state.headline), WEBHOOK_SECRET)
+    if (hook.status !== 204) throw new Error(`the webhook answered ${hook.status}`)
+  }
+  const read = async (to) => {
+    const res = await get(origin, to)
+    const html = await res.text()
+    const main = html.slice(html.indexOf('<main'), html.lastIndexOf('</main>'))
+    return {
+      status: res.status,
+      html,
+      main,
+      words: plain(main),
+      h1: [...main.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => plain(m[1])).join(' | '),
+      title: plain(/<title>([\s\S]*?)<\/title>/.exec(html)?.[1] ?? ''),
+      canonical: /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1]?.replace(origin, ''),
+      noindex: /<meta name="robots" content="noindex"/.test(html),
+      unstored: /no-store/.test(res.headers.get('cache-control') ?? '') && res.headers.get('x-backgold-cache') !== 'HIT',
+      location: res.headers.get('location'),
+      types: sectionsOf(html).map((s) => s.type),
+    }
+  }
+  const linked = (page, href) => page.main.includes(`href="${href}"`)
+  const frameOf = (page) => /<iframe[^>]*data-bg-embed[^>]*src="([^"]+)"/.exec(page.main)?.[1]?.replace(/&amp;/g, '&') ?? ''
+  const inOrder = (page) => [...page.main.matchAll(/<h([1-6])\b/g)].map((m) => Number(m[1])).every((level, i, all) => level <= (all[i - 1] ?? 0) + 1)
+  const event = 'Harlow County candidate forum'
+  const held = fixture.data.events.conventions['candidate-forum']
+  const look = async (browser, width, to, name) => {
+    await browser.width(width)
+    await browser.open(`${origin}${to}`, 'light')
+    const over = await browser.evaluate('document.documentElement.scrollWidth - window.innerWidth')
+    check(over <= 0, `${width}: ${name} has no horizontal scroll (${over}px over)`)
+    if (SHOTS) await browser.shot(join(SHOTS, `convention-${name}-${width}.png`))
+  }
+
+  log('\nThe starter’s convention page (/events/candidate-forum)')
+  let page = await read(path)
+  check(page.status === 200 && page.unstored && page.h1 === event, `${path} is the convention's page, its name the one <h1>, never stored (${page.status}, ${page.h1})`)
+  check(page.canonical === path && page.title.startsWith(event) && !page.noindex && /<meta name="description" content="October 14, 2026 · Harlow Civic Hall"/.test(page.html), `its head has its title, its day and its own address (${page.title}, ${page.canonical})`)
+  check(
+    page.types.join() === 'ConventionHero,ConventionFacts,ConventionPackages,ConventionAddOns,ConventionProgram,ConventionSpeakers,ConventionSponsors,ConventionRegister' && inOrder(page),
+    `each part it holds is drawn once, its headings in order (${page.types.join(', ')})`,
+  )
+  check(page.words.includes('$75 · Early price until Sep 30') && page.words.includes('then $100 after Sep 30') && page.words.includes('12 left'), 'it prints the price, how long it lasts, the next one and what is left')
+  check(page.words.includes('88 registered') && page.words.includes('12 seats left') && page.words.includes('Get directions'), 'the facts count who has registered and the seats left, with directions')
+  check(new RegExp(`<a href="${path}\\.ics"[^>]*>Add to calendar</a>`).test(sectionsOf(page.html).find((s) => s.type === 'ConventionFacts')?.html ?? ''), 'and link its calendar file')
+  const offers = Object.fromEntries([...page.main.matchAll(/<td\b[^>]*data-package="([^"]+)"[^>]*>([\s\S]*?)<\/td>/g)].map((m) => [m[1], m[2]]))
+  check(offers.ett_7c2?.includes(`href="${path}/register?package=ett_7c2"`) && /Choose<span[^>]*> Dinner seat</.test(offers.ett_7c2), 'a package on sale has Choose, naming it, to the registration')
+  check(plain(offers.ett_7c3 ?? '') === 'Sold by access code Register with your code' && !offers.ett_7c3.includes('package='), 'one sold by access code shows no price and nothing to choose')
+  check(
+    /<table[^>]*role="table"/.test(page.main) && tags(page.main, 'th').filter((t) => t.includes('scope="row"')).length === 5 && /<th scope="row"[^>]*>Receptions<\/th>\s*<td[^>]*>Not included<\/td>\s*<td[^>]*>Included<\/td>/.test(page.main),
+    'the comparison is a table: a row for each thing a seat includes, in words',
+  )
+  check(page.words.includes('Reception before dinner') && page.words.includes('Included in Host committee · With a package or on its own') && page.words.includes('31 left'), 'the add-on says what includes it, how it is sold and what is left')
+  check(page.words.includes('Reception with the candidates') && page.words.includes('Main hall · Dana Whitfield') && linked(page, `${path}/program`), 'the program is outlined, with the whole of it at /program')
+  check(page.words.includes('Rail Street Hardware') && page.words.includes('$1,000') && page.words.includes('Included seats × 8') && linked(page, held.convention.sponsors.purchase_url), 'the sponsors are thanked, and a sponsorship leads to BackGold’s page for it')
+  check(linked(page, `${path}/register`) && !/<(form|iframe|input)\b/.test(page.main), 'Register leads to the registration, and the page has no form or frame of its own')
+
+  page = await read(`${path}/program`)
+  check(page.status === 200 && page.unstored && page.h1 === 'The program, day by day' && page.canonical === `${path}/program` && inOrder(page), `/program is the whole program, never stored (${page.status}, ${page.h1})`)
+  check(page.words.includes('Every candidate on the county ballot, five minutes each.') && page.words.includes('Chairs the county party and its rules committee.') && /<time datetime="2026-10-17T22:30:00.000Z">\d/.test(page.main), 'each session with its time and description, then the speakers in full')
+  page = await read(`${path}/register?package=ett_7c2`)
+  check(page.status === 200 && page.unstored && page.noindex && page.h1 === 'Register', `/register is the registration, never stored or indexed (${page.status}, ${page.h1})`)
+  check(frameOf(page) === `https://secure.backgold.com/embed/e/pine-valley/candidate-forum?package=ett_7c2` && page.words.includes('Your package: Dinner seat · $75') && !/<(form|input)\b/.test(page.main), `it is BackGold's frame, opened on the package the address names (${frameOf(page)})`)
+  page = await read(`${path}/register?package=ett_not_this_event`)
+  check(frameOf(page) === 'https://secure.backgold.com/embed/e/pine-valley/candidate-forum' && !page.words.includes('Your package'), 'a package it does not list is dropped')
+
+  page = await read('/events/gotv-dinner')
+  check(page.status === 200 && page.types.length === 0 && frameOf(page).includes('/embed/e/pine-valley/gotv-dinner'), 'an event that is no convention keeps its plain page and frame')
+  for (const to of ['/events/gotv-dinner/program', '/events/gotv-dinner/register', '/events/no-such-event/register', '/packages']) {
+    page = await read(to)
+    check(page.status === 404, `${to} is the 404 (${page.status})`)
+  }
+
+  const phase = (name) => control(`/__convention?phase=${name}`)
+  try {
+    fixture.data.events.conventions['candidate-forum'] = 'fail'
+    page = await read(path)
+    check(page.status === 200 && page.types.length === 0 && frameOf(page).includes('/embed/e/pine-valley/candidate-forum') && page.unstored, `a failed convention read draws the event's plain page, not stored (${page.status})`)
+    page = await read(`${path}/register`)
+    check(page.status === 404, `and /register is the 404 (${page.status})`)
+    fixture.data.events.conventions['candidate-forum'] = held
+
+    await phase('announced')
+    page = await read(path)
+    check(page.words.includes('Registration opens August 1, 2026') && !page.main.includes(`${path}/register`) && !/closed/i.test(page.words) && !page.words.includes('12 left') && !page.words.includes('seats left') && !page.words.includes('31 left'), 'before sales it says when registration opens, offers none, counts nothing left and never says closed')
+    page = await read(`${path}/register`)
+    check(frameOf(page) === '' && page.words.includes('Registration opens August 1, 2026') && page.words.includes('The packages') && !page.words.includes('Choose'), 'and /register lists the packages with no frame')
+    await control('/__convention?shape=announced')
+    page = await read(path)
+    check(page.words.includes('Registration is not open yet') && !/registration (has )?closed/i.test(page.words), 'with no day to give it says registration is not open yet, though every package reads closed')
+    await control('/__convention?shape=full')
+    await phase('sold_out')
+    page = await read(path)
+    check(page.words.includes('Sold out') && page.words.includes('See what is left') && !page.main.includes(`class="button" href="${path}/register"`), 'sold out, it says so, and leads to what is left')
+    await phase('during')
+    page = await read(path)
+    check(page.types.indexOf('ConventionProgram') < page.types.indexOf('ConventionFacts') && linked(page, `${path}/register`), 'under way, the program comes first and registration is still open')
+    await phase('after')
+    page = await read(path)
+    check(page.words.includes('This convention has ended.') && !page.words.includes('$') && !page.main.includes(`${path}/register`) && page.words.includes('Rail Street Hardware'), 'over, it says so, with no price and no registration, and keeps its thanks')
+    check(!page.main.includes('.ics"'), 'and offers no calendar file')
+  } finally {
+    fixture.data.events.conventions['candidate-forum'] = held
+    await control('/__convention?shape=full')
+    await phase('on_sale')
+  }
+
+  log('\nThe starter as a convention site (site.event: the candidate forum)')
+  const unbound = (await read('/')).html
+  const ALL = ['ConventionHero', 'ConventionFacts', 'ConventionPackages', 'ConventionProgram', 'ConventionSpeakers', 'ConventionSponsors', 'ConventionRegister', 'ConventionPages']
+  const own = fixture.data.page
+  const base = own('home', fixture.state.headline)
+  // A page of the eight sections (at their plain layouts, or the fuller ones) on whatever site is asked, and two pages for "Before you go".
+  const sectionsPage = (slug, fuller) => ({
+    ...base,
+    page: { ...base.page, id: `lp_${slug}`, slug, title: 'Every convention section', url: `/${slug}`, is_home: false },
+    sections: ALL.map((type) => ({ id: `${slug}-${type}`, type, band: 'plain', bleed: 'full', variant: fuller[type] ?? null, copy: type === 'ConventionFacts' || type === 'ConventionHero' ? {} : { heading: `Own words for ${type}` }, media: {}, links: [], options: {} })),
+  })
+  const unwrite = withWrittenPages(fixture, { PageResponse: base }, [
+    { slug: 'hotel-and-travel', title: 'Hotel and travel', description: 'The room block and the airport.' },
+    { slug: 'questions', title: 'Questions', description: null },
+  ])
+  const written = fixture.data.page
+  const made = {
+    'convention-sections': sectionsPage('convention-sections', {}),
+    'convention-sections-full': sectionsPage('convention-sections-full', { ConventionPackages: 'full', ConventionProgram: 'full', ConventionSpeakers: 'grid', ConventionRegister: 'frame' }),
+  }
+  fixture.data.page = (slug, headline) => made[slug] ?? written(slug, headline)
+  const pages = fixture.data.pages
+  fixture.data.pages = [...pages, ...Object.values(made).map(({ page: { id, slug, title, url } }) => ({ ...pages[0], id, slug, title, url, is_home: false }))]
+  try {
+    await republish()
+    page = await read('/convention-sections')
+    check(page.status === 200 && page.types.length === 0 && page.h1 === 'Every convention section', `on a site bound to no event the eight Convention sections draw nothing (${page.types.join(', ')})`)
+
+    await control('/__site-event?slug=candidate-forum')
+    await republish()
+    page = await read('/')
+    check(page.status === 200 && page.unstored && page.h1 === event && page.title === event && page.canonical === '/', `/ is the convention's page, never stored (${page.status}, ${page.title}, ${page.canonical})`)
+    check(['/packages', '/program', '/sponsors', '/register', '/register?package=ett_7c2'].every((to) => linked(page, to)) && !/\/events\/candidate-forum(?!\.ics")/.test(page.main), 'its links are the site’s own addresses, the event’s calendar file the one address under /events/ it links')
+    check(linked(page, `${path}.ics`), 'and its facts link that calendar file')
+    check(page.words.includes('Before you go') && page.words.includes('Hotel and travel The room block and the airport.') && linked(page, '/questions'), 'it lists the pages the organization wrote')
+    for (const [to, h1, words] of [
+      ['/packages', 'Choose a package', 'Reception before dinner'],
+      ['/program', 'The program, day by day', 'Every candidate on the county ballot'],
+      ['/speakers', 'Who is speaking', 'Chairs the county party'],
+      ['/sponsors', 'With thanks to', 'Included seats × 8'],
+      ['/register', 'Register', 'Harlow Civic Hall'],
+    ]) {
+      page = await read(to)
+      check(page.status === 200 && page.unstored && page.h1 === h1 && page.words.includes(words) && page.canonical === to && page.noindex === (to === '/register') && inOrder(page) && page.title.endsWith(` · ${event}`), `${to} is its own page, never stored (${page.status}, ${page.h1}, ${page.title})`)
+    }
+    check(frameOf(page).startsWith('https://secure.backgold.com/embed/e/pine-valley/candidate-forum'), 'and /register is BackGold’s frame')
+    for (const [from, to] of [[path, '/'], [`${path}/register?package=ett_7c2`, '/register?package=ett_7c2'], [`${path}/program`, '/program']]) {
+      page = await read(from)
+      check(page.status === 302 && page.location === to, `${from} leads to ${to} (${page.status} ${page.location})`)
+    }
+    page = await read('/events/gotv-dinner')
+    check(page.status === 200 && frameOf(page).includes('gotv-dinner'), 'another event keeps its page')
+
+    page = await read('/convention-sections')
+    check(page.types.join() === ALL.join() && page.h1 === event && inOrder(page), `bound, each of the eight sections draws, the hero the page's <h1> (${page.types.join(', ')})`)
+    check(page.unstored && !page.noindex && (await read('/convention-sections')).unstored, 'a page made of them is never stored, read twice, and is indexed')
+    check(ALL.slice(2).every((type) => page.words.includes(`Own words for ${type}`)) && page.words.includes('$75 · Early price until Sep 30') && page.words.includes('Hotel and travel'), 'each under the organization’s own heading, with the event’s facts')
+    page = await read('/convention-sections-full?package=ett_7c2')
+    check(page.words.includes('Add to your registration') && page.words.includes('Every candidate on the county ballot') && page.words.includes('Chairs the county party') && frameOf(page).endsWith('?package=ett_7c2'), 'the fuller layouts draw the add-ons, every session, the biographies and the registration frame')
+    check(page.noindex && page.unstored, 'and the page that holds the registration frame is never indexed or stored')
+
+    // A Convention section outside a page's own: in a list's intro page, and in the areas of an entry, a list and a term.
+    const { entryAreas, entries } = fixture.data
+    const entryAt = `/blog/${entries.post[0].slug}`
+    const termAt = `/blog/tag/${entries.post.flatMap((e) => e.terms).find((term) => term.taxonomy === 'tag').slug}`
+    const facts = (to) => to.html.includes('data-type="ConventionFacts"')
+    try {
+      for (const to of ['/blog', entryAt, termAt]) {
+        page = await read(to)
+        check(page.status === 200 && !page.unstored && !facts(page), `${to}, with no Convention section, is stored as on any site`)
+      }
+      made.blog = { ...sectionsPage('blog', {}), sections: made['convention-sections'].sections.filter((s) => s.type === 'ConventionFacts') }
+      fixture.data.pages = [...fixture.data.pages, { ...pages[0], id: 'lp_blog', slug: 'blog', title: 'Blog', url: '/blog', is_home: false }]
+      await republish()
+      page = await read('/blog')
+      check(page.types.join() === 'ConventionFacts' && page.unstored && (await read('/blog')).unstored, `a list whose intro page holds one draws it and is never stored (${page.types.join(', ')})`)
+      check(!(await read(termAt)).unstored, 'and a list without the intro is stored still')
+      delete made.blog
+      fixture.data.pages = fixture.data.pages.filter((p) => p.slug !== 'blog')
+      const held = { top_banner: [], sidebar: [], above_footer: [{ key: 'the-facts', label: 'The facts', from: null, until: null, sections: made['convention-sections'].sections.filter((s) => s.type === 'ConventionFacts') }] }
+      fixture.data.entryAreas = held
+      fixture.data.listAreas = held
+      await republish()
+      for (const to of ['/blog', entryAt, termAt]) {
+        page = await read(to)
+        check(page.status === 200 && facts(page) && page.unstored && (await read(to)).unstored, `${to}, with one in an area, draws it and is never stored`)
+      }
+    } finally {
+      delete made.blog
+      fixture.data.pages = fixture.data.pages.filter((p) => p.slug !== 'blog')
+      fixture.data.entryAreas = entryAreas
+      delete fixture.data.listAreas
+    }
+
+    await control('/__convention-pages?pages=on')
+    await republish()
+    page = await read('/')
+    check(page.h1 === event && page.words.includes('What happens each day') && page.words.includes('Questions about the weekend') && !page.types.includes('ConventionSpeakers'), 'a home the organization made answers in place of the convention’s page')
+    check(page.unstored && (await read('/register')).noindex, 'never stored, and its own /register, made of the frame, is never indexed')
+    await control('/__convention-pages?pages=off')
+
+    await control('/__convention?shape=announced')
+    await control('/__convention?signup=on')
+    await republish()
+    for (const to of ['/', '/register']) {
+      page = await read(to)
+      check(
+        frameOf(page).startsWith(`${fixture.origin}/embed/convention-signup/`) && page.html.split('/embed/convention-signup/').length === 2 && page.words.includes('Registration is not open yet') && !page.html.includes('/embed/e/') && !/<(form|input)\b/.test(page.main),
+        `before sales ${to} draws the organization's sign-up, BackGold's frame, once on the page, and no registration`,
+      )
+    }
+    if (chrome) {
+      if (SHOTS) mkdirSync(SHOTS, { recursive: true })
+      const browser = await headlessChrome(chrome)
+      try {
+        for (const width of [1280, 375]) await look(browser, width, '/', 'site-announced')
+      } finally {
+        await browser.close()
+      }
+    }
+
+    await control('/__convention?signup=off')
+    await control('/__convention?shape=full')
+    await phase('on_sale')
+    await control('/__convention?shape=thin')
+    await republish()
+    page = await read('/')
+    check(page.status === 200 && page.types.join() === 'ConventionHero,ConventionFacts,ConventionPackages,ConventionPages,ConventionRegister' && !['/packages', '/program', '/speakers', '/sponsors'].some((to) => linked(page, to)), `with one package and nothing else, the home links no page it does not have (${page.types.join(', ')})`)
+    const missing = []
+    for (const to of ['/packages', '/program', '/speakers', '/sponsors']) missing.push((await read(to)).status)
+    check(missing.every((status) => status === 404) && (await read('/register')).status === 200, `and only its registration exists beside it (${missing.join(', ')})`)
+    await control('/__convention?shape=full')
+
+    await control('/__site-event?slug=no-such-event')
+    await republish()
+    page = await read('/')
+    check(page.status === 200 && page.h1 === 'This convention’s page is not open yet.' && page.noindex && page.unstored, `while its event has no public page, / says so, never indexed (${page.status}, ${page.h1})`)
+    page = await read('/packages')
+    check(page.status === 404, `and /packages is the 404 (${page.status})`)
+  } finally {
+    fixture.data.page = written
+    fixture.data.pages = pages
+    unwrite()
+    await control('/__convention-pages?pages=off')
+    await control('/__convention?signup=off')
+    await control('/__convention?shape=full')
+    await phase('on_sale')
+    await control('/__site-event?slug=')
+    await republish()
+  }
+  check((await read('/')).html === unbound, 'unbound again, / is the home page it was, byte for byte')
+
+  if (!chrome) return
+  if (SHOTS) mkdirSync(SHOTS, { recursive: true })
+  const browser = await headlessChrome(chrome)
+  fixture.data.events.fields = { 'candidate-forum': { image_url: 'https://api.backgold.com/api/media-files/med_forum' } }
+  await republish()
+  try {
+    for (const width of [1280, 375]) {
+      await look(browser, width, path, 'page')
+      const table = await browser.evaluate(`(() => {
+        const box = (el) => el.getBoundingClientRect()
+        const cells = (i) => [...document.querySelectorAll('.packages-table [style*="--package: ' + i + '"]')].map(box)
+        const [first, second] = [cells(0), cells(1)]
+        return { beside: first.every((c, i) => c.right <= second[i].left + 1 && Math.abs(c.top - second[i].top) < 1), stacked: Math.max(...first.map((c) => c.bottom)) <= Math.min(...second.map((c) => c.top)), choose: box(document.querySelector('.package-offer .button')).height }
+      })()`)
+      check((width === 1280 ? table.beside : table.stacked) && table.choose >= 40, `${width}: the packages are ${width === 1280 ? 'side by side' : 'one after the other, each whole'} (${JSON.stringify(table)})`)
+      await look(browser, width, `${path}/program`, 'program')
+      await look(browser, width, `${path}/register?package=ett_7c2`, 'register')
+    }
+  } finally {
+    await browser.close()
+    delete fixture.data.events.fields
+    await republish()
+  }
+}
+
+/**
+ * The starter's store: /store, a department's shelf and its filters, a
+ * listing, a collection, and their 404s. Every figure on them is the live
+ * read's, made for each view, and no page is stored: the fixture's live
+ * answers are changed between two views and put back. With a Chrome, the cart:
+ * Add to cart (with the questions a listing asks), the header's count, and the
+ * hand-over to BackGold's checkout.
+ */
+async function checkStarterStore(origin, fixture, chrome) {
+  log("\nThe starter's store: the shop, a department, a listing, a collection, live prices and the cart")
+  const { live } = fixture.data.store
+  const checkoutUrl = 'https://secure.backgold.com/s/pine-valley/checkout'
+  const main = (html) => html.slice(html.indexOf('<main'), html.indexOf('</main>'))
+  const cardsOf = (html) => [...main(html).matchAll(/<article class="card product-card"[\s\S]*?<a href="\/store\/([^"]+)"/g)].map((m) => m[1]).join()
+  const card = (html, slug) => plain(main(html).split('<article ').find((part) => part.includes(`href="/store/${slug}"`))?.split('</article>')[0] ?? '')
+  const view = async (path) => {
+    const res = await get(origin, path)
+    return { status: res.status, html: await res.text(), control: res.headers.get('cache-control') ?? '', cache: res.headers.get('x-backgold-cache'), reads: res.headers.get('x-backgold-reads-query') ?? '' }
+  }
+  const unstored = (page) => /no-store/.test(page.control) && page.cache !== 'HIT'
+
+  let page = await view('/store')
+  check(page.status === 200 && tags(page.html, 'h1').length === 1 && /<h1>Store<\/h1>/.test(page.html) && unstored(page), `/store is 200 with one <h1>, never stored (${page.status}, ${page.control}, ${page.cache})`)
+  check(cardsOf(page.html) === 'pine-valley-tee,yard-sign,window-decal,knit-beanie,chapter-cap,torch-pin,county-handbook', `it lists the seven listings, newest first (${cardsOf(page.html)})`)
+  check(/Only a few left/.test(card(page.html, 'yard-sign')) && /Sold out/.test(card(page.html, 'window-decal')) && /In stock/.test(card(page.html, 'pine-valley-tee')), 'a card gives its availability as words')
+  check(/\$20 /.test(card(page.html, 'knit-beanie')) && !/\$25/.test(card(page.html, 'knit-beanie')), `a card's price is the live one, not the catalog's (${card(page.html, 'knit-beanie')})`)
+  check(/Apparel 3/.test(plain(main(page.html))) && !/Posters/.test(main(page.html)) && /href="\/collections\/fall-drop"/.test(main(page.html)), 'it links the departments with something in them, and the collections')
+  check(!/store-filters/.test(page.html), 'the whole store has no filters')
+  const cart = tags(page.html, 'a').find((tag) => tag.includes('data-cart='))
+  check(!!cart && /\bhidden\b/.test(cart) && cart.includes('data-cart="pine-valley"') && cart.includes(`href="${checkoutUrl}"`), `the header's Cart link waits hidden, bound for BackGold's checkout (${cart})`)
+  check(!(await view('/')).html.includes('data-cart='), 'a page that is not the store carries no Cart link')
+  check(new RegExp(`<link rel="canonical" href="${origin}/store"`).test(page.html) && page.html.includes('data-backgold-disclaimer'), 'its canonical is /store, and the legal line stays')
+
+  const shelf = '/store/departments/apparel'
+  page = await view(shelf)
+  check(page.status === 200 && cardsOf(page.html) === 'pine-valley-tee,knit-beanie,chapter-cap' && /href="\/store\/departments\/tees"/.test(page.html), `a department shows what is in it and under it (${page.status}, ${cardsOf(page.html)})`)
+  check(page.html.includes(`<a href="${shelf}?attr=fit:Unisex" rel="nofollow">Unisex <span class="muted">2</span></a>`) && page.html.includes(`<a href="${shelf}?attr=union:true" rel="nofollow">Yes `) && !/Clear filters/.test(page.html), 'its filters are links, each with its count')
+  check(page.reads.split(',').includes('attr') && unstored(page), `it names attr as a query it reads, and is never stored (${page.reads}, ${page.control})`)
+  const seen = fixture.state.seen.length
+  page = await view(`${shelf}?attr=fit:Unisex&attr=union:true&attr=Not%20A%20Key:x`)
+  const asked = fixture.state.seen.slice(seen).filter((r) => r.path === '/products').map((r) => new URLSearchParams(r.search).getAll('attr')).filter((attr) => attr.length > 0)
+  check(page.status === 200 && cardsOf(page.html) === 'pine-valley-tee,chapter-cap' && asked.every((attr) => attr.join('&') === 'fit:Unisex&union:true'), `the filters reach the catalog read, a malformed one dropped (${cardsOf(page.html)}, asked ${JSON.stringify(asked)})`)
+  check(page.html.includes(`<a href="${shelf}?attr=union:true" rel="nofollow" aria-current="true">Unisex `) && page.html.includes(`<a href="${shelf}">Clear filters</a>`), 'a chosen value is current and its link drops it, and all can be cleared')
+  const again = await view(`${shelf}?attr=fit:Unisex&attr=union:true&attr=Not%20A%20Key:x`)
+  check(unstored(page) && unstored(again) && cardsOf((await view(shelf)).html) === 'pine-valley-tee,knit-beanie,chapter-cap', `a filtered shelf is never stored, and never answers the bare one (${page.cache}, ${again.cache})`)
+  page = await view(`${shelf}?attr=fit:Fitted&attr=union:true`)
+  check(page.status === 200 && cardsOf(page.html) === '' && /Nothing in Apparel matches these filters/.test(page.html) && /aria-current="true">Fitted <span class="muted">0</.test(page.html), 'filters nothing matches say so, and can still be turned off')
+  page = await view(`${shelf}?attr=fit:Unisex&cursor=${Buffer.from('2026-10-01T00:00:00.000Z|1').toString('base64url')}`)
+  check(cardsOf(page.html) === 'chapter-cap' && page.html.includes(`<a href="${shelf}?attr=fit:Unisex">First page</a>`), 'a later page keeps the filters')
+
+  page = await view('/store/pine-valley-tee')
+  check(page.status === 200 && tags(page.html, 'h1').length === 1 && /<h1[^>]*>Pine Valley tee<\/h1>/.test(page.html) && unstored(page), `a listing's page is 200 with its name as the one <h1>, never stored (${page.status}, ${page.control})`)
+  const words = plain(main(page.html))
+  check(/\$25 was \$30/.test(words) && /In stock/.test(words) && /Ships to you/.test(words) && /L · Only a few left/.test(words), `it has the live price and the live compare-at price, the availability, and the items to choose from (${words.slice(0, 260)})`)
+  check(/Fabric 100% cotton/.test(words) && /Colors Navy, Gold/.test(words) && /Union printed Yes/.test(words) && !/Care/.test(words), 'its details leave a blank one out')
+  check(/href="\/collections\/fall-drop"/.test(main(page.html)) && cardsOf(page.html) === 'yard-sign,knit-beanie', `the related listings are under the collection they share (${cardsOf(page.html)})`)
+  const product = (html) => jsonLdBlocks(html).map((block) => JSON.parse(block)).flat().find((o) => o['@type'] === 'Product')
+  const data = product(page.html)
+  check(data?.url === `${origin}/store/pine-valley-tee` && data.offers.length === 3 && data.offers.every((o) => o.price === '25.00' && o.priceCurrency === 'USD') && data.offers[2].availability === 'https://schema.org/LimitedAvailability' && data.offers[2].gtin12 === '012345678905' && data.brand.name === 'Fenwick Print Co.', `it carries Product data with an Offer for each item (${JSON.stringify(data)?.slice(0, 200)})`)
+  check(/<form\b[^>]*\bhidden\b[^>]*data-buy/.test(page.html) && page.html.includes('href="https://secure.backgold.com/s/pine-valley/pine-valley-tee"') && (main(page.html).match(/A purchase is a political contribution to /g) ?? []).length === 2, "with scripts off the button is the listing's page on BackGold, and a contribution is said to be one beside either button")
+  const decal = main((await view('/store/window-decal')).html)
+  check(/Sold out/.test(plain(decal)) && !/data-buy|secure\.backgold\.com/.test(decal), 'a listing that is sold out says so and has no button')
+  const book = plain(main((await view('/store/county-handbook')).html))
+  check(!/political contribution|Ships|Pick up/.test(book), 'a download that is no contribution says nothing about shipping or contributions')
+
+  page = await view('/collections/fall-drop')
+  check(page.status === 200 && /<h1>Fall drop<\/h1>/.test(page.html) && /Collection · 3 items/.test(page.html) && cardsOf(page.html) === 'knit-beanie,pine-valley-tee,yard-sign' && /<strong>Choose it at checkout\.<\/strong>/.test(page.html) && unstored(page), `a collection keeps its own order and words, never stored (${page.status}, ${cardsOf(page.html)})`)
+  for (const path of ['/store/no-such-listing', '/store/departments/posters', '/store/departments/no-such-department', '/collections/no-such-collection', '/store/a/b']) {
+    const missing = await view(path)
+    check(missing.status === 404 && missing.html.includes('Page not found'), `${path} is the 404 (got ${missing.status})`)
+  }
+
+  // The live answers move with no new content version; the next view has them.
+  const { prd_beanie: beanie, prd_sign: sign, prd_tee: tee } = live
+  const store = fixture.data.store
+  try {
+    live.prd_beanie = { ...beanie, items: [{ ...beanie.items[0], price_cents: 1850, availability: 'out' }] }
+    page = await view('/store')
+    check(/\$18\.50 Sold out/.test(card(page.html, 'knit-beanie')), `a price and an availability that moved without a publish are on the next view of the shop (${card(page.html, 'knit-beanie')})`)
+    page = await view('/store/knit-beanie')
+    check(/\$18\.50/.test(plain(main(page.html))) && product(page.html).offers[0].price === '18.50' && product(page.html).offers[0].availability === 'https://schema.org/OutOfStock', "and of the listing's page, its Product data included")
+    check(/\$18\.50 Sold out/.test(card((await view('/collections/fall-drop')).html, 'knit-beanie')), "and of the collection's")
+    delete live.prd_sign
+    page = await view('/store/yard-sign')
+    check(/Not available right now/.test(plain(main(page.html))) && !/\$15|data-buy/.test(main(page.html)) && !product(page.html).offers, 'a listing the live answer leaves out is not available, with no price and no button')
+    live.prd_sign = { ...sign, questions: [{ label: 'Email', type: 'email', required: true, options: null, placeholder: null, help: null, body: null, allow_other: false, scope: 'order' }] }
+    page = await view('/store/yard-sign')
+    check(!/<form\b[^>]*data-buy/.test(page.html) && />Buy this item</.test(page.html) && !/type="email"/.test(main(page.html)), "a listing that asks for contact details is bought on BackGold's page")
+    live.prd_tee = 'fail'
+    page = await view('/store')
+    check(page.status === 200 && /We could not read the prices just now/.test(page.html) && !/class="price/.test(main(page.html)), 'when the live read fails the shop still draws, with no old price')
+    page = await view('/store/pine-valley-tee')
+    check(page.status === 200 && /We could not read the price just now/.test(page.html) && !/class="price/.test(main(page.html)) && />See the price and buy</.test(page.html) && !product(page.html).offers, "and a listing's page links to its price on BackGold")
+    Object.assign(live, { prd_beanie: beanie, prd_sign: sign, prd_tee: tee })
+    // A page the organization publishes at /store is a stored one, with the Cart link.
+    const { page: written, pages } = fixture.data
+    const republish = async () => {
+      await fetch(`${fixture.origin}/__bump`, { method: 'POST' })
+      await get(origin, '/api/backgold/revalidate', { method: 'POST', headers: { Authorization: `Bearer ${WEBHOOK_SECRET}` } })
+    }
+    try {
+      const joined = written('join')
+      fixture.data.pages = [...pages, { ...pages.find((p) => p.slug === 'join'), id: 'lp_store', slug: 'store', title: 'Our store', url: '/store' }]
+      fixture.data.page = (slug, headline) => (slug === 'store' ? { ...joined, page: { ...joined.page, id: 'lp_store', slug, title: 'Our store', url: '/store' } } : written(slug, headline))
+      await republish()
+      page = await view('/store')
+      check(/<h1>Our store<\/h1>/.test(page.html) && page.html.includes('data-cart=') && (await view('/store')).cache === 'HIT', 'a page of their own at /store has the Cart link, and is stored')
+      fixture.state.failing = (path) => path === '/products'
+      await republish()
+      for (let time = 0; time < 2; time++) {
+        page = await view('/store')
+        check(page.status === 200 && !page.html.includes('data-cart=') && unstored(page), `when the catalog cannot be read it draws without the link, and is not stored (${page.status}, ${page.control}, ${page.cache})`)
+      }
+      fixture.state.failing = null
+      check((await view('/store')).html.includes('data-cart='), 'and the next view has it again')
+    } finally {
+      fixture.state.failing = null
+      Object.assign(fixture.data, { page: written, pages })
+      await republish()
+    }
+    // An api with no catalog answers every store read with a 404.
+    fixture.data.store = null
+    await fetch(`${fixture.origin}/__bump`, { method: 'POST' })
+    await get(origin, '/api/backgold/revalidate', { method: 'POST', headers: { Authorization: `Bearer ${WEBHOOK_SECRET}` } })
+    for (const path of ['/store', '/store/pine-valley-tee', shelf, '/collections/fall-drop']) {
+      page = await view(path)
+      check(page.status === 404 && !page.html.includes('data-cart='), `with no catalog, ${path} is the 404 and there is no Cart link (got ${page.status})`)
+    }
+  } finally {
+    Object.assign(live, { prd_beanie: beanie, prd_sign: sign, prd_tee: tee })
+    fixture.data.store = store
+    await fetch(`${fixture.origin}/__bump`, { method: 'POST' })
+    await get(origin, '/api/backgold/revalidate', { method: 'POST', headers: { Authorization: `Bearer ${WEBHOOK_SECRET}` } })
+  }
+  if (!chrome) return
+
+  const linesOf = (href) => (href.includes('#cart=') ? JSON.parse(Buffer.from(href.split('#cart=')[1], 'base64url').toString('utf8')) : null)
+  const browser = await headlessChrome(chrome)
+  try {
+    const cartNow = `(() => { const link = document.querySelector('.cart-link'); return { href: link.getAttribute('href'), hidden: link.hidden, count: link.querySelector('[data-cart-count]').textContent, label: link.getAttribute('aria-label'), status: document.querySelector('[data-status]')?.textContent ?? '', kept: localStorage.getItem('gg-cart:pine-valley') } })()`
+    await browser.open(`${origin}/store/pine-valley-tee`, 'light')
+    let at = await browser.evaluate(cartNow)
+    check(at.hidden && at.href === checkoutUrl, 'with nothing in the cart the Cart link is hidden')
+    check(await browser.evaluate(`!document.querySelector('form[data-buy]').hidden && document.querySelector('[data-buy-link]').hidden`), 'the script puts Add to cart in place of the link')
+    await browser.evaluate(`(() => { const form = document.querySelector('form[data-buy]'); form.querySelector('[value="itm_tee_m"]').click(); form.elements.quantity.value = '2'; form.requestSubmit() })()`)
+    at = await browser.evaluate(cartNow)
+    check(!at.hidden && at.count === '2' && at.label === 'Cart, 2 items' && /^2 added to your cart/.test(at.status), `Add to cart says so, and the header counts it (${JSON.stringify(at)})`)
+    const tees = { variant_id: 'itm_tee_m', product_slug: 'pine-valley-tee', product_name: 'Pine Valley tee', variant_name: 'M', unit_price_cents: 2500, quantity: 2, photo_url: `${fixture.origin}/media/store/prd_tee.jpg`, needs_shipping: true }
+    check(at.href.startsWith(`${checkoutUrl}#cart=`) && JSON.stringify(linesOf(at.href)) === JSON.stringify([tees]), `the Cart link carries the line to BackGold's checkout after the # (${JSON.stringify(linesOf(at.href))})`)
+
+    await browser.open(`${origin}/store/torch-pin`, 'light')
+    await browser.evaluate(`(() => {
+      const form = document.querySelector('form[data-buy]')
+      form.elements.quantity.value = '2'
+      form.elements.quantity.dispatchEvent(new Event('input', { bubbles: true }))
+      form.requestSubmit()
+    })()`)
+    at = await browser.evaluate(cartNow)
+    check(at.count === '2' && at.status === '', 'a question that needs an answer holds the line back')
+    await browser.evaluate(`(() => {
+      const form = document.querySelector('form[data-buy]')
+      const fill = (field, value) => { field.value = value; field.dispatchEvent(new Event('change', { bubbles: true })) }
+      form.querySelectorAll('[data-units] [data-question="Engraving"] input').forEach((field, i) => fill(field, ['ALDER', 'FENWICK'][i]))
+      fill(form.querySelector('[data-question="Chapter"] select'), 'Other')
+      fill(form.querySelector('[data-question="Chapter"] [data-other-words]'), 'Marlow')
+      form.requestSubmit()
+    })()`)
+    at = await browser.evaluate(cartNow)
+    const pin = linesOf(at.href)?.[1]
+    check(at.count === '4' && pin?.variant_id === 'itm_pin' && JSON.stringify(pin.answers) === JSON.stringify({ order: { Chapter: 'Marlow' }, units: [{ Engraving: 'ALDER' }, { Engraving: 'FENWICK' }] }), `its answers go with the line, one engraving for each pin (${JSON.stringify(pin)})`)
+
+    const followed = await browser.evaluate(`(async () => {
+      window.addEventListener('click', (event) => event.preventDefault())
+      const go = document.querySelector('[data-status] a')
+      const before = go.getAttribute('href')
+      go.click()
+      const kept = localStorage.getItem('gg-cart:pine-valley')
+      const href = go.getAttribute('href')
+      await new Promise((done) => setTimeout(done, 50))
+      return { before, href, kept, hidden: document.querySelector('.cart-link').hidden }
+    })()`)
+    check(linesOf(followed.href)?.length === 2 && followed.before === followed.href && followed.kept === null && followed.hidden, `following Check out hands both lines over and forgets them here (${JSON.stringify({ ...followed, before: undefined, href: undefined })})`)
+
+    // Whatever else wrote to the cart's key, a shopper can still buy.
+    const pinLine = { ...tees, variant_id: 'itm_pin', answers: { order: { Chapter: 'Marlow', Junk: 7 }, units: 'ALDER' } }
+    const junk = [null, 7, 'x', [], {}, { variant_id: 'itm_cap' }, { ...tees, variant_id: 'itm_cap', quantity: '2' }, { ...tees, variant_id: 'itm_cap', quantity: 1.5 }, { ...tees, variant_id: 'itm_cap', quantity: -1 }, { ...tees, variant_id: 9 }, { ...tees, quantity: 1, photo_url: 4, extra: true }, pinLine]
+    for (const stored of ['{', '{"a":1}', 'null', JSON.stringify(junk)]) {
+      await browser.evaluate(`localStorage.setItem('gg-cart:pine-valley', ${JSON.stringify(stored)})`)
+      await browser.open(`${origin}/store/pine-valley-tee`, 'light')
+      await browser.evaluate(`(() => { const form = document.querySelector('form[data-buy]'); form.querySelector('[value="itm_tee_m"]').click(); form.elements.quantity.value = '2'; form.requestSubmit() })()`)
+      at = await browser.evaluate(cartNow)
+      const whole = stored.startsWith('[')
+      const want = whole ? [{ ...tees, quantity: 3, photo_url: null }, { ...pinLine, answers: { order: { Chapter: 'Marlow' } } }] : [tees]
+      check(/added to your cart/.test(at.status) && at.count === (whole ? '5' : '2') && JSON.stringify(linesOf(at.href)) === JSON.stringify(want), `with ${stored.slice(0, 12)} stored as the cart, Add to cart still adds, and only well-shaped lines are handed over (${JSON.stringify(linesOf(at.href))})`)
+    }
+    // A line kept with answers of the wrong shape takes more of the same item.
+    await browser.open(`${origin}/store/torch-pin`, 'light')
+    await browser.evaluate(`(() => {
+      const form = document.querySelector('form[data-buy]')
+      form.querySelector('[data-units] [data-question="Engraving"] input').value = 'BIRCH'
+      form.requestSubmit()
+    })()`)
+    at = await browser.evaluate(cartNow)
+    const more = linesOf(at.href)?.[1]
+    check(more?.quantity === 3 && JSON.stringify(more.answers.units) === '[{"Engraving":"BIRCH"}]', `and more of an item stored with junk answers goes on its line (${JSON.stringify(more)})`)
+  } finally {
+    await browser.close()
+  }
+}
+
+/**
+ * The starter's volunteer pages: the list and a shift's page, drawn from GET
+ * /shifts, with nothing printed that moves without a publish (read in Chrome,
+ * which writes it in from GET /shifts/live), BackGold's frame as the sign-up,
+ * and a shift kept for some people showing who it is for and the way in.
+ */
+async function checkStarterVolunteer(origin, fixture, chrome) {
+  log('\nThe starter’s volunteer pages: the shifts, a shift’s page with BackGold’s sign-up, a locked shift, what is stored')
+  const { shifts } = fixture.data
+  const at = (slug) => shifts.find((s) => s.slug === slug)
+  const read = async (path, init) => {
+    const res = await get(origin, path, init)
+    const html = await res.text()
+    return { status: res.status, cache: res.headers.get('x-backgold-cache'), control: res.headers.get('cache-control') ?? '', html, main: html.slice(html.indexOf('<main'), html.indexOf('</main>')) }
+  }
+  // Every status line is there, and empty; no count is anywhere else.
+  const unsaid = (main) => {
+    const lines = [...main.matchAll(/<p class="shift-status"[^>]*>([^<]*)</g)].map((m) => m[1])
+    return lines.length > 0 && lines.every((words) => words === '') && !/spots? left|\d signed up|waitlist/i.test(plain(main))
+  }
+  const shiftFrames = (html) => tags(html, 'iframe').filter((t) => t.includes('/embed/shift/'))
+
+  // The list, in the feed's two pages.
+  const first = shifts.slice(0, STARTER_SHIFTS_PAGE)
+  const rest = shifts.slice(STARTER_SHIFTS_PAGE)
+  let page = await read('/volunteer')
+  check(page.status === 200 && tags(page.html, 'h1').length === 1 && /<link rel="canonical" href="[^"]*\/volunteer"/.test(page.html) && !/name="robots"[^>]*noindex/.test(page.html), `/volunteer is 200 with one <h1>, its canonical address, indexed (got ${page.status})`)
+  const order = [...page.main.matchAll(/href="\/volunteer\/([^"]+)"/g)].map((m) => m[1])
+  check(order.join() === first.map((s) => s.slug).join(), `it lists the feed's page of shifts in its order, each linking to its page (${order.join()})`)
+  check(tags(page.main, 'time').length === first.length * 2 && page.main.includes(`datetime="${first[0].starts_at}"`) && /\d:00 [AP]M to/.test(plain(page.main)) && /M[DS]T/.test(plain(page.main)), "each with its start and end as <time>, in the shift's own zone")
+  check(page.html.includes('data-bg-area="above_footer"'), '/volunteer carries the areas of a page that holds events')
+  check(unsaid(page.main), 'and prints no count and no state, which move without a publish')
+  check(new RegExp(`data-shifts-live="${fixture.origin.replace(/[.]/g, '\\.')}/api/content/v1/shifts/live" data-key="${SITE_KEY}"`).test(page.html) && !page.html.includes(SECRET_KEY), "the browser is given the api's live address and the publishable key, never the secret one")
+  page = await read('/volunteer')
+  check(page.cache === 'HIT', `/volunteer is stored (${page.cache})`)
+  const next = /href="(\/volunteer\?cursor=[^"]+)"[^>]*rel="next"/.exec(page.main)?.[1]
+  const later = [await read(next), await read(next)]
+  check(
+    later.every((p) => p.status === 200 && p.cache !== 'HIT' && p.control.includes('no-store') && rest.every((s) => p.main.includes(`href="/volunteer/${s.slug}"`) === (s.slug !== 'last-canvass'))),
+    'More shifts is the next page, without the shift that has ended, and it is never stored',
+  )
+  check(plain(later[0].main).includes('Sign in to sign up') && plain(later[0].main).includes('For members'), 'a shift kept for some people says who it is for')
+  check((await read('/volunteer?cursor=junk')).status === 404, 'a cursor the feed did not give is the 404')
+
+  // A shift's page.
+  const open = at('north-precinct-doors')
+  page = await read(`/volunteer/${open.slug}`)
+  let frames = shiftFrames(page.main)
+  check(page.status === 200 && page.html.includes(`>${open.title}</h1>`) && tags(page.html, 'h1').length === 1, `a shift's page is 200 with its title as the one <h1> (got ${page.status})`)
+  check(
+    frames.length === 1 && frames[0].includes('data-bg-embed') && frames[0].includes(`src="${open.signup_embed.iframe.replace('https://api.backgold.com', fixture.origin)}"`) && !/<(form|input|select|textarea)\b/.test(page.main),
+    `its sign-up is BackGold's frame, at the feed's address, and no form of the site's own (${frames})`,
+  )
+  check(page.main.includes('<p>Bring water and good shoes.</p>') && page.main.includes('<p>First-timers walk with a captain.</p>') && page.main.includes('Alder Grange Hall') && page.main.includes('href="/events/door-knock"'), 'with its place, its notes and the event it belongs to')
+  check(unsaid(page.main), 'and no count or state in it')
+  page = await read(`/volunteer/${open.slug}`)
+  check(page.cache === 'HIT', `a shift's page is stored (${page.cache})`)
+  page = await read('/volunteer/last-canvass')
+  check(page.status === 200 && /class="shift-status"[^>]*>Ended</.test(page.main) && shiftFrames(page.main).length === 0, 'a shift past its end, on a page past the first of the feed, says Ended and has no sign-up')
+  const bare = shifts.find((s) => !s.signup_embed)
+  page = await read(`/volunteer/${bare.slug}`)
+  check(page.status === 200 && shiftFrames(page.main).length === 0 && page.main.includes(`href="${bare.signup_url}"`), 'a shift with no frame links to its sign-up page on BackGold')
+
+  // Kept for some people.
+  const kept = at('captains-night')
+  const keptAt = `/volunteer/${kept.slug}`
+  const signedIn = { headers: { Cookie: `bg_visitor=${ACADEMY_TOKEN}` } }
+  page = await read(keptAt)
+  const signIn = `href="${`/auth/sign-in?${new URLSearchParams({ to: keptAt, title: kept.title })}`.replace(/&/g, '&amp;')}"`
+  check(page.status === 200 && page.main.includes('people signed in with Pine Valley Liberty') && page.main.includes(signIn) && shiftFrames(page.main).length === 0, 'signed out, a shift kept for people signed in says so, with the way in and no frame')
+  page = await read(keptAt, signedIn)
+  check(page.status === 200 && !page.main.includes('shift-lock') && page.main.includes('The county office') && page.main.includes(`href="${kept.signup_url}"`) && /no-store/.test(page.control) && page.cache !== 'HIT', `signed in, it opens, signs up on BackGold's page, and is never stored (${page.control})`)
+  page = await read('/volunteer/members-canvass', signedIn)
+  check(page.main.includes('members of Pine Valley Liberty') && plain(page.main).includes('Signed in as Robin.') && page.main.includes('href="/auth/sign-out?') && shiftFrames(page.main).length === 0, 'signed in and not a member, a members’ shift says who it is for, who is signed in, and the way out')
+  page = await read(keptAt)
+  check(page.main.includes('shift-lock') && !page.main.includes('The county office'), 'and the next visitor is shown the lock')
+
+  // Not the site's.
+  for (const path of ['/volunteer/no-such-shift', '/volunteer/cancel/a-token', `/volunteer/${open.slug}/calendar.ics`]) {
+    page = await read(path)
+    check(page.status === 404 && page.html.includes('Page not found') && page.cache !== 'HIT', `${path} is the 404 (got ${page.status})`)
+  }
+  check(!fixture.state.seen.some((r) => r.search.includes('signup_module')), 'the starter never asks for a rendered sign-up card')
+
+  if (!chrome) return log('  (no Chrome: what the browser writes in is not checked)')
+  let browser = await headlessChrome(chrome)
+  const before = { ...open }
+  try {
+    const statuses = async (path) => {
+      await browser.open(`${origin}${path}`, 'light')
+      return browser.evaluate(`new Promise((done) => { const t = Date.now(); (function look() { const all = [...document.querySelectorAll('[data-shift]')]; if (all.some((n) => n.textContent) || Date.now() - t > 5000) setTimeout(() => done(all.map((n) => n.textContent).join(' | ')), 100); else setTimeout(look, 50) })() })`)
+    }
+    let said = await statuses('/volunteer')
+    check(said === '7 of 12 spots left | Full, with a waitlist | 2 signed up | Full', `in Chrome each shift says where it stands (${said})`)
+    // People sign up: nothing is published, and the same stored page says so to the next visitor (a browser keeps the counts 30 seconds).
+    Object.assign(open, { signed_up: 12, state: 'full' })
+    await browser.close()
+    browser = await headlessChrome(chrome)
+    said = await statuses('/volunteer')
+    check(said.startsWith('Full | ') && (await read('/volunteer')).cache === 'HIT', `a shift that fills says so on the stored page, with no publish (${said})`)
+    said = await statuses(`/volunteer/${open.slug}`)
+    check(said === 'Full', `and on its own (${said})`)
+    for (const width of [375, 1280]) {
+      await browser.width(width)
+      for (const path of ['/volunteer', `/volunteer/${open.slug}`, keptAt]) {
+        await browser.open(`${origin}${path}`, 'light')
+        const wide = await browser.evaluate('document.documentElement.scrollWidth')
+        check(wide <= width, `${path} does not scroll sideways at ${width} (${wide})`)
+      }
+    }
+  } finally {
+    Object.assign(open, before)
+    await browser.close()
+  }
+}
+
+/**
+ * The starter's calendar files, an event type's page (the events page
+ * with its first list, the one with the tabs, narrowed), the news list's search, and /live
+ * in each state. The stream is left as it was found.
+ */
+async function checkStarterEvents(origin, fixture, chrome) {
+  log("\nThe starter's event types, calendar files, news search and live page")
+  const view = async (path) => {
+    const res = await get(origin, path)
+    const html = await res.text()
+    const main = html.slice(html.indexOf('<main'), html.lastIndexOf('</main>'))
+    return {
+      status: res.status, html, main, text: plain(main),
+      h1: tags(html, 'h1').length === 1 ? plain(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(html)[1]) : null,
+      title: plain(/<title>([\s\S]*?)<\/title>/.exec(html)?.[1] ?? ''),
+      canonical: /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1],
+      control: res.headers.get('cache-control') ?? '', cache: res.headers.get('x-backgold-cache'), headers: res.headers,
+    }
+  }
+
+  const republish = async () => {
+    const hook = await signedWebhook(origin, fixture.bump(fixture.state.headline), WEBHOOK_SECRET)
+    if (hook.status !== 204) throw new CheckFailed(`the webhook answered ${hook.status}`)
+  }
+
+  // Calendar files. Each line is at most 75 bytes; a folded one is read back whole.
+  const calendar = async (path) => {
+    const res = await get(origin, path)
+    const body = await res.text()
+    const lines = body.split('\r\n')
+    const whole = body.replace(/\r\n /g, '')
+    const events = whole.split('BEGIN:VEVENT\r\n').slice(1).map((part) => Object.fromEntries(part.split('\r\nEND:VEVENT')[0].split('\r\n').map((line) => [line.slice(0, line.indexOf(':')), line.slice(line.indexOf(':') + 1)])))
+    const formed = lines[0] === 'BEGIN:VCALENDAR' && lines.at(-2) === 'END:VCALENDAR' && lines.at(-1) === '' && !/[^\r]\n/.test(body) && lines.every((line) => Buffer.byteLength(line) <= 75) && whole.split('END:VEVENT').length - 1 === events.length
+    return { status: res.status, type: res.headers.get('content-type') ?? '', file: res.headers.get('content-disposition') ?? '', formed, folds: lines.some((line) => line.startsWith(' ')), name: /\r\nX-WR-CALNAME:([^\r]*)/.exec(whole)?.[1], events }
+  }
+  const slugs = fixture.data.events.upcoming.map((e) => new URL(e.url).pathname.slice(1))
+  const all = await calendar('/events.ics')
+  check(all.status === 200 && /^text\/calendar/.test(all.type) && all.file.includes('filename="events.ics"') && all.formed && /. events$/.test(all.name ?? ''), `/events.ics is a well-formed calendar file, named for the site (${all.status}, ${all.type}, ${all.name})`)
+  check(all.events.map((e) => e.URL).sort().join() === slugs.map((slug) => `${origin}/events/${slug}`).sort().join(), `it holds every upcoming event, each linking to its page on this site (${all.events.length} of ${slugs.length})`)
+  const rally = all.events.find((e) => e.UID?.startsWith('evt_s2@'))
+  check(all.folds && rally?.SUMMARY === 'Rally for open books\\; speakers\\, music and a potluck supper — bring a dish\\, a neighbor and a chair' && rally.LOCATION === 'Courthouse lawn\\, Fenwick', `commas and semicolons are escaped, and a long line is folded (${rally?.SUMMARY})`)
+  const one = await calendar('/events/gotv-dinner.ics')
+  const dinner = one.events[0]
+  check(
+    one.status === 200 && /^text\/calendar/.test(one.type) && one.formed && one.events.length === 1 && dinner.SUMMARY === 'Get-out-the-vote dinner' && dinner.DTSTART === '20261101T183000Z' && /^\d{8}T\d{6}Z$/.test(dinner.DTEND) && dinner.DTEND > dinner.DTSTART && dinner.LOCATION?.startsWith('Fenwick Union Depot') && dinner.URL === `${origin}/events/gotv-dinner`,
+    `/events/gotv-dinner.ics is that one event (${one.status}, ${JSON.stringify(dinner)})`,
+  )
+  const fields = fixture.data.events.fields
+  try {
+    fixture.data.events.fields = { ...fields, 'gotv-dinner': { title: 'Dinner\u0000 and\u0007\tdancing\r\nall\u001b night\u007f\u0085', venue: 'The\u0001 Depot', address: '1\u000b Main\u000c St' } }
+    await fetch(`${fixture.origin}/__bump`, { method: 'POST' })
+    await get(origin, '/api/backgold/revalidate', { method: 'POST', headers: { Authorization: `Bearer ${WEBHOOK_SECRET}` } })
+    const odd = await calendar('/events/gotv-dinner.ics')
+    check(odd.formed && odd.events[0]?.SUMMARY === 'Dinner and dancing\\nall night' && odd.events[0].LOCATION === 'The Depot\\, 1 Main St', `control characters are dropped from a calendar file, its line breaks escaped (${JSON.stringify(odd.events[0])})`)
+  } finally {
+    fixture.data.events.fields = fields
+    await fetch(`${fixture.origin}/__bump`, { method: 'POST' })
+    await get(origin, '/api/backgold/revalidate', { method: 'POST', headers: { Authorization: `Bearer ${WEBHOOK_SECRET}` } })
+  }
+  check((await view('/events/no-such-event.ics')).status === 404, 'a calendar file for no event is a 404')
+  let page = await view('/events/gotv-dinner')
+  check(/<a href="\/events\/gotv-dinner\.ics">Add to calendar<\/a>/.test(page.main), "an event's page links its calendar file")
+
+  // The events page and a type's.
+  const lists = (html) => sectionsOf(html).filter((s) => s.type === 'EventsList').map((s) => s.html)
+  const titlesOf = (list) => [...list.matchAll(/<h3 class="event-title">([\s\S]*?)<\/h3>/g)].map((m) => plain(m[1]))
+  const tabsOf = (html) => [...(/<nav class="event-tabs"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '').matchAll(/<a href="([^"]*)"([^>]*)>([^<]*)<\/a>/g)].map((m) => `${m[2].includes('aria-current="page"') ? '*' : ''}${m[3]} ${m[1]}`).join(', ')
+  page = await view('/events')
+  const first = lists(page.html)
+  check(page.status === 200 && tabsOf(first[0]) === '*All /events, Meetings /events/meeting, Volunteer /events/volunteer, Fundraisers /events/fundraiser', `/events has a tab for each type with an upcoming event, All current (${tabsOf(first[0])})`)
+  check(page.html.split('class="event-tabs"').length === 2 && page.html.split('href="/events.ics"').length === 2 && first[0].includes('<a href="/events.ics">Add every event to your calendar</a>'), 'the tabs and the link to the whole calendar are on its first list alone')
+  check((await view('/events')).cache === 'HIT', 'and the page is stored')
+  try {
+    fixture.state.failing = (path, query) => path === '/events' && query.get('limit') === '1'
+    await republish()
+    for (let time = 0; time < 2; time++) {
+      page = await view('/events')
+      check(page.status === 200 && titlesOf(lists(page.html)[0]).length > 0 && !/class="event-tabs"/.test(page.html) && /no-store/.test(page.control) && page.cache !== 'HIT', `when the types cannot be read the list draws without its tabs, and the page is not stored (${page.status}, ${page.control}, ${page.cache})`)
+    }
+  } finally {
+    fixture.state.failing = null
+  }
+  check(tabsOf((await view('/events')).html).startsWith('*All /events, '), 'and the next view has them again')
+  const issues = await view('/issues')
+  check(lists(issues.html).length > 0 && !/class="event-tabs"|events\.ics/.test(issues.html), 'an events list on another page has neither')
+  page = await view('/events/volunteer')
+  const narrowed = lists(page.html)
+  const volunteering = ['Door-knock Saturday in Alder County', 'New member night', 'How to run a fundraiser']
+  check(
+    page.status === 200 && narrowed.length === 3 && titlesOf(narrowed[0]).join() === volunteering.join() && narrowed.slice(1).every((list, i) => titlesOf(list).join() === titlesOf(first[i + 1]).join()),
+    `/events/volunteer is the events page, the list with the tabs holding that type's events and the others as they were (${page.status}, ${JSON.stringify(narrowed.map(titlesOf))})`,
+  )
+  check(tabsOf(narrowed[0]) === 'All /events, Meetings /events/meeting, *Volunteer /events/volunteer, Fundraisers /events/fundraiser', `its tab is current (${tabsOf(narrowed[0])})`)
+  check(page.h1 === 'Events' && page.title === 'Volunteer · Events' && page.canonical === `${origin}/events/volunteer` && page.headers.get('x-backgold-page') === 'lp_events', `one <h1>, its own title and canonical address, counted as the events page (${page.h1}, ${page.title}, ${page.canonical})`)
+  const asked = fixture.state.seen.filter((s) => s.path === '/events').map((s) => new URLSearchParams(s.search)).filter((s) => s.get('type') === 'volunteer').map((s) => s.get('limit')).sort()
+  check(asked.join() === '50', `it read GET /events?type=volunteer once, the list's limit of 80 held to the 50 a read answers (${asked})`)
+  page = await view('/events/fundraiser')
+  check(page.status === 200 && page.title === 'Fundraisers · Events' && titlesOf(lists(page.html)[0]).join() === 'Get-out-the-vote dinner', `/events/fundraiser is the type's page, though an event has that slug (${page.title})`)
+  page = await view('/events/rally')
+  check(page.status === 200 && page.h1?.startsWith('Rally for open books'), `/events/rally is the event with that slug, the type having none coming up (${page.status}, ${page.h1})`)
+  for (const path of ['/events/debate', '/events/no-such-type', '/events/live']) {
+    page = await view(path)
+    check(page.status === 404, `${path} (a type with nothing coming up, no such type, no event) is a 404 (got ${page.status})`)
+  }
+
+  // The menus on a type's page follow the events page; a convention site's calendar names the home for its own event.
+  const menu = fixture.data.menus.primary
+  const only = { id: 'nav_events_only', label: 'Host an event', kind: 'page', target: { kind: 'page', slug: 'issues' }, url: '/issues', external: false, header_button: false, shows_on: { rule: 'only_pages', pages: [{ id: 'lp_events', url: '/events' }] }, children: [] }
+  try {
+    fixture.data.menus.primary = { ...menu, items: [...menu.items, only] }
+    await republish()
+    const shown = []
+    for (const path of ['/events', '/events/volunteer', '/events/gotv-dinner', '/blog']) shown.push((await view(path)).html.includes('>Host an event</a>'))
+    check(shown.join() === 'true,true,false,false', `a link that shows only on the events page shows on a type's page too, and nowhere else (${shown})`)
+  } finally {
+    fixture.data.menus.primary = menu
+  }
+  try {
+    await fetch(`${fixture.origin}/__site-event?slug=candidate-forum`, { method: 'POST' })
+    await republish()
+    const bound = await calendar('/events.ics')
+    const urls = Object.fromEntries(bound.events.map((e) => [e.UID.split('@')[0], e.URL]))
+    check(bound.formed && urls.evt_w1 === `${origin}/` && urls.evt_w3 === `${origin}/events/gotv-dinner`, `on a convention site the calendar names the home for its own event, and another's page as anywhere (${urls.evt_w1}, ${urls.evt_w3})`)
+    const own = await calendar('/events/candidate-forum.ics')
+    check(own.status === 200 && own.formed && own.events[0]?.URL === `${origin}/`, `and so does the event's own file (${own.status}, ${own.events[0]?.URL})`)
+  } finally {
+    await fetch(`${fixture.origin}/__site-event?slug=`, { method: 'POST' })
+    await republish()
+  }
+
+  // The news list's search.
+  const cardsOf = (main) => [...main.matchAll(/<h2 class="card-title">\s*<a[^>]*>([^<]*)<\/a>/g)].map((m) => decode(m[1]))
+  const box = (main) => /<form class="news-search"[\s\S]*?<\/form>/.exec(main)?.[0] ?? ''
+  const unstored = (p) => /no-store/.test(p.control) && p.cache !== 'HIT'
+  const list = await view('/blog')
+  check(
+    /<form class="news-search" role="search" method="get" action="\/blog">/.test(box(list.main)) && /<label for="news-search">Search blog<\/label>/.test(box(list.main)) && /<input id="news-search" type="search" name="q"/.test(box(list.main)) && list.headers.get('x-backgold-reads-query') === 'q' && !/no-store/.test(list.control),
+    `the news list has a labeled search box, a plain GET form, and names q as a query it reads (${list.headers.get('x-backgold-reads-query')})`,
+  )
+  for (let time = 0; time < 2; time++) {
+    page = await view('/blog?q=%20the%20')
+    check(page.status === 200 && page.text.includes('2 posts match ‘the’.') && cardsOf(page.main).length === 2 && !/class="pager"/.test(page.main) && box(page.main).includes('value="the"') && unstored(page), `/blog?q=the lists the two posts that match, with no pager, and is not stored (${page.status}, ${cardsOf(page.main)}, ${page.control}, ${page.cache})`)
+  }
+  check(fixture.state.seen.some((s) => s.path === '/entries/post' && new URLSearchParams(s.search).get('q') === 'the'), 'it read GET /entries/post?q=the')
+  page = await view('/blog?q=levy%2C+explained')
+  check(page.text.includes('1 post matches ‘levy, explained’.') && cardsOf(page.main).join() === 'The levy, explained', `one match says so (${cardsOf(page.main)})`)
+  page = await view('/blog?q=zz%3Cb%3E')
+  check(page.status === 200 && page.text.includes('No posts match ‘zz<b>’.') && cardsOf(page.main).length === 0 && unstored(page), 'a search nothing matches says so, its words escaped')
+  const searches = () => fixture.state.seen.filter((s) => new URLSearchParams(s.search).has('q')).length
+  const before = searches()
+  for (const path of ['/blog?q=x', `/blog?q=${'a'.repeat(81)}`]) {
+    page = await view(path)
+    check(cardsOf(page.main).join() === cardsOf(list.main).join() && !page.main.includes('news-found') && unstored(page) && searches() === before, `${path.slice(0, 12)} (not 2 to 80 characters) is the list, not stored, and asks BackGold for no search`)
+  }
+  page = await view('/blog?q=')
+  check(cardsOf(page.main).join() === cardsOf(list.main).join() && !page.main.includes('news-found') && searches() === before, 'an empty search is the list')
+  page = await view('/blog')
+  check(!page.main.includes('news-found') && cardsOf(page.main).join() === cardsOf(list.main).join(), 'the list at its own address is still the list')
+  const term = fixture.data.entries.post.flatMap((e) => e.terms).find((t) => t.taxonomy === 'tag')
+  page = await view(`/blog/tag/${term.slug}`)
+  check(page.status === 200 && box(page.main).includes('action="/blog"'), `a tag's list has the box too, sending to the news list (${page.status})`)
+  for (const path of ['/endorsements', '/newsletters']) check(box((await view(path)).main) === '', `${path}, which has no search, has no box`)
+
+  // /live, as the stream moves. Revalidate drops the Worker's held answer.
+  const found = fixture.state.live
+  const to = async (status) => {
+    fixture.state.live = status
+    const res = await get(origin, '/api/backgold/revalidate', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${WEBHOOK_SECRET}` } })
+    await res.text()
+    if (res.status !== 204) throw new CheckFailed(`revalidate answered ${res.status}`)
+  }
+  const frames = (p) => tags(p.main, 'iframe').map((tag) => decode(/\bsrc="([^"]*)"/.exec(tag)?.[1] ?? ''))
+  const watch = `https://www.youtube.com/watch?v=${LIVE_VIDEO}`
+  const browser = chrome ? await headlessChrome(chrome) : null
+  // The header's links to /live, one in each of its two menus, each with whether it is its menu's last and current.
+  const watchLinks = (p) => [...(/<header class="site-header[\s\S]*?<\/header>/.exec(p.html)?.[0] ?? '').matchAll(/<a href="\/live"([^>]*)>([^<]*)<\/a><\/li><\/ul><\/nav>/g)].map((m) => `${m[2]}${m[1].includes('aria-current="page"') ? ' (current)' : ''}`).join(', ')
+  const noWatchLink = (p) => !/<a href="\/live"/.test(/<header[\s\S]*?<\/header>/.exec(p.html)[0])
+  const look = async (name, form) => {
+    if (!browser) return
+    for (const width of [375, 1280]) {
+      await browser.width(width)
+      await browser.open(`${origin}/live`, 'light')
+      const seen = await browser.evaluate(`(() => {
+        const time = document.querySelector('time[data-local-time]')
+        const own = time && new Intl.DateTimeFormat('en-US', ${JSON.stringify(form ?? {})}).format(new Date(time.dateTime))
+        return { over: document.documentElement.scrollWidth - innerWidth, said: time?.textContent ?? null, own }
+      })()`)
+      check(seen.over <= 0 && seen.said === seen.own, `${width}: /live ${name} has no sideways scroll, its time on the reader's clock (${JSON.stringify(seen)})`)
+    }
+  }
+  try {
+    await to('off')
+    page = await view('/live')
+    check(page.status === 200 && page.h1 === 'Not live right now' && page.text.includes('goes live, the stream plays here.') && frames(page).length === 0 && page.title.startsWith('Watch Live · ') && page.canonical === `${origin}/live`, `/live with nothing on says so, with no player (${page.status}, ${page.h1}, ${page.title})`)
+    const videos = [...new Set([...page.main.matchAll(/href="(\/videos\/[^"]+)"/g)].map((m) => m[1]))]
+    check(videos.join(' ') === '/videos/ask-the-treasurer /videos/reading-the-levy /videos/the-budget-hearing' && !page.main.includes('All videos'), `and has the three newest videos, and no link to a list BackGold names no address for (${videos.join(' ')})`)
+    check(noWatchLink(page) && noWatchLink(await view('/')), 'and no header links to it')
+    await look('off')
+    check((await view('/live')).cache === 'HIT', 'and the page is stored')
+    try {
+      fixture.state.failing = (path) => path === '/entries/video'
+      await republish()
+      for (let time = 0; time < 2; time++) {
+        page = await view('/live')
+        check(page.status === 200 && page.h1 === 'Not live right now' && !page.main.includes('href="/videos/') && /no-store/.test(page.control) && page.cache !== 'HIT', `when the videos cannot be read /live still draws, and is not stored (${page.status}, ${page.control}, ${page.cache})`)
+      }
+    } finally {
+      fixture.state.failing = null
+    }
+    check((await view('/live')).main.includes('href="/videos/ask-the-treasurer"') && (await view('/live')).cache === 'HIT', 'and once they can, the page is whole and stored again')
+
+    await to('live')
+    page = await view('/live')
+    check(page.cache === 'MISS' && page.h1 === 'Live from the levy hearing' && page.title.startsWith('Live now: Live from the levy hearing · '), `live, it renders afresh under the stream's title (${page.cache}, ${page.title})`)
+    check(frames(page).join(' ') === `https://www.youtube.com/embed/${LIVE_VIDEO}?autoplay=1&rel=0 https://www.youtube.com/live_chat?v=${LIVE_VIDEO}&embed_domain=127.0.0.1`, `its frames are YouTube's player and chat, and no other (${frames(page).join(' ')})`)
+    check(new RegExp(`Live now, since <time datetime="${liveStream('live').started_at}"[^>]*>\\d{1,2}:\\d{2}\\s[AP]M UTC</time>`).test(page.main) && page.main.includes(`href="${watch}"`), 'it says since when, in UTC without script, and links to YouTube')
+    check((await view('/live')).cache === 'HIT', 'and the live page is stored')
+    check(watchLinks(page) === 'Watch Live (current), Watch Live (current)', `the header's menu ends with Watch Live, current here (${watchLinks(page)})`)
+    const home = await view('/')
+    check(home.cache === 'MISS' && watchLinks(home) === 'Watch Live, Watch Live', `and on every page, home rendered afresh for it (${home.cache}, ${watchLinks(home)})`)
+    try {
+      fixture.data.menus.primary = { ...menu, items: [{ ...only, label: 'Our stream', url: '/live', shows_on: { rule: 'every_page' } }, ...menu.items] }
+      await republish()
+      const own = (await view('/')).html
+      check(own.split('<a href="/live"').length === 3 && !own.includes('Watch Live'), "a menu with its own link to /live keeps that one alone")
+    } finally {
+      fixture.data.menus.primary = menu
+      await republish()
+    }
+    await look('live', { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+
+    await to('upcoming')
+    page = await view('/live')
+    check(page.h1 === 'Thursday night live: the levy vote' && frames(page).length === 0 && page.title.startsWith('Next live: ') && page.main.includes(`<a class="live-still" href="${watch}"`), `upcoming, it has the stream's picture and title, with no player (${page.h1})`)
+    check(/Next live: <time datetime="[^"]+T23:30:00\.000Z"[^>]*>[A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2} at 11:30\sPM UTC<\/time>/.test(page.main), 'and when it starts, in UTC without script')
+    check(noWatchLink(page) && noWatchLink(await view('/')), 'the header has no Watch Live before the stream starts')
+    await look('upcoming', { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+  } finally {
+    await browser?.close()
+    await to(found)
+  }
 }
 
 /**
@@ -8885,6 +10208,20 @@ const COURSE_TYPE = { key: 'course', singular_label: 'Course', plural_label: 'Co
 /** The site id the first-party Worker is configured with. */
 const ACADEMY_SITE_ID = 'site_e2e_academy'
 
+/** A course's own page is its entry (GET /entries/course/:slug); the lessons are the course's. */
+const courseEntry = (c) => ({
+  id: c.id, slug: c.slug, type: 'course', title: c.title, summary: c.summary, url: c.url, hero: null, media_url: null, renditions: null,
+  publish_at: c.publish_at, updated_at: c.updated_at, terms: [], authors: [], access: c.access, locked: false, lock: null, duration_seconds: null,
+})
+
+/** `data` with the course type and `courses`' entries. */
+const withCourseEntries = (data, courses) => ({
+  ...data,
+  types: [...data.types.filter((t) => t.key !== 'course'), COURSE_TYPE],
+  entries: { ...data.entries, course: courses.map(courseEntry) },
+  entry: { ...data.entry, course: Object.fromEntries(courses.map((c) => [c.slug, { ...courseEntry(c), body: { markdown: '' }, fields: {} }])) },
+})
+
 /** `data` as an academy on the academy template's starter (the first-party run's fixture). */
 function withAcademy(data, ex) {
   const manifest = JSON.parse(readFileSync(join(TEMPLATE, 'template.json'), 'utf8'))
@@ -8920,7 +10257,8 @@ function withAcademy(data, ex) {
     }
   })
   const bySlug = new Map(pages.map((p) => [p.summary.slug, p.response]))
-  const types = [...data.types.filter((t) => t.key !== 'course'), COURSE_TYPE]
+  const withCourses = withCourseEntries(data, ACADEMY_COURSES)
+  const { types } = withCourses
   let n = 0
   const menuItem = (item) => ({
     id: `nav_a${++n}`,
@@ -8938,19 +10276,11 @@ function withAcademy(data, ex) {
     shows_on: item.shows_on,
     children: item.children.map(menuItem),
   })
-  // A course's own page is its entry (GET /entries/course/:slug); the lessons are the course's.
-  const courseEntry = (c) => ({
-    id: c.id, slug: c.slug, type: 'course', title: c.title, summary: c.summary, url: c.url, hero: null, media_url: null, renditions: null,
-    publish_at: c.publish_at, updated_at: c.updated_at, terms: [], authors: [], access: c.access, locked: false, lock: null, duration_seconds: null,
-  })
   return {
-    ...data,
+    ...withCourses,
     site: { ...data.site, name: 'Your Academy', chrome: { header: { layout: 'bar' }, footer: { ...data.site.chrome.footer, layout: 'columns', blurb: 'Short video courses for people who want to lead where they live.' } } },
     pages: pages.map((p) => p.summary),
     page: (slug) => bySlug.get(slug),
-    types,
-    entries: { ...data.entries, course: ACADEMY_COURSES.map(courseEntry) },
-    entry: { ...data.entry, course: Object.fromEntries(ACADEMY_COURSES.map((c) => [c.slug, { ...courseEntry(c), body: { markdown: '' }, fields: {} }])) },
     entryAreas: areas,
     menus: {
       ...data.menus,
@@ -9199,6 +10529,8 @@ async function checkAcademyLook(origin, chrome) {
 async function main() {
   // Before the long build: --lighthouse or the party template without a Chrome fails now, never skips.
   const chrome = LIGHTHOUSE || PARTY || PETITION_DRIVE || CANDIDATE || ACADEMY ? chromeBin(LIGHTHOUSE ? '--lighthouse' : `--template ${TEMPLATE_NAME}`) : null
+  // The starter's run uses a Chrome when $CHROME_BIN names one: the checks that need a browser (a page's script, the bot check) run only then.
+  const starterChrome = TEMPLATE_NAME === 'astro-starter' && process.env.CHROME_BIN && existsSync(process.env.CHROME_BIN) ? process.env.CHROME_BIN : null
   work = mkdtempSync(join(tmpdir(), 'backgold-starter-e2e-'))
   log(`Working directory: ${work} (${TEMPLATE_PATH ?? `templates/${TEMPLATE_NAME}`})`)
   const packDir = join(work, 'pack')
@@ -9293,6 +10625,12 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     if (TEMPLATE_NAME === 'astro-starter') await checkEverySection(configured.origin)
     if (MEMBERSHIP_PAGE) await checkMembershipOffers(configured.origin, chrome)
     if (TEMPLATE_NAME === 'astro-starter') await checkPartnerVisitor(configured.origin, fixture)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterSections(configured.origin, fixture, starterChrome)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterCourses(configured.origin, fixture, starterChrome)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterConvention(configured.origin, fixture, starterChrome)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterStore(configured.origin, fixture, starterChrome)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterVolunteer(configured.origin, fixture, starterChrome)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterEvents(configured.origin, fixture, starterChrome)
     if (PARTY) await checkPartyBoards(configured.origin, fixture)
     if (PARTY) await checkPartyMap(configured.origin, fixture)
     if (PARTY) await checkPartyUnwired(configured.origin)
@@ -9325,8 +10663,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
   if (followRun) {
     const followFixture = await startFixture(examples, kitchen.sections, 'blog')
     log(`Fixture Content API for Follow this bill: ${followFixture.origin}`)
-    // The party run has Chrome; the starter's run uses one when $CHROME_BIN names it (its script and the bot check run only there).
-    const starterChrome = TEMPLATE_NAME === 'astro-starter' && process.env.CHROME_BIN && existsSync(process.env.CHROME_BIN) ? process.env.CHROME_BIN : null
+    // The party run has Chrome; the starter's run has one when $CHROME_BIN names it.
     await checkBillFollow(siteDir, followFixture, PARTY ? chrome : starterChrome)
   }
 

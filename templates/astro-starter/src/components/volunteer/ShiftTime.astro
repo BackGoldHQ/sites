@@ -1,0 +1,14 @@
+---
+// When a shift is, in its own zone: "Thursday, October 8, 2026, 6:00 PM to
+// 8:30 PM CDT". Draws nothing for times that cannot be read.
+import type { ShiftsListRow } from '@backgold/content'
+import { shiftTimes } from '../../lib/shifts'
+
+interface Props {
+  shift: ShiftsListRow
+}
+
+const { shift } = Astro.props
+const times = shiftTimes(shift)
+---
+{times && <p class="shift-when"><time datetime={shift.starts_at}>{times.day}, {times.from}</time> to <time datetime={shift.ends_at}>{times.to}</time></p>}
