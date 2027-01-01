@@ -1319,7 +1319,8 @@ function calendarMonthOf(date) {
  * from the run: one that belongs to the door-knock event, with notes; one
  * full with a waitlist; and one with no sign-up frame beside it, as an api
  * older than the frame sends its rows (its page links to `signup_url`
- * instead). The frames are the fixture's stand-in (shiftStubFrame).
+ * instead). The frames are the fixture's stand-in (shiftStubFrame). The
+ * starter's run has more (starterShifts).
  */
 function fixtureShifts() {
   const at = (days, hour) => {
@@ -1356,6 +1357,26 @@ function fixtureShifts() {
     }),
     row('phone-bank-night', 'Phone bank night', 5, 1, { location: 'Harlow Civic Hall', capacity: 8, signed_up: 8, waitlisted: 3, state: 'waitlist' }),
     row('market-table', 'Table at the farmers market', 11, 15, { location: 'Fenwick square', signed_up: 2, signup_embed: undefined }),
+    ...(TEMPLATE_NAME === 'astro-starter' ? starterShifts(row) : []),
+  ]
+}
+
+/** How many shifts a page of GET /shifts holds in the starter's run, so its list has a second page. */
+const STARTER_SHIFTS_PAGE = 4
+
+/**
+ * The starter's own shifts: one full; one kept for people signed in, open to
+ * the fixture's visitor; one kept for members, whom the visitor is not among;
+ * and one that ended yesterday, as a copy of the feed stored before its end
+ * still holds it.
+ */
+function starterShifts(row) {
+  const lock = (reason) => ({ access: reason, lock: { reason, tag_label: null, org_name: 'Pine Valley Liberty' } })
+  return [
+    row('sign-crew', 'Saturday sign crew', 12, 14, { location: '14 Rail Street', capacity: 6, signed_up: 6, state: 'full', access: 'public', lock: null }),
+    row('captains-night', 'Precinct captains’ night', 13, 23, lock('signed_in')),
+    row('members-canvass', 'Members’ canvass', 14, 16, lock('members')),
+    row('last-canvass', 'The last canvass', -1, 10, { access: 'public', lock: null }),
   ]
 }
 
@@ -3035,6 +3056,16 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         // GET /shifts: the open volunteer shifts, for an organization that has a feed (the nonprofit's); an older api has none, a 404.
         if (!data.shifts || parts.length !== 1) return missing()
         body = { shifts: data.shifts.slice(0, Number(url.searchParams.get('limit') ?? 20)), next_cursor: null }
+        if (TEMPLATE_NAME === 'astro-starter') {
+          // Paged, and read for a visitor: the shift kept for people signed in opens, with its place.
+          const cursor = url.searchParams.get('cursor')
+          const from = cursor === null ? 0 : Number(/^shift-(\d+)$/.exec(cursor)?.[1])
+          if (Number.isNaN(from)) return send(400, { error: 'cursor is not one this API returned', code: 'BAD_CURSOR' })
+          const upTo = from + STARTER_SHIFTS_PAGE
+          const mine = (shift) => (visitor && shift.lock?.reason === 'signed_in' ? { ...shift, lock: null, location: 'The county office' } : shift)
+          body = { shifts: data.shifts.slice(from, upTo).map(mine), next_cursor: upTo < data.shifts.length ? `shift-${upTo}` : null }
+          if (visitor) Object.assign(headers, PRIVATE)
+        }
         // The one shift the template Worker names carries its card, which is one moment's.
         if (template && url.searchParams.has('signup_module')) {
           const slug = url.searchParams.get('signup_module')
@@ -4834,8 +4865,114 @@ async function checkStarterStore(origin, fixture, chrome) {
   }
 }
 
+/**
+ * The starter's volunteer pages: the list and a shift's page, drawn from GET
+ * /shifts, with nothing printed that moves without a publish (read in Chrome,
+ * which writes it in from GET /shifts/live), BackGold's frame as the sign-up,
+ * and a shift kept for some people showing who it is for and the way in.
+ */
 async function checkStarterVolunteer(origin, fixture, chrome) {
-  // The starter's volunteer pages.
+  log('\nThe starter’s volunteer pages: the shifts, a shift’s page with BackGold’s sign-up, a locked shift, what is stored')
+  const { shifts } = fixture.data
+  const at = (slug) => shifts.find((s) => s.slug === slug)
+  const read = async (path, init) => {
+    const res = await get(origin, path, init)
+    const html = await res.text()
+    return { status: res.status, cache: res.headers.get('x-backgold-cache'), control: res.headers.get('cache-control') ?? '', html, main: html.slice(html.indexOf('<main'), html.indexOf('</main>')) }
+  }
+  const moving = /spots? left|signed up\b|waitlist|>\s*(Full|Closed|Open)\b/i
+  const shiftFrames = (html) => tags(html, 'iframe').filter((t) => t.includes('/embed/shift/'))
+
+  // The list, in the feed's two pages.
+  const first = shifts.slice(0, STARTER_SHIFTS_PAGE)
+  const rest = shifts.slice(STARTER_SHIFTS_PAGE)
+  let page = await read('/volunteer')
+  check(page.status === 200 && tags(page.html, 'h1').length === 1 && /<link rel="canonical" href="[^"]*\/volunteer"/.test(page.html) && !/name="robots"[^>]*noindex/.test(page.html), `/volunteer is 200 with one <h1>, its canonical address, indexed (got ${page.status})`)
+  const order = [...page.main.matchAll(/href="\/volunteer\/([^"]+)"/g)].map((m) => m[1])
+  check(order.join() === first.map((s) => s.slug).join(), `it lists the feed's page of shifts in its order, each linking to its page (${order.join()})`)
+  check(tags(page.main, 'time').length === first.length * 2 && page.main.includes(`datetime="${first[0].starts_at}"`) && /\d:00 [AP]M to/.test(plain(page.main)) && /M[DS]T/.test(plain(page.main)), "each with its start and end as <time>, in the shift's own zone")
+  check(page.html.includes('data-bg-area="above_footer"'), '/volunteer carries the areas of a page that holds events')
+  check(!moving.test(page.main.replace(/<script\b[\s\S]*?<\/script>/g, '')), 'and prints no count and no state, which move without a publish')
+  check(new RegExp(`data-shifts-live="${fixture.origin.replace(/[.]/g, '\\.')}/api/content/v1/shifts/live" data-key="${SITE_KEY}"`).test(page.html) && !page.html.includes(SECRET_KEY), "the browser is given the api's live address and the publishable key, never the secret one")
+  page = await read('/volunteer')
+  check(page.cache === 'HIT', `/volunteer is stored (${page.cache})`)
+  const next = /href="(\/volunteer\?cursor=[^"]+)"[^>]*rel="next"/.exec(page.main)?.[1]
+  const later = [await read(next), await read(next)]
+  check(
+    later.every((p) => p.status === 200 && p.cache !== 'HIT' && p.control.includes('no-store') && rest.every((s) => p.main.includes(`href="/volunteer/${s.slug}"`) === (s.slug !== 'last-canvass'))),
+    'More shifts is the next page, without the shift that has ended, and it is never stored',
+  )
+  check(plain(later[0].main).includes('Sign in to sign up') && plain(later[0].main).includes('For members'), 'a shift kept for some people says who it is for')
+  check((await read('/volunteer?cursor=junk')).status === 404, 'a cursor the feed did not give is the 404')
+
+  // A shift's page.
+  const open = at('north-precinct-doors')
+  page = await read(`/volunteer/${open.slug}`)
+  let frames = shiftFrames(page.main)
+  check(page.status === 200 && page.html.includes(`>${open.title}</h1>`) && tags(page.html, 'h1').length === 1, `a shift's page is 200 with its title as the one <h1> (got ${page.status})`)
+  check(
+    frames.length === 1 && frames[0].includes('data-bg-embed') && frames[0].includes(`src="${open.signup_embed.iframe.replace('https://api.backgold.com', fixture.origin)}"`) && !/<(form|input|select|textarea)\b/.test(page.main),
+    `its sign-up is BackGold's frame, at the feed's address, and no form of the site's own (${frames})`,
+  )
+  check(page.main.includes('<p>Bring water and good shoes.</p>') && page.main.includes('<p>First-timers walk with a captain.</p>') && page.main.includes('Alder Grange Hall') && page.main.includes('href="/events/door-knock"'), 'with its place, its notes and the event it belongs to')
+  check(!moving.test(page.main.replace(/<script\b[\s\S]*?<\/script>/g, '')), 'and no count or state in it')
+  page = await read(`/volunteer/${open.slug}`)
+  check(page.cache === 'HIT', `a shift's page is stored (${page.cache})`)
+  page = await read('/volunteer/last-canvass')
+  check(page.status === 200 && /class="shift-status"[^>]*>Ended</.test(page.main), 'a shift past its end, on a page past the first of the feed, says Ended')
+  const bare = shifts.find((s) => !s.signup_embed)
+  page = await read(`/volunteer/${bare.slug}`)
+  check(page.status === 200 && shiftFrames(page.main).length === 0 && page.main.includes(`href="${bare.signup_url}"`), 'a shift with no frame links to its sign-up page on BackGold')
+
+  // Kept for some people.
+  const kept = at('captains-night')
+  const keptAt = `/volunteer/${kept.slug}`
+  const signedIn = { headers: { Cookie: `bg_visitor=${ACADEMY_TOKEN}` } }
+  page = await read(keptAt)
+  const signIn = `href="${`/auth/sign-in?${new URLSearchParams({ to: keptAt, title: kept.title })}`.replace(/&/g, '&amp;')}"`
+  check(page.status === 200 && page.main.includes('people signed in with Pine Valley Liberty') && page.main.includes(signIn) && shiftFrames(page.main).length === 0, 'signed out, a shift kept for people signed in says so, with the way in and no frame')
+  page = await read(keptAt, signedIn)
+  check(page.status === 200 && !page.main.includes('shift-lock') && page.main.includes('The county office') && page.main.includes(`href="${kept.signup_url}"`) && /no-store/.test(page.control) && page.cache !== 'HIT', `signed in, it opens, signs up on BackGold's page, and is never stored (${page.control})`)
+  page = await read('/volunteer/members-canvass', signedIn)
+  check(page.main.includes('members of Pine Valley Liberty') && plain(page.main).includes('Signed in as Robin.') && page.main.includes('href="/auth/sign-out?') && shiftFrames(page.main).length === 0, 'signed in and not a member, a members’ shift says who it is for, who is signed in, and the way out')
+  page = await read(keptAt)
+  check(page.main.includes('shift-lock') && !page.main.includes('The county office'), 'and the next visitor is shown the lock')
+
+  // Not the site's.
+  for (const path of ['/volunteer/no-such-shift', '/volunteer/cancel/a-token', `/volunteer/${open.slug}/calendar.ics`]) {
+    page = await read(path)
+    check(page.status === 404 && page.html.includes('Page not found') && page.cache !== 'HIT', `${path} is the 404 (got ${page.status})`)
+  }
+  check(!fixture.state.seen.some((r) => r.search.includes('signup_module')), 'the starter never asks for a rendered sign-up card')
+
+  if (!chrome) return log('  (no Chrome: what the browser writes in is not checked)')
+  const browser = await headlessChrome(chrome)
+  const before = { ...open }
+  try {
+    const statuses = async (path) => {
+      await browser.open(`${origin}${path}`, 'light')
+      return browser.evaluate(`new Promise((done) => { const t = Date.now(); (function look() { const all = [...document.querySelectorAll('[data-shift]')]; if (all.some((n) => n.textContent) || Date.now() - t > 5000) setTimeout(() => done(all.map((n) => n.textContent).join(' | ')), 100); else setTimeout(look, 50) })() })`)
+    }
+    let said = await statuses('/volunteer')
+    check(said === '7 of 12 spots left | Full, with a waitlist | 2 signed up | Full', `in Chrome each shift says where it stands (${said})`)
+    // People sign up: nothing is published, and the same stored page says so.
+    Object.assign(open, { signed_up: 12, state: 'full' })
+    said = await statuses('/volunteer')
+    check(said.startsWith('Full | ') && (await read('/volunteer')).cache === 'HIT', `a shift that fills says so on the stored page, with no publish (${said})`)
+    said = await statuses(`/volunteer/${open.slug}`)
+    check(said === 'Full', `and on its own (${said})`)
+    for (const width of [375, 1280]) {
+      await browser.width(width)
+      for (const path of ['/volunteer', `/volunteer/${open.slug}`, keptAt]) {
+        await browser.open(`${origin}${path}`, 'light')
+        const wide = await browser.evaluate('document.documentElement.scrollWidth')
+        check(wide <= width, `${path} does not scroll sideways at ${width} (${wide})`)
+      }
+    }
+  } finally {
+    Object.assign(open, before)
+    await browser.close()
+  }
 }
 
 async function checkStarterEvents(origin, fixture, chrome) {
