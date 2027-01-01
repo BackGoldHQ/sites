@@ -1,8 +1,10 @@
 ---
-// MovementTicker: a heading, BackGold's live feed of the people signing,
-// giving and RSVPing, and the figures the organization wrote. The feed is
-// BackGold's own frame, placed when the section carries an `embed`. A figure
-// BackGold fills in live is left out of the list (see literalStat).
+// MovementTicker: BackGold's live feed, or the figures of a movement.
+// With an `embed`: BackGold's frame alone. The frame draws the heading, the
+// people signing, giving and RSVPing, and the figures, so this section writes
+// none of them.
+// With no `embed`: the heading and the figures the organization wrote. A
+// figure BackGold fills in live is left out (see literalStat).
 import type { Section } from '@backgold/content'
 import { Embed } from '@backgold/astro/components'
 import Band from './Band.astro'
@@ -20,19 +22,20 @@ const stats = rows(section)
   .map((row) => ({ value: literalStat(row.value), label: text(row.label) }))
   .filter((stat) => stat.value !== null)
 ---
-{(section.embed || stats.length > 0) && (
+{section.embed ? (
+  <Band section={section} class="ticker">
+    <Embed embed={section.embed} title={heading ?? 'Live activity'} />
+  </Band>
+) : stats.length > 0 && (
   <Band section={section} class="ticker">
     {heading && <h2>{heading}</h2>}
-    {section.embed && <Embed embed={section.embed} title={heading ?? 'Live activity'} />}
-    {stats.length > 0 && (
-      <ul class="grid grid-3 stat-list" role="list">
-        {stats.map((stat) => (
-          <li class="stat">
-            <p class="stat-value">{stat.value}</p>
-            {stat.label && <p class="stat-label">{stat.label}</p>}
-          </li>
-        ))}
-      </ul>
-    )}
+    <ul class="grid grid-3 stat-list" role="list">
+      {stats.map((stat) => (
+        <li class="stat">
+          <p class="stat-value">{stat.value}</p>
+          {stat.label && <p class="stat-label">{stat.label}</p>}
+        </li>
+      ))}
+    </ul>
   </Band>
 )}

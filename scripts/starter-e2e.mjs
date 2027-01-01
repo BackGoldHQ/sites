@@ -1227,10 +1227,15 @@ function starterSections(slug) {
     ]
   }
   const tiles = [{ value: 'auto:total', label: 'Counted live' }, { value: '17', label: 'Counties with cameras' }]
+  const map = (id, more) =>
+    section('MovementMap', id, { kicker: 'Mapped', heading: 'Cameras on our streets' }, [...tiles, { group: 'category', value: 'alpr', label: 'Plate readers' }], { links: [{ label: 'OpenStreetMap', url: 'https://www.openstreetmap.org' }], ...more })
+  const ticker = (id, heading, more) => section('MovementTicker', id, { heading }, tiles, more)
   return [
-    section('MovementMap', 'map', { kicker: 'Mapped', heading: 'Cameras on our streets' }, [...tiles, { group: 'category', value: 'alpr', label: 'Plate readers' }], frame('movement-map', 'map')),
-    section('MovementTicker', 'ticker', { heading: 'Live from the movement' }, tiles, frame('movement-ticker', 'ticker')),
-    section('MovementTicker', 'ticker-alone', { heading: 'Only the feed' }, [], frame('movement-ticker', 'ticker-alone')),
+    map('map', { ...frame('movement-map', 'map'), options: { anchorId: 'the-map' } }),
+    ticker('ticker', 'Live from the movement', { ...frame('movement-ticker', 'ticker'), options: { anchorId: 'the-feed' } }),
+    ticker('ticker-untitled', null, frame('movement-ticker', 'ticker-untitled')),
+    map('map-figures'),
+    ticker('ticker-figures', 'Live from the movement'),
   ]
 }
 
@@ -4396,15 +4401,30 @@ async function checkStarterSections(origin, fixture, chrome) {
   check(empty.status === 200 && sectionsOf(nothing).length === 0 && !nothing.includes('Who has signed') && tags(nothing, 'iframe').length === 0, 'with nothing to show yet, none of the three draws anything, heading and frame included')
 
   const moving = await (await get(origin, '/movement-frames')).text()
-  const [map, ticker, alone] = sectionsOf(moving).map((s) => s.html)
-  const frames = (markup) => tags(markup, 'iframe').map((t) => /\ssrc="([^"]*)"/.exec(t)?.[1]).join()
+  const sections = sectionsOf(moving)
+  const framed = [
+    ['movement-map/lp_sections/map', 'Cameras on our streets', 'the-map'],
+    ['movement-ticker/lp_sections/ticker', 'Live from the movement', 'the-feed'],
+    ['movement-ticker/lp_sections/ticker-untitled', 'Live activity', null],
+  ]
+  check(sections.length === 5, `/movement-frames draws its five movement sections (${sections.length} drawn)`)
   check(
-    frames(map) === 'https://api.backgold.com/embed/movement-map/lp_sections/map' && frames(ticker) === 'https://api.backgold.com/embed/movement-ticker/lp_sections/ticker' && frames(alone ?? '') === 'https://api.backgold.com/embed/movement-ticker/lp_sections/ticker-alone',
-    'MovementMap and MovementTicker place BackGold’s frame, the feed with no figures too',
+    framed.every(([address, title], i) => {
+      const [frame, ...more] = tags(sections[i].html, 'iframe')
+      return more.length === 0 && frame?.includes(`src="https://api.backgold.com/embed/${address}"`) && frame.includes(`title="${title}"`)
+    }),
+    'MovementMap and MovementTicker with an embed place BackGold’s frame, titled with the section’s heading or a plain name',
   )
+  // The text a framed section writes, its scripts and styles aside.
+  const written = framed.map((_, i) => plain(sections[i].html.replace(/<style\b[\s\S]*?<\/style>/g, '')))
+  check(written.every((words) => words === '') && framed.every((_, i) => !/<h[1-6]\b|<a\b/.test(sections[i].html)), `and write no heading, figure or source of their own beside it (${JSON.stringify(written)})`)
+  check(framed.every(([, , id], i) => (/<section\b[^>]*\sid="([^"]*)"/.exec(sections[i].html)?.[1] ?? null) === id), 'a framed section carries its anchor id')
+  const [mapFigures, tickerFigures] = sections.slice(3).map((s) => s.html)
   check(
-    [map, ticker].every((markup) => plain(markup).includes('17 Counties with cameras') && !markup.includes('auto:') && !markup.includes('Counted live')) && !map.includes('Plate readers'),
-    'and keep the figures the organization wrote, with no live figure or legend row among them',
+    [mapFigures, tickerFigures].every((markup) => tags(markup, 'iframe').length === 0 && plain(markup).includes('17 Counties with cameras') && !markup.includes('auto:') && !markup.includes('Counted live')) &&
+      mapFigures.includes('>Cameras on our streets</h2>') && plain(mapFigures).includes('Mapped') && mapFigures.includes('href="https://www.openstreetmap.org"') && !mapFigures.includes('Plate readers') &&
+      tickerFigures.includes('>Live from the movement</h2>'),
+    'with no embed, each draws its heading and the figures the organization wrote, the map its source too, with no live figure or legend row among them',
   )
 
   if (!chrome) return log('  (no CHROME_BIN: how far off the event is was not read in a browser)')

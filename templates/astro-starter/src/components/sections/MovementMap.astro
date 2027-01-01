@@ -1,9 +1,11 @@
 ---
-// MovementMap: a kicker, a heading, the figures the organization wrote for
-// it, and where the data comes from. A section that names a data source
-// carries an `embed`: BackGold's live map, which a visitor zooms and explores,
-// framed under the heading. A figure BackGold fills in live is left out of
-// the list (see literalStat), and so are the map's legend rows
+// MovementMap: BackGold's live map, or the figures of a movement.
+// With an `embed` (the section names a data source): BackGold's frame alone.
+// The frame draws the kicker, the heading, the map, the figures and where the
+// data comes from, so this section writes none of them.
+// With no `embed`: the kicker, the heading, the figures the organization
+// wrote, and where the data comes from. A figure BackGold fills in live is
+// left out (see literalStat), and so are the map's legend rows
 // (`group: 'category'`), which are names and not figures.
 import type { Section } from '@backgold/content'
 import { Embed } from '@backgold/astro/components'
@@ -25,11 +27,14 @@ const stats = rows(section)
   .filter((stat) => stat.value !== null)
 const [source] = links(section)
 ---
-{(heading || section.embed || stats.length > 0) && (
+{section.embed ? (
+  <Band section={section} class="stats">
+    <div style="--bg-embed-height:44rem"><Embed embed={section.embed} title={heading ?? 'Map'} /></div>
+  </Band>
+) : (heading || stats.length > 0) && (
   <Band section={section} class="stats">
     {kicker && <p class="kicker">{kicker}</p>}
     {heading && <h2>{heading}</h2>}
-    {section.embed && <div style="--bg-embed-height:44rem"><Embed embed={section.embed} title={heading ?? 'Map'} /></div>}
     {stats.length > 0 && (
       <ul class="grid grid-3 stat-list" role="list">
         {stats.map((stat) => (
