@@ -17,7 +17,7 @@
 // zone (UTC without one). Registering is BackGold's: nothing here takes a
 // name, a card or consent.
 
-import type { Areas, BackgoldContent, ConventionAddon as Addon, ConventionPackage as Package, ConventionSession as Session, EventConvention as Convention, EventDetail as Event, Section } from '@backgold/content'
+import type { Areas, BackgoldContent, ConventionAddon as Addon, ConventionPackage as Package, ConventionSession as Session, EventConvention as Convention, EventDetail as Event, PageResponse, Section } from '@backgold/content'
 import { doNotStore, menuOf, safeHref, safeSrc } from '@backgold/astro/server'
 import { formatPrice, listOf } from './format'
 
@@ -141,6 +141,21 @@ export function siteConvention(bg: App.Locals['backgold'], request: Request): Pr
 /** The section a part is drawn in on BackGold's own addresses, where the organization made none: its type and band, and no words of its own. */
 export function partSection(type: string, band: Section['band'], anchorId?: string): Section {
   return { id: `${type}-part`, type, band, bleed: 'full', variant: null, copy: {}, media: {}, links: [], options: anchorId ? { anchorId } : {} }
+}
+
+/**
+ * What a page the organization made asks of its route on a convention site:
+ * `draws`, whether it or one of its areas has a Convention section, and
+ * `registers`, whether it holds the registration frame. Neither on any other
+ * site, where those sections draw nothing.
+ */
+export function conventionOn(bg: App.Locals['backgold'], { sections, areas }: PageResponse): { draws: boolean; registers: boolean } {
+  if (bg.setup !== null || !bg.site.event) return { draws: false, registers: false }
+  const inAreas = Object.values(areas ?? {}).flatMap((items) => items.flatMap((item) => item.sections))
+  return {
+    draws: [...sections, ...inAreas].some((section) => section.type.startsWith('Convention')),
+    registers: sections.some((section) => section.type === 'ConventionRegister' && section.variant === 'frame'),
+  }
 }
 
 /** The organization's email sign-up among the event's areas, when BackGold sent its frame. */

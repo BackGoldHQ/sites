@@ -24,6 +24,10 @@
 // podcasts and videos together, at the organization's blog base: `/news`, or
 // `/blog` on an organization that kept it) opens with its intro when a
 // published page sits at its address: that page's sections, above the list.
+//
+// On a convention site, a page made with Convention sections is never stored,
+// and one that holds the registration is never indexed.
+//
 // Every read is made for the signed-in visitor (`visitorReads`), so an entry
 // kept for people the organization knows opens for them; locked, it is its
 // teaser with a way to sign in (src/lib/visitor.ts) when the site signs
@@ -38,6 +42,7 @@ import NotFound from '../components/NotFound.astro'
 import PageSections from '../components/PageSections.astro'
 import { sections } from '../components/sections'
 import Course from '../components/sections/Course.astro'
+import { conventionOn } from '../lib/convention'
 import { COURSE_TYPE, pageSection } from '../lib/courses'
 import { readRoute, type RouteHead } from '../lib/routes'
 import { entryCard } from '../lib/section'
@@ -68,6 +73,9 @@ if (answer instanceof Response) return answer
 if (answer?.status) Astro.response.status = answer.status
 if (answer?.readsQuery) Astro.response.headers.set(READS_QUERY_HEADER, answer.readsQuery)
 if (answer?.noStore) Astro.response.headers.set('Cache-Control', 'no-store')
+// Convention sections print prices, counts and the phase as of this request.
+const convention = resolved.kind === 'page' ? conventionOn(bg, resolved.page) : null
+if (convention?.draws) Astro.response.headers.set('Cache-Control', 'no-store')
 const missing = !drawn && !answer
 if (missing) Astro.response.status = 404
 
@@ -92,6 +100,7 @@ switch (resolved.kind) {
       description: page.meta.description ?? undefined,
       image: safeSrc(page.meta.image_url) ?? firstImage ?? undefined,
       canonicalPath: page.url,
+      noindex: convention?.registers,
       jsonLd: jsonLdFor({ site, siteUrl, kind: 'page', page }),
     }
     break

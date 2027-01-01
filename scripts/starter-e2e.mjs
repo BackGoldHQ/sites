@@ -4871,14 +4871,17 @@ async function checkStarterConvention(origin, fixture, chrome) {
 
     page = await read('/convention-sections')
     check(page.types.join() === ALL.join() && page.h1 === event && inOrder(page), `bound, each of the eight sections draws, the hero the page's <h1> (${page.types.join(', ')})`)
+    check(page.unstored && !page.noindex && (await read('/convention-sections')).unstored, 'a page made of them is never stored, read twice, and is indexed')
     check(ALL.slice(2).every((type) => page.words.includes(`Own words for ${type}`)) && page.words.includes('$75 · Early price until Sep 30') && page.words.includes('Hotel and travel'), 'each under the organization’s own heading, with the event’s facts')
     page = await read('/convention-sections-full?package=ett_7c2')
     check(page.words.includes('Add to your registration') && page.words.includes('Every candidate on the county ballot') && page.words.includes('Chairs the county party') && frameOf(page).endsWith('?package=ett_7c2'), 'the fuller layouts draw the add-ons, every session, the biographies and the registration frame')
+    check(page.noindex && page.unstored, 'and the page that holds the registration frame is never indexed or stored')
 
     await control('/__convention-pages?pages=on')
     await republish()
     page = await read('/')
     check(page.h1 === event && page.words.includes('What happens each day') && page.words.includes('Questions about the weekend') && !page.types.includes('ConventionSpeakers'), 'a home the organization made answers in place of the convention’s page')
+    check(page.unstored && (await read('/register')).noindex, 'never stored, and its own /register, made of the frame, is never indexed')
     await control('/__convention-pages?pages=off')
 
     await control('/__convention?shape=announced')
