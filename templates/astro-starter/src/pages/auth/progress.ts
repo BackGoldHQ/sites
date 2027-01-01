@@ -1,7 +1,7 @@
 // POST /auth/progress {course, lesson, completed?, position_seconds?}: a
 // lesson page saving the visitor's place. From this site's own pages only;
 // sent to the api with the visitor's token, and the api's JSON comes back.
-// 401 VISITOR_REQUIRED without the cookie.
+// 401 VISITOR_REQUIRED without the cookie, 413 for a body over 2048 bytes.
 //
 // The page without its script posts the same fields as a form, with a
 // `return` path: saved, it goes back to that path (303); without the cookie,
@@ -18,6 +18,29 @@ function sameOrigin(request: Request): boolean {
   const site = request.headers.get('Sec-Fetch-Site')
   if (site !== null) return site === 'same-origin'
   return request.headers.get('Origin') === new URL(request.url).origin
+}
+
+/** The most bytes a body may have; no post of a lesson's comes near it. */
+const MAX_BYTES = 2048
+
+/** The body as text, read no further than MAX_BYTES; null for a longer one, which a Content-Length says before anything is read. */
+async function boundedText(request: Request): Promise<string | null> {
+  if (Number(request.headers.get('Content-Length')) > MAX_BYTES) return null
+  const reader = request.body?.getReader()
+  if (!reader) return ''
+  const decoder = new TextDecoder()
+  let text = ''
+  let bytes = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return text + decoder.decode()
+    bytes += value.byteLength
+    if (bytes > MAX_BYTES) {
+      await reader.cancel().catch(() => {})
+      return null
+    }
+    text += decoder.decode(value, { stream: true })
+  }
 }
 
 const SLUG = /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,199}$/
@@ -63,8 +86,8 @@ export const POST: APIRoute = async ({ locals, request, url, cookies }) => {
   const signIn = visitorSignIn(locals)
   if (!signIn) return notFound()
   if (!sameOrigin(request)) return jsonError(403, 'CROSS_ORIGIN', 'Progress is saved from this site’s own pages only.')
-  const text = await request.text()
-  const raw = text.length <= 2048 ? text : ''
+  const raw = await boundedText(request)
+  if (raw === null) return jsonError(413, 'TOO_LARGE', `Send at most ${MAX_BYTES} bytes.`)
   const form = /^application\/x-www-form-urlencoded\b/i.test(request.headers.get('Content-Type') ?? '') ? formFields(raw) : null
   const back = form ? safeReturnPath(typeof form.return === 'string' ? form.return : null) : null
   const token = visitorToken(cookies)

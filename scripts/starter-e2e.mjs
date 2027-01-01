@@ -4652,6 +4652,26 @@ async function checkCoursePages(origin, fixture, { hosted }) {
   check(res.status === 403, `and one from another site is refused (${res.status})`)
   res = await post({ Cookie: COOKIE }, new URLSearchParams({ ...Object.fromEntries(fields), return: '//evil.example/' }))
   check(res.status === 303 && res.headers.get('location') === '/', `its way back never leaves the site (${res.headers.get('location')})`)
+  if (!hosted) {
+    // Neither body below is ever finished, so an answer shows the route did not wait for it.
+    const unfinished = (headers, start) =>
+      new Promise((done, failed) => {
+        const { hostname, port } = new URL(origin)
+        const req = httpRequest({ hostname, port, path: '/auth/progress', method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: origin, ...headers } }, (answer) => {
+          done(answer.statusCode)
+          answer.resume()
+          req.destroy()
+        })
+        req.on('error', failed)
+        req.setTimeout(15000, () => req.destroy(new Error('no answer while the body was unfinished')))
+        req.write(start)
+      })
+    const told = fixture.state.progress.length
+    const declared = await unfinished({ 'Content-Length': '1000000' }, 'course=reading-the-budget')
+    check(declared === 413, `a body whose Content-Length is over 2048 is refused before it is read (${declared})`)
+    const endless = await unfinished({ 'Transfer-Encoding': 'chunked', Cookie: COOKIE }, `course=${'a'.repeat(4000)}`)
+    check(endless === 413 && fixture.state.progress.length === told, `and one with no length is read no further than that (${endless})`)
+  }
   // The lesson goes back as it was, for what reads the fixture next.
   res = await signedIn(origin, `${base}/progress`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify({ course: 'reading-the-budget', lesson: 'the-levy-line', completed: false }) })
   const undone = await res.json()
