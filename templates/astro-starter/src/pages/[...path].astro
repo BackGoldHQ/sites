@@ -37,6 +37,8 @@ import EntryCard from '../components/EntryCard.astro'
 import NotFound from '../components/NotFound.astro'
 import PageSections from '../components/PageSections.astro'
 import { sections } from '../components/sections'
+import Course from '../components/sections/Course.astro'
+import { COURSE_TYPE, pageSection } from '../lib/courses'
 import { readRoute, type RouteHead } from '../lib/routes'
 import { entryCard } from '../lib/section'
 import { signInHref, signInReady, signOutHref } from '../lib/visitor'
@@ -183,7 +185,14 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
 
   {resolved.kind === 'entry' && (
     <div class:list={['layout', sidebar && 'layout-split']}>
-      <div class="layout-main"><EntryArticle entry={resolved.entry} type={resolved.type} door={door} /></div>
+      <div class="layout-main">
+        {/* A course's own page is its syllabus. */}
+        {resolved.type.key === COURSE_TYPE ? (
+          <Course section={pageSection('Course', resolved.entry.slug)} level={1} />
+        ) : (
+          <EntryArticle entry={resolved.entry} type={resolved.type} door={door} />
+        )}
+      </div>
       {sidebar && <div class="layout-rail"><Area name="sidebar" areas={areas} components={sections} class="rail" /></div>}
     </div>
   )}

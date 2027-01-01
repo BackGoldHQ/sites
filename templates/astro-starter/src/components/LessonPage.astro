@@ -1,0 +1,24 @@
+---
+// A lesson's own page at /<courses>/<course>/<lesson>, drawn inside the layout
+// by the catch-all (src/lib/routes/courses.ts answers the address): the lesson
+// as ./sections/Lesson.astro draws it, its title the page's <h1>, with the
+// Sidebar beside it when that area has an item.
+import type { LessonResponse } from '@backgold/content'
+import { Area } from '@backgold/astro/components'
+import { areaEntriesOf } from '@backgold/astro/server'
+import { sections } from './sections'
+import Lesson from './sections/Lesson.astro'
+import { pageSection } from '../lib/courses'
+
+interface Props {
+  /** The lesson as BackGold answered it for whoever is reading. */
+  answer: LessonResponse
+}
+
+const { answer } = Astro.props
+const sidebar = areaEntriesOf(answer.areas, 'sidebar').length > 0
+---
+<div class:list={['layout', sidebar && 'layout-split']}>
+  <div class="layout-main"><Lesson section={pageSection('Lesson', answer.course.slug)} answer={answer} level={1} /></div>
+  {sidebar && <div class="layout-rail"><Area name="sidebar" areas={answer.areas} components={sections} class="rail" /></div>}
+</div>
