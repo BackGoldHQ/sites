@@ -129,7 +129,7 @@ code does now.
 - [x] T0 `starter-route-readers`
 - [x] T1 `starter-sections`
 - [x] T2 `starter-courses`
-- [ ] T3 `starter-convention`
+- [x] T3 `starter-convention`
 - [x] T4 `starter-store`
 - [x] T5 `starter-volunteer`
 - [ ] T6 `starter-events-search-live` (after T2: both edit the catch-all's list and entry blocks)
