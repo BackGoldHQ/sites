@@ -29,8 +29,8 @@ In the starter, look here first:
 
 - `src/components/sections/index.ts`: which component draws each section type.
 - `src/lib/routes/index.ts`: which reader answers each record's address
-  (events, conventions, the store, volunteer shifts, lessons, bills). A new
-  kind of page is a new reader there.
+  (events, conventions, the live stream, the store, volunteer shifts,
+  lessons, bills). A new kind of page is a new reader there.
 - `src/styles/`: `site.css` for what everything shares, then one stylesheet
   per area.
 - The comment at the top of the file you are about to change: what it reads,
@@ -51,7 +51,8 @@ The skill states each of these in full. Follow them all.
 3. Never rebuild a BackGold frame. Donate, form, petition, RSVP,
    registration, sign-up, poll and advocacy modules are embeds, and the
    store's checkout is BackGold's page. Never collect money, signatures,
-   RSVPs, sign-ups, cards, addresses or consent in a form of yours.
+   RSVPs, sign-ups, cards, addresses or consent in a form of yours. Keep the
+   starter's Follow this bill card as it is, and never copy it.
 4. Never commit or print a token. A deploy token (`bg_deploy_…`), a secret
    site key (`bg_site_sk_…`) and a webhook secret (`whsec_…`) live in the
    environment or in `.dev.vars`, which is git-ignored. Never ask the person

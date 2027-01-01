@@ -234,8 +234,9 @@ Everything you see is in `src/`, and none of it is generated:
 
 ```
 src/
-  layouts/Site.astro           the head, header, menus and header button, the store's Cart
-                               link, Top banner, Above the footer, footer and legal line
+  layouts/Site.astro           the head, header, menus and header button, Watch Live, the
+                               store's Cart link, Top banner, Above the footer, footer and
+                               legal line
   pages/[...path].astro        every address: pages, lists, entries, courses, authors, tags
                                and feeds itself, the rest through lib/routes/; the Sidebar
                                beside a page or an entry
@@ -248,6 +249,8 @@ src/
   components/EntryArticle.astro, EntryCard.astro, EventPage.astro, BillsList.astro,
              BillPage.astro, FieldValue.astro, PageSections.astro, LeadingHero.astro,
              TreasurerReport.astro, Prose.astro, NotFound.astro, MissingSection.astro
+  components/EventTypePage.astro, EventTypeTabs.astro, NewsSearch.astro, LivePage.astro,
+             LocalTime.astro   an event type's page, the news search and the live stream
   components/LessonPage.astro, LessonList.astro, LessonDoor.astro, LessonProgress.astro,
              CourseProgress.astro, Materials.astro
                                a lesson's page, and the parts of a course and a lesson
@@ -261,7 +264,8 @@ src/
   lib/section.ts, format.ts, video.ts
                                reading a section safely; words, dates and prices; players
   lib/petition.ts, petition-event.ts, courses.ts, convention.ts, store.ts, cart.ts,
-      shifts.ts, bills.ts      what each area reads, and how it is worded
+      shifts.ts, bills.ts, events.ts, live.ts, moment.ts, news-search.ts
+                               what each area reads, and how it is worded
   lib/visitor.ts               where a visitor signs in, signs out and saves their place
 ```
 
@@ -272,6 +276,9 @@ src/
   | Address | |
   | --- | --- |
   | `/events/<slug>` | An event, with BackGold's RSVP and tickets frame. |
+  | `/events/<type>` | The organization's events page, its first list holding one type's upcoming events. |
+  | `/events.ics`, `/events/<slug>.ics` | Every upcoming event, or one, as a calendar file. |
+  | `/live` | The organization's YouTube stream: live now, coming up, or off the air with the newest videos. While it is live, the header's menu ends with Watch Live. |
   | `/events/<slug>`, `/events/<slug>/program`, `/events/<slug>/register` | A convention (an event with packages or a published program): its page, its whole program, and BackGold's registration frame. A site BackGold binds to one event has these at `/`, `/packages`, `/program`, `/speakers`, `/sponsors` and `/register`. |
   | `/store`, `/store/<slug>`, `/store/departments/<slug>`, `/collections/<slug>` | The store, with prices read for every view and a cart in the visitor's browser. The checkout is BackGold's. |
   | `/volunteer`, `/volunteer/<slug>` | The volunteer shifts, each with BackGold's sign-up frame. |
@@ -281,6 +288,9 @@ src/
   [The guide](docs/CUSTOM-SITE-GUIDE.md#the-route-readers) says which files
   draw each, how to add a kind of page, and, area by area, what to restyle
   and what stays BackGold's.
+- **News search.** The news list and its categories' and tags' lists carry a
+  search box, a plain form that sends `?q=` to the news list
+  (`NewsSearch.astro`).
 
 - **Sections.** A page in BackGold is an ordered list of sections, each with a
   `type` (Hero, About, Issues, …). `src/components/sections/index.ts` maps
@@ -428,6 +438,11 @@ never cover, restyle or imitate what is inside it, and never collect
 donations, signatures, RSVPs, sign-ups, cards, addresses or consent in a form
 of your own. Links to the organization's own donate, events and store pages
 are followed exactly as BackGold gives them.
+
+The one form the starter draws itself is **Follow this bill** on a bill's
+page. It posts an email address to BackGold's own follow route, and is drawn
+only on BackGold hosting. Keep it as it is, and do not copy it for anything
+else.
 
 ## The legal line
 
