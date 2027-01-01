@@ -163,15 +163,15 @@ const held = new Map<string, { kv: KvLike | undefined; binding: object | undefin
 
 /**
  * One client per site per isolate, keyed by the key (or first-party site id)
- * and the origin, and rebuilt only if the KV binding, the service binding or
- * the site token changes. A dispatched Worker serves many sites, so the map
+ * and the origin (and whether it asks for shared events), and rebuilt only if
+ * the KV binding, the service binding or the site token changes. A dispatched Worker serves many sites, so the map
  * holds up to MAX_HELD_CLIENTS of them. Each client's store keys carry its own scope (a
  * hash of the key, or of `first-party:<site id>`), so sites sharing one
  * `BACKGOLD_CACHE` never read each other's values.
  */
-function siteClient(env: BackgoldEnv, apiOrigin: string, firstParty: ReturnType<typeof firstPartyOf>): BackgoldContent {
+function siteClient(env: BackgoldEnv, apiOrigin: string, firstParty: ReturnType<typeof firstPartyOf>, sharedEvents: boolean): BackgoldContent {
   const kv = kvBinding(env.BACKGOLD_CACHE)
-  const signature = firstParty ? `first-party\n${firstParty.siteId}\n${apiOrigin}` : `key\n${text(env.BACKGOLD_SITE_KEY)!}\n${apiOrigin}`
+  const signature = `${firstParty ? `first-party\n${firstParty.siteId}` : `key\n${text(env.BACKGOLD_SITE_KEY)!}`}\n${apiOrigin}\n${sharedEvents}`
   const binding = firstParty?.binding
   const token = firstParty?.token
   const kept = held.get(signature)
@@ -182,8 +182,8 @@ function siteClient(env: BackgoldEnv, apiOrigin: string, firstParty: ReturnType<
   }
   const cache = kv ? kvStore(kv) : memoryCache()
   const client = firstParty
-    ? createClient({ firstParty: { siteId: firstParty.siteId }, apiOrigin, cache, onNoStore: doNotStore, onModuleVersion: drawnWithModules, fetch: withTimeout(firstPartyFetch(firstParty)) })
-    : createClient({ key: text(env.BACKGOLD_SITE_KEY)!, apiOrigin, cache, onNoStore: doNotStore, fetch: withTimeout() })
+    ? createClient({ firstParty: { siteId: firstParty.siteId }, apiOrigin, cache, sharedEvents, onNoStore: doNotStore, onModuleVersion: drawnWithModules, fetch: withTimeout(firstPartyFetch(firstParty)) })
+    : createClient({ key: text(env.BACKGOLD_SITE_KEY)!, apiOrigin, cache, sharedEvents, onNoStore: doNotStore, fetch: withTimeout() })
   held.set(signature, { kv, binding, token, client })
   while (held.size > MAX_HELD_CLIENTS) held.delete(held.keys().next().value!)
   return client
@@ -191,10 +191,12 @@ function siteClient(env: BackgoldEnv, apiOrigin: string, firstParty: ReturnType<
 
 /**
  * `locals.backgold` for this request from an explicit environment (the
- * middleware and tests). Throws for a dispatched request that names no
- * site, which the middleware has already answered with `noSite()`.
+ * middleware and tests), its client asking for shared events when
+ * `sharedEvents` (the integration's option) is on. Throws for a dispatched
+ * request that names no site, which the middleware has already answered with
+ * `noSite()`.
  */
-export async function backgoldFor(env: BackgoldEnv, context: BackgoldContextLike): Promise<BackgoldLocals> {
+export async function backgoldFor(env: BackgoldEnv, context: BackgoldContextLike, { sharedEvents = false }: { sharedEvents?: boolean } = {}): Promise<BackgoldLocals> {
   const locals = context.locals as { backgold?: BackgoldLocals }
   if (locals.backgold) return locals.backgold
 
@@ -208,7 +210,7 @@ export async function backgoldFor(env: BackgoldEnv, context: BackgoldContextLike
   } else {
     if (namesNoSite(env, context.request?.headers)) throw new Error('No site: this dispatched request carries no well-formed X-BackGold-Site')
     const firstParty = firstPartyOf(env, context.request?.headers)
-    const client = siteClient(env, text(env.BACKGOLD_API_ORIGIN) ?? DEFAULT_API_ORIGIN, firstParty)
+    const client = siteClient(env, text(env.BACKGOLD_API_ORIGIN) ?? DEFAULT_API_ORIGIN, firstParty, sharedEvents)
     const answer = await client.site()
     const { site, legal, version, org_name: orgName } = answer
     const orgUrl = answer.org_url ?? null

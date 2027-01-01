@@ -24,6 +24,7 @@ import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
 import LiveCounts from './LiveCounts.astro'
+import SharedBy from './SharedBy.astro'
 import SectionHead from '../SectionHead.astro'
 import { eventsOf } from './events'
 import { links } from '../../../lib/section'
@@ -59,6 +60,7 @@ const showYear = years.size > 1
             {(event.when?.time || event.place) && (
               <p class="co-meta">{[event.when?.weekday && event.when.time ? `${event.when.weekday} ${event.when.time}` : event.when?.time, event.place].filter(Boolean).join(' · ')}</p>
             )}
+            <SharedBy name={event.sharedBy} />
             {(event.type || event.id || event.closed) && (
               <p class="co-facts">
                 {event.type && <span class="chip chip-wash">{event.type}</span>}

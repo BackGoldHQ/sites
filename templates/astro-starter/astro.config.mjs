@@ -10,5 +10,7 @@ export default defineConfig({
   // namespace. Turn either on here if you add a use for it.
   adapter: cloudflare({ imageService: 'passthrough' }),
   session: false,
-  integrations: [backgold()],
+  // `sharedEvents`: event lists also show the events connected organizations
+  // share with yours, each linking to that organization's own page.
+  integrations: [backgold({ sharedEvents: true })],
 })

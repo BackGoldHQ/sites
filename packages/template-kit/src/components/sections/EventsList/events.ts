@@ -3,7 +3,9 @@
 // registrations, its page on this site (`/events/<slug>`, lib/events.ts), the
 // action a button offers on it, its calendar file (`/events/<slug>.ics`, which
 // the event page's route serves) and its pinned location, at most the
-// section's `max` of them. Dates are lib/format.ts's, in the event's own time
+// section's `max` of them. An event another organization shares (`sharedBy`)
+// links to its page on that organization's own address, and has no live
+// counts and no calendar file here. Dates are lib/format.ts's, in the event's own time
 // zone: the parts below are read off the string formatWhen writes, so every
 // layout shows (and the agenda groups by) the same day and time the list
 // layout does. A row's time carries its zone's short name ("7:00 PM CDT");
@@ -13,7 +15,7 @@
 import type { Section } from '@backgold/content'
 import { linkOf, rows, type Link } from '../../../lib/section'
 import { formatWhen, text, zoneName } from '../../../lib/format'
-import { eventPagePath } from '../../../lib/events'
+import { eventLinks } from '../../../lib/events'
 
 export interface When {
   /** "Tuesday, October 14, 2026 at 7:00 PM CDT", as formatWhen writes it. */
@@ -36,9 +38,11 @@ export interface When {
 }
 
 export interface EventRow {
-  /** The event's id, which names its live counts' slot; null when the row has none. */
+  /** The event's id, which names its live counts' slot; null when the row has none, and for a shared event, whose counts the api does not answer here. */
   id: string | null
   title: string
+  /** The organization that shares the event (SharedBy draws its line); null for this organization's own. */
+  sharedBy: string | null
   /** The row's own value, for `<time datetime>`. */
   startsAt: string | null
   when: When | null
@@ -50,7 +54,7 @@ export interface EventRow {
   closed: boolean
   /** The event's IANA zone, or null when it has none. */
   zone: string | null
-  /** The event's own page on this site, labelled with its title. */
+  /** The event's own page (on this site; a shared event's on its organization's), labelled with its title. */
   link: Link | null
   /**
    * The button's link to the event's page: "Details" once registration has
@@ -59,8 +63,8 @@ export interface EventRow {
   action: Link | null
   /**
    * "Add to calendar": the event's calendar file on this site, the event
-   * page's `.ics`. Null without a page or a start that parses, since the
-   * route has no file to serve then.
+   * page's `.ics`. Null without a page or a start that parses, and for a
+   * shared event, since the route has no file to serve then.
    */
   calendar: Link | null
   /** The pinned location's latitude, or null when the event has no pin. */
@@ -130,23 +134,24 @@ export function eventsOf(section: Section): EventRow[] {
       const startsAt = text(row.starts_at)
       const closed = row.registration_closed === true
       const tickets = !closed && row.sells_tickets === true
-      const page = eventPagePath(row.url)
+      const to = eventLinks(row)
       const lat = degrees(row.lat, 90)
       const lng = degrees(row.lng, 180)
       const dated = startsAt !== null && !Number.isNaN(Date.parse(startsAt))
       return [
         {
-          id: text(row.id),
+          id: to.sharedBy ? null : text(row.id),
           title,
+          sharedBy: to.sharedBy,
           startsAt,
           when: whenOf(startsAt, row.timezone),
           place: text(row.location) ?? (row.is_virtual === true ? 'Online' : null),
           type: typeLabel(row.type),
           closed,
           zone: text(row.timezone)?.trim() || null,
-          link: linkOf(title, page),
-          action: linkOf(closed ? 'Details' : tickets ? 'Get tickets' : 'RSVP', page),
-          calendar: page && dated ? linkOf('Add to calendar', `${page}.ics`) : null,
+          link: linkOf(title, to.page),
+          action: tickets ? linkOf('Get tickets', to.tickets) : linkOf(closed ? 'Details' : 'RSVP', to.page),
+          calendar: dated ? linkOf('Add to calendar', to.calendar) : null,
           // A pin needs both halves.
           lat: lat !== null && lng !== null ? lat : null,
           lng: lat !== null && lng !== null ? lng : null,

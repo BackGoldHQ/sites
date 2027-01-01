@@ -70,6 +70,7 @@ Options:
 | `cache` | `memoryCache()` | Where reads and the content version are kept. See [Caching](#caching). |
 | `maxVersionAgeSeconds` | `60` | How long a known content version is trusted before `/site` is checked again. `0` checks on every read. |
 | `cacheTtlSeconds` | `3600` | How long a stored read may live. A value under 1 is raised to 1; each store keeps its own floor (KV's is 60). |
+| `sharedEvents` | `false` | Ask for the events other organizations share on every read that can list them (see `events()` below). |
 | `onNoStore` | | Called when a published read answers `Cache-Control: no-store` (something in it could not be rendered this time): the client returns it and does not store it, and a page drawn from it is not one to store. |
 | `onModuleVersion` | | For BackGold's own templates: called by every published read with the module version its answer is of (see [Caching](#caching)). |
 | `fetch` | `globalThis.fetch` | The fetch to use. |
@@ -157,7 +158,7 @@ const markdown = post?.entry.body.markdown
 const sidebar = post?.areas.sidebar ?? []
 ```
 
-**`events({ type?, cursor?, limit? })`**: the organization's upcoming public
+**`events({ type?, cursor?, limit?, sharedEvents? })`**: the organization's upcoming public
 events, soonest first, one page at a time (1 to 50, default 20), with
 `next_cursor`. Each row is an EventsList section's row: `sells_tickets` says
 whether the event sells tickets now, and `tickets_url` is its own page when it
@@ -181,6 +182,23 @@ const res = await fetch(`https://api.backgold.com/api/content/v1/events/live?ids
   headers: { Authorization: `Bearer ${publishableKey}` },
 })
 const { events: counts } = await res.json()
+```
+
+**Shared events.** An organization can list the events of organizations it is
+connected to in BackGold. They are left out unless a read asks:
+`events({ sharedEvents: true })`, `page(slug, { sharedEvents: true })` (an
+EventsList section's rows), `menu(key, { sharedEvents: true })` (a shared
+event alone then shows the Events link) and `preview(token, { sharedEvents:
+true })`, each sent as `?shared=1`. `createClient({ sharedEvents: true })`
+asks on all four; a call's own `sharedEvents` wins. A shared row carries
+`shared_by`, the other organization's name, and its `url` (and `tickets_url`)
+is the event's page on that organization's own address. Link to it as given
+and say whose event it is: `event(slug)` is `null` for it, and
+`/events/live` has no counts for it.
+
+```ts
+const { events } = await bg.events({ sharedEvents: true })
+for (const e of events) console.log(e.title, e.url, e.shared_by ? `Shared by ${e.shared_by}` : '')
 ```
 
 **`event(slug)`**: one public event for its own page, or `null`. BackGold

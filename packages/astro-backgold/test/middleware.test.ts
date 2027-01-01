@@ -392,6 +392,31 @@ describe('edge cache', () => {
   })
 })
 
+describe("the integration's sharedEvents", () => {
+  /** The `shared` each page, menu and preview read was sent with, drawing `/` and reading a preview link. */
+  const asked = async (over: Partial<MiddlewareDeps>) => {
+    const d = { ...deps({ BACKGOLD_SECRET_KEY: SK }), ...over }
+    const ctx = fakeContext('/')
+    const next = async () => {
+      const { client } = (ctx.locals as { backgold: BackgoldReady }).backgold
+      await Promise.all([client.page('home'), client.menu('primary')])
+      return new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } })
+    }
+    await runMiddleware(ctx, next, d)
+    await runMiddleware(fakeContext('/preview?bg_preview=tok_good'), html(), d)
+    const sent = (path: string) => api.calls.filter((url) => url.pathname === `/api/content/v1${path}`).map((url) => url.searchParams.get('shared'))
+    return { page: sent('/pages/home'), menu: sent('/menus/primary'), preview: sent('/preview/tok_good') }
+  }
+
+  it("is asked by the site's client and a preview link's read when it is on", async () => {
+    expect(await asked({ sharedEvents: true })).toEqual({ page: ['1'], menu: ['1'], preview: ['1'] })
+  })
+
+  it('is asked by neither without it', async () => {
+    expect(await asked({})).toEqual({ page: [null], menu: [null], preview: [null] })
+  })
+})
+
 describe('the live stream in the edge-cache key', () => {
   const STREAM = {
     status: 'live',

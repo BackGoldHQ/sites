@@ -293,6 +293,25 @@ export interface ClientOptions {
    * ignores the header. Needs a secret key or `firstParty`.
    */
   preview?: string
+  /**
+   * Every `events()`, `page()`, `menu()` and `preview()` read asks for the
+   * events other organizations share (see `SharedEventsOptions`); a per-call
+   * one takes precedence. Default false. `raw` sends only the query it is
+   * given.
+   */
+  sharedEvents?: boolean
+}
+
+/** What a read that can list events takes. */
+export interface SharedEventsOptions {
+  /**
+   * Also list the events connected organizations share and this one lists on
+   * its site (`?shared=1`); the client's own `sharedEvents` when left out.
+   * Such a row carries `shared_by`, that organization's name, and its `url`
+   * is the event's page on that organization's own address: link to it as
+   * given, since `event(slug)` is null for it.
+   */
+  sharedEvents?: boolean
 }
 
 /**
@@ -358,7 +377,7 @@ export interface EntriesOptions extends VisitorOptions {
 }
 
 /** What `events()` takes. */
-export interface EventsOptions {
+export interface EventsOptions extends SharedEventsOptions {
   /** Only events of this type (`rally`, `convention`, `fundraiser`, `blank`); `types` still counts every type. */
   type?: string
   /** The `next_cursor` of the previous page. */
@@ -428,6 +447,9 @@ export interface ReadOptions extends VisitorOptions {
   preview?: boolean
 }
 
+/** What `page()` takes: an EventsList section's rows are events. */
+export interface PageOptions extends ReadOptions, SharedEventsOptions {}
+
 /** What `courses()` takes. */
 export interface CoursesOptions extends VisitorOptions {
   /** The `next_cursor` of the previous page. */
@@ -490,12 +512,12 @@ export interface LiveResponse {
 export interface BackgoldContent {
   /** `GET /site`: identity, brand, social, SEO, the legal line, the version. */
   site(): Promise<SiteResponse>
-  /** `GET /menus/:key`; null for a key the site does not have. */
-  menu(key: SiteMenuKey): Promise<MenuResponse | null>
+  /** `GET /menus/:key`; null for a key the site does not have. With `sharedEvents`, a shared event alone is enough to show the Events link. */
+  menu(key: SiteMenuKey, opts?: SharedEventsOptions): Promise<MenuResponse | null>
   /** `GET /pages`. */
   pages(): Promise<PagesResponse>
   /** `GET /pages/:slug` (`home` is the home page); null when unpublished or unknown. */
-  page(slug: string, opts?: ReadOptions): Promise<PageResponse | null>
+  page(slug: string, opts?: PageOptions): Promise<PageResponse | null>
   /** `GET /sections/:key` (`header`, `footer`, or a synced section's key); null when unknown. */
   section(key: string): Promise<SectionsResponse | null>
   /** `GET /types`. */
@@ -714,7 +736,7 @@ export interface BackgoldContent {
    */
   volunteerCancelSurface(token: string, opts?: VolunteerCancelOptions): Promise<VolunteerCancelSurfaceResponse | null>
   /** `GET /preview/:token` — a secret key; never cached. Throws BAD_PREVIEW_TOKEN on a bad or expired token. */
-  preview(token: string): Promise<PreviewResponse | null>
+  preview(token: string, opts?: SharedEventsOptions): Promise<PreviewResponse | null>
   /**
    * Any `GET` under the api, for an endpoint this client does not name yet.
    * Cached and versioned like every other read. `query` values are

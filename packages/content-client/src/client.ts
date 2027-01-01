@@ -82,6 +82,7 @@ import type {
   RunApplicationSurfaceResponse,
   RunSurfaceResponse,
   SectionsResponse,
+  SharedEventsOptions,
   ShiftsResponse,
   SiteBillResponse,
   SiteResponse,
@@ -684,11 +685,14 @@ export const createClient: CreateClient = (opts) => {
     }
   }
 
+  /** `?shared=1` when the call, else the client, asks for shared events. */
+  const sharedQuery = (call: SharedEventsOptions | undefined) => ((call?.sharedEvents ?? opts.sharedEvents) ? '1' : undefined)
+
   return {
     site: () => must<SiteResponse>('/site'),
-    menu: (menuKey) => read<MenuResponse>(`/menus/${seg(menuKey)}`, {}, undefined, 'null'),
+    menu: (menuKey, menuOpts) => read<MenuResponse>(`/menus/${seg(menuKey)}`, { shared: sharedQuery(menuOpts) }, undefined, 'null'),
     pages: () => must<PagesResponse>('/pages'),
-    page: (slug, opts) => read<PageResponse>(`/pages/${seg(slug)}`, {}, opts, 'null'),
+    page: (slug, pageOpts) => read<PageResponse>(`/pages/${seg(slug)}`, { shared: sharedQuery(pageOpts) }, pageOpts, 'null'),
     section: (sectionKey) => read<SectionsResponse>(`/sections/${seg(sectionKey)}`, {}, undefined, 'null'),
     types: () => must<TypesResponse>('/types'),
     entries,
@@ -702,6 +706,7 @@ export const createClient: CreateClient = (opts) => {
           type: eventsOpts.type,
           cursor: eventsOpts.cursor,
           limit: eventsOpts.limit === undefined ? undefined : String(eventsOpts.limit),
+          shared: sharedQuery(eventsOpts),
         },
         undefined,
         'throw',
@@ -797,7 +802,7 @@ export const createClient: CreateClient = (opts) => {
     completeInfoSurface: (token) => uncached<CompleteInfoSurfaceResponse>(`/surfaces/complete-info/${seg(token)}`),
     volunteerCancelSurface: (token, cancelOpts = {}) =>
       uncached<VolunteerCancelSurfaceResponse>(`/surfaces/volunteer-cancel/${seg(token)}`, cancelOpts.done ? 'done=1' : ''),
-    preview: (token) => read<PreviewResponse>(`/preview/${seg(token)}`, {}, undefined, 'null'),
+    preview: (token, previewOpts) => read<PreviewResponse>(`/preview/${seg(token)}`, { shared: sharedQuery(previewOpts) }, undefined, 'null'),
     raw: <T = unknown>(path: string, query: Query = {}, opts?: ReadOptions) => read<T>(path, query, opts, 'null'),
 
     version: () => known?.version ?? null,

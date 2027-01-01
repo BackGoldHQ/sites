@@ -44,6 +44,8 @@ export interface MiddlewareDeps {
   cache: EdgeCache | undefined
   /** This build's id (the integration's options module), part of every edge-cache key. */
   buildId: string
+  /** The integration's `sharedEvents`: the site's client, and a preview's, ask for shared events. */
+  sharedEvents?: boolean
   waitUntil?: (promise: Promise<unknown>) => void
 }
 
@@ -97,7 +99,7 @@ async function pipeline(context: MiddlewareContextLike, next: MiddlewareNext, de
   if (namesNoSite(deps.env, context.request.headers)) return noSite()
   // A build asset the asset layer did not have: a plain 404, never a page of the site.
   if (pathname.startsWith('/_astro/')) return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } })
-  const bg = await backgoldFor(deps.env, context)
+  const bg = await backgoldFor(deps.env, context, deps)
 
   // (a) Setup: until the site key is set, the template's setup page answers every HTML path.
   if (bg.setup) {
@@ -114,7 +116,7 @@ async function pipeline(context: MiddlewareContextLike, next: MiddlewareNext, de
   // token draws its path here, with a client of its own, no visitor and
   // nothing stored.
   if (pathname === '/preview' && (method === 'GET' || method === 'HEAD')) {
-    const previewDeps = previewDepsOf(deps.env, context.request.headers)
+    const previewDeps = previewDepsOf(deps.env, context.request.headers, deps)
     const read = previewDeps ? await readPreviewOnce(context.request as Request, previewDeps) : null
     if (read && read.ok && 'kind' in read) {
       ;(context.locals as { backgold: BackgoldLocals }).backgold = previewLocals(bg, previewClient(previewDeps!, read.token), read.token, read.site)
@@ -176,5 +178,5 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
   // a literal: any other reference to `import.meta.env` is inlined as the whole
   // object, which in an SSR build carries the build machine's environment.
   const cache = import.meta.env.DEV ? undefined : await openEdgeCache()
-  return runMiddleware(context, next, { env: await workerEnv(), cache, buildId: options.buildId, waitUntil: waitUntilOf(context.locals) })
+  return runMiddleware(context, next, { env: await workerEnv(), cache, buildId: options.buildId, sharedEvents: options.sharedEvents, waitUntil: waitUntilOf(context.locals) })
 }

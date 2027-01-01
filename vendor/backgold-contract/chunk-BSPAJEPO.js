@@ -1,4 +1,4 @@
-import { SITE_KEY_PREFIXES, STAT_TILE_FIGURES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-4CMM3FE4.js';
+import { SITE_KEY_PREFIXES, STAT_TILE_FIGURES, MAP_REGION_STATUSES, BACKGOLD_SURFACE_PATHS } from './chunk-DHUPIGJ6.js';
 
 // src/safe-href.ts
 function isSafeContentHref(href) {
@@ -1350,7 +1350,8 @@ var CONTENT_API_BLOCKS = {
   // page (the row's `url`), null otherwise. Seats left are live, never baked:
   // GET /events/live. `lat` and `lng` (sections batch 3, added 2026-10-14) are
   // the event's pinned location, null without one: a template's map layout
-  // pins the rows that carry them.
+  // pins the rows that carry them. `shared_by` is on a row only when another
+  // organization shares the event (a read that asked with `shared=1`).
   EventsList: {
     role: "data",
     copy: ["kicker", "heading", "allLabel", "eventsEmptyCta"],
@@ -1377,7 +1378,8 @@ var CONTENT_API_BLOCKS = {
             sells_tickets: { prop: "sellsTickets", as: "flag" },
             tickets_url: "ticketsHref",
             lat: { prop: "lat", as: "number" },
-            lng: { prop: "lng", as: "number" }
+            lng: { prop: "lng", as: "number" },
+            shared_by: { prop: "sharedBy", as: "present" }
           }
         }
       ]
@@ -2050,6 +2052,7 @@ function readField(field, entry, index) {
   if ("as" in field) {
     if (field.as === "flag") return value === true;
     if (field.as === "number") return typeof value === "number" && Number.isFinite(value) ? value : null;
+    if (field.as === "present") return str(value) ?? void 0;
     return Array.isArray(value) ? value.filter((v) => typeof v === "string") : [];
   }
   if ("fallback" in field) return str(value) ?? field.fallback(index);
@@ -2057,7 +2060,10 @@ function readField(field, entry, index) {
 }
 function readRow(fields, entry, index) {
   const row = {};
-  for (const [key, field] of Object.entries(fields)) row[key] = readField(field, entry, index);
+  for (const [key, field] of Object.entries(fields)) {
+    const value = readField(field, entry, index);
+    if (value !== void 0) row[key] = value;
+  }
   return row;
 }
 function writeRow(fields, row) {

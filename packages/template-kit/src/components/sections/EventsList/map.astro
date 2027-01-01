@@ -39,6 +39,7 @@ import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
 import LiveCounts from './LiveCounts.astro'
+import SharedBy from './SharedBy.astro'
 import SectionHead from '../SectionHead.astro'
 import { actionsOf, eventsOf, type EventRow } from './events'
 import { links } from '../../../lib/section'
@@ -194,6 +195,7 @@ const pct = (n: number) => `${n.toFixed(3)}%`
                     )}
                   </p>
                 )}
+                <SharedBy name={event.sharedBy} />
                 {(event.type || event.id || event.closed) && (
                   <p class="evm-facts">
                     {event.type && <span class="chip chip-wash">{event.type}</span>}

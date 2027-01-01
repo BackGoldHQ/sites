@@ -49,6 +49,8 @@ export interface PreviewDeps {
    * When given the draft is read through it, and `secretKey` and `fetch` are not used.
    */
   firstParty?: { siteId: string; fetch: typeof fetch }
+  /** The integration's `sharedEvents`: the draft, and every read of a whole-site preview, asks for shared events. */
+  sharedEvents?: boolean
 }
 
 export type PreviewResult =
@@ -103,9 +105,10 @@ export async function handlePreview(request: Request, deps: PreviewDeps): Promis
 /** A client made for one preview read alone: a fresh memory store, nothing kept; with `preview`, every request carries it. */
 export function previewClient(deps: PreviewDeps, preview?: string) {
   const cache = memoryCache({ max: 64 })
+  const { apiOrigin, sharedEvents } = deps
   return deps.firstParty
-    ? createClient({ firstParty: { siteId: deps.firstParty.siteId }, apiOrigin: deps.apiOrigin, cache, fetch: withTimeout(deps.firstParty.fetch), preview })
-    : createClient({ key: deps.secretKey, apiOrigin: deps.apiOrigin, cache, fetch: withTimeout(deps.fetch), preview })
+    ? createClient({ firstParty: { siteId: deps.firstParty.siteId }, apiOrigin, cache, fetch: withTimeout(deps.firstParty.fetch), preview, sharedEvents })
+    : createClient({ key: deps.secretKey, apiOrigin, cache, fetch: withTimeout(deps.fetch), preview, sharedEvents })
 }
 
 /** The address a site preview draws for a `path` that is not a site path: the site's 404. */
@@ -217,13 +220,14 @@ export async function loadPreview(request: Request): Promise<PreviewResult> {
 /** Each request's preview read, made once by the middleware (`readPreviewOnce`) and taken by the page's `loadPreview`. */
 const previewsRead = new WeakMap<Request, PreviewRead>()
 
-/** The deps `loadPreview` reads a preview with, from the Worker's environment; null for a dispatched request that names no site. */
-export function previewDepsOf(env: BackgoldEnv, headers: Headers): PreviewDeps | null {
+/** The deps the middleware reads a preview with, from the Worker's environment and the integration's options; null for a dispatched request that names no site. */
+export function previewDepsOf(env: BackgoldEnv, headers: Headers, { sharedEvents }: Pick<PreviewDeps, 'sharedEvents'> = {}): PreviewDeps | null {
   if (namesNoSite(env, headers)) return null
   const firstParty = firstPartyOf(env, headers)
   return {
     secretKey: text(env.BACKGOLD_SECRET_KEY),
     apiOrigin: text(env.BACKGOLD_API_ORIGIN) ?? DEFAULT_API_ORIGIN,
+    sharedEvents,
     ...(firstParty ? { firstParty: { siteId: firstParty.siteId, fetch: firstPartyFetch(firstParty) } } : {}),
   }
 }

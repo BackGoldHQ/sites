@@ -9,6 +9,14 @@ export interface BackgoldOptions {
   feeds?: boolean
   /** User agents `robots.txt` names as allowed. Default GPTBot, ClaudeBot, PerplexityBot, Google-Extended. */
   aiCrawlers?: string[]
+  /**
+   * `locals.backgold.client` asks for the events connected organizations
+   * share with this one on every read that can list them (pages, menus,
+   * `events()`, a preview link). Default off: turn it on when the site's
+   * event lists link a row with `shared_by` to its own `url` and say whose
+   * event it is.
+   */
+  sharedEvents?: boolean
 }
 
 export type ResolvedBackgoldOptions = Required<BackgoldOptions>
@@ -48,5 +56,6 @@ export function resolveOptions(options: BackgoldOptions = {}): ResolvedBackgoldO
     llms: options.llms ?? true,
     feeds: options.feeds ?? true,
     aiCrawlers: [...aiCrawlers],
+    sharedEvents: options.sharedEvents ?? false,
   }
 }

@@ -2461,6 +2461,20 @@ function surfaceAnswer(state, parts, url) {
   return undefined
 }
 
+/** An event a connected organization shares, as a read that asks (`?shared=1`) lists it: today, its page on that organization's own address. */
+const SHARED_EVENT = {
+  id: 'evt_shared', title: 'Travis County fall picnic', starts_at: new Date(new Date().setUTCHours(18, 0, 0, 0)).toISOString(), ends_at: null, timezone: 'UTC', location: 'Zilker Park',
+  is_virtual: false, type: 'meeting', registration_closed: false, sells_tickets: false, tickets_url: null, lat: null, lng: null,
+  url: 'https://events.travis.example/fall-picnic', shared_by: 'Travis County Party',
+}
+
+/** GET /events' answer, or a page's, with SHARED_EVENT first in the list, or in each EventsList section's rows; any other answer as it is. */
+function withSharedEvent(body) {
+  if (Array.isArray(body.events)) return { ...body, events: [SHARED_EVENT, ...body.events] }
+  if (!Array.isArray(body.sections)) return body
+  return { ...body, sections: body.sections.map((s) => (s.type === 'EventsList' ? { ...s, data: { source: 'events', items: [SHARED_EVENT, ...(s.data?.items ?? [])] } } : s)) }
+}
+
 /** `modules`: what draws the modules of a first-party reader's answers (MODULE_VERSIONS); without it no answer carries one, as an api older than them. */
 function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = false, modules = null } = {}) {
   const plain = fixtureData(examples, kitchenSections)
@@ -2469,7 +2483,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
   const data = academy ? withAcademy(based, examples) : withBusiness(withNonprofit(withCandidate(based, examples), examples), examples)
   // `progress`: what the lesson pages saved, as the api took it; `done`, the lessons it marked finished.
   // `live`: the organization's YouTube stream as GET /live answers it (liveStream), `live`, `upcoming` or `off`.
-  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25, billsFollow: 'published', billsCheck: 'off', challenge: 'pass', challenges: [], modules, framedType: null, unrendered: false, runClosed: false, cards: true, ownDoor: null }
+  const state = { version: 184, headline: 'Keep more of what you earn.', requests: new Map(), seen: [], total: 0, origin: '', progress: [], done: new Set(), live: LIVE_AT_START, billsPublished: 'all', billsPage: 25, billsFollow: 'published', billsCheck: 'off', challenge: 'pass', challenges: [], modules, framedType: null, unrendered: false, runClosed: false, cards: true, ownDoor: null, sharedEvent: false }
   // The candidate forum's convention as the contract's example draws it, for /__convention?shape=full.
   state.conventionExample = structuredClone(data.events?.conventions?.['candidate-forum']?.convention ?? null)
   const MOUNT = '/api/content/v1'
@@ -3151,6 +3165,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
         break
     }
     if (body === undefined) return missing()
+    if (state.sharedEvent && url.searchParams.get('shared') === '1') body = withSharedEvent(body)
     if (!holdsModules) return send(200, body)
     return send(200, withModules(body, state), state.unrendered ? { ...PRIVATE, ETag: '' } : {})
   }
@@ -7690,6 +7705,51 @@ async function conventionSiteLook() {
   return { wide: document.documentElement.scrollWidth, screen: document.documentElement.clientWidth, button: style ? (hi + 0.05) / (lo + 0.05) : 0 }
 }
 
+// ── Shared events (every template) ───────────────────────────────────────────
+
+/**
+ * An event a connected organization shares (SHARED_EVENT, which the fixture
+ * lists only on a read that asks): every page that lists it links it to its
+ * page on that organization's own address and says whose it is, nothing on
+ * the site links to or answers a page of its own for it, and the events
+ * calendar file names that address.
+ */
+async function checkSharedEvents(origin, fixture) {
+  log('\nShared events: listed on the site, linking out, with no page here')
+  const to = async (shared) => {
+    fixture.state.sharedEvent = shared
+    fixture.bump(fixture.state.headline)
+    const res = await get(origin, '/api/backgold/revalidate', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${WEBHOOK_SECRET}` } })
+    await res.text()
+    if (res.status !== 204) throw new CheckFailed(`revalidate answered ${res.status}`)
+  }
+  await to(true)
+  const before = fixture.state.seen.length
+  const drew = []
+  const wrong = []
+  for (const { url } of fixture.data.pages) {
+    const html = await (await get(origin, url)).text()
+    const hrefs = tags(html, 'a').map((tag) => decode(/\shref="([^"]*)"/.exec(tag)?.[1] ?? ''))
+    if (hrefs.some((href) => /^\/events\/fall-picnic/.test(href))) wrong.push(`${url} links to a page here`)
+    if (!plain(html).includes(SHARED_EVENT.title)) continue
+    drew.push(url)
+    if (!hrefs.includes(SHARED_EVENT.url)) wrong.push(`${url} does not link to ${SHARED_EVENT.url}`)
+    if (!plain(html).includes(`Shared by ${SHARED_EVENT.shared_by}`)) wrong.push(`${url} does not say whose it is`)
+  }
+  check(drew.length > 0 && wrong.length === 0, `each page that lists it links out and says whose it is (${drew.join(' ')}${wrong.length > 0 ? `; ${wrong.join('; ')}` : ''})`)
+  const unasked = fixture.state.seen.slice(before).filter((s) => /^\/(?:events|pages\/[^/]+|menus\/[^/]+)$/.test(s.path) && new URLSearchParams(s.search).get('shared') !== '1')
+  check(unasked.length === 0, `every read of a page, a menu and the events asked for shared events (${unasked.map((s) => s.path).join(' ') || 'all'})`)
+  let res = await get(origin, '/events/fall-picnic')
+  await res.text()
+  check(res.status === 404, `/events/fall-picnic is a 404: the event has no page here (got ${res.status})`)
+  if (ON_KIT) {
+    res = await get(origin, '/events.ics')
+    const ics = await res.text()
+    check(res.status === 200 && ics.includes(`URL:${SHARED_EVENT.url}\r\n`) && !ics.includes('/events/fall-picnic'), `/events.ics names its page on that organization's address (got ${res.status})`)
+  }
+  await to(false)
+}
+
 // ── Watch Live (every template on the kit) ───────────────────────────────────
 
 /**
@@ -9312,6 +9372,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     if (ON_KIT) await checkConvention(configured.origin, fixture, PARTY ? chrome : null)
     if (ON_KIT) await checkConventionSite(configured.origin, fixture, PARTY ? chrome : null, examples)
     await checkSitePreview(configured.origin, fixture, chrome)
+    await checkSharedEvents(configured.origin, fixture)
     if (PARTY || CANDIDATE) await checkStoreCart(configured.origin, chrome)
     if (LIGHTHOUSE) await checkLighthouse(configured.origin, chrome, fixture)
   } finally {

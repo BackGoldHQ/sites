@@ -89,7 +89,7 @@ const tabs = [
 ]
 // The latest meeting in the archive points forward to the next board meeting on Events.
 const bg = Astro.locals.backgold
-const upcoming = !next && bg.setup === null ? await nextBoardMeeting(bg.client, Astro.request) : null
+const upcoming = !next && bg.setup === null ? await nextBoardMeeting(bg.client) : null
 const p = doc.date ? dayParts(doc.date) : null
 const noMinutes = !httpUrl(f.minutes_link) && !minutesDoc
 const voteLine = (d: (typeof decisions)[number]) => `Vote · ${d.vote ?? 'Not specified'}${(d.vote ?? 'Not specified') === 'Not specified' && noMinutes ? ' · no minutes posted for this meeting' : ''}`

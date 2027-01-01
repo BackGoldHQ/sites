@@ -147,11 +147,17 @@ backgold({
   llms: true,      // GET /llms.txt and /llms-full.txt
   feeds: true,     // GET /feed.xml
   aiCrawlers: ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended'],
+  sharedEvents: false,
 })
 ```
 
-Each option defaults to on. `aiCrawlers` are the user agents `robots.txt`
-names as allowed; a name must be letters, digits, `.`, `_` or `-`.
+Each option but `sharedEvents` defaults to on. `aiCrawlers` are the user
+agents `robots.txt` names as allowed; a name must be letters, digits, `.`,
+`_` or `-`. With `sharedEvents: true`, `locals.backgold.client` and a preview
+link's read also ask for the events connected organizations share with this
+one, in pages, menus and `events()`. Turn it on when the site's event lists
+link a row with `shared_by` to its own `url` (the other organization's page;
+this site has none for it) and say whose event it is.
 
 ## Routes
 

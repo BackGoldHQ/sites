@@ -290,6 +290,12 @@ purge. The webhook's seven content events (`site.published`,
 `site.content.collection.updated`) move a site to the new version at once; without them each
 copy of the Worker re-checks within a minute.
 
+**Shared events.** An organization can list a connected organization's events
+on its site. The api sends them only to a read that asks, so every template
+and the starter set `backgold({ sharedEvents: true })` in `astro.config.mjs`.
+A shared row names its organization (`shared_by`) and links to the event's
+page there; the site has no page for it, and `event(slug)` is `null`.
+
 **An event's page.** BackGold links every event to `/events/<slug>` on the
 organization's site. A site on the template kit draws it as the event's RSVP
 page (title, when and where, the map, BackGold's RSVP and tickets frame),

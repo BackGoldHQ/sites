@@ -29,6 +29,7 @@ import type Default from './index.astro'
 import Band from '../Band.astro'
 import AgendaMonths from './AgendaMonths.astro'
 import LiveCounts from './LiveCounts.astro'
+import SharedBy from './SharedBy.astro'
 import TypeTabs from './TypeTabs.astro'
 import { actionsOf, eventsOf, monthName, type EventRow } from './events'
 import { text } from '../../../lib/format'
@@ -160,6 +161,7 @@ const count = (n: number) => (n === 1 ? '1 event' : `${n} events`)
                                   <span class="cal-kind">{[event.type, event.when?.time].filter(Boolean).join(' · ')}</span>
                                 )}
                                 <span class="cal-title">{event.title}</span>
+                                <SharedBy name={event.sharedBy} />
                                 {event.id && <span class="cal-live" data-bg-live={event.id}></span>}
                               </a>
                             ) : (
@@ -168,6 +170,7 @@ const count = (n: number) => (n === 1 ? '1 event' : `${n} events`)
                                   <span class="cal-kind">{[event.type, event.when?.time].filter(Boolean).join(' · ')}</span>
                                 )}
                                 <span class="cal-title">{event.title}</span>
+                                <SharedBy name={event.sharedBy} />
                               </span>
                             )}
                           </li>

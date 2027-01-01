@@ -129,6 +129,21 @@ only on a first-party site and only by a slug the shifts list holds), and
 keeps the card's frame when it does not. A page whose card could not be
 rendered or read that time is not stored.
 
+## Events other organizations share
+
+An organization can list the events of organizations it is connected to. The
+kit's own reads of `GET /events` (the type tabs, the calendar's month,
+`/events.ics`) always ask for them; the pages' event lists and the menus'
+Events link include them when the template's `astro.config.mjs` has
+`backgold({ sharedEvents: true })`, as every BackGold template's does. A
+shared event links to its page on its own organization's address and carries
+"Shared by" that organization (`components/sections/EventsList/SharedBy.astro`);
+it has no page, calendar file or live counts on this site. A layout of your
+own that lists events takes its rows from `eventsOf`
+(`components/sections/EventsList/events.ts`) and draws `<SharedBy
+name={event.sharedBy} />` under each; code that reads the rows itself asks
+`eventLinks(row)` (`lib/events.ts`) where each one links.
+
 ## A convention's page
 
 `/events/<slug>` is one event's page, read with the client's `event(slug)`:
