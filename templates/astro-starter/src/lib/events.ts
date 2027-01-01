@@ -37,6 +37,9 @@ export async function eventsPage(client: BackgoldContent): Promise<PageResponse 
   return resolved.kind === 'page' ? resolved.page : null
 }
 
+/** The list the types belong to: the events page's first EventsList; null when it has none. */
+export const typedList = (page: PageResponse | null): Section | null => page?.sections.find((section) => section.type === 'EventsList') ?? null
+
 /** The types with an upcoming event, in BackGold's order. */
 export async function upcomingTypes(client: BackgoldContent): Promise<EventType[]> {
   // Every page of the list counts every type: one row is enough.
@@ -53,15 +56,13 @@ export interface EventTabs {
 }
 
 /**
- * The tabs for `section`, when it is the first EventsList of the events page
- * and `pathname` is that page or one of its types'; null for any other list.
+ * The tabs for `section`, when it is the events page's `typedList` and `pathname` is that page or one of its types'; null for any other list.
  * Types that cannot be read are no types: the list still draws.
  */
 export async function eventTabs(client: BackgoldContent, section: Section, pathname: string): Promise<EventTabs | null> {
   const current = eventTypeKeyOf(pathname)
   if (current === null && pathname.replace(/\/+$/, '') !== EVENTS_PATH) return null
-  const page = await eventsPage(client)
-  if (page?.sections.find((s) => s.type === 'EventsList')?.id !== section.id) return null
+  if (typedList(await eventsPage(client))?.id !== section.id) return null
   const types = await upcomingTypes(client).catch(() => [])
   return { types: types.length > 1 ? types : [], current }
 }

@@ -6,8 +6,9 @@
 //
 // `/events/<type>`, when no page or entry is published there, is the
 // organization's own events page (src/components/EventTypePage.astro) with
-// every EventsList on it holding that type's upcoming events, each list up to
-// its own limit. A type with no upcoming event, a type that does not exist,
+// its first EventsList, the one with the tabs, holding that type's upcoming
+// events, up to the list's own limit; its other sections are as they are on
+// the events page. A type with no upcoming event, a type that does not exist,
 // and every type of an organization whose events page has no EventsList,
 // answer null. This reader is asked before the event's own page (event.ts),
 // so while a type has an upcoming event its page wins over an event with the
@@ -16,7 +17,7 @@
 import { BackgoldApiError, type BackgoldContent, type EventsListRow, type Section } from '@backgold/content'
 import { drawnInstead, safeSrc } from '@backgold/astro/server'
 import EventTypePage from '../../components/EventTypePage.astro'
-import { EVENTS_CALENDAR_PATH, calendarEntry, calendarFile, eventPath, eventTypeKeyOf, eventTypePath, eventsPage, upcomingTypes } from '../events'
+import { EVENTS_CALENDAR_PATH, calendarEntry, calendarFile, eventPath, eventTypeKeyOf, eventTypePath, eventsPage, typedList, upcomingTypes } from '../events'
 import type { RouteAnswer, RouteContext, RouteReader } from './index'
 
 const EVENT_CALENDAR_PATH = /^\/events\/([A-Za-z0-9_-]{1,200})\.ics$/
@@ -74,9 +75,8 @@ function limitOf(section: Section): number | undefined {
   return typeof max === 'number' && max >= 1 ? Math.min(Math.floor(max), PAGE_MAX) : undefined
 }
 
-/** The section with the type's events in place of its own. */
+/** The list with the type's events in place of its own. */
 async function narrowed(client: BackgoldContent, section: Section, type: string): Promise<Section> {
-  if (section.type !== 'EventsList') return section
   const { events } = await client.events({ type, limit: limitOf(section) })
   return { ...section, data: { source: section.data?.source ?? 'events', items: events } }
 }
@@ -85,8 +85,10 @@ async function typeAnswer({ bg, siteName }: RouteContext, key: string): Promise<
   const types = await upcomingTypes(bg.client).catch(absent)
   const type = types?.find((t) => t.key === key)
   const own = type ? await eventsPage(bg.client) : null
-  if (!type || !own?.sections.some((section) => section.type === 'EventsList')) return null
-  const page = { ...own, sections: await Promise.all(own.sections.map((section) => narrowed(bg.client, section, key))) }
+  const list = typedList(own)
+  if (!type || !own || !list) return null
+  const typed = await narrowed(bg.client, list, type.key)
+  const page = { ...own, sections: own.sections.map((section) => (section === list ? typed : section)) }
   // BackGold counts the view as one of the events page.
   drawnInstead({ kind: 'page', page })
   return {

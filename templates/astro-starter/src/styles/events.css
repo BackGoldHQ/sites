@@ -58,8 +58,10 @@
 }
 
 /* ── The live page ── */
-.live h1 {
+.live-words h1 {
   margin: 0;
+}
+.live h1 {
   font-size: calc(var(--h1) * 0.8);
 }
 .live-stage,

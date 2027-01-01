@@ -1379,6 +1379,16 @@ function starterShifts(row) {
   ]
 }
 
+/**
+ * Two more upcoming events in the starter's run, each slugged like an event
+ * type: `fundraiser`, a type with an upcoming event, and `rally`, one with
+ * none. The second has what a calendar file escapes and folds.
+ */
+const STARTER_EVENTS = [
+  { id: 'evt_s1', title: 'How to run a fundraiser', starts_at: '2026-12-05T17:00:00.000Z', ends_at: '2026-12-05T19:30:00.000Z', location: 'Alder Grange Hall', type: 'volunteer', url: 'https://events.example.org/fundraiser' },
+  { id: 'evt_s2', title: 'Rally for open books; speakers, music and a potluck supper — bring a dish, a neighbor and a chair', starts_at: '2026-12-12T01:00:00.000Z', location: 'Courthouse lawn, Fenwick', type: 'meeting', url: 'https://events.example.org/rally' },
+]
+
 function fixtureData(ex, kitchenSections) {
   const legal = ex.SiteResponse.legal
   // The example site stores the contract's footer (columns); a site on the
@@ -1696,6 +1706,7 @@ function fixtureData(ex, kitchenSections) {
       tickets_url: 'https://events.example.org/gotv-dinner/tickets',
     }),
     eventRow({ id: 'evt_w4', title: 'New member night', starts_at: '2026-12-03T19:30:00.000Z', is_virtual: true, type: 'volunteer', registration_closed: true, url: 'https://events.example.org/new-member-night' }),
+    ...(TEMPLATE_NAME === 'astro-starter' ? STARTER_EVENTS.map(eventRow) : []),
   ]
   const eventTypes = [
     { key: 'meeting', label: 'Meetings', upcoming: 1 },
@@ -1703,6 +1714,7 @@ function fixtureData(ex, kitchenSections) {
     { key: 'fundraiser', label: 'Fundraisers', upcoming: 1 },
     // A type with no upcoming event: no tab, and its address is a 404.
     { key: 'rally', label: 'Rallies', upcoming: 0 },
+    ...(TEMPLATE_NAME === 'astro-starter' ? [{ key: 'debate', label: 'Debates', upcoming: 0 }] : []),
   ]
   // GET /events/live: a count, a count with seats left, a zero, and evt_w2 left out.
   const live = { evt_w1: { going: 142, seats_left: null }, evt_w3: { going: 88, seats_left: 12 }, evt_w4: { going: 0, seats_left: null } }
@@ -5237,8 +5249,162 @@ async function checkStarterVolunteer(origin, fixture, chrome) {
   }
 }
 
+/**
+ * The starter's calendar files, an event type's page (the events page
+ * with its first list, the one with the tabs, narrowed), the news list's search, and /live
+ * in each state. The stream is left as it was found.
+ */
 async function checkStarterEvents(origin, fixture, chrome) {
-  // The starter's event type pages, calendar files, news search and live page.
+  log("\nThe starter's event types, calendar files, news search and live page")
+  const view = async (path) => {
+    const res = await get(origin, path)
+    const html = await res.text()
+    const main = html.slice(html.indexOf('<main'), html.lastIndexOf('</main>'))
+    return {
+      status: res.status, html, main, text: plain(main),
+      h1: tags(html, 'h1').length === 1 ? plain(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(html)[1]) : null,
+      title: plain(/<title>([\s\S]*?)<\/title>/.exec(html)?.[1] ?? ''),
+      canonical: /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1],
+      control: res.headers.get('cache-control') ?? '', cache: res.headers.get('x-backgold-cache'), headers: res.headers,
+    }
+  }
+
+  // Calendar files. Each line is at most 75 bytes; a folded one is read back whole.
+  const calendar = async (path) => {
+    const res = await get(origin, path)
+    const body = await res.text()
+    const lines = body.split('\r\n')
+    const whole = body.replace(/\r\n /g, '')
+    const events = whole.split('BEGIN:VEVENT\r\n').slice(1).map((part) => Object.fromEntries(part.split('\r\nEND:VEVENT')[0].split('\r\n').map((line) => [line.slice(0, line.indexOf(':')), line.slice(line.indexOf(':') + 1)])))
+    const formed = lines[0] === 'BEGIN:VCALENDAR' && lines.at(-2) === 'END:VCALENDAR' && lines.at(-1) === '' && !/[^\r]\n/.test(body) && lines.every((line) => Buffer.byteLength(line) <= 75) && whole.split('END:VEVENT').length - 1 === events.length
+    return { status: res.status, type: res.headers.get('content-type') ?? '', file: res.headers.get('content-disposition') ?? '', formed, folds: lines.some((line) => line.startsWith(' ')), name: /\r\nX-WR-CALNAME:([^\r]*)/.exec(whole)?.[1], events }
+  }
+  const slugs = fixture.data.events.upcoming.map((e) => new URL(e.url).pathname.slice(1))
+  const all = await calendar('/events.ics')
+  check(all.status === 200 && /^text\/calendar/.test(all.type) && all.file.includes('filename="events.ics"') && all.formed && /. events$/.test(all.name ?? ''), `/events.ics is a well-formed calendar file, named for the site (${all.status}, ${all.type}, ${all.name})`)
+  check(all.events.map((e) => e.URL).sort().join() === slugs.map((slug) => `${origin}/events/${slug}`).sort().join(), `it holds every upcoming event, each linking to its page on this site (${all.events.length} of ${slugs.length})`)
+  const rally = all.events.find((e) => e.UID?.startsWith('evt_s2@'))
+  check(all.folds && rally?.SUMMARY === 'Rally for open books\\; speakers\\, music and a potluck supper — bring a dish\\, a neighbor and a chair' && rally.LOCATION === 'Courthouse lawn\\, Fenwick', `commas and semicolons are escaped, and a long line is folded (${rally?.SUMMARY})`)
+  const one = await calendar('/events/gotv-dinner.ics')
+  const dinner = one.events[0]
+  check(
+    one.status === 200 && /^text\/calendar/.test(one.type) && one.formed && one.events.length === 1 && dinner.SUMMARY === 'Get-out-the-vote dinner' && dinner.DTSTART === '20261101T183000Z' && /^\d{8}T\d{6}Z$/.test(dinner.DTEND) && dinner.DTEND > dinner.DTSTART && dinner.LOCATION?.startsWith('Fenwick Union Depot') && dinner.URL === `${origin}/events/gotv-dinner`,
+    `/events/gotv-dinner.ics is that one event (${one.status}, ${JSON.stringify(dinner)})`,
+  )
+  check((await view('/events/no-such-event.ics')).status === 404, 'a calendar file for no event is a 404')
+  let page = await view('/events/gotv-dinner')
+  check(/<a href="\/events\/gotv-dinner\.ics">Add to calendar<\/a>/.test(page.main), "an event's page links its calendar file")
+
+  // The events page and a type's.
+  const lists = (html) => sectionsOf(html).filter((s) => s.type === 'EventsList').map((s) => s.html)
+  const titlesOf = (list) => [...list.matchAll(/<h3 class="event-title">([\s\S]*?)<\/h3>/g)].map((m) => plain(m[1]))
+  const tabsOf = (html) => [...(/<nav class="event-tabs"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '').matchAll(/<a href="([^"]*)"([^>]*)>([^<]*)<\/a>/g)].map((m) => `${m[2].includes('aria-current="page"') ? '*' : ''}${m[3]} ${m[1]}`).join(', ')
+  page = await view('/events')
+  const first = lists(page.html)
+  check(page.status === 200 && tabsOf(first[0]) === '*All /events, Meetings /events/meeting, Volunteer /events/volunteer, Fundraisers /events/fundraiser', `/events has a tab for each type with an upcoming event, All current (${tabsOf(first[0])})`)
+  check(page.html.split('class="event-tabs"').length === 2 && page.html.split('href="/events.ics"').length === 2 && first[0].includes('<a href="/events.ics">Add every event to your calendar</a>'), 'the tabs and the link to the whole calendar are on its first list alone')
+  const issues = await view('/issues')
+  check(lists(issues.html).length > 0 && !/class="event-tabs"|events\.ics/.test(issues.html), 'an events list on another page has neither')
+  page = await view('/events/volunteer')
+  const narrowed = lists(page.html)
+  const volunteering = ['Door-knock Saturday in Alder County', 'New member night', 'How to run a fundraiser']
+  check(
+    page.status === 200 && narrowed.length === 3 && titlesOf(narrowed[0]).join() === volunteering.join() && narrowed.slice(1).every((list, i) => titlesOf(list).join() === titlesOf(first[i + 1]).join()),
+    `/events/volunteer is the events page, the list with the tabs holding that type's events and the others as they were (${page.status}, ${JSON.stringify(narrowed.map(titlesOf))})`,
+  )
+  check(tabsOf(narrowed[0]) === 'All /events, Meetings /events/meeting, *Volunteer /events/volunteer, Fundraisers /events/fundraiser', `its tab is current (${tabsOf(narrowed[0])})`)
+  check(page.h1 === 'Events' && page.title === 'Volunteer · Events' && page.canonical === `${origin}/events/volunteer` && page.headers.get('x-backgold-page') === 'lp_events', `one <h1>, its own title and canonical address, counted as the events page (${page.h1}, ${page.title}, ${page.canonical})`)
+  const asked = fixture.state.seen.filter((s) => s.path === '/events').map((s) => new URLSearchParams(s.search)).filter((s) => s.get('type') === 'volunteer').map((s) => s.get('limit')).sort()
+  check(asked.join() === '50', `it read GET /events?type=volunteer once, the list's limit of 80 held to the 50 a read answers (${asked})`)
+  page = await view('/events/fundraiser')
+  check(page.status === 200 && page.title === 'Fundraisers · Events' && titlesOf(lists(page.html)[0]).join() === 'Get-out-the-vote dinner', `/events/fundraiser is the type's page, though an event has that slug (${page.title})`)
+  page = await view('/events/rally')
+  check(page.status === 200 && page.h1?.startsWith('Rally for open books'), `/events/rally is the event with that slug, the type having none coming up (${page.status}, ${page.h1})`)
+  for (const path of ['/events/debate', '/events/no-such-type', '/events/live']) {
+    page = await view(path)
+    check(page.status === 404, `${path} (a type with nothing coming up, no such type, no event) is a 404 (got ${page.status})`)
+  }
+
+  // The news list's search.
+  const cardsOf = (main) => [...main.matchAll(/<h2 class="card-title">\s*<a[^>]*>([^<]*)<\/a>/g)].map((m) => decode(m[1]))
+  const box = (main) => /<form class="news-search"[\s\S]*?<\/form>/.exec(main)?.[0] ?? ''
+  const unstored = (p) => /no-store/.test(p.control) && p.cache !== 'HIT'
+  const list = await view('/blog')
+  check(
+    /<form class="news-search" role="search" method="get" action="\/blog">/.test(box(list.main)) && /<label for="news-search">Search blog<\/label>/.test(box(list.main)) && /<input id="news-search" type="search" name="q"/.test(box(list.main)) && list.headers.get('x-backgold-reads-query') === 'q' && !/no-store/.test(list.control),
+    `the news list has a labeled search box, a plain GET form, and names q as a query it reads (${list.headers.get('x-backgold-reads-query')})`,
+  )
+  for (let time = 0; time < 2; time++) {
+    page = await view('/blog?q=%20the%20')
+    check(page.status === 200 && page.text.includes('2 posts match ‘the’.') && cardsOf(page.main).length === 2 && !/class="pager"/.test(page.main) && box(page.main).includes('value="the"') && unstored(page), `/blog?q=the lists the two posts that match, with no pager, and is not stored (${page.status}, ${cardsOf(page.main)}, ${page.control}, ${page.cache})`)
+  }
+  check(fixture.state.seen.some((s) => s.path === '/entries/post' && new URLSearchParams(s.search).get('q') === 'the'), 'it read GET /entries/post?q=the')
+  page = await view('/blog?q=levy%2C+explained')
+  check(page.text.includes('1 post matches ‘levy, explained’.') && cardsOf(page.main).join() === 'The levy, explained', `one match says so (${cardsOf(page.main)})`)
+  page = await view('/blog?q=zz%3Cb%3E')
+  check(page.status === 200 && page.text.includes('No posts match ‘zz<b>’.') && cardsOf(page.main).length === 0 && unstored(page), 'a search nothing matches says so, its words escaped')
+  const searches = () => fixture.state.seen.filter((s) => new URLSearchParams(s.search).has('q')).length
+  const before = searches()
+  for (const path of ['/blog?q=x', `/blog?q=${'a'.repeat(81)}`, '/blog?q=']) {
+    page = await view(path)
+    check(cardsOf(page.main).join() === cardsOf(list.main).join() && !page.main.includes('news-found') && unstored(page) && searches() === before, `${path.slice(0, 12)} (not 2 to 80 characters) is the list, not stored, and asks BackGold for no search`)
+  }
+  page = await view('/blog')
+  check(!page.main.includes('news-found') && cardsOf(page.main).join() === cardsOf(list.main).join(), 'the list at its own address is still the list')
+  const term = fixture.data.entries.post.flatMap((e) => e.terms).find((t) => t.taxonomy === 'tag')
+  page = await view(`/blog/tag/${term.slug}`)
+  check(page.status === 200 && box(page.main).includes('action="/blog"'), `a tag's list has the box too, sending to the news list (${page.status})`)
+  for (const path of ['/endorsements', '/newsletters']) check(box((await view(path)).main) === '', `${path}, which has no search, has no box`)
+
+  // /live, as the stream moves. Revalidate drops the Worker's held answer.
+  const found = fixture.state.live
+  const to = async (status) => {
+    fixture.state.live = status
+    const res = await get(origin, '/api/backgold/revalidate', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${WEBHOOK_SECRET}` } })
+    await res.text()
+    if (res.status !== 204) throw new CheckFailed(`revalidate answered ${res.status}`)
+  }
+  const frames = (p) => tags(p.main, 'iframe').map((tag) => decode(/\bsrc="([^"]*)"/.exec(tag)?.[1] ?? ''))
+  const watch = `https://www.youtube.com/watch?v=${LIVE_VIDEO}`
+  const browser = chrome ? await headlessChrome(chrome) : null
+  const look = async (name, form) => {
+    if (!browser) return
+    for (const width of [375, 1280]) {
+      await browser.width(width)
+      await browser.open(`${origin}/live`, 'light')
+      const seen = await browser.evaluate(`(() => {
+        const time = document.querySelector('time[data-local-time]')
+        const own = time && new Intl.DateTimeFormat('en-US', ${JSON.stringify(form ?? {})}).format(new Date(time.dateTime))
+        return { over: document.documentElement.scrollWidth - innerWidth, said: time?.textContent ?? null, own }
+      })()`)
+      check(seen.over <= 0 && seen.said === seen.own, `${width}: /live ${name} has no sideways scroll, its time on the reader's clock (${JSON.stringify(seen)})`)
+    }
+  }
+  try {
+    await to('off')
+    page = await view('/live')
+    check(page.status === 200 && page.h1 === 'Not live right now' && page.text.includes('goes live, the stream plays here.') && frames(page).length === 0 && page.title.startsWith('Watch Live · ') && page.canonical === `${origin}/live`, `/live with nothing on says so, with no player (${page.status}, ${page.h1}, ${page.title})`)
+    const videos = [...new Set([...page.main.matchAll(/href="(\/videos\/[^"]+)"/g)].map((m) => m[1]))]
+    check(videos.join(' ') === '/videos/ask-the-treasurer /videos/reading-the-levy /videos/the-budget-hearing' && !page.main.includes('All videos'), `and has the three newest videos, and no link to a list BackGold names no address for (${videos.join(' ')})`)
+    await look('off')
+
+    await to('live')
+    page = await view('/live')
+    check(page.cache === 'MISS' && page.h1 === 'Live from the levy hearing' && page.title.startsWith('Live now: Live from the levy hearing · '), `live, it renders afresh under the stream's title (${page.cache}, ${page.title})`)
+    check(frames(page).join(' ') === `https://www.youtube.com/embed/${LIVE_VIDEO}?autoplay=1&rel=0 https://www.youtube.com/live_chat?v=${LIVE_VIDEO}&embed_domain=127.0.0.1`, `its frames are YouTube's player and chat, and no other (${frames(page).join(' ')})`)
+    check(new RegExp(`Live now, since <time datetime="${liveStream('live').started_at}"[^>]*>\\d{1,2}:\\d{2}\\s[AP]M UTC</time>`).test(page.main) && page.main.includes(`href="${watch}"`), 'it says since when, in UTC without script, and links to YouTube')
+    check((await view('/live')).cache === 'HIT', 'and the live page is stored')
+    await look('live', { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+
+    await to('upcoming')
+    page = await view('/live')
+    check(page.h1 === 'Thursday night live: the levy vote' && frames(page).length === 0 && page.title.startsWith('Next live: ') && page.main.includes(`<a class="live-still" href="${watch}"`), `upcoming, it has the stream's picture and title, with no player (${page.h1})`)
+    check(/Next live: <time datetime="[^"]+T23:30:00\.000Z"[^>]*>[A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2} at 11:30\sPM UTC<\/time>/.test(page.main), 'and when it starts, in UTC without script')
+    await look('upcoming', { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+  } finally {
+    await browser?.close()
+    await to(found)
+  }
 }
 
 /**
