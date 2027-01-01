@@ -24,7 +24,7 @@ import { formatPrice, listOf } from './format'
 // ── Where its pages are ──────────────────────────────────────────────────────
 
 /** Where a convention's parts link. */
-export interface ConventionPaths {
+interface ConventionPaths {
   /** True on a convention site, whose home is the convention's page. */
   site: boolean
   page: string
@@ -36,7 +36,7 @@ export interface ConventionPaths {
 }
 
 /** A convention on any site, at its event's address. */
-export function conventionPaths(slug: string): ConventionPaths {
+function conventionPaths(slug: string): ConventionPaths {
   const page = `/events/${encodeURIComponent(slug)}`
   return { site: false, page, register: `${page}/register`, program: `${page}/program`, packages: `${page}#packages`, speakers: `${page}/program#speakers`, sponsors: page }
 }
@@ -168,7 +168,7 @@ export function areasWithout(areas: Areas, section: Section): Areas {
 }
 
 /** A page the organization wrote, as "Before you go" lists it. */
-export interface WrittenPage {
+interface WrittenPage {
   title: string
   href: string
   description: string | null
@@ -307,7 +307,7 @@ function opensOn(p: Package, c: Convention, zone: string | null): string | null 
 }
 
 /** What a package costs and whether it can be chosen now, each null when there is nothing to say. */
-export interface PackageOffer {
+interface PackageOffer {
   price: string | null
   /** "then $300 after Jan 15". */
   next: string | null
