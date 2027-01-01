@@ -9223,6 +9223,8 @@ async function checkAcademyLook(origin, chrome) {
 async function main() {
   // Before the long build: --lighthouse or the party template without a Chrome fails now, never skips.
   const chrome = LIGHTHOUSE || PARTY || PETITION_DRIVE || CANDIDATE || ACADEMY ? chromeBin(LIGHTHOUSE ? '--lighthouse' : `--template ${TEMPLATE_NAME}`) : null
+  // The starter's run uses a Chrome when $CHROME_BIN names one: the checks that need a browser (a page's script, the bot check) run only then.
+  const starterChrome = TEMPLATE_NAME === 'astro-starter' && process.env.CHROME_BIN && existsSync(process.env.CHROME_BIN) ? process.env.CHROME_BIN : null
   work = mkdtempSync(join(tmpdir(), 'backgold-starter-e2e-'))
   log(`Working directory: ${work} (${TEMPLATE_PATH ?? `templates/${TEMPLATE_NAME}`})`)
   const packDir = join(work, 'pack')
@@ -9317,12 +9319,12 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     if (TEMPLATE_NAME === 'astro-starter') await checkEverySection(configured.origin)
     if (MEMBERSHIP_PAGE) await checkMembershipOffers(configured.origin, chrome)
     if (TEMPLATE_NAME === 'astro-starter') await checkPartnerVisitor(configured.origin, fixture)
-    if (TEMPLATE_NAME === 'astro-starter') await checkStarterSections(configured.origin, fixture, chrome)
-    if (TEMPLATE_NAME === 'astro-starter') await checkStarterCourses(configured.origin, fixture, chrome)
-    if (TEMPLATE_NAME === 'astro-starter') await checkStarterConvention(configured.origin, fixture, chrome)
-    if (TEMPLATE_NAME === 'astro-starter') await checkStarterStore(configured.origin, fixture, chrome)
-    if (TEMPLATE_NAME === 'astro-starter') await checkStarterVolunteer(configured.origin, fixture, chrome)
-    if (TEMPLATE_NAME === 'astro-starter') await checkStarterEvents(configured.origin, fixture, chrome)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterSections(configured.origin, fixture, starterChrome)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterCourses(configured.origin, fixture, starterChrome)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterConvention(configured.origin, fixture, starterChrome)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterStore(configured.origin, fixture, starterChrome)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterVolunteer(configured.origin, fixture, starterChrome)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterEvents(configured.origin, fixture, starterChrome)
     if (PARTY) await checkPartyBoards(configured.origin, fixture)
     if (PARTY) await checkPartyMap(configured.origin, fixture)
     if (PARTY) await checkPartyUnwired(configured.origin)
@@ -9355,8 +9357,7 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
   if (followRun) {
     const followFixture = await startFixture(examples, kitchen.sections, 'blog')
     log(`Fixture Content API for Follow this bill: ${followFixture.origin}`)
-    // The party run has Chrome; the starter's run uses one when $CHROME_BIN names it (its script and the bot check run only there).
-    const starterChrome = TEMPLATE_NAME === 'astro-starter' && process.env.CHROME_BIN && existsSync(process.env.CHROME_BIN) ? process.env.CHROME_BIN : null
+    // The party run has Chrome; the starter's run has one when $CHROME_BIN names it.
     await checkBillFollow(siteDir, followFixture, PARTY ? chrome : starterChrome)
   }
 
