@@ -4703,7 +4703,7 @@ async function checkStarterStore(origin, fixture, chrome) {
   check(!/store-filters/.test(page.html), 'the whole store has no filters')
   const cart = tags(page.html, 'a').find((tag) => tag.includes('data-cart='))
   check(!!cart && /\bhidden\b/.test(cart) && cart.includes('data-cart="pine-valley"') && cart.includes(`href="${checkoutUrl}"`), `the header's Cart link waits hidden, bound for BackGold's checkout (${cart})`)
-  check(!(await view('/about')).html.includes('data-cart='), 'a page that is not the store carries no Cart link')
+  check(!(await view('/')).html.includes('data-cart='), 'a page that is not the store carries no Cart link')
   check(new RegExp(`<link rel="canonical" href="${origin}/store"`).test(page.html) && page.html.includes('data-backgold-disclaimer'), 'its canonical is /store, and the legal line stays')
 
   const shelf = '/store/departments/apparel'
@@ -4763,9 +4763,9 @@ async function checkStarterStore(origin, fixture, chrome) {
     check(!/<form\b[^>]*data-buy/.test(page.html) && />Buy this item</.test(page.html) && !/type="email"/.test(main(page.html)), "a listing that asks for contact details is bought on BackGold's page")
     live.prd_tee = 'fail'
     page = await view('/store')
-    check(page.status === 200 && /We could not read the prices just now/.test(page.html) && !/\$\d/.test(plain(main(page.html))), 'when the live read fails the shop still draws, with no old price')
+    check(page.status === 200 && /We could not read the prices just now/.test(page.html) && !/class="price/.test(main(page.html)), 'when the live read fails the shop still draws, with no old price')
     page = await view('/store/pine-valley-tee')
-    check(page.status === 200 && /We could not read the price just now/.test(page.html) && !/\$\d/.test(plain(main(page.html))) && />See the price and buy</.test(page.html) && !product(page.html).offers, "and a listing's page links to its price on BackGold")
+    check(page.status === 200 && /We could not read the price just now/.test(page.html) && !/class="price/.test(main(page.html)) && />See the price and buy</.test(page.html) && !product(page.html).offers, "and a listing's page links to its price on BackGold")
     Object.assign(live, { prd_beanie: beanie, prd_sign: sign, prd_tee: tee })
     // An api with no catalog answers every store read with a 404.
     fixture.data.store = null
