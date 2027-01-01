@@ -2,9 +2,8 @@
 // Course: one course and its syllabus.
 //
 // Drawn in two places: a course's own page at /<courses>/<course>
-//   (../../pages/[...path].astro names it in the section's options and passes
-//   level 1), and the Course section, on any page of the organization's.
-//   /preview passes the draft as `course`.
+//   (../../pages/[...path].astro passes `course` and level 1, as /preview does
+//   with a draft), and the Course section, on any page of the organization's.
 // In BackGold: the course is an entry of the Course type, with its lessons in
 //   order. The Course section holds no words and no rows, only which course to
 //   draw (options.courseSlug); with none chosen it draws the address's.

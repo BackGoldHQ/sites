@@ -4523,6 +4523,8 @@ function withStarterCourses(data) {
     },
     { ...ACADEMY_MEMBERS_COURSE, materials: [] },
     { ...open, id: 'crs_soon', slug: 'coming-soon', title: 'Coming Soon', summary: 'The first lesson is being filmed.', url: '/courses/coming-soon', lesson_count: 0, total_seconds: null, lessons: [] },
+    // A slug this site asks no lessons for (src/lib/courses.ts).
+    { ...open, id: 'crs_dotted', slug: 'budget-v2.0', title: 'The Budget, Second Edition', summary: 'The new edition of the budget course.', url: '/courses/budget-v2.0', lesson_count: 0, total_seconds: null, lessons: [] },
     // The video the Content API's own example names.
     { ...open, id: 'crs_first', slug: 'first-look', title: 'A First Look', summary: null, url: '/courses/first-look', lesson_count: 1, total_seconds: null, lessons: [lesson], imported: 'https://www.youtube.com/watch?v=pV7c4Lh2TmQ' },
   ]
@@ -4594,6 +4596,9 @@ async function checkCoursePages(origin, fixture, { hosted }) {
   page = await read('/courses/coming-soon')
   check(page.status === 200 && page.words.includes('The first lesson is being filmed.') && page.words.includes('No lessons published yet.') && page.words.includes('0 lessons'), 'a course with no lessons says so')
   check(!/class="lesson-list"|<progress\b|class="button"/.test(sectionsOf(page.html).find((s) => s.type === 'Course').html) && !/\b(undefined|null|NaN)\b/.test(page.words), 'and draws no empty list, no bar and no button')
+
+  page = await read('/courses/budget-v2.0')
+  check(page.status === 200 && tags(page.html, 'h1').length === 1 && /<h1[^>]*>The Budget, Second Edition<\/h1>/.test(page.html) && page.words.includes('The new edition of the budget course.') && !/class="lesson-list"/.test(page.html), `a course whose slug its lessons cannot be read by is drawn as its entry, with one <h1> (${page.status})`)
 
   page = await read(lessonAt('where-the-money-goes'))
   const sources = tags(page.html, 'source')

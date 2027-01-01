@@ -53,7 +53,7 @@ import PageSections from '../components/PageSections.astro'
 import { sections } from '../components/sections'
 import Course from '../components/sections/Course.astro'
 import { conventionOn } from '../lib/convention'
-import { COURSE_TYPE, pageSection } from '../lib/courses'
+import { COURSE_TYPE, courseFor, pageSection } from '../lib/courses'
 import { SEARCH_PARAM, searchNews, searchOf } from '../lib/news-search'
 import { readRoute, type RouteHead } from '../lib/routes'
 import { entryCard } from '../lib/section'
@@ -180,6 +180,9 @@ const door =
       : resolved.entry.locked
         ? { signIn: signInHref(pathname, resolved.entry.title) }
         : null
+// A course's own page is its syllabus; null for any other entry, and for a course its lessons cannot be read for, which is drawn as the entry it is.
+const courseSection = resolved.kind === 'entry' && resolved.type.key === COURSE_TYPE ? pageSection('Course', resolved.entry.slug) : null
+const course = courseSection && (await courseFor(courseSection, Astro))
 const avatar = resolved.kind === 'author' ? safeSrc(resolved.author.avatar_url) : null
 const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_url) : null
 ---
@@ -225,9 +228,8 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
   {resolved.kind === 'entry' && (
     <div class:list={['layout', sidebar && 'layout-split']}>
       <div class="layout-main">
-        {/* A course's own page is its syllabus. */}
-        {resolved.type.key === COURSE_TYPE ? (
-          <Course section={pageSection('Course', resolved.entry.slug)} level={1} />
+        {courseSection && course ? (
+          <Course section={courseSection} course={course} level={1} />
         ) : (
           <EntryArticle entry={resolved.entry} type={resolved.type} door={door} />
         )}
