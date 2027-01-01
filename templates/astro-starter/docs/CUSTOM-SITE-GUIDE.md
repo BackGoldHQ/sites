@@ -63,7 +63,7 @@ Stay on a template when:
   yours to write from then on;
 - the organization wants to choose between several layouts of a section in
   BackGold. The templates draw several for many types; the starter draws one
-  plain layout of each, and any other is yours to write;
+  plain layout of most, and any other is yours to write;
 - the organization has no domain of its own to put the site on. A custom
   site is served only on a verified custom domain
   ([section 10](#10-connect-a-domain)).
@@ -642,9 +642,15 @@ says so in one line and the others are the 404.
 The eight Convention sections (Convention hero, facts, packages, program,
 speakers, sponsors, registration and pages) draw the same parts on a page the
 organization makes. They draw the event a convention site is bound to, and
-nothing on any other site. Two things about such a page:
+nothing on any other site. Three things about such a page:
 
 - It keeps its own title, the page's in BackGold.
+- Four of the sections have a second layout, which the starter draws too:
+  packages with the add-ons (Full), the whole program (Full), every speaker
+  (Grid) and the registration itself (Frame). BackGold offers them once the
+  project has a `template.json` that lists them
+  ([section 6](#layouts-and-templatejson)). The site's own `/packages`,
+  `/program`, `/speakers` and `/register` show the same with no page to make.
 - While the event has no public page, a page made only of Convention
   sections shows just its title. Publish it once the event is public, or put
   an ordinary section on it.
@@ -693,9 +699,10 @@ Two things to know before you change these pages:
 - **A shift can be kept for some people only.** It arrives with a `lock` and
   without its place and notes, and its page says who it is for and how to get
   in, in place of the sign-up. On BackGold hosting that is the site's own
-  sign-in. On a Cloudflare account of your own it is too, once the Worker has
+  sign-in. On a Cloudflare account of your own, signing in on the site needs
   `BACKGOLD_SECRET_KEY`; without it the button leads to the shift's page on
-  BackGold, and so does the sign-up of a kept shift.
+  BackGold. There, someone a kept shift is open to also signs up on
+  BackGold's page, by a link where the frame would be.
 
 ### The store
 
@@ -1082,7 +1089,7 @@ another layout, the same file draws it unless you register one under
 | MovementTicker (Movement ticker) | Live activity, or the figures of a movement | `MovementTicker.astro` | `embed`, BackGold's feed, drawn alone; with none, copy heading, rows value, label | The section. BackGold draws its own feed, heading and figures included | The numerals; with the feed, only the space around it |
 | PetitionDistricts (Signers by district) | How many signers live in each district | `PetitionDistricts.astro` | copy kicker, heading; one row place, label_kind, districts[] (label, count, few), elsewhere, total | Words in the section; BackGold counts the signers | The bars and the large number. Keep "Fewer than 10" and its fixed mark ([section 5](#petitions-and-movements)) |
 | PetitionRecruiters (Top recruiters) | Whose link brought the most signers | `PetitionRecruiters.astro` | copy heading; rows rank, name, count | The heading in the section; BackGold counts | The list. Names are printed as sent |
-| PetitionOfficials (Who decides) | The officials, where each stands, the next event | `PetitionOfficials.astro` | copy kicker, heading, lede, standHeading; options.showHearing; one row officials[] (name, title, stance, source_url, source_label, noted_at), positions.org_name, event | Words in the section; the officials and their sources, from the petition | The groups and the event card. Keep each source link, and a shape and a word on each mark |
+| PetitionOfficials (Who decides) | The officials, where each stands, the next event | `PetitionOfficials.astro` | copy kicker, heading, lede, standHeading; options.showHearing; one row officials[] (name, title, stance, source_url, source_label, noted_at), positions.org_name, event | Words in the section; the officials and their sources, which the organization lists in BackGold | The groups and the event card. Keep each source link, and a shape and a word on each mark |
 | ConventionHero (Convention hero) | A convention's name, days, place and picture, with Register | `ConventionHero.astro`, `../convention/Hero.astro`, `../convention/SignUp.astro` | copy kicker, heading, body and media photoUrl, each in place of the event's own; the rest from the event the site is bound to | The event. Convention sections draw on a convention site only ([section 5](#conventions)) | The opening |
 | ConventionFacts (Convention facts) | Its days, its place, how many have registered | `ConventionFacts.astro`, `../convention/Facts.astro` | No words of its own: the event and its convention | The event | The three facts |
 | ConventionPackages (Convention packages) | The packages compared | `ConventionPackages.astro`, `../convention/Packages.astro`; with the Full layout also `../convention/AddOns.astro` | the intro; the convention's packages and add-ons | Words in the section; the event's packages | The table, and how it stacks on a phone. Choosing opens BackGold's registration |
@@ -1142,12 +1149,19 @@ route uses:
   <div class:list={['layout', sidebar && 'layout-split']}>
     <div class="layout-main">
       {'page' in draft && <PageSections page={draft} siteName={siteName} />}
-      {'entry' in draft && <EntryArticle entry={draft.entry} type={type} />}
+      {course && <Course section={pageSection('Course', course.slug)} course={course} level={1} />}
+      {'entry' in draft && !course && <EntryArticle entry={draft.entry} type={type} />}
     </div>
     {sidebar && <div class="layout-rail"><Area name="sidebar" areas={areas} components={sections} class="rail" /></div>}
   </div>
 </Site>
 ```
+
+A draft is a page or an entry. A course's draft is drawn as its syllabus, the
+draft's words over the published course's lessons. A lesson's draft is a
+video entry that names no course, so it is drawn as an entry; look at the
+lesson itself on the published site. Events, listings, shifts and bills have
+no draft here.
 
 On BackGold hosting `loadPreview` reads the draft through BackGold's own
 connection; there is no key to set. The link is
@@ -1242,11 +1256,12 @@ BACKGOLD_SECRET_KEY=bg_site_sk_…
 ```
 
 Local runs differ from BackGold hosting in the ways
-[section 4](#what-backgold-hosting-changes) lists. The ones that bite: the
-starter's `/auth/` routes work locally with a secret key and not on BackGold
-hosting; `astro dev` has no edge cache; and no path is taken by BackGold
-locally, so a route of yours under `/api` works on your machine and never
-on the site.
+[section 4](#what-backgold-hosting-changes) lists. The ones that bite: a
+locked entry, lesson or shift offers the site's own sign-in only once
+`.dev.vars` holds the secret key, and signing in does not come back to
+`localhost` ([section 5](#visitors-signing-in)); `astro dev` has no edge
+cache; and no path is taken by BackGold locally, so a route of yours under
+`/api` works on your machine and never on the site.
 
 ## 9. Deploy, preview, promote, roll back
 
@@ -1436,8 +1451,9 @@ Content
 
 - [ ] Every page in the design exists as a page in BackGold, made of
       sections, at the address the design gives it.
-- [ ] No file under `src/pages/` holds page copy. The only routes of your
-      own are for records (entries, events, bills, products).
+- [ ] No file under `src/pages/` or `src/lib/routes/` holds page copy. The
+      only addresses of your own are for records (entries, events, bills,
+      products, shifts).
 - [ ] No component prints fallback words, a typed-in name, a price, a date,
       a phone number, an address or the disclaimer.
 - [ ] The header and footer links come from the menus, with `page` passed to
@@ -1452,8 +1468,11 @@ Content
 
 BackGold's frames and the law
 
-- [ ] Donate, form, petition, RSVP, sign-up, poll, store and advocacy
-      modules are BackGold's frames, placed with `<Embed>`.
+- [ ] Donate, form, petition, RSVP, registration, sign-up, poll, calendar
+      and advocacy modules and the Store section are BackGold's frames,
+      placed with `<Embed>`.
+- [ ] The store's checkout, booking and joining are links to BackGold.
+      Nothing of yours takes a card, an address or consent.
 - [ ] `<Disclaimer>` is on every page, in the HTML the server sends.
 - [ ] Links and images go through `safeHref` and `safeSrc`; rich text
       through `Prose`, `renderMarkdown` or `sanitizeRichText`.
@@ -1466,6 +1485,25 @@ Look
 - [ ] Every band the organization can pick (`plain`, `tint`, `panel`,
       `wash`, `contrast`) and both bleeds look right.
 - [ ] Each page has one `<h1>`.
+
+The organization's records, for each kind it has
+
+- [ ] `/events/<slug>` draws an event, and the 404 answers for an address
+      that does not exist.
+- [ ] A convention: its page, `/events/<slug>/program` and the registration
+      frame at `/events/<slug>/register` (on a convention site, the site's
+      own addresses, each linked from the header menu) look right before
+      sales open and while they are open
+      ([section 5](#conventions)).
+- [ ] The store: a listing, a department with a filter on, a collection, a
+      listing that is sold out, and Add to cart through to BackGold's
+      checkout with the right lines in it ([section 5](#the-store)).
+- [ ] Volunteer shifts: the list, a shift whose sign-up shows, and one kept
+      for some people ([section 5](#volunteer-shifts)).
+- [ ] Courses: every lesson in a syllabus opens or shows its door, the
+      members door leads somewhere (a page at `/join`), and signing in,
+      finishing a lesson and signing out have been tried on the site's own
+      domain ([section 5](#courses-and-lessons)).
 
 Preview
 
@@ -1485,8 +1523,6 @@ Hosting
       `/.well-known`, `/privacy` and the rest).
 - [ ] Nothing depends on a cookie of your own, a KV namespace or any other
       binding.
-- [ ] `/events/<slug>` draws an event, and the 404 answers for an address
-      that does not exist.
 - [ ] No token, secret key or `.dev.vars` is in the repository or its
       history.
 
@@ -1552,8 +1588,18 @@ Going live
 | The editor shows the published page, not the draft | `/preview` ignores `loadPreview`'s result and draws the live read. | Draw `result.preview`. |
 | A route of yours under `/api/…` answers BackGold's 404 | `/api` is BackGold's on every site. | Move the route. |
 | A cookie you set never comes back | Only `bg_visitor` passes. | Do not use cookies of your own. |
-| `/auth/sign-in` answers 404 on the site | The starter's `/auth/` routes need a secret site key, which BackGold hosting does not allow. | Use `/_backgold/` through `signInHref` and `signOutHref` ([section 5](#visitors-signing-in)). |
+| `/auth/sign-in` answers 404 on the site | The `/auth/` routes need a secret site key, which BackGold hosting does not allow; there the routes are under `/_backgold/`. | Something links to `/auth/` by name. Use `signInHref`, `signOutHref` and `progressPath` from `src/lib/visitor.ts` ([section 5](#visitors-signing-in)). |
 | A locked entry shows only its teaser | The visitor is not signed in, or is not someone the entry is kept for. | Pass `visitorReads` to the read, as the catch-all does. |
+| Signing in on a deploy's preview address ends up on the live site | The portal sends a visitor back to the site's connected domain only. | Expected. Test signing in on the domain. |
+| A members-only lesson's door has no button | The site has no published page at `/join`. | Make one in BackGold with a Membership section, or change `JOIN_PAGE` in `src/lib/courses.ts`. |
+| A link to a lesson opens the video's own page, outside the course | The link uses `lesson.url`, the video entry's address. | Use `lessonPath(answer)`, or the lesson's row in the course ([section 5](#courses-and-lessons)). |
+| `/store` is the 404 | The organization has no published listing. | Publish one in BackGold. |
+| `/store` shows a page, not the shop | A page is published at that address, and a page always wins. | Move the page, or link its visitors to a department or a collection. |
+| "We could not read the prices just now" in the store | The live read failed for that view; no old price is shown in its place. | Reload. If it persists, look for `The live prices could not be read` in the output of `npm run dev`. |
+| A Convention section draws nothing | The site is not bound to an event, the event has no public page yet, or the event holds nothing of that kind. | See [section 5](#conventions). |
+| A petition section beside the petition draws nothing | BackGold has nothing to show in it yet: no signers in a district, no recruiters, no officials listed. | Expected. It draws when there is something. |
+| A shift shows no count of spots | The count is read in the browser when the page opens; scripts are off, or the read failed. | Expected. The sign-up frame says it too. |
+| A link to `#<anchor>` lands at the top of the page | The anchor is on a section `DefaultSection` draws, or it is not a letter followed by letters, digits, hyphens or underscores. | Put it on the section above ([section 5](#anchors-linking-to-part-of-a-page)). |
 | A read throws `BackgoldApiError` with `BAD_CURSOR` or `BAD_QUERY` | A list's `?cursor=` or search term the API will not take. | Let `resolveRoute` handle paging; trim a search to 2–80 characters. |
 
 When none of this fits, read the installed packages before you guess:
