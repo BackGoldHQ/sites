@@ -2984,7 +2984,7 @@ function startFixture(examples, kitchenSections, blogBase = 'blog', { academy = 
           .filter((e) => !after || key(e) < `${after[1]}|${after[2]}`)
         const shown = matching.slice(0, limit)
         const last = shown[shown.length - 1]
-        body = { entries: shown, next_cursor: matching.length > limit ? Buffer.from(key(last)).toString('base64url') : null }
+        body = { entries: shown, next_cursor: matching.length > limit ? Buffer.from(key(last)).toString('base64url') : null, ...(data.listAreas ? { areas: data.listAreas } : {}) }
         break
       }
       case 'courses': {
@@ -4768,6 +4768,7 @@ async function checkStarterConvention(origin, fixture, chrome) {
   )
   check(page.words.includes('$75 · Early price until Sep 30') && page.words.includes('then $100 after Sep 30') && page.words.includes('12 left'), 'it prints the price, how long it lasts, the next one and what is left')
   check(page.words.includes('88 registered') && page.words.includes('12 seats left') && page.words.includes('Get directions'), 'the facts count who has registered and the seats left, with directions')
+  check(new RegExp(`<a href="${path}\\.ics"[^>]*>Add to calendar</a>`).test(sectionsOf(page.html).find((s) => s.type === 'ConventionFacts')?.html ?? ''), 'and link its calendar file')
   const offers = Object.fromEntries([...page.main.matchAll(/<td\b[^>]*data-package="([^"]+)"[^>]*>([\s\S]*?)<\/td>/g)].map((m) => [m[1], m[2]]))
   check(offers.ett_7c2?.includes(`href="${path}/register?package=ett_7c2"`) && /Choose<span[^>]*> Dinner seat</.test(offers.ett_7c2), 'a package on sale has Choose, naming it, to the registration')
   check(plain(offers.ett_7c3 ?? '') === 'Sold by access code Register with your code' && !offers.ett_7c3.includes('package='), 'one sold by access code shows no price and nothing to choose')
@@ -4823,6 +4824,7 @@ async function checkStarterConvention(origin, fixture, chrome) {
     await phase('after')
     page = await read(path)
     check(page.words.includes('This convention has ended.') && !page.words.includes('$') && !page.main.includes(`${path}/register`) && page.words.includes('Rail Street Hardware'), 'over, it says so, with no price and no registration, and keeps its thanks')
+    check(!page.main.includes('.ics"'), 'and offers no calendar file')
   } finally {
     fixture.data.events.conventions['candidate-forum'] = held
     await control('/__convention?shape=full')
@@ -4861,7 +4863,8 @@ async function checkStarterConvention(origin, fixture, chrome) {
     await republish()
     page = await read('/')
     check(page.status === 200 && page.unstored && page.h1 === event && page.title === event && page.canonical === '/', `/ is the convention's page, never stored (${page.status}, ${page.title}, ${page.canonical})`)
-    check(['/packages', '/program', '/sponsors', '/register', '/register?package=ett_7c2'].every((to) => linked(page, to)) && !page.main.includes('/events/candidate-forum'), 'its links are the site’s own addresses')
+    check(['/packages', '/program', '/sponsors', '/register', '/register?package=ett_7c2'].every((to) => linked(page, to)) && !/\/events\/candidate-forum(?!\.ics")/.test(page.main), 'its links are the site’s own addresses, the event’s calendar file the one address under /events/ it links')
+    check(linked(page, `${path}.ics`), 'and its facts link that calendar file')
     check(page.words.includes('Before you go') && page.words.includes('Hotel and travel The room block and the airport.') && linked(page, '/questions'), 'it lists the pages the organization wrote')
     for (const [to, h1, words] of [
       ['/packages', 'Choose a package', 'Reception before dinner'],
@@ -4888,6 +4891,39 @@ async function checkStarterConvention(origin, fixture, chrome) {
     page = await read('/convention-sections-full?package=ett_7c2')
     check(page.words.includes('Add to your registration') && page.words.includes('Every candidate on the county ballot') && page.words.includes('Chairs the county party') && frameOf(page).endsWith('?package=ett_7c2'), 'the fuller layouts draw the add-ons, every session, the biographies and the registration frame')
     check(page.noindex && page.unstored, 'and the page that holds the registration frame is never indexed or stored')
+
+    // A Convention section outside a page's own: in a list's intro page, and in the areas of an entry, a list and a term.
+    const { entryAreas, entries } = fixture.data
+    const entryAt = `/blog/${entries.post[0].slug}`
+    const termAt = `/blog/tag/${entries.post.flatMap((e) => e.terms).find((term) => term.taxonomy === 'tag').slug}`
+    const facts = (to) => to.html.includes('data-type="ConventionFacts"')
+    try {
+      for (const to of ['/blog', entryAt, termAt]) {
+        page = await read(to)
+        check(page.status === 200 && !page.unstored && !facts(page), `${to}, with no Convention section, is stored as on any site`)
+      }
+      made.blog = { ...sectionsPage('blog', {}), sections: made['convention-sections'].sections.filter((s) => s.type === 'ConventionFacts') }
+      fixture.data.pages = [...fixture.data.pages, { ...pages[0], id: 'lp_blog', slug: 'blog', title: 'Blog', url: '/blog', is_home: false }]
+      await republish()
+      page = await read('/blog')
+      check(page.types.join() === 'ConventionFacts' && page.unstored && (await read('/blog')).unstored, `a list whose intro page holds one draws it and is never stored (${page.types.join(', ')})`)
+      check(!(await read(termAt)).unstored, 'and a list without the intro is stored still')
+      delete made.blog
+      fixture.data.pages = fixture.data.pages.filter((p) => p.slug !== 'blog')
+      const held = { top_banner: [], sidebar: [], above_footer: [{ key: 'the-facts', label: 'The facts', from: null, until: null, sections: made['convention-sections'].sections.filter((s) => s.type === 'ConventionFacts') }] }
+      fixture.data.entryAreas = held
+      fixture.data.listAreas = held
+      await republish()
+      for (const to of ['/blog', entryAt, termAt]) {
+        page = await read(to)
+        check(page.status === 200 && facts(page) && page.unstored && (await read(to)).unstored, `${to}, with one in an area, draws it and is never stored`)
+      }
+    } finally {
+      delete made.blog
+      fixture.data.pages = fixture.data.pages.filter((p) => p.slug !== 'blog')
+      fixture.data.entryAreas = entryAreas
+      delete fixture.data.listAreas
+    }
 
     await control('/__convention-pages?pages=on')
     await republish()
@@ -5325,6 +5361,35 @@ async function checkStarterEvents(origin, fixture, chrome) {
     check(page.status === 404, `${path} (a type with nothing coming up, no such type, no event) is a 404 (got ${page.status})`)
   }
 
+  // The menus on a type's page follow the events page; a convention site's calendar names the home for its own event.
+  const republish = async () => {
+    const hook = await signedWebhook(origin, fixture.bump(fixture.state.headline), WEBHOOK_SECRET)
+    if (hook.status !== 204) throw new CheckFailed(`the webhook answered ${hook.status}`)
+  }
+  const menu = fixture.data.menus.primary
+  const only = { id: 'nav_events_only', label: 'Host an event', kind: 'page', target: { kind: 'page', slug: 'issues' }, url: '/issues', external: false, header_button: false, shows_on: { rule: 'only_pages', pages: [{ id: 'lp_events', url: '/events' }] }, children: [] }
+  try {
+    fixture.data.menus.primary = { ...menu, items: [...menu.items, only] }
+    await republish()
+    const shown = []
+    for (const path of ['/events', '/events/volunteer', '/events/gotv-dinner', '/blog']) shown.push((await view(path)).html.includes('>Host an event</a>'))
+    check(shown.join() === 'true,true,false,false', `a link that shows only on the events page shows on a type's page too, and nowhere else (${shown})`)
+  } finally {
+    fixture.data.menus.primary = menu
+  }
+  try {
+    await fetch(`${fixture.origin}/__site-event?slug=candidate-forum`, { method: 'POST' })
+    await republish()
+    const bound = await calendar('/events.ics')
+    const urls = Object.fromEntries(bound.events.map((e) => [e.UID.split('@')[0], e.URL]))
+    check(bound.formed && urls.evt_w1 === `${origin}/` && urls.evt_w3 === `${origin}/events/gotv-dinner`, `on a convention site the calendar names the home for its own event, and another's page as anywhere (${urls.evt_w1}, ${urls.evt_w3})`)
+    const own = await calendar('/events/candidate-forum.ics')
+    check(own.status === 200 && own.formed && own.events[0]?.URL === `${origin}/`, `and so does the event's own file (${own.status}, ${own.events[0]?.URL})`)
+  } finally {
+    await fetch(`${fixture.origin}/__site-event?slug=`, { method: 'POST' })
+    await republish()
+  }
+
   // The news list's search.
   const cardsOf = (main) => [...main.matchAll(/<h2 class="card-title">\s*<a[^>]*>([^<]*)<\/a>/g)].map((m) => decode(m[1]))
   const box = (main) => /<form class="news-search"[\s\S]*?<\/form>/.exec(main)?.[0] ?? ''
@@ -5369,6 +5434,9 @@ async function checkStarterEvents(origin, fixture, chrome) {
   const frames = (p) => tags(p.main, 'iframe').map((tag) => decode(/\bsrc="([^"]*)"/.exec(tag)?.[1] ?? ''))
   const watch = `https://www.youtube.com/watch?v=${LIVE_VIDEO}`
   const browser = chrome ? await headlessChrome(chrome) : null
+  // The header's links to /live, one in each of its two menus, each with whether it is its menu's last and current.
+  const watchLinks = (p) => [...(/<header class="site-header[\s\S]*?<\/header>/.exec(p.html)?.[0] ?? '').matchAll(/<a href="\/live"([^>]*)>([^<]*)<\/a><\/li><\/ul><\/nav>/g)].map((m) => `${m[2]}${m[1].includes('aria-current="page"') ? ' (current)' : ''}`).join(', ')
+  const noWatchLink = (p) => !/<a href="\/live"/.test(/<header[\s\S]*?<\/header>/.exec(p.html)[0])
   const look = async (name, form) => {
     if (!browser) return
     for (const width of [375, 1280]) {
@@ -5388,6 +5456,7 @@ async function checkStarterEvents(origin, fixture, chrome) {
     check(page.status === 200 && page.h1 === 'Not live right now' && page.text.includes('goes live, the stream plays here.') && frames(page).length === 0 && page.title.startsWith('Watch Live · ') && page.canonical === `${origin}/live`, `/live with nothing on says so, with no player (${page.status}, ${page.h1}, ${page.title})`)
     const videos = [...new Set([...page.main.matchAll(/href="(\/videos\/[^"]+)"/g)].map((m) => m[1]))]
     check(videos.join(' ') === '/videos/ask-the-treasurer /videos/reading-the-levy /videos/the-budget-hearing' && !page.main.includes('All videos'), `and has the three newest videos, and no link to a list BackGold names no address for (${videos.join(' ')})`)
+    check(noWatchLink(page) && noWatchLink(await view('/')), 'and no header links to it')
     await look('off')
 
     await to('live')
@@ -5396,12 +5465,25 @@ async function checkStarterEvents(origin, fixture, chrome) {
     check(frames(page).join(' ') === `https://www.youtube.com/embed/${LIVE_VIDEO}?autoplay=1&rel=0 https://www.youtube.com/live_chat?v=${LIVE_VIDEO}&embed_domain=127.0.0.1`, `its frames are YouTube's player and chat, and no other (${frames(page).join(' ')})`)
     check(new RegExp(`Live now, since <time datetime="${liveStream('live').started_at}"[^>]*>\\d{1,2}:\\d{2}\\s[AP]M UTC</time>`).test(page.main) && page.main.includes(`href="${watch}"`), 'it says since when, in UTC without script, and links to YouTube')
     check((await view('/live')).cache === 'HIT', 'and the live page is stored')
+    check(watchLinks(page) === 'Watch Live (current), Watch Live (current)', `the header's menu ends with Watch Live, current here (${watchLinks(page)})`)
+    const home = await view('/')
+    check(home.cache === 'MISS' && watchLinks(home) === 'Watch Live, Watch Live', `and on every page, home rendered afresh for it (${home.cache}, ${watchLinks(home)})`)
+    try {
+      fixture.data.menus.primary = { ...menu, items: [{ ...only, label: 'Our stream', url: '/live', shows_on: { rule: 'every_page' } }, ...menu.items] }
+      await republish()
+      const own = (await view('/')).html
+      check(own.split('<a href="/live"').length === 3 && !own.includes('Watch Live'), "a menu with its own link to /live keeps that one alone")
+    } finally {
+      fixture.data.menus.primary = menu
+      await republish()
+    }
     await look('live', { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
 
     await to('upcoming')
     page = await view('/live')
     check(page.h1 === 'Thursday night live: the levy vote' && frames(page).length === 0 && page.title.startsWith('Next live: ') && page.main.includes(`<a class="live-still" href="${watch}"`), `upcoming, it has the stream's picture and title, with no player (${page.h1})`)
     check(/Next live: <time datetime="[^"]+T23:30:00\.000Z"[^>]*>[A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2} at 11:30\sPM UTC<\/time>/.test(page.main), 'and when it starts, in UTC without script')
+    check(noWatchLink(page) && noWatchLink(await view('/')), 'the header has no Watch Live before the stream starts')
     await look('upcoming', { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
   } finally {
     await browser?.close()
