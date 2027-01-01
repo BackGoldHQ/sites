@@ -12,16 +12,15 @@
 
 import { liveStreamOf } from '@backgold/astro/server'
 import LivePage from '../../components/LivePage.astro'
-import { streamView, type StreamView } from '../live'
+import { LIVE_PATH, streamView, type StreamView } from '../live'
 import { momentWords } from '../moment'
 import type { RouteHead, RouteReader } from './index'
 
-const LIVE_PATH = /^\/live\/?$/
 /** How many of the newest videos the page shows while nothing is on. */
 const NEWEST = 3
 
 function headOf(stream: StreamView | null, channel: string, siteName: string): RouteHead {
-  const canonicalPath = '/live'
+  const canonicalPath = LIVE_PATH
   if (!stream) return { title: `Watch Live · ${siteName}`, description: `When ${channel} goes live, the stream plays here.`, canonicalPath }
   if (stream.status === 'live') {
     return { title: `Live now: ${stream.title} · ${siteName}`, description: `${channel} is live now: ${stream.title}. Watch the stream here.`, image: stream.still, canonicalPath }
@@ -31,7 +30,7 @@ function headOf(stream: StreamView | null, channel: string, siteName: string): R
 }
 
 export const readLive: RouteReader = async ({ bg, pathname, resolved, siteName, orgName }) => {
-  if (resolved.kind !== 'not_found' || !LIVE_PATH.test(pathname)) return null
+  if (resolved.kind !== 'not_found' || pathname.replace(/\/+$/, '') !== LIVE_PATH) return null
   const [live, newest, types] = await Promise.all([
     liveStreamOf(bg),
     bg.client.entries('video', { limit: NEWEST }).catch(() => null),

@@ -15,12 +15,16 @@
 // On the store's addresses (/store and /collections) the header ends with the
 // Cart link, when the organization has a store: it shows once something is in
 // the visitor's cart (src/components/store/CartLink.astro).
+// While the organization's YouTube stream is live, the header's menu ends with
+// Watch Live, to /live (src/lib/live.ts). Stored pages are keyed on the stream,
+// so the link comes and goes within a minute of it.
 import type { Areas } from '@backgold/content'
 import { Analytics, Area, Disclaimer, Menu, MenuButton, PreviewBar, Seo } from '@backgold/astro/components'
-import { relFor, safeHref, safeSrc, type MenuPage } from '@backgold/astro/server'
+import { liveStreamOf, relFor, safeHref, safeSrc, type MenuPage } from '@backgold/astro/server'
 import { sections } from '../components/sections'
 import CartLink from '../components/store/CartLink.astro'
 import { brandCss } from '../lib/brand'
+import { withWatchLive } from '../lib/live'
 import { isStorePath, storeCheckout } from '../lib/store'
 import '../styles/site.css'
 import '../styles/petition.css'
@@ -46,11 +50,14 @@ if (bg.setup !== null) throw new Error('The site key is not configured; the setu
 
 const { site, legal, client } = bg
 const { page, areas = null, ...head } = Astro.props
-const [primary, footer, checkout] = await Promise.all([
+const [primary, footer, checkout, stream] = await Promise.all([
   client.menu('primary'),
   client.menu('footer'),
   isStorePath(Astro.url.pathname) ? storeCheckout(client) : null,
+  liveStreamOf(bg),
 ])
+const onAir = stream?.status === 'live'
+const headerItems = onAir ? withWatchLive(primary?.items ?? [], Astro.url.pathname, page) : (primary?.items ?? [])
 const name = site.name ?? site.domain
 const logo = safeSrc(site.brand.logo_url)
 const social = site.social.flatMap(({ platform, url }) => {
@@ -69,19 +76,19 @@ const social = site.social.flatMap(({ platform, url }) => {
   <body>
     {bg.preview && <PreviewBar site />}
     <a class="skip-link" href="#main">Skip to content</a>
-    <header class="site-header">
+    <header class:list={['site-header', onAir && 'on-air']}>
       <div class="site-header-inner">
         <a class="site-name" href="/">
           {logo ? <img src={logo} alt={name} class="site-logo" /> : name}
         </a>
-        {primary && primary.items.length > 0 && (
+        {headerItems.length > 0 && (
           <>
-            <div class="nav-wide"><Menu items={primary.items} label="Primary" page={page} /></div>
+            <div class="nav-wide"><Menu items={headerItems} label="Primary" page={page} /></div>
             <details class="nav-narrow">
               <summary>Menu</summary>
-              <Menu items={primary.items} label="Primary" page={page} />
+              <Menu items={headerItems} label="Primary" page={page} />
             </details>
-            <MenuButton items={primary.items} page={page} class="button" />
+            <MenuButton items={headerItems} page={page} class="button" />
           </>
         )}
         {checkout && <CartLink checkout={checkout} />}

@@ -93,12 +93,20 @@
   margin: 0.75rem 0 0;
   font-weight: 600;
 }
-.live-dot {
+.live-dot,
+.on-air .bg-menu a[href='/live']::before {
   flex: none;
   width: 0.625rem;
   height: 0.625rem;
   border-radius: 50%;
   background: #c8102e;
+}
+/* The header's Watch Live, while the stream is on. */
+.on-air .bg-menu a[href='/live']::before {
+  content: '';
+  display: inline-block;
+  margin-right: 0.5rem;
+  vertical-align: 0.05em;
 }
 .live .page-header + section {
   margin-top: 2.5rem;

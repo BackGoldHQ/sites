@@ -1,9 +1,31 @@
-// The organization's YouTube stream as the /live page draws it, every address
-// built from or checked against its video id: BackGold's answer names a
-// stream, and only YouTube's own pages are ever framed or linked from it.
+// The organization's YouTube stream: as the /live page draws it, and the
+// header's link to that page while it is live (src/layouts/Site.astro). Every
+// address on the page is built from or checked against the video id:
+// BackGold's answer names a stream, and only YouTube's own pages are ever
+// framed or linked from it.
 
-import type { LiveStream } from '@backgold/content'
-import { safeSrc } from '@backgold/astro/server'
+import type { LiveStream, MenuItem } from '@backgold/content'
+import { menuOf, safeSrc, type MenuPage } from '@backgold/astro/server'
+
+/** The stream's page on this site. */
+export const LIVE_PATH = '/live'
+
+const WATCH_LIVE: MenuItem = {
+  id: 'watch-live',
+  label: 'Watch Live',
+  kind: 'page',
+  target: { kind: 'page' },
+  url: LIVE_PATH,
+  external: false,
+  header_button: false,
+  shows_on: { rule: 'every_page' },
+  children: [],
+}
+
+/** The header's menu with Watch Live last; as it is when one of its own links, on this page, already leads to /live. */
+export function withWatchLive(items: MenuItem[], pathname: string, page?: MenuPage | null): MenuItem[] {
+  return menuOf(items, pathname, page).some((node) => node.href === LIVE_PATH) ? items : [...items, WATCH_LIVE]
+}
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{6,20}$/
 
