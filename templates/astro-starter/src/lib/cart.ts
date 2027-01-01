@@ -34,10 +34,54 @@ export const CART_CHANGED = 'bg-cart'
 
 const keyOf = (org: string) => `gg-cart:${org}`
 
+type Fields = Record<string, unknown>
+const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value)
+const words = (value: unknown): string => (typeof value === 'string' ? value : '')
+
+/** The answers that are words or a list of words. */
+const answersOf = (value: unknown): Answers =>
+  Object.fromEntries(
+    Object.entries(isFields(value) ? value : {}).filter((entry): entry is [string, string | string[]] => typeof entry[1] === 'string' || (Array.isArray(entry[1]) && entry[1].every((word) => typeof word === 'string'))),
+  )
+
+/**
+ * A stored value as a line. Anything can write to localStorage, so a value
+ * that names no item or no whole quantity is no line, and a field of another
+ * type than CartLine's is left at its plainest: the checkout asks BackGold
+ * about the item itself.
+ */
+function lineOf(value: unknown): CartLine[] {
+  if (!isFields(value) || typeof value.variant_id !== 'string' || !value.variant_id) return []
+  const { quantity, answers } = value
+  if (typeof quantity !== 'number' || !Number.isSafeInteger(quantity) || quantity < 1) return []
+  return [
+    {
+      variant_id: value.variant_id,
+      product_slug: words(value.product_slug),
+      product_name: words(value.product_name),
+      variant_name: words(value.variant_name),
+      unit_price_cents: typeof value.unit_price_cents === 'number' ? value.unit_price_cents : 0,
+      quantity,
+      photo_url: typeof value.photo_url === 'string' ? value.photo_url : null,
+      needs_shipping: value.needs_shipping !== false,
+      ...(isFields(answers)
+        ? {
+            answers: {
+              ...(isFields(answers.order) ? { order: answersOf(answers.order) } : {}),
+              // One for each unit, so a unit with no answers keeps its place.
+              ...(Array.isArray(answers.units) ? { units: answers.units.map(answersOf) } : {}),
+            },
+          }
+        : {}),
+    },
+  ]
+}
+
+/** The lines in this browser, each in CartLine's shape; anything else stored there is left out. */
 export function readCart(org: string): CartLine[] {
   try {
     const lines: unknown = JSON.parse(localStorage.getItem(keyOf(org)) ?? '[]')
-    return Array.isArray(lines) ? lines : []
+    return Array.isArray(lines) ? lines.flatMap(lineOf) : []
   } catch {
     return []
   }
@@ -73,7 +117,7 @@ export function forgetCart(org: string): void {
   } catch {}
 }
 
-export const cartCount = (org: string): number => readCart(org).reduce((n, line) => n + (Number(line?.quantity) || 0), 0)
+export const cartCount = (org: string): number => readCart(org).reduce((n, line) => n + line.quantity, 0)
 
 /** The checkout's address with the lines in its fragment; the bare address when there are none. */
 export function checkoutHref(org: string, checkout: string): string {

@@ -5190,6 +5190,29 @@ async function checkStarterStore(origin, fixture, chrome) {
       return { before, href, kept, hidden: document.querySelector('.cart-link').hidden }
     })()`)
     check(linesOf(followed.href)?.length === 2 && followed.before === followed.href && followed.kept === null && followed.hidden, `following Check out hands both lines over and forgets them here (${JSON.stringify({ ...followed, before: undefined, href: undefined })})`)
+
+    // Whatever else wrote to the cart's key, a shopper can still buy.
+    const pinLine = { ...tees, variant_id: 'itm_pin', answers: { order: { Chapter: 'Marlow', Junk: 7 }, units: 'ALDER' } }
+    const junk = [null, 7, 'x', [], {}, { variant_id: 'itm_cap' }, { ...tees, variant_id: 'itm_cap', quantity: '2' }, { ...tees, variant_id: 'itm_cap', quantity: 1.5 }, { ...tees, variant_id: 'itm_cap', quantity: -1 }, { ...tees, variant_id: 9 }, { ...tees, quantity: 1, photo_url: 4, extra: true }, pinLine]
+    for (const stored of ['{', '{"a":1}', 'null', JSON.stringify(junk)]) {
+      await browser.evaluate(`localStorage.setItem('gg-cart:pine-valley', ${JSON.stringify(stored)})`)
+      await browser.open(`${origin}/store/pine-valley-tee`, 'light')
+      await browser.evaluate(`(() => { const form = document.querySelector('form[data-buy]'); form.querySelector('[value="itm_tee_m"]').click(); form.elements.quantity.value = '2'; form.requestSubmit() })()`)
+      at = await browser.evaluate(cartNow)
+      const whole = stored.startsWith('[')
+      const want = whole ? [{ ...tees, quantity: 3, photo_url: null }, { ...pinLine, answers: { order: { Chapter: 'Marlow' } } }] : [tees]
+      check(/added to your cart/.test(at.status) && at.count === (whole ? '5' : '2') && JSON.stringify(linesOf(at.href)) === JSON.stringify(want), `with ${stored.slice(0, 12)} stored as the cart, Add to cart still adds, and only well-shaped lines are handed over (${JSON.stringify(linesOf(at.href))})`)
+    }
+    // A line kept with answers of the wrong shape takes more of the same item.
+    await browser.open(`${origin}/store/torch-pin`, 'light')
+    await browser.evaluate(`(() => {
+      const form = document.querySelector('form[data-buy]')
+      form.querySelector('[data-units] [data-question="Engraving"] input').value = 'BIRCH'
+      form.requestSubmit()
+    })()`)
+    at = await browser.evaluate(cartNow)
+    const more = linesOf(at.href)?.[1]
+    check(more?.quantity === 3 && JSON.stringify(more.answers.units) === '[{"Engraving":"BIRCH"}]', `and more of an item stored with junk answers goes on its line (${JSON.stringify(more)})`)
   } finally {
     await browser.close()
   }
