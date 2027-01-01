@@ -128,7 +128,7 @@ code does now.
 
 - [x] T0 `starter-route-readers`
 - [x] T1 `starter-sections`
-- [ ] T2 `starter-courses`
+- [x] T2 `starter-courses`
 - [ ] T3 `starter-convention`
 - [ ] T4 `starter-store`
 - [ ] T5 `starter-volunteer`
