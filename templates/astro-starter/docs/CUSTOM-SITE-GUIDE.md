@@ -259,17 +259,19 @@ Some addresses are neither a page nor an entry: an event, a listing, a
 volunteer shift. The catch-all hands each of them to the readers listed in
 `src/lib/routes/index.ts`, in order, and draws the first answer inside the
 layout. Each is asked only when nothing the organization published is at the
-address, so a page of its own always wins.
+address, so a page of its own always wins. They are asked in this order, so
+an event type's page comes before an event with the same slug, and a
+convention's page before the event's plain one:
 
 | Reader | Addresses | Drawn by |
 | --- | --- | --- |
 | `events.ts` | `/events/<type>`; the calendar files `/events.ics` and `/events/<slug>.ics` | `EventTypePage.astro`; a file draws nothing |
-| `event.ts` | `/events/<slug>` | `EventPage.astro` |
-| `live.ts` | `/live` | `LivePage.astro` |
-| `convention.ts` | `/events/<slug>` for a convention, `/events/<slug>/program`, `/events/<slug>/register`; on a convention site `/`, `/packages`, `/program`, `/speakers`, `/sponsors`, `/register` | `convention/ConventionPage.astro`, `ConventionSubpage.astro` |
 | `store.ts` | `/store`, `/store/<slug>`, `/store/departments/<slug>`, `/collections/<slug>` | `store/StorePage.astro`, `ProductPage.astro`, `CollectionPage.astro` |
 | `volunteer.ts` | `/volunteer`, `/volunteer/<slug>` | `volunteer/ShiftList.astro`, `ShiftPage.astro` |
 | `courses.ts` | `/<courses>/<course>/<lesson>` | `LessonPage.astro` |
+| `live.ts` | `/live` | `LivePage.astro` |
+| `convention.ts` | `/events/<slug>` for a convention, `/events/<slug>/program`, `/events/<slug>/register`; on a convention site `/`, `/packages`, `/program`, `/speakers`, `/sponsors`, `/register` | `convention/ConventionPage.astro`, `ConventionSubpage.astro` |
+| `event.ts` | `/events/<slug>` | `EventPage.astro` |
 | `bills.ts` | `/bills`, `/bills/<slug>` | `BillsList.astro`, `BillPage.astro` |
 
 **To add a kind of page**, write its reader in a file there and add it to
