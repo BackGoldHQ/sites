@@ -7,8 +7,10 @@
 // An address that is none of those, or a kind this page does not draw (a
 // course's lesson, `lesson`), goes to the route readers
 // (src/lib/routes/index.ts), one per kind of page BackGold has an address
-// for: an event's own page at `/events/<slug>` (event.ts), the published
-// bills at `/bills` and `/bills/<slug>` (bills.ts). The first answer is the
+// for: an event type's page and the calendar files (events.ts), an event's own
+// page at `/events/<slug>` (event.ts), the live stream at `/live` (live.ts),
+// the published bills at `/bills` and `/bills/<slug>` (bills.ts) and the rest
+// of the list there. The first answer is the
 // page: its component drawn in the layout with its head, areas, status and
 // headers, or a Response sent as it is. With no answer the address is the
 // 404. A new kind of page is a new reader; nothing here changes for it.
@@ -24,6 +26,11 @@
 // podcasts and videos together, at the organization's blog base: `/news`, or
 // `/blog` on an organization that kept it) opens with its intro when a
 // published page sits at its address: that page's sections, above the list.
+// That list and its terms' lists carry a search box
+// (src/components/NewsSearch.astro) that sends `?q=` to the list: 2 to 80
+// characters list the matching posts, at most 20 of each type, in place of the
+// list and with no pager; anything else under `q` shows the list. The answer
+// to an address with `q` is never stored.
 //
 // On a convention site, a page made with Convention sections is never stored,
 // and one that holds the registration is never indexed.
@@ -38,12 +45,14 @@ import { READS_QUERY_HEADER, areaEntriesOf, atomFeed, isBlogType, jsonLdFor, pag
 import Site from '../layouts/Site.astro'
 import EntryArticle from '../components/EntryArticle.astro'
 import EntryCard from '../components/EntryCard.astro'
+import NewsSearch from '../components/NewsSearch.astro'
 import NotFound from '../components/NotFound.astro'
 import PageSections from '../components/PageSections.astro'
 import { sections } from '../components/sections'
 import Course from '../components/sections/Course.astro'
 import { conventionOn } from '../lib/convention'
 import { COURSE_TYPE, pageSection } from '../lib/courses'
+import { SEARCH_PARAM, searchNews, searchOf } from '../lib/news-search'
 import { readRoute, type RouteHead } from '../lib/routes'
 import { entryCard } from '../lib/section'
 import { signInHref, signInReady, signOutHref } from '../lib/visitor'
@@ -150,7 +159,15 @@ const areas: Areas | null =
       ? resolved.areas
       : (answer?.areas ?? null)
 const sidebar = (resolved.kind === 'page' || resolved.kind === 'entry') && areaEntriesOf(areas, 'sidebar').length > 0
-const pager = pagerOf(resolved, pathname)
+// The news list's search (above); null on any other list, which has none.
+const news =
+  (resolved.kind === 'index' || resolved.kind === 'term') && resolved.type === 'blog'
+    ? { action: `/${encodeURIComponent(resolved.base)}`, label: `Search ${resolved.base.replace(/-/g, ' ')}`, q: resolved.kind === 'index' ? searchOf(Astro.url.searchParams) : null }
+    : null
+const found = news?.q ? await searchNews(client, news.q, bg.visitorReads) : null
+if (news && resolved.kind === 'index') Astro.response.headers.set(READS_QUERY_HEADER, SEARCH_PARAM)
+if (Astro.url.searchParams.has(SEARCH_PARAM)) Astro.response.headers.set('Cache-Control', 'no-store')
+const pager = found ? { newest: null, older: null } : pagerOf(resolved, pathname)
 // A gated entry's line about signing in: the way in for someone signed out, who is signed in for everyone else.
 const door =
   resolved.kind !== 'entry' || resolved.entry.access === 'public' || !signInReady(Astro.locals)
@@ -178,7 +195,17 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
       ) : (
         <header class="page-header"><h1>{typeName(resolved.type, resolved.base)}</h1></header>
       )}
-      {resolved.entries.length > 0 ? (
+      {/* A list with nothing in it has nothing to search. */}
+      {news && (found || resolved.cursor || resolved.entries.length > 0) && <NewsSearch {...news} />}
+      {found && news ? (
+        <>
+          <p class="news-found">
+            <span role="status">{found.length === 0 ? 'No posts match' : found.length === 1 ? '1 post matches' : `${found.length} posts match`} ‘{news.q}’.</span>{' '}
+            <a href={news.action}>Show them all</a>
+          </p>
+          {found.length > 0 && <div class="grid grid-3">{found.map((entry) => <EntryCard card={entryCard(entry)} />)}</div>}
+        </>
+      ) : resolved.entries.length > 0 ? (
         <div class="grid grid-3">{resolved.entries.map((entry) => <EntryCard card={entryCard(entry)} />)}</div>
       ) : (
         <p class="empty">Nothing published yet.</p>
@@ -226,6 +253,7 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
         <p class="kicker">{resolved.taxonomy.label}</p>
         <h1>{resolved.term.label}</h1>
       </header>
+      {news && <NewsSearch {...news} />}
       {resolved.entries.length > 0 ? (
         <div class="grid grid-3">{resolved.entries.map((entry) => <EntryCard card={entryCard(entry)} />)}</div>
       ) : (

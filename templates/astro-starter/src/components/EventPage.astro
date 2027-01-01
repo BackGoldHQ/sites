@@ -1,14 +1,15 @@
 ---
 // One event's page at /events/<slug>, where BackGold links every event (the
 // event's button in an email, a ticket, the events list): the title, when it
-// is (in the event's own zone) and where, with a directions link, the cover
-// picture and the description, then BackGold's RSVP and tickets frame, which
+// is (in the event's own zone), with its calendar file (/events/<slug>.ics),
+// and where, with a directions link, the cover picture and the description, then BackGold's RSVP and tickets frame, which
 // is where a seat is taken (never build an RSVP form here). An ended event
 // keeps its page: the frame says it has ended.
 import type { EventDetail } from '@backgold/content'
 import { Embed } from '@backgold/astro/components'
 import { relFor, safeHref, safeSrc } from '@backgold/astro/server'
 import Prose from './Prose.astro'
+import { eventCalendarPath } from '../lib/events'
 import { formatWhen } from '../lib/format'
 
 interface Props {
@@ -26,7 +27,7 @@ const picture = safeSrc(event.image_url)
 <article class="entry">
   <header class="entry-header">
     <h1>{event.title}</h1>
-    {when && <p class="event-when"><time datetime={event.starts_at}>{when}</time></p>}
+    {when && <p class="event-when"><time datetime={event.starts_at}>{when}</time> · <a href={eventCalendarPath(event.slug)}>Add to calendar</a></p>}
     {(place || directions) && (
       <p class="event-where">
         {place}

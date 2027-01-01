@@ -6,9 +6,15 @@
 // the title the link. With no events listed, the section places BackGold's
 // own events-list frame instead, when it has one. Each time is shown in the
 // event's own zone (the row's `timezone`).
+//
+// On the events page (/events, and each type's /events/<type>) the first list
+// has the types as tabs over it, when two or more have an upcoming event, and
+// under it every event as one calendar file (src/lib/events.ts).
 import type { Section } from '@backgold/content'
 import { Embed } from '@backgold/astro/components'
 import Band from './Band.astro'
+import EventTypeTabs from '../EventTypeTabs.astro'
+import { EVENTS_CALENDAR_PATH, eventTabs } from '../../lib/events'
 import { linkOf, rows } from '../../lib/section'
 import { formatWhen, text } from '../../lib/format'
 
@@ -26,9 +32,13 @@ const events = rows(section).flatMap((row) => {
   const startsAt = text(row.starts_at)
   return [{ title, startsAt, when: formatWhen(startsAt, text(row.timezone)), location: text(row.location), link: linkOf('Details and RSVP', row.url) }]
 })
+const bg = Astro.locals.backgold
+// Null anywhere but the events page's first list.
+const tabs = events.length > 0 && bg.setup === null ? await eventTabs(bg.client, section, Astro.url.pathname) : null
 ---
 <Band section={section} class="events">
   {heading && <h2>{heading}</h2>}
+  {tabs && tabs.types.length > 0 && <EventTypeTabs tabs={tabs} />}
   {events.length > 0 && (
     <ul class="event-list" role="list">
       {events.map((event) => (
@@ -41,6 +51,7 @@ const events = rows(section).flatMap((row) => {
       ))}
     </ul>
   )}
+  {tabs && <p class="more"><a href={EVENTS_CALENDAR_PATH}>Add every event to your calendar</a></p>}
   {events.length === 0 && section.embed && <Embed embed={section.embed} title={heading ?? 'Upcoming events'} />}
   {events.length === 0 && !section.embed && <p class="empty">No upcoming events right now.</p>}
 </Band>

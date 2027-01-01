@@ -1,0 +1,20 @@
+---
+// The events page's types as tabs: All, then each type with an upcoming event.
+// Each is a link to an address of its own (/events, /events/<type>), so they
+// work without script; the one being shown is marked current.
+import { EVENTS_PATH, eventTypePath, type EventTabs } from '../lib/events'
+
+interface Props {
+  tabs: EventTabs
+}
+
+const { types, current } = Astro.props.tabs
+---
+<nav class="event-tabs" aria-label="Event types">
+  <ul role="list">
+    <li><a href={EVENTS_PATH} aria-current={current === null ? 'page' : undefined}>All</a></li>
+    {types.map((type) => (
+      <li><a href={eventTypePath(type.key)} aria-current={current === type.key ? 'page' : undefined}>{type.label}</a></li>
+    ))}
+  </ul>
+</nav>

@@ -1,0 +1,25 @@
+---
+// The search box on the news list and on its categories' and tags' lists: a
+// plain GET form that sends `?q=` to the news list, so it works without
+// script. The catch-all (src/pages/[...path].astro) reads the search and
+// draws what matches.
+import { SEARCH_MAX, SEARCH_MIN, SEARCH_PARAM } from '../lib/news-search'
+
+interface Props {
+  /** The news list's address. */
+  action: string
+  /** "Search news". */
+  label: string
+  /** The search being shown; null on the list itself. */
+  q: string | null
+}
+
+const { action, label, q } = Astro.props
+---
+<form class="news-search" role="search" method="get" action={action}>
+  <label for="news-search">{label}</label>
+  <div class="news-search-row">
+    <input id="news-search" type="search" name={SEARCH_PARAM} value={q ?? undefined} minlength={SEARCH_MIN} maxlength={SEARCH_MAX} required />
+    <button class="button" type="submit">Search</button>
+  </div>
+</form>

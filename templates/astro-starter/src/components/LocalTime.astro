@@ -1,0 +1,25 @@
+---
+// A moment on the reader's own clock: the server writes it in UTC and says so,
+// and the script writes it again in the reader's zone. Without script the UTC
+// words stay. Nothing when `at` is not a date.
+import { momentWords, type MomentForm } from '../lib/moment'
+
+interface Props {
+  /** ISO 8601. */
+  at: string | null
+  form: MomentForm
+}
+
+const { at, form } = Astro.props
+const words = momentWords(at, form, 'UTC')
+---
+{words && <time datetime={at} data-local-time={form}>{words}</time>}
+
+<script>
+  import { momentWords } from '../lib/moment'
+
+  for (const time of document.querySelectorAll<HTMLTimeElement>('time[data-local-time]')) {
+    const words = momentWords(time.dateTime, time.dataset.localTime === 'day' ? 'day' : 'time')
+    if (words) time.textContent = words
+  }
+</script>

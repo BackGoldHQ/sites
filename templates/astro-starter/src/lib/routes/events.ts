@@ -1,6 +1,112 @@
-// An event type's page at /events/<type>, and the events' calendar files.
-// Answers nothing yet.
+// The events' calendar files, and an event type's page.
+//
+// `/events.ics` is every upcoming event (up to 200) as one calendar file, and
+// `/events/<slug>.ics` one event's. Each entry links to the event's page on
+// this site. A slug the organization has no public event for answers null.
+//
+// `/events/<type>`, when no page or entry is published there, is the
+// organization's own events page (src/components/EventTypePage.astro) with
+// every EventsList on it holding that type's upcoming events, each list up to
+// its own limit. A type with no upcoming event, a type that does not exist,
+// and every type of an organization whose events page has no EventsList,
+// answer null. This reader is asked before the event's own page (event.ts),
+// so while a type has an upcoming event its page wins over an event with the
+// same slug.
 
-import type { RouteReader } from './index'
+import { BackgoldApiError, type BackgoldContent, type EventsListRow, type Section } from '@backgold/content'
+import { drawnInstead, safeSrc } from '@backgold/astro/server'
+import EventTypePage from '../../components/EventTypePage.astro'
+import { EVENTS_CALENDAR_PATH, calendarEntry, calendarFile, eventPath, eventTypeKeyOf, eventTypePath, eventsPage, upcomingTypes } from '../events'
+import type { RouteAnswer, RouteContext, RouteReader } from './index'
 
-export const readEvents: RouteReader = async () => null
+const EVENT_CALENDAR_PATH = /^\/events\/([A-Za-z0-9_-]{1,200})\.ics$/
+
+/** The most events one read answers, and how many reads the whole calendar makes. */
+const PAGE_MAX = 50
+const CALENDAR_PAGES = 4
+
+/** Null for an api with no such read (a 404); any other failed read throws. */
+function absent(error: unknown): null {
+  if (error instanceof BackgoldApiError && error.status === 404) return null
+  throw error
+}
+
+const calendarResponse = (file: string, filename: string): Response =>
+  new Response(file, {
+    headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': `attachment; filename="${filename}"` },
+  })
+
+/** The slug of a list's row: the last part of its address on BackGold. */
+function slugOf(row: EventsListRow): string | null {
+  try {
+    return row.url ? decodeURIComponent(new URL(row.url).pathname.split('/').filter(Boolean).at(-1) ?? '') || null : null
+  } catch {
+    return null
+  }
+}
+
+async function wholeCalendar({ bg, siteName }: RouteContext): Promise<Response | null> {
+  const entries: string[][] = []
+  let cursor: string | undefined
+  for (let page = 0; page < CALENDAR_PAGES; page++) {
+    const read = await bg.client.events({ limit: PAGE_MAX, cursor }).catch(absent)
+    if (!read) return null
+    for (const row of read.events) {
+      const slug = slugOf(row)
+      if (slug) entries.push(calendarEntry(row, new URL(eventPath(slug), bg.siteUrl).toString()))
+    }
+    if (!read.next_cursor) break
+    cursor = read.next_cursor
+  }
+  return calendarResponse(calendarFile(entries, `${siteName} events`), 'events.ics')
+}
+
+async function eventCalendar({ bg }: RouteContext, slug: string): Promise<Response | null> {
+  const found = await bg.client.event(slug)
+  if (!found) return null
+  const entry = calendarEntry(found.event, new URL(eventPath(found.event.slug), bg.siteUrl).toString())
+  return entry.length > 0 ? calendarResponse(calendarFile([entry]), `${slug}.ics`) : null
+}
+
+/** How many events a list holds: its own limit, within what one read answers. */
+function limitOf(section: Section): number | undefined {
+  const max = section.options?.max
+  return typeof max === 'number' && max >= 1 ? Math.min(Math.floor(max), PAGE_MAX) : undefined
+}
+
+/** The section with the type's events in place of its own. */
+async function narrowed(client: BackgoldContent, section: Section, type: string): Promise<Section> {
+  if (section.type !== 'EventsList') return section
+  const { events } = await client.events({ type, limit: limitOf(section) })
+  return { ...section, data: { source: section.data?.source ?? 'events', items: events } }
+}
+
+async function typeAnswer({ bg, siteName }: RouteContext, key: string): Promise<RouteAnswer | null> {
+  const types = await upcomingTypes(bg.client).catch(absent)
+  const type = types?.find((t) => t.key === key)
+  const own = type ? await eventsPage(bg.client) : null
+  if (!type || !own?.sections.some((section) => section.type === 'EventsList')) return null
+  const page = { ...own, sections: await Promise.all(own.sections.map((section) => narrowed(bg.client, section, key))) }
+  // BackGold counts the view as one of the events page.
+  drawnInstead({ kind: 'page', page })
+  return {
+    component: EventTypePage,
+    props: { page, siteName },
+    head: {
+      title: `${type.label} · ${page.page.meta.title ?? page.page.title ?? siteName}`,
+      description: page.page.meta.description ?? undefined,
+      image: safeSrc(page.page.meta.image_url) ?? undefined,
+      canonicalPath: eventTypePath(type.key),
+    },
+    areas: page.areas,
+  }
+}
+
+export const readEvents: RouteReader = async (ctx) => {
+  if (ctx.resolved.kind !== 'not_found') return null
+  if (ctx.pathname === EVENTS_CALENDAR_PATH) return wholeCalendar(ctx)
+  const slug = EVENT_CALENDAR_PATH.exec(ctx.pathname)?.[1]
+  if (slug) return eventCalendar(ctx, slug)
+  const type = eventTypeKeyOf(ctx.pathname)
+  return type ? typeAnswer(ctx, type) : null
+}

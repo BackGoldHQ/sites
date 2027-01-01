@@ -1,0 +1,25 @@
+---
+// One event type's page at /events/<type>, drawn inside the layout by the
+// catch-all (src/lib/routes/events.ts answers the address): the
+// organization's own events page, its lists already holding that type's
+// events, with the Sidebar beside it when that area has an item. The tabs
+// between the types are the first list's (./sections/EventsList.astro).
+import type { PageResponse } from '@backgold/content'
+import { Area } from '@backgold/astro/components'
+import { areaEntriesOf } from '@backgold/astro/server'
+import PageSections from './PageSections.astro'
+import { sections } from './sections'
+
+interface Props {
+  /** The events page, its EventsLists narrowed to the type. */
+  page: PageResponse
+  siteName: string
+}
+
+const { page, siteName } = Astro.props
+const sidebar = areaEntriesOf(page.areas, 'sidebar').length > 0
+---
+<div class:list={['layout', sidebar && 'layout-split']}>
+  <div class="layout-main"><PageSections page={page} siteName={siteName} /></div>
+  {sidebar && <div class="layout-rail"><Area name="sidebar" areas={page.areas} components={sections} class="rail" /></div>}
+</div>
