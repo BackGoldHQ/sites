@@ -61,6 +61,9 @@ Stay on a template when:
 - nobody will maintain the code. A custom site stops receiving template
   improvements on the day it goes live, so new section layouts and fixes are
   yours to write from then on;
+- the organization wants to choose between several layouts of a section in
+  BackGold. The templates draw several for many types; the starter draws one
+  plain layout of each, and any other is yours to write;
 - the organization has no domain of its own to put the site on. A custom
   site is served only on a verified custom domain
   ([section 10](#10-connect-a-domain)).
@@ -75,16 +78,18 @@ for every custom site; nothing in the deploy checks them for you.
 
 1. **Every address the site serves is a BackGold page made of sections**, so
    the organization can edit it in BackGold. Entries are the exception:
-   posts, episodes, events, products, bills and other records have their own
-   editors, and your code draws them from their own reads. A site that
-   hard-codes its pages is not finished.
+   posts, episodes, courses, events, products, volunteer shifts, bills and
+   other records have their own editors, and your code draws them from their
+   own reads. A site that hard-codes its pages is not finished.
 2. **`/preview` draws drafts exactly as the live site would.** BackGold's
    page editor shows your site's own `/preview` route in a frame beside the
    editor. A placeholder there passes BackGold's check and shows the editor
    the wrong thing ([section 7](#7-the-preview-route)).
-3. **Money and consent stay in BackGold's frames.** Donations, forms,
-   petitions, RSVPs, sign-ups, polls, the store's checkout and advocacy
-   modules arrive as embeds. You style around them and never rebuild them.
+3. **Money and consent stay with BackGold.** Donations, forms, petitions,
+   RSVPs, convention registrations, sign-ups, polls and advocacy modules
+   arrive as frames. The store's checkout, booking a meeting and joining as a
+   member are pages of BackGold's that your site links to. You style around
+   the frames, follow the links, and never rebuild either.
 
 ## 2. What you need
 
@@ -203,7 +208,7 @@ the starter repository.
 | Who draws a section | Your components in `src/components/sections/`: one plain file per section type, made to be restyled ([the list](#every-section-type)) | The kit's, until you register your own in `src/template.ts` |
 | Layout choices in BackGold's composer | Each section type with its default layout only, unless you add a `template.json` ([section 6](#layouts-and-templatejson)) | The layouts `template.json` lists |
 | Fonts | The system stack in `src/styles/site.css` until you set your own | The site's theme in BackGold, else the faces in `src/template.ts` |
-| Store, convention, course, bills, volunteer pages | Bills and an event's page; the store as BackGold's frame; a course as an entry, with no lesson pages | The kit draws them all |
+| Event, convention, store, course, volunteer and bill pages | Drawn, one plain layout of each, in files you own ([the route readers](#the-route-readers)) | Drawn by the kit, with the template's own layouts of some |
 | Picking up fixes | `npm update` the packages; your `src/` is yours | Change the pinned `@backgold/*` versions together |
 
 ## 4. The project, file by file
@@ -216,23 +221,87 @@ This is the starter. An ejected template's files are in the list above.
 | `astro.config.mjs` | Astro with the Cloudflare adapter and `backgold()`, the integration from `@backgold/astro`. |
 | `wrangler.jsonc` | The Worker's config. On BackGold hosting it serves `npm run dev` and `npm run preview`, and the build's copy of it tells `backgold deploy` what to upload. |
 | `package.json` | The scripts: `dev`, `build`, `preview`, `deploy:backgold`, `types`, `check`. (`deploy` is the own-Cloudflare path.) |
-| `src/layouts/Site.astro` | Every page's frame: the head (`<Seo>`), the header with the primary menu and its button, the Top banner area, the page, the Above the footer area, the footer menu, social links and the legal line. |
-| `src/pages/[...path].astro` | Every address. It asks `resolveRoute` what the path is in BackGold (a page, a list, an entry, an author, a term, a feed) and draws it. Also an event's page at `/events/<slug>`, the bills list at `/bills` and a bill at `/bills/<slug>`. |
+| `src/layouts/Site.astro` | Every page's frame: the head (`<Seo>`), the header with the primary menu, its button and, on the store's pages, the Cart link, the Top banner area, the page, the Above the footer area, the footer menu, social links and the legal line. It loads the stylesheets. |
+| `src/pages/[...path].astro` | Every address. It asks `resolveRoute` what the path is in BackGold and draws a page, a list, an entry, an author, a term or a feed itself. Any other address goes to the route readers, and one they have nothing for is the 404. |
+| `src/lib/routes/` | [The route readers](#the-route-readers): one file per kind of record page, and `index.ts`, the list of them. |
 | `src/pages/preview.astro` | Drafts, for BackGold's editor. |
-| `src/pages/404.astro` | The not-found page. |
+| `src/pages/404.astro`, `src/components/NotFound.astro` | The not-found page, and its words, which the catch-all shows too. |
 | `src/pages/backgold-setup.astro` | Shown while the site is not connected (locally: no `BACKGOLD_SITE_KEY`). |
-| `src/pages/auth/` | Visitors signing in with a secret site key. These routes are for the own-Cloudflare path and answer 404 on BackGold hosting ([section 5](#visitors-signing-in)). |
-| `src/components/PageSections.astro` | A page's sections in BackGold's order, each through `<Section>`. Decides which heading is the page's one `<h1>`. |
+| `src/pages/auth/` | Visitors signing in on a Cloudflare account of your own, with a secret site key. On BackGold hosting the package's own routes do this and these answer 404; the starter links to the right ones by itself ([section 5](#visitors-signing-in)). |
+| `src/components/PageSections.astro`, `LeadingHero.astro` | A page's sections in BackGold's order, each through `<Section>`, and the hero a page opens with. Decides which heading is the page's one `<h1>`. |
 | `src/components/sections/index.ts` | The map from a section type to the component that draws it. |
-| `src/components/sections/*.astro` | One component per section type, `Band.astro`, the wrapper every section sits in, and `Intro.astro`, the kicker, heading and body most of them open with. |
+| `src/components/sections/*.astro` | One component per section type, `Band.astro`, the wrapper every section sits in, and `Intro.astro`, the kicker, heading and body many of them open with. |
 | `src/components/MissingSection.astro` | The notice `/preview` shows for a section type with no component. |
 | `src/components/TreasurerReport.astro` | One published treasurer's report, for the Financials section. |
+| `src/components/Prose.astro` | Rich text, sanitized. |
 | `src/components/EntryArticle.astro`, `EntryCard.astro`, `FieldValue.astro` | One entry, an entry in a list, and a custom field by its kind. |
-| `src/components/EventPage.astro`, `BillsList.astro`, `BillPage.astro` | The record pages the starter draws. |
+| `src/components/EventPage.astro`, `BillsList.astro`, `BillPage.astro` | An event's page, the published bills and one bill. |
+| `src/components/LessonPage.astro`, `LessonList.astro`, `LessonDoor.astro`, `LessonProgress.astro`, `CourseProgress.astro`, `Materials.astro` | A lesson's page, and the parts of a course and a lesson: the syllabus, a locked lesson's way in, marking one finished, how far the visitor is, and the files ([section 5](#courses-and-lessons)). |
+| `src/components/convention/` | A convention's pages and their parts, which the Convention sections draw too ([section 5](#conventions)). |
+| `src/components/store/` | The store's pages, a listing's card and buy box, and the Cart link ([section 5](#the-store)). |
+| `src/components/volunteer/` | The volunteer shifts and one shift's page ([section 5](#volunteer-shifts)). |
 | `src/lib/section.ts` | Reading a section safely: `rows`, `nested`, `strings`, `media`, `links`, `linkOf`, `entryCard`. |
 | `src/lib/brand.ts` | The brand colors from BackGold as CSS custom properties, with contrast checked. |
-| `src/lib/format.ts`, `bills.ts`, `visitor.ts` | Text and date helpers, a bill in words, the `/auth/` routes' helpers. |
-| `src/styles/site.css` | The whole look. |
+| `src/lib/format.ts`, `bills.ts`, `video.ts` | Text, date and price helpers, a bill in words, a YouTube or Vimeo address as its player. |
+| `src/lib/petition.ts`, `petition-event.ts` | What the three sections around a petition draw, read from their rows, and how far off the petition's event is. |
+| `src/lib/courses.ts`, `convention.ts`, `store.ts`, `cart.ts`, `shifts.ts` | Reading and wording for each of those areas: the addresses, the words, the figures, and for the store the cart. |
+| `src/lib/visitor.ts` | Where a visitor signs in, signs out and saves their place, on either kind of hosting. |
+| `src/styles/site.css` | The look everything shares: type, bands, buttons, cards, grids, the header and footer, and most sections. |
+| `src/styles/petition.css`, `courses.css`, `convention.css`, `store.css`, `volunteer.css`, `events.css` | What each of those areas adds to it. |
+
+### The route readers
+
+Some addresses are neither a page nor an entry: an event, a listing, a
+volunteer shift. The catch-all hands each of them to the readers listed in
+`src/lib/routes/index.ts`, in order, and draws the first answer inside the
+layout. Each is asked only when nothing the organization published is at the
+address, so a page of its own always wins.
+
+| Reader | Addresses | Drawn by |
+| --- | --- | --- |
+| `event.ts` | `/events/<slug>` | `EventPage.astro` |
+| `convention.ts` | `/events/<slug>` for a convention, `/events/<slug>/program`, `/events/<slug>/register`; on a convention site `/`, `/packages`, `/program`, `/speakers`, `/sponsors`, `/register` | `convention/ConventionPage.astro`, `ConventionSubpage.astro` |
+| `store.ts` | `/store`, `/store/<slug>`, `/store/departments/<slug>`, `/collections/<slug>` | `store/StorePage.astro`, `ProductPage.astro`, `CollectionPage.astro` |
+| `volunteer.ts` | `/volunteer`, `/volunteer/<slug>` | `volunteer/ShiftList.astro`, `ShiftPage.astro` |
+| `courses.ts` | `/<courses>/<course>/<lesson>` | `LessonPage.astro` |
+| `bills.ts` | `/bills`, `/bills/<slug>` | `BillsList.astro`, `BillPage.astro` |
+
+**To add a kind of page**, write its reader in a file there and add it to
+`readers` in `index.ts`. The catch-all needs no change. A reader looks at the
+address, reads what it needs from BackGold, and answers with a page, with a
+`Response` to send as it is (a redirect, a file), or with `null` when the
+address is not its own or BackGold has nothing there. This is the one for
+events, a little shortened:
+
+```ts
+const EVENT_PATH = /^\/events\/([A-Za-z0-9_-]{1,200})\/?$/
+
+export const readEvent: RouteReader = async ({ bg, pathname, resolved, siteName }) => {
+  const slug = resolved.kind === 'not_found' ? EVENT_PATH.exec(pathname)?.[1] : undefined
+  const found = slug ? await bg.client.event(slug) : null
+  if (!found) return null
+  const { event, areas } = found
+  return {
+    component: EventPage,
+    props: { event },
+    head: { title: `${event.title} · ${siteName}`, canonicalPath: `/events/${event.slug}` },
+    areas,
+  }
+}
+```
+
+Three more things an answer can carry:
+
+- `noStore: true` when the page prints something that moves without a
+  publish (a price, a count) or that is one visitor's. Without it the edge
+  keeps the page until the next publish.
+- `readsQuery`, the names of the query parameters the page reads, such as
+  `'cursor'`. Without it a request for `?cursor=…` can be answered by the
+  stored first page.
+- `status`, when it is not 200.
+
+A reader is for a record BackGold holds. A page of words belongs in BackGold,
+as a page made of sections.
 
 ### What BackGold hosting changes
 
@@ -258,10 +327,11 @@ This is the starter. An ejected template's files are in the list above.
   them: everything under `/api`, `/ingest`, `/webhooks`, `/health`,
   `/.well-known`, `/lp-runtime` and `/complete-info`, the pages `/privacy`
   and `/sms-terms`, the volunteer sign-up's own machinery under
-  `/volunteer`, and any path whose first segment starts with a dot. Because `/api` is
-  BackGold's, the package's webhook and revalidate routes are never reached;
-  a publish shows on the site within about a minute, when each copy of the
-  Worker re-checks the content version.
+  `/volunteer` (the list and each shift's page are your site's), and any path
+  whose first segment starts with a dot. Because `/api` is BackGold's, the
+  package's webhook and revalidate routes are never reached; a publish shows
+  on the site within about a minute, when each copy of the Worker re-checks
+  the content version.
 - **A request may use 100 ms of CPU.**
 - **An HTML answer with no `Cache-Control` of its own** is sent as
   `public, max-age=0, must-revalidate`.
@@ -311,7 +381,7 @@ API's `code`.
 | `shifts(…)` | Open volunteer shifts. |
 | `bills(…)`, `bill(slug)` | The bills the organization has published. |
 | `products(…)`, `product(slug)`, `productsLive({ ids })`, `collections()`, `collection(slug)` | The store's catalog. |
-| `courses(…)`, `course(slug)`, `lesson(course, lesson)` | Courses and lessons. |
+| `courses(…)`, `course(slug)`, `lesson(course, lesson)` | Courses and lessons. Pass `visitorReads` and the answer is the signed-in visitor's: their locks and their progress. |
 | `live()` | The organization's YouTube stream while it is live or scheduled. |
 | `terms(taxonomy)`, `authors()`, `author(slug)` | Tags and bylines. |
 | `redirects()`, `sitemap()` | The middleware and the SEO routes use these for you. |
@@ -335,7 +405,7 @@ The catch-all route resolves the address and hands a page to
 `PageSections`, which draws each section through the package's `<Section>`:
 
 ```astro
-{heroLeads && first ? <Section section={first} components={{ Hero: LeadingHero }} /> : (
+{heroLeads && first ? <Section section={first} components={{ Hero: LeadingHero, ConventionHero: LeadingHero }} /> : (
   <header class="page-header">
     <h1>{title}</h1>
   </header>
@@ -408,6 +478,16 @@ Three habits in it are rules for every component you write:
 - Put rich text through `Prose` (or `renderMarkdown` and `sanitizeRichText`
   from `@backgold/astro/server`), never straight into `set:html`.
 
+### Anchors: linking to part of a page
+
+A section can be given an anchor id in BackGold, so a menu or a button can
+link to it (`/about#platform`). It arrives as `options.anchorId`, and `Band`
+writes it as the section's `id`: a letter, then up to 40 letters, digits,
+hyphens or underscores; anything else is left off. Every section drawn
+through `Band` has it. A section drawn by the package's `DefaultSection`,
+BackGold's frames among them, does not: to link to a donation form or a
+petition on a page, give the anchor to the section just above it.
+
 ### Entries
 
 Posts, podcasts, videos, newsletters and every content type the organization
@@ -415,7 +495,9 @@ adds are entries. `resolveRoute` gives each type its list at `/<url base>`,
 its entries at `/<url base>/<slug>`, tag pages, author pages and an Atom
 feed, from what `types()` reports, so a new type gets its pages with no code
 change. The starter draws one entry with `EntryArticle.astro`, a list with
-`EntryCard.astro`, and each custom field with `FieldValue.astro`.
+`EntryCard.astro`, and each custom field with `FieldValue.astro`. A course is
+an entry too, and its page is its syllabus
+([Courses and lessons](#courses-and-lessons)).
 
 To have TypeScript know each type's fields, run `npm run types` with a site
 key in `BACKGOLD_SITE_KEY` ([section 8](#8-develop-locally) says where a
@@ -490,44 +572,272 @@ the same way, as the Hero does for its sign-up form:
 
 Style the section around the frame: its heading, its band, its spacing.
 Never cover, restyle or imitate what is inside it, and never collect a
-donation, a signature, an RSVP, a sign-up or consent in a form of your own.
-Follow links to the organization's donate, events and store pages exactly as
-BackGold gives them.
+donation, a signature, an RSVP, a sign-up, a card, an address or consent in a
+form of your own. Follow links to the organization's donate, events and store
+pages exactly as BackGold gives them.
+
+The pages the starter draws for records follow the same rule. The event's
+RSVP, the convention's registration and the volunteer shift's sign-up are
+BackGold's frames inside your page, and the store's checkout is BackGold's
+page. The sections below say, for each, what is yours and what is not.
+
+### Petitions and movements
+
+The petition itself (the Petition section) is BackGold's frame: the
+signature and the consent are taken there. Three sections that go around it
+are yours to restyle, in `src/styles/petition.css`, with their logic in
+`src/lib/petition.ts`. Each draws nothing until BackGold has something to
+show in it.
+
+- **Signers by district** (`PetitionDistricts.astro`): how many signers live
+  in each council district, with a bar for each. BackGold does the counting.
+  A district with fewer than ten signers arrives with no count, so that
+  nobody can be picked out: keep the words "Fewer than 10" and the mark of
+  one fixed length, and never estimate the number or size its bar.
+- **Top recruiters** (`PetitionRecruiters.astro`): whose link brought the
+  most signers. Each name arrives as the public may see it, a first name and
+  a last initial; print it as it comes.
+- **Who decides** (`PetitionOfficials.astro`): the officials, grouped by
+  where each stands, and the next event. Keep the link to the source of each
+  position, and keep a shape and a word on each mark, never color alone. An
+  official who has not said is listed as that.
+
+The movement sections (`MovementMap.astro`, `MovementTicker.astro`) come in
+two forms. When the section carries an `embed`, BackGold's live map or feed
+is drawn alone: the frame holds the heading, the figures and the map's source
+itself, so write none of them beside it and restyle only the space around it.
+With no `embed`, the component draws the heading and the figures the
+organization wrote, and for the map a link to where they come from.
 
 ### Events
 
 An `EventsList` section brings upcoming events as rows. BackGold links every
 event to `/events/<slug>` on the site, so the site must draw a page there:
-the starter's catch-all reads `client.event(slug)` and draws
+the starter reads `client.event(slug)` (`src/lib/routes/event.ts`) and draws
 `EventPage.astro`, with BackGold's RSVP and tickets as the event's `embed`.
-An ended event keeps its page; a slug with no public event is the 404.
+An ended event keeps its page; a slug with no public event is the 404. An
+event that is a convention has a page of its own kind, below.
+
+### Conventions
+
+An event that has a package for sale or a published session is a convention.
+Nothing has to be switched on: the starter reads `client.eventConvention(slug)`
+and draws the convention's page in place of the event's plain one.
+
+| Address | What it is |
+| --- | --- |
+| `/events/<slug>` | The convention: its days and place, the packages compared, the add-ons, each day's first sessions, the speakers, the sponsors |
+| `/events/<slug>/program` | Every session, day by day, and every speaker |
+| `/events/<slug>/register` | The registration, in BackGold's frame, opened on the package the visitor chose |
+
+**A convention site** is a site BackGold binds to one event. There the
+convention has the site's own addresses, each wherever the organization has
+published no page of its own: `/` is the convention's page, and `/packages`,
+`/program`, `/speakers`, `/sponsors` and `/register` are its parts, each only
+when the event holds what it shows. The event's `/events/<slug>` addresses
+redirect to them. The header menu is the organization's own, as on any site,
+so link the pages you want there. While the event has no public page yet, `/`
+says so in one line and the others are the 404.
+
+The eight Convention sections (Convention hero, facts, packages, program,
+speakers, sponsors, registration and pages) draw the same parts on a page the
+organization makes. They draw the event a convention site is bound to, and
+nothing on any other site. Two things about such a page:
+
+- It keeps its own title, the page's in BackGold.
+- While the event has no public page, a page made only of Convention
+  sections shows just its title. Publish it once the event is public, or put
+  an ordinary section on it.
+
+Prices, seats and what is on sale move without a publish, so the convention's
+own pages and a page made with Convention sections are never stored, and a
+page that holds the registration frame is never indexed. The starter sees to
+both.
+
+**What to restyle:** `src/styles/convention.css`, and the markup in
+`src/components/convention/`. To change the order of the convention's page,
+reorder the parts in `ConventionPage.astro`. How its prices, dates and states
+are worded is in `src/lib/convention.ts`.
+
+**What stays BackGold's:** registering, with the access codes, the choice of
+add-ons and the payment; the email sign-up a convention site shows before
+sales open; and buying a sponsorship, which is a link. A package's **Choose**
+button only opens the registration on that package. There is no map of the
+venue; the page links to directions.
+
+### Volunteer shifts
+
+| Address | What it is | Drawn by |
+| --- | --- | --- |
+| `/volunteer` | The shifts the organization is recruiting for, soonest first, 50 a page | `volunteer/ShiftList.astro` |
+| `/volunteer/<slug>` | One shift: when it is, in its own time zone, where, with a link to a map, the event it is part of, how full it is, the organizer's notes and the sign-up | `volunteer/ShiftPage.astro` |
+
+A page the organization publishes at either address is drawn in its place.
+
+**What to restyle:** `src/styles/volunteer.css`, and the markup in
+`src/components/volunteer/`. The times and the words on a shift kept for some
+people are in `src/lib/shifts.ts`; the words for how full a shift is are in
+the script of `ShiftLive.astro`.
+
+**What stays BackGold's:** the sign-up card, with its fields, consent,
+waitlist and confirmation, is BackGold's frame; never build a sign-up form.
+The cancel link a volunteer is sent (`/volunteer/cancel/<token>`) is
+BackGold's too.
+
+Two things to know before you change these pages:
+
+- **Do not print `signed_up`, `waitlisted` or `state` from the server.** They
+  move as people sign up, and the page is stored until the next publish, so
+  the number would be an old one. `ShiftLive.astro` reads them in the
+  visitor's browser when the page is opened.
+- **A shift can be kept for some people only.** It arrives with a `lock` and
+  without its place and notes, and its page says who it is for and how to get
+  in, in place of the sign-up. On BackGold hosting that is the site's own
+  sign-in. On a Cloudflare account of your own it is too, once the Worker has
+  `BACKGOLD_SECRET_KEY`; without it the button leads to the shift's page on
+  BackGold, and so does the sign-up of a kept shift.
 
 ### The store
 
-In the starter a Store section is BackGold's frame. To draw a catalog of
-your own, read `products()`, `product(slug)` and `collections()`, read
-prices and availability on view with `productsLive({ ids })` (they move
-without a publish, so never cache them), show availability as the word the
-API gives, and send the buyer to the listing's `buy_url`. The checkout is
-always BackGold's. An ejected template draws the store's pages with the kit.
+An organization with a published listing has a store on its site, with
+nothing to set up:
+
+| Address | What it is | Drawn by |
+| --- | --- | --- |
+| `/store` | Every listing, 24 a page, with the departments and the collections | `store/StorePage.astro` |
+| `/store/departments/<slug>` | One department, with its filters in the address (`?attr=<key>:<value>`) | `store/StorePage.astro` |
+| `/store/<slug>` | One listing: its pictures, price, choices, questions and Add to cart | `store/ProductPage.astro`, `BuyBox.astro` |
+| `/collections/<slug>` | One collection | `store/CollectionPage.astro` |
+
+A page the organization publishes at `/store` is drawn whole, in place of the
+shop. A Store **section** on a page is a different thing: it is BackGold's
+frame.
+
+**What to restyle:** `src/styles/store.css`, and the markup in
+`src/components/store/`. The addresses and the words for what is in stock are
+in `src/lib/store.ts`.
+
+**What to keep:**
+
+- **The live figures.** A price and an availability move without a publish.
+  The reader asks for them with `liveFigures` (the client's `productsLive`)
+  each time a page is viewed, and answers `noStore` so the page is never
+  stored. Keep both, and never print a price from `products()` or
+  `product()`. Availability is a word, never a count.
+- **The contribution sentence.** When a purchase counts as a political
+  contribution, the page says so before the buyer adds it.
+- **The shape of a cart line** (`CartLine` in `src/lib/cart.ts`). BackGold's
+  checkout reads it.
+
+**The cart** is kept in the visitor's own browser. The header shows a Cart
+link on the store's addresses once something is in it, and following it hands
+the lines to BackGold's checkout in the part of the link after the `#`, which
+no server sees. The cart here is then forgotten; the checkout has it.
+
+**What stays BackGold's:** the checkout, which takes the name, the address
+and the card. A listing whose questions ask for contact details or consent
+has no Add to cart; its button leads to the listing's page on BackGold.
+
+### Courses and lessons
+
+A course is an entry of BackGold's Course type; its lessons are video
+entries, put in order in the course. The starter draws both, at the
+addresses BackGold gives them:
+
+| Address | What it is | Drawn by |
+| --- | --- | --- |
+| `/courses` | Every course (a page of your own with a Classroom section can replace it) | The entry list, `EntryCard.astro` |
+| `/courses/<course>` | The syllabus: the course, every lesson, how far the visitor is | `sections/Course.astro` |
+| `/courses/<course>/<lesson>` | One lesson: video, notes, materials, previous and next | `LessonPage.astro`, through `sections/Lesson.astro` |
+
+`courses` is the Course type's address in BackGold; the code reads it and
+never assumes it. The same two components draw the Course and Lesson
+sections, which put a course, or the visitor's next lesson in it, on any
+page.
+
+**Who may open a lesson** is set in BackGold, on the course or on one lesson:
+anyone, anyone who signs in with their email, members, or people with a
+certain tag. BackGold decides for each visitor and answers `locked` and, in
+`lock.reason`, why. A locked lesson arrives with no video, notes or
+materials, so a component cannot leak them. It still has its page, where
+`LessonDoor.astro` shows the way in:
+
+- `signed_in`: a link to BackGold's sign-in, and back to the lesson.
+- `members`: a link to the site's own page at `/join`. Make that page in
+  BackGold with a Membership section, whose button leads to BackGold's join
+  page. With no published page there the door shows its words and no button,
+  because BackGold does not send the join page's address with a lesson.
+- `tag`: says to ask the organization, with a link to the page at `/contact`
+  when there is one.
+
+The two addresses are at the top of `src/lib/courses.ts`. Do not put a
+price, a payment or a sign-up form of your own in the door.
+
+**Progress** is saved for a signed-in visitor, in BackGold, so it follows
+them to another device. **Mark as finished** is a form that works without
+script. With script, an uploaded video or a YouTube one also saves where the
+visitor stopped and marks the lesson finished at its end; a Vimeo one is
+finished with the button. The syllabus and the lesson show what is finished,
+what is next and how much is left. No one else's page carries any of it.
+
+**What to restyle:** `src/styles/courses.css`, and the markup of the two
+section files and of the parts they share (`LessonList`, `LessonDoor`,
+`CourseProgress`, `Materials`). In `LessonProgress.astro` keep the two forms,
+their hidden fields and the `data-` attributes its comment names; the script
+finds everything by them. Keep locked lessons in the syllabus as links.
+
+**Linking to a lesson.** In a lesson read, `lesson.url` is the video entry's
+own address, not the lesson's. Use `lessonPath(answer)` from
+`src/lib/courses.ts`, or the `url` of the lesson's row in `course.lessons`.
+
+**How to test it:**
+
+- Locally with a site key, and on a preview deploy
+  (`npx backgold deploy --preview <name>`): the syllabus, a lesson open to
+  anyone, each kind of door, a course with no lessons, a lesson with no
+  video.
+- On the site's own domain, once the deploy is live: sign in from a locked
+  lesson, see it open, stop a video partway and reload, mark the lesson
+  finished, see it on the syllabus, and sign out. Do it again with an email
+  that is not a member's.
+- With script turned off: the video plays and Mark as finished still saves.
 
 ### Visitors signing in
 
-An entry kept for people the organization knows comes back as its teaser
-until the visitor signs in through BackGold's giving portal. On BackGold
-hosting the integration serves the routes that do this, under `/_backgold/`
-(sign-in, the return leg, sign-out and lesson progress), and
-`Astro.locals.backgold.visitor` and `visitorReads` say who is signed in and
-what to pass to a read made for them. `signInHref(path, title?)` and
-`signOutHref(path)` from `@backgold/astro/server` build the two links.
+An entry, a lesson or a volunteer shift kept for people the organization
+knows comes back locked, as its teaser, until the visitor signs in with their
+email through BackGold's giving portal. `Astro.locals.backgold.visitor` says
+who is signed in, and `visitorReads` is what to pass to a read made for them.
 
-The starter's own `/auth/` routes and `src/lib/visitor.ts` are the
-own-Cloudflare version of the same thing: they need the secret site key
-`BACKGOLD_SECRET_KEY`, a name BackGold hosting reserves, so on BackGold
-hosting they answer 404 and a locked entry shows no way in. If the site has
-gated entries, point the entry's sign-in and sign-out links at the package's
-`signInHref` and `signOutHref` when `Astro.locals.backgold.firstParty` is
-true.
+Signing in, coming back, signing out and saving a place in a lesson are
+server routes, and there are two sets of them:
+
+| Where the site runs | The routes | How they reach BackGold |
+| --- | --- | --- |
+| BackGold hosting | `/_backgold/…`, served by `@backgold/astro` | BackGold's own connection. Nothing to set up |
+| Your own Cloudflare account | `/auth/…`, in `src/pages/auth/` | The secret site key `BACKGOLD_SECRET_KEY` |
+
+Each set answers 404 where the other one works: BackGold hosting never has a
+`BACKGOLD_SECRET_KEY` (the name is reserved), and the package's routes need
+BackGold's connection. So never write either address in a component. Ask
+`src/lib/visitor.ts`, which links to the project's routes when the Worker has
+the secret key and to the package's when it does not:
+
+```ts
+signInReady(Astro.locals)   // does this site sign visitors in?
+signInHref(path, title)     // a Sign in link, back to `path` afterwards
+signOutHref(path)           // a Sign out link
+progressPath()              // where a lesson saves the visitor's place
+```
+
+Show a sign-in link only when `signInReady` says yes. A page drawn for a
+signed-in visitor is never cached.
+
+The portal sends a visitor back only to the site's own address in BackGold:
+its connected domain, or, while it has none, the host of the preview address
+on its Developer page. It never sends one back to `localhost`, or to a
+deploy's preview address once the domain is connected, so try signing in all
+the way through on the site's domain, once your deploy is live there.
 
 ### The legal line
 
@@ -563,6 +873,11 @@ footer, anything that repeats on every page.
 | The newest posts | A Blog section (rows from the posts) | `sections/Blog.astro` |
 | Entries of one content type | A Collection section | `sections/Collection.astro` |
 | Upcoming events | An EventsList section | `sections/EventsList.astro` |
+| A conference: packages, program, speakers, sponsors | A convention, at its event's address; the Convention sections on a convention site | `src/components/convention/` |
+| A shop, a department, a product | The store's listings, departments and collections | `src/components/store/` |
+| A list of courses; a course's page; a lesson | A Classroom section; the course and its lessons | `sections/Classroom.astro`, `Course.astro`, `Lesson.astro` |
+| Volunteer shifts | The shifts, at `/volunteer` | `src/components/volunteer/` |
+| Who signed, who decides, beside a petition | PetitionDistricts, PetitionRecruiters, PetitionOfficials | their components |
 | People | A TeamGrid section, or CandidateRoster | their components |
 | What you offer, with prices | A Services section | `sections/Services.astro` |
 | "Book a call", appointment types | A Booking section (rows from the organization's booking links) | `sections/Booking.astro` |
@@ -607,16 +922,19 @@ either decoration (yours, in CSS) or a mistake. Three checks:
 - **No typed-in facts.** Phone numbers, addresses, prices, dates, names,
   social links and the disclaimer all come from BackGold.
 
-A route of your own with no BackGold page behind it (allowed for records:
-an event, a bill, a product) still gets the site's areas, from
-`client.areas({ holds })` or the record's own `areas`.
+An address of your own with no BackGold page behind it (allowed for records:
+an event, a bill, a product, a shift) is [a route reader](#the-route-readers).
+It still gets the site's areas, from `client.areas({ holds })` or the
+record's own `areas`.
 
 ### Step 4: restyle or write
 
 For each section type the design uses, choose one:
 
 - **Restyle** when the starter's component already has the right markup and
-  only the look differs. Change `src/styles/site.css`. Sections carry
+  only the look differs. Change `src/styles/site.css`, or the area's own
+  stylesheet beside it (`petition.css`, `courses.css`, `convention.css`,
+  `store.css`, `volunteer.css`). Sections carry
   `bg-section bg-band-<band> bg-bleed-<bleed>` and `data-type="<Type>"`, so
   `[data-type='Hero']` targets one type.
 - **Rewrite the component** when the markup differs: a different order, an
@@ -743,11 +1061,13 @@ another layout, the same file draws it unless you register one under
 | Blog (Blog) | The newest posts | `Blog.astro` | copy heading; reads the posts itself | The posts | `EntryCard.astro` |
 | Collection (Collection) | Entries of one type | `Collection.astro` | copy heading; rows title, summary, url, image_url, publish_at, terms, authors | The entries | `EntryCard.astro` |
 | ContentPost (Content piece) | One featured entry | `ContentPost.astro` | copy heading; one row title, slug, date | The entry | The feature |
-| EventsList (Upcoming events) | What is on | `EventsList.astro` | copy heading; rows title, starts_at, timezone, location, url; options.actions | The events | The rows |
+| EventsList (Upcoming events) | What is on | `EventsList.astro` | copy heading; rows title, starts_at, timezone, location, url; options.actions; with no rows, BackGold's events frame when it is sent | The events | The rows |
 | VideoEmbed (Video) | A video | `VideoEmbed.astro` | copy caption; media url or videoUrl, videoPosterUrl | The section | The frame |
 | PdfEmbed (PDF) | A document in the page | `PdfEmbed.astro` | copy title, caption; media pdfUrl | The section | The frame |
 | Countdown (Countdown) | Time left | `Countdown.astro` | copy heading; one row deadline | The section, or a campaign's date | The numerals |
-| Classroom (Classroom) | The courses | `Classroom.astro` | copy kicker, heading; rows title, summary, url, hero_url, lesson_count, total_seconds, access | The published courses | The cards |
+| Classroom (Classroom) | The courses | `Classroom.astro` | copy kicker, heading; rows title, summary, url, hero_url, lesson_count, total_seconds, access | The published courses | The cards. Each links to its syllabus |
+| Course (Course) | One course and its syllabus | `Course.astro`, `../LessonList.astro`, `../CourseProgress.astro`, `../Materials.astro` | options.courseSlug; then the course itself with `course(slug)`: title, summary, hero, body, materials, lessons, progress | Which course, in the section; the rest is the course and its lessons. Also a course's own page ([section 5](#courses-and-lessons)) | The head, the list of lessons, the bar |
+| Lesson (Lesson) | A lesson to watch: the visitor's next one in a course, else its first | `Lesson.astro`, `../LessonDoor.astro`, `../LessonProgress.astro` | options.courseSlug; then the lesson with `lesson(course, lesson)`: title, summary, media_url, renditions, body, materials, lock, previous, next | Which course, in the section; the rest is the lesson. Also a lesson's own page | The player's frame, the door, previous and next; keep the forms and their `data-` attributes |
 | Financials (Financials) | Where the money goes | `Financials.astro`, `../TreasurerReport.astro` | the intro, year, sourceNote; one link; rows category, share, amount, note; or, when options.source is `treasurer_report`, the published reports | The section, or the treasurer's reports | The bars, the statement |
 | Progress (Fundraising progress) | Raised toward a goal | `Progress.astro` | one row raised_cents, goal_cents | The campaign | The meter |
 | QuickDonate (Quick donate) | Amounts that open the donate page | `QuickDonate.astro` | the intro, monthlyLabel, note; one link; options.amounts, defaultAmount, monthly | The section | The amounts. The gift is on BackGold's page |
@@ -758,38 +1078,45 @@ another layout, the same file draws it unless you register one under
 | VoterTools (Voter tools) | Registering and voting | `VoterTools.astro` | the intro, electionDay, earlyVoting, idNote, datesHeading; two links; rows label, date, note; BackGold's lookup frame when it is on | The section | The dates |
 | SampleBallot (Sample ballot) | A slate and measures | `SampleBallot.astro` | the intro, printLabel, endorsedLabel, measuresHeading, note; rows kind, office, name, party, region, position, summary, href, endorsed | The section | The slate |
 | Map (Coverage map) | Where you are organized | `Map.astro` | copy heading, litLabel, darkLabel; links; rows region, status, url | The section | The lists; draw a map from them if the design has one |
-| MovementMap, MovementTicker (Movement map, Movement ticker) | Figures of a movement | `MovementMap.astro`, `MovementTicker.astro` | copy heading; rows value, label | The section. BackGold's live map and feed are not drawn | The numerals |
-| PetitionDistricts, PetitionRecruiters, PetitionOfficials (Signers by district, Top recruiters, Who decides) | What surrounds a petition | `PetitionFrame.astro` | copy heading, kicker; `embed`; rows as the Content API guide lists them | BackGold's frame, which draws the heading too; nothing until there is something to show | The rows, drawn yourself in place of the frame |
+| MovementMap (Movement map) | A live map, or the figures of a movement | `MovementMap.astro` | `embed`, BackGold's map, drawn alone; with none, copy kicker, heading, rows value, label, note and one link, the source | The section. BackGold draws its own map, heading and figures included | The numerals; with the map, only the space around it |
+| MovementTicker (Movement ticker) | Live activity, or the figures of a movement | `MovementTicker.astro` | `embed`, BackGold's feed, drawn alone; with none, copy heading, rows value, label | The section. BackGold draws its own feed, heading and figures included | The numerals; with the feed, only the space around it |
+| PetitionDistricts (Signers by district) | How many signers live in each district | `PetitionDistricts.astro` | copy kicker, heading; one row place, label_kind, districts[] (label, count, few), elsewhere, total | Words in the section; BackGold counts the signers | The bars and the large number. Keep "Fewer than 10" and its fixed mark ([section 5](#petitions-and-movements)) |
+| PetitionRecruiters (Top recruiters) | Whose link brought the most signers | `PetitionRecruiters.astro` | copy heading; rows rank, name, count | The heading in the section; BackGold counts | The list. Names are printed as sent |
+| PetitionOfficials (Who decides) | The officials, where each stands, the next event | `PetitionOfficials.astro` | copy kicker, heading, lede, standHeading; options.showHearing; one row officials[] (name, title, stance, source_url, source_label, noted_at), positions.org_name, event | Words in the section; the officials and their sources, from the petition | The groups and the event card. Keep each source link, and a shape and a word on each mark |
+| ConventionHero (Convention hero) | A convention's name, days, place and picture, with Register | `ConventionHero.astro`, `../convention/Hero.astro`, `../convention/SignUp.astro` | copy kicker, heading, body and media photoUrl, each in place of the event's own; the rest from the event the site is bound to | The event. Convention sections draw on a convention site only ([section 5](#conventions)) | The opening |
+| ConventionFacts (Convention facts) | Its days, its place, how many have registered | `ConventionFacts.astro`, `../convention/Facts.astro` | No words of its own: the event and its convention | The event | The three facts |
+| ConventionPackages (Convention packages) | The packages compared | `ConventionPackages.astro`, `../convention/Packages.astro`; with the Full layout also `../convention/AddOns.astro` | the intro; the convention's packages and add-ons | Words in the section; the event's packages | The table, and how it stacks on a phone. Choosing opens BackGold's registration |
+| ConventionProgram (Convention program) | Each day's first sessions; every session with the Full layout | `ConventionProgram.astro`, `../convention/Program.astro` | the intro; the published program | Words in the section; the event's program | The days and the sessions |
+| ConventionSpeakers (Convention speakers) | The first eight speakers; all of them with the Grid layout | `ConventionSpeakers.astro`, `../convention/Speakers.astro` | the intro; the program's speakers | Words in the section; the event's speakers | The portraits |
+| ConventionSponsors (Convention sponsors) | The sponsors by tier | `ConventionSponsors.astro`, `../convention/Sponsors.astro` | the intro; the sponsors and, at `/sponsors`, the sponsorships for sale | Words in the section; the event's sponsors | The logos. Buying a sponsorship is on BackGold |
+| ConventionRegister (Convention registration) | The closing call, with the price and Register; the registration itself with the Frame layout | `ConventionRegister.astro`, `../convention/RegisterCall.astro`, `../convention/Registration.astro` | the intro; the convention's sales; the event's `embed` | Words in the section; the event | The call; with the Frame layout, only the space around the frame |
+| ConventionPages (Convention pages) | "Before you go": the pages the organization wrote | `ConventionPages.astro`, `../convention/WrittenPages.astro` | the intro; the page links of the header menu, six at most | Words in the section; the header menu and each page's description | The cards |
 | Leaderboard, SocialFeed (Referral leaderboard, Social feed) | Live lists | `Leaderboard.astro`, `SocialFeed.astro` | Nothing yet: the Content API sends no rows for them, so they draw nothing | BackGold keeps the rows | Leave them out of the design |
 | TakeoverBanner | A banner in the Top banner area | `TakeoverBanner.astro` | copy headline, pitch | The Top banner area | The bar |
-| Donate, FormBlock, PollBlock, Petition, SignupCapture, Store, Event, Calendar, Advocacy (Donation form, Form, Opinion poll, Petition, Email signup, Store, One event, Calendar, Contact your legislators) | Money, consent and sign-ups | BackGold's frame | copy heading; `embed` | The form, petition, store or event itself | The space around the frame only |
+| Donate, FormBlock, PollBlock, Petition, SignupCapture, Store, Event, Calendar, Advocacy (Donation form, Form, Opinion poll, Petition, Email signup, Store, One event, Calendar, Contact your legislators) | Money, consent and sign-ups | BackGold's frame | copy heading; `embed` | The form, petition, store or event itself | The space around the frame only. The store's and an event's own pages are yours ([section 5](#the-store)) |
 | SocialFrame (Profile frame) | A picture frame for supporters | BackGold's own pages only | copy heading; no frame is sent | BackGold | Leave it out of the design |
 
-**Two groups the starter does not draw.** On the published site they go
-through `DefaultSection`, which has little or nothing to show for them, so
-keep them off the site's pages until you have built what they need:
+### What the starter does not draw
 
-- **Course and Lesson.** They need a page for each lesson at
-  `/<courses>/<course>/<lesson>`, with the way in for a lesson kept for
-  people the organization knows and a player that saves each visitor's
-  place. The starter has no lesson page: its catch-all answers 404 for one,
-  so every link in a syllabus would lead nowhere. Classroom still lists the courses, and a course's own page is drawn
-  as an entry.
-- **The convention sections** (ConventionHero, ConventionFacts,
-  ConventionPackages, ConventionProgram, ConventionSpeakers,
-  ConventionSponsors, ConventionRegister, ConventionPages). They draw the one
-  event a convention site is bound to and link to its register, packages,
-  program, speakers and sponsors pages, which the starter does not have.
-
-For either, start from a template with `eject`
-([section 3](#from-a-template-with-eject)): the kit draws them and has their
-pages.
-
-What else the starter leaves out: the open times a Booking section can show
-on BackGold's own pages (the Content API does not send them, so each meeting
-links to the page that has them), and a section's anchor id
-(`options.anchorId`), which you can put on the `<section>` in `Band.astro`
-when a menu links to a part of a page.
+- **What is inside BackGold's frames.** Forms, polls, sign-ups, the donation
+  form, the petition, an event's RSVP, the Store section, the calendar and
+  Contact your legislators are BackGold's
+  ([section 5](#forms-donations-and-the-other-frames)). There is no version
+  of them to build in your own markup.
+- **The pages BackGold keeps for itself.** Run for office, the privacy and
+  SMS terms pages, and the other addresses BackGold prints or sends in its
+  mail (an application, a volunteer's cancel link) are BackGold's own pages
+  on the organization's BackGold address. The starter has no page for them:
+  link to them as BackGold gives them. On BackGold hosting `/privacy` and
+  `/sms-terms` also answer on the site's domain
+  ([section 4](#what-backgold-hosting-changes)).
+- **Open times.** A Booking section on BackGold's own pages can show a
+  meeting's next open times. The starter does not: each meeting links to the
+  page that has them.
+- **The other layouts of a section.** The starter draws one layout of most
+  types, and each list section's opening comment names the others BackGold
+  has. For those, start from a template with `eject`
+  ([section 3](#from-a-template-with-eject)), or write the one you need.
 
 ## 7. The /preview route
 
