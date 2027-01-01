@@ -131,7 +131,7 @@ code does now.
 - [x] T2 `starter-courses`
 - [ ] T3 `starter-convention`
 - [x] T4 `starter-store`
-- [ ] T5 `starter-volunteer`
+- [x] T5 `starter-volunteer`
 - [ ] T6 `starter-events-search-live` (after T2: both edit the catch-all's list and entry blocks)
 - [ ] T7 `starter-docs` (after T1 to T6)
 - [ ] T8 `starter-audit`, then its fixes
