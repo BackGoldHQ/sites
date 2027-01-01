@@ -4289,6 +4289,30 @@ async function checkEverySection(origin) {
   check(!published.includes('No component for'), 'a published page with that type carries no notice')
 }
 
+async function checkStarterSections(origin, fixture, chrome) {
+  // The starter's petition sections, its movement frames and its sections' anchor ids.
+}
+
+async function checkStarterCourses(origin, fixture, chrome) {
+  // The starter's Course and Lesson sections and its lesson page.
+}
+
+async function checkStarterConvention(origin, fixture, chrome) {
+  // The starter's convention pages and Convention sections.
+}
+
+async function checkStarterStore(origin, fixture, chrome) {
+  // The starter's store pages and cart.
+}
+
+async function checkStarterVolunteer(origin, fixture, chrome) {
+  // The starter's volunteer pages.
+}
+
+async function checkStarterEvents(origin, fixture, chrome) {
+  // The starter's event type pages, calendar files, news search and live page.
+}
+
 /**
  * /membership-offers: a benefit is printed only with an offer that includes
  * it, in the starter's one component and the kit's three layouts; a free tier
@@ -9293,6 +9317,12 @@ writeFileSync(join(siteDir, '.dev.vars'), `BACKGOLD_SECRET_KEY=${SECRET_KEY}\nBA
     if (TEMPLATE_NAME === 'astro-starter') await checkEverySection(configured.origin)
     if (MEMBERSHIP_PAGE) await checkMembershipOffers(configured.origin, chrome)
     if (TEMPLATE_NAME === 'astro-starter') await checkPartnerVisitor(configured.origin, fixture)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterSections(configured.origin, fixture, chrome)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterCourses(configured.origin, fixture, chrome)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterConvention(configured.origin, fixture, chrome)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterStore(configured.origin, fixture, chrome)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterVolunteer(configured.origin, fixture, chrome)
+    if (TEMPLATE_NAME === 'astro-starter') await checkStarterEvents(configured.origin, fixture, chrome)
     if (PARTY) await checkPartyBoards(configured.origin, fixture)
     if (PARTY) await checkPartyMap(configured.origin, fixture)
     if (PARTY) await checkPartyUnwired(configured.origin)

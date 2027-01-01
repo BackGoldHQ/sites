@@ -2,27 +2,16 @@
 // Every address on the site. resolveRoute reads what the path is from
 // BackGold (a page, a type's list, an entry, an author, a term, a feed), so
 // a content type the organization adds gets its pages with no change here.
-// Redirects were already answered by the middleware. A kind this page does
-// not draw (a course's lesson, `lesson`) is the 404, as an unknown path is.
+// Redirects were already answered by the middleware.
 //
-// `/events/<slug>` that is no page and no entry is that event's own page
-// (src/components/EventPage.astro), read with the client's `event(slug)`:
-// BackGold links every event there, an ended one included. A slug the
-// organization has no public event for is the 404.
-//
-// `/bills` that is no page of the organization's own is the list of the bills
-// it has published (src/components/BillsList.astro, the client's `bills()`,
-// 25 a page with `?cursor=`), and `/bills/<slug>` one bill's page
-// (src/components/BillPage.astro, the client's `bill(slug)`): its position
-// when it has one, ComityNews's summary, where the bill stands, and
-// BackGold's contact-your-legislators module when the organization published
-// one for it. A slug with no published bill is the 404. For an organization
-// with Bills and nothing published yet, `/bills` says so and is not indexed;
-// for one without Bills (the answer names no legislature and lists nothing)
-// it is the 404. The edge cache keys `cursor` only when it is an entry
-// list's, which a bills cursor is not, so the list names `cursor` as a query
-// it reads (READS_QUERY_HEADER): the stored first page never answers a later
-// one, and a later page is never stored.
+// An address that is none of those, or a kind this page does not draw (a
+// course's lesson, `lesson`), goes to the route readers
+// (src/lib/routes/index.ts), one per kind of page BackGold has an address
+// for: an event's own page at `/events/<slug>` (event.ts), the published
+// bills at `/bills` and `/bills/<slug>` (bills.ts). The first answer is the
+// page: its component drawn in the layout with its head, areas, status and
+// headers, or a Response sent as it is. With no answer the address is the
+// 404. A new kind of page is a new reader; nothing here changes for it.
 //
 // A page passes itself to the layout as `{ id, takes_donations }`, so the
 // menus apply each link's Shows on rule; every other route passes null. A
@@ -39,20 +28,16 @@
 // kept for people the organization knows opens for them; locked, it is its
 // teaser with a way to sign in (src/lib/visitor.ts) when the site signs
 // visitors in.
-import { BackgoldApiError, type Areas, type PageResponse } from '@backgold/content'
+import type { Areas, PageResponse } from '@backgold/content'
 import { Area } from '@backgold/astro/components'
 import { READS_QUERY_HEADER, areaEntriesOf, atomFeed, isBlogType, jsonLdFor, pagerOf, relFor, resolveRoute, safeHref, safeSrc, type MenuPage, type ResolvedType } from '@backgold/astro/server'
 import Site from '../layouts/Site.astro'
 import EntryArticle from '../components/EntryArticle.astro'
 import EntryCard from '../components/EntryCard.astro'
-import BillPage from '../components/BillPage.astro'
-import BillsList from '../components/BillsList.astro'
-import EventPage from '../components/EventPage.astro'
 import NotFound from '../components/NotFound.astro'
 import PageSections from '../components/PageSections.astro'
 import { sections } from '../components/sections'
-import { leadSentences, paragraphsOf } from '../lib/bills'
-import { formatWhen } from '../lib/format'
+import { readRoute, type RouteHead } from '../lib/routes'
 import { entryCard } from '../lib/section'
 import { signInHref, signInReady, signOutHref } from '../lib/visitor'
 
@@ -70,33 +55,18 @@ if (resolved.kind === 'feed') {
     headers: { 'Content-Type': 'application/atom+xml; charset=utf-8' },
   })
 }
-/** `/events/<slug>`, with the slugs the api accepts. */
-const EVENT_PATH = /^\/events\/([A-Za-z0-9_-]{1,200})\/?$/
-const eventSlug = resolved.kind === 'not_found' ? (EVENT_PATH.exec(pathname)?.[1] ?? null) : null
-const found = eventSlug ? await client.event(eventSlug) : null
-/** `/bills/<slug>`, with the slugs the api gives bills (`136-hb-96`). */
-const BILL_PATH = /^\/bills\/([a-z0-9-]{1,100})\/?$/
-const billSlug = resolved.kind === 'not_found' ? (BILL_PATH.exec(pathname)?.[1] ?? null) : null
-const bill = billSlug ? await client.bill(billSlug) : null
-const billsCursor = Astro.url.searchParams.get('cursor') || null
-/** The published bills, or null when the api has no such read (a 404); any other failed read throws. */
-const billsRead = () =>
-  client.bills(billsCursor ? { cursor: billsCursor } : {}).catch((error: unknown) => {
-    if (error instanceof BackgoldApiError && error.status === 404) return null
-    throw error
-  })
-const billsAnswer = resolved.kind === 'not_found' && /^\/bills\/?$/.test(pathname) ? await billsRead() : null
-// An organization without Bills is told no legislature and no bills: it has no list to draw.
-const bills = billsAnswer && (billsAnswer.total > 0 || billsAnswer.bills.length > 0 || billsAnswer.legislature !== null) ? billsAnswer : null
-if (bills) {
-  Astro.response.headers.set(READS_QUERY_HEADER, 'cursor')
-  if (billsCursor) Astro.response.headers.set('Cache-Control', 'no-store')
-}
-const orgName = bg.orgName || siteName
 
-/** The kinds this page draws; any other is answered as not found, unless the path is an event's, a bill's or the bills list. */
+/** The kinds this page draws itself; any other is a route reader's, or the 404. */
 const DRAWN: readonly string[] = ['page', 'index', 'entry', 'author', 'term']
-const missing = !DRAWN.includes(resolved.kind) && !found && !bill && !bills
+const drawn = DRAWN.includes(resolved.kind)
+const answer = drawn
+  ? null
+  : await readRoute({ bg, url: Astro.url, pathname, request: Astro.request, resolved, siteName, orgName: bg.orgName || siteName })
+if (answer instanceof Response) return answer
+if (answer?.status) Astro.response.status = answer.status
+if (answer?.readsQuery) Astro.response.headers.set(READS_QUERY_HEADER, answer.readsQuery)
+if (answer?.noStore) Astro.response.headers.set('Cache-Control', 'no-store')
+const missing = !drawn && !answer
 if (missing) Astro.response.status = 404
 
 /**
@@ -110,7 +80,7 @@ function typeName(type: ResolvedType, base: string, intro: PageResponse | null =
   return intro?.page.title?.trim() || words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-let head: { title?: string; description?: string; image?: string; canonicalPath: string; noindex?: boolean; jsonLd?: object[] }
+let head: RouteHead
 switch (resolved.kind) {
   case 'page': {
     const { page, sections } = resolved.page
@@ -158,27 +128,7 @@ switch (resolved.kind) {
     }
     break
   default:
-    head = found
-      ? {
-          title: `${found.event.title} · ${siteName}`,
-          description: [formatWhen(found.event.starts_at, found.event.timezone), found.event.venue ?? found.event.location].filter(Boolean).join(' · ') || undefined,
-          image: safeSrc(found.event.image_url) ?? undefined,
-          canonicalPath: `/events/${found.event.slug}`,
-        }
-      : bill
-        ? {
-            title: `${bill.bill.citation}: ${bill.bill.title} · ${siteName}`,
-            description: paragraphsOf(bill.bill.summary).length > 0 ? leadSentences(bill.bill.summary!) : `${bill.bill.citation}: where it stands in the ${bill.legislature ?? 'legislature'}.`,
-            canonicalPath: `/bills/${bill.bill.slug}`,
-          }
-        : bills
-          ? {
-              title: `Bills · ${siteName}`,
-              description: `Bills before the ${bills.legislature ?? 'legislature'} that ${orgName} follows.`,
-              canonicalPath: '/bills',
-              ...(bills.bills.length === 0 ? { noindex: true } : {}),
-            }
-          : { title: `Page not found · ${siteName}`, canonicalPath: pathname, noindex: true }
+    head = answer ? answer.head : { title: `Page not found · ${siteName}`, canonicalPath: pathname, noindex: true }
 }
 const menuPage: MenuPage | null =
   resolved.kind === 'page' ? { id: resolved.page.page.id, takes_donations: resolved.page.page.takes_donations } : null
@@ -187,7 +137,7 @@ const areas: Areas | null =
     ? resolved.page.areas
     : resolved.kind === 'entry' || resolved.kind === 'index' || resolved.kind === 'term'
       ? resolved.areas
-      : (found?.areas ?? null)
+      : (answer?.areas ?? null)
 const sidebar = (resolved.kind === 'page' || resolved.kind === 'entry') && areaEntriesOf(areas, 'sidebar').length > 0
 const pager = pagerOf(resolved, pathname)
 // A gated entry's line about signing in: the way in for someone signed out, who is signed in for everyone else.
@@ -272,11 +222,7 @@ const authorLink = resolved.kind === 'author' ? safeHref(resolved.author.link_ur
     </div>
   )}
 
-  {found && <EventPage event={found.event} />}
-
-  {bill && <BillPage read={bill} orgName={orgName} />}
-
-  {bills && <BillsList bills={bills} cursor={billsCursor} orgName={orgName} />}
+  {answer && <answer.component {...answer.props} />}
 
   {missing && <NotFound />}
 </Site>
