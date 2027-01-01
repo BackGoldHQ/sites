@@ -53,9 +53,10 @@ describe('backgold()', () => {
       llms: true,
       feeds: true,
       aiCrawlers: ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended'],
+      sharedEvents: false,
       buildId: 'dev',
     })
-    expect(run(backgold({ aiCrawlers: [], sitemap: false })).options).toMatchObject({ aiCrawlers: [], sitemap: false })
+    expect(run(backgold({ aiCrawlers: [], sitemap: false, sharedEvents: true })).options).toMatchObject({ aiCrawlers: [], sitemap: false, sharedEvents: true })
   })
 
   it('mints a URL-safe build id for each astro build, and nothing machine-specific', () => {

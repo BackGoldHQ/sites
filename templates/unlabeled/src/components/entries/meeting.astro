@@ -141,7 +141,7 @@ const voteLine = (d: (typeof decisions)[number]) => `Vote · ${d.vote ?? 'Not sp
 
   <nav class="ar-nextprev ar-meta" aria-label="Meetings" style="margin-top:1rem">
     <div>{previous ? <a href={previous.doc.url}>← {shortDay(previous.doc.date)} · previous meeting</a> : <span class="ar-faint">First in the archive</span>}</div>
-    <div>{next ? <a href={next.doc.url}>{shortDay(next.doc.date)} · next meeting →</a> : upcoming ? <span><span class="ar-faint">Latest in the archive</span> · next meeting {upcoming.date} is on <a href={upcoming.href}>Events</a>{'\u00a0'}→</span> : <span class="ar-faint">Latest in the archive</span>}</div>
+    <div>{next ? <a href={next.doc.url}>{shortDay(next.doc.date)} · next meeting →</a> : upcoming ? <span><span class="ar-faint">Latest in the archive</span> · next meeting {upcoming.date} is on <a href={upcoming.link.href} rel={upcoming.link.rel}>{upcoming.link.label}</a>{'\u00a0'}→{upcoming.sharedBy && <span class="ar-faint"> · Shared by {upcoming.sharedBy}</span>}</span> : <span class="ar-faint">Latest in the archive</span>}</div>
   </nav>
   <MeetingStrip marks={marks} current={doc.slug} />
 

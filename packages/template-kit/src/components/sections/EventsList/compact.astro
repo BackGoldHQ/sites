@@ -11,6 +11,7 @@
 import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
+import SharedBy from './SharedBy.astro'
 import { eventsOf } from './events'
 import { links } from '../../../lib/section'
 import { text } from '../../../lib/format'
@@ -39,6 +40,7 @@ const more = links(section)
             <div>
               <h3>{event.link ? <a href={event.link.href} rel={event.link.rel}>{event.title}</a> : event.title}</h3>
               {(event.place || event.when?.time) && <p>{[event.when?.time, event.place].filter(Boolean).join(' · ')}</p>}
+              <SharedBy name={event.sharedBy} />
             </div>
           </li>
         ))}

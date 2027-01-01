@@ -16,7 +16,7 @@ export default defineConfig({
   // own, since Astro routes no page whose path starts `_` (the stylesheet
   // itself is src/pages/[skin]/frame.css.ts).
   integrations: [
-    backgold(),
+    backgold({ sharedEvents: true }),
     templateKit({ template: './src/template.ts' }),
     {
       name: 'unlabeled-frame-fonts',

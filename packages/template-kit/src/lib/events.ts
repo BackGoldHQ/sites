@@ -8,8 +8,14 @@
 //
 // Each event's own page is `/events/<slug>` on this site (board A7), read
 // from `GET /events/<slug>` with the client's `event(slug)`. An event row's `url` is its page on
-// BackGold; eventPagePath turns it into the address here, so every list,
+// BackGold; eventLinks turns it into the address here, so every list,
 // card and agenda row opens the event on the site.
+//
+// Every read here also asks for the events connected organizations share with
+// this one (`shared=1`). Such a row names its organization (`shared_by`) and
+// has no page on this site (`GET /events/<slug>` is a 404 for it): eventLinks
+// gives the event's page on that organization's own address, as the api sent
+// it.
 
 import { BackgoldApiError } from '@backgold/content'
 import type { Areas, BackgoldContent, PageResponse, Section, SectionEmbed } from '@backgold/content'
@@ -44,11 +50,16 @@ function listingOf(body: unknown): EventsListing | null {
   return { events: body.events.filter(isRecord), types, next_cursor: typeof body.next_cursor === 'string' ? body.next_cursor : null }
 }
 
+/** One `GET /events`, shared events included; null when the answer is not the route's shape. */
+const readEvents = async (client: BackgoldContent, query: Record<string, string | undefined>): Promise<EventsListing | null> =>
+  listingOf(await client.raw<unknown>('/events', { ...query, shared: '1' }))
+
 const read = new WeakMap<Request, Map<string, Promise<EventsListing | null>>>()
 
 /**
- * `GET /events` with `type` and `limit` when given; null when the answer is
- * not the route's shape. A failed read throws (BackgoldApiError).
+ * `GET /events` with `type` and `limit` when given, shared events included;
+ * null when the answer is not the route's shape. A failed read throws
+ * (BackgoldApiError).
  */
 export function eventsListing(client: BackgoldContent, request: Request, query: { type?: string; limit?: number }): Promise<EventsListing | null> {
   const params = { type: query.type, limit: query.limit === undefined ? undefined : String(query.limit) }
@@ -57,7 +68,7 @@ export function eventsListing(client: BackgoldContent, request: Request, query: 
   if (!seen) read.set(request, (seen = new Map()))
   let answer = seen.get(key)
   if (!answer) {
-    answer = client.raw<unknown>('/events', params).then(listingOf)
+    answer = readEvents(client, params)
     seen.set(key, answer)
   }
   return answer
@@ -255,9 +266,7 @@ export function monthEvents(
       const rows: Record<string, unknown>[] = []
       let cursor: string | undefined
       for (let page = 0; page < MONTH_PAGES_MAX; page++) {
-        const listing = listingOf(
-          await client.raw<unknown>('/events', { from, to, type: type ?? undefined, limit: String(EVENTS_LIMIT_MAX), cursor }),
-        )
+        const listing = await readEvents(client, { from, to, type: type ?? undefined, limit: String(EVENTS_LIMIT_MAX), cursor })
         if (!listing) return null
         rows.push(...listing.events)
         if (!listing.next_cursor) break
@@ -285,6 +294,31 @@ export function eventPagePath(url: unknown): string | null {
   }
   const slug = path.split('/').filter(Boolean).at(-1)
   return slug ? `${EVENTS_PATH}/${slug}` : null
+}
+
+/** Where a listed event's links go, and whose event it is. */
+export interface EventLinks {
+  /** The event's page: on this site, or for a shared event on its organization's own address. Null when the row names none. */
+  page: string | null
+  /** Where its tickets are sold: its page; for a shared event, the row's own `tickets_url`. */
+  tickets: string | null
+  /** Its calendar file on this site (`/events/<slug>.ics`); null for a shared event, which this site has no file for. */
+  calendar: string | null
+  /** The organization that shares the event; null for this organization's own. */
+  sharedBy: string | null
+}
+
+const webAddress = (value: unknown): string | null => (typeof value === 'string' && /^https?:\/\//i.test(value) && URL.canParse(value) ? value : null)
+
+/** An event row's links: this site's for an event of its own, the other organization's as given for a shared one (`shared_by`). */
+export function eventLinks(row: Record<string, unknown>): EventLinks {
+  const sharedBy = typeof row.shared_by === 'string' ? row.shared_by.trim() : ''
+  if (sharedBy) {
+    const page = webAddress(row.url)
+    return { page, tickets: webAddress(row.tickets_url) ?? page, calendar: null, sharedBy }
+  }
+  const page = eventPagePath(row.url)
+  return { page, tickets: page, calendar: page && `${page}.ics`, sharedBy: null }
 }
 
 /** One event as `GET /events/<slug>` answers it: its list row and what its page shows. */
@@ -401,7 +435,7 @@ type CalendarEvent = Pick<EventDetail, 'id' | 'title' | 'starts_at' | 'ends_at' 
 
 /**
  * One event's VEVENT lines: its title, start and end (an hour when it has no
- * end), place and its page on this site. Null when the start does not parse.
+ * end), place and its page. Null when the start does not parse.
  */
 function vevent(event: CalendarEvent, pageUrl: string, host: string): string[] | null {
   const start = icsInstant(event.starts_at)
@@ -450,7 +484,8 @@ const CALENDAR_PAGES_MAX = 4
  * Every upcoming event as one iCalendar file (`/events.ics`), from `GET
  * /events` (the read the events page's rows come from), soonest first, up to
  * 200 of them, each entry the one its own page's file carries, linking to
- * its page on this site; a row with no page or no start that parses is left
+ * its page on this site, or for a shared event (eventLinks) on its
+ * organization's; a row with no page or no start that parses is left
  * out. Null when the answer is not the route's shape. A failed read throws
  * (BackgoldApiError).
  */
@@ -460,14 +495,14 @@ export async function eventsCalendar(client: BackgoldContent, siteUrl: string, n
   const entries: string[][] = []
   let cursor: string | undefined
   for (let page = 0; page < CALENDAR_PAGES_MAX; page++) {
-    const listing = listingOf(await client.raw<unknown>(EVENTS_PATH, { limit: String(EVENTS_LIMIT_MAX), cursor }))
+    const listing = await readEvents(client, { limit: String(EVENTS_LIMIT_MAX), cursor })
     if (!listing) return null
     for (const row of listing.events) {
-      const path = eventPagePath(row.url)
-      if (!path || typeof row.id !== 'string' || typeof row.title !== 'string' || typeof row.starts_at !== 'string') continue
+      const { page: address } = eventLinks(row)
+      if (!address || typeof row.id !== 'string' || typeof row.title !== 'string' || typeof row.starts_at !== 'string') continue
       const entry = vevent(
         { id: row.id, title: row.title, starts_at: row.starts_at, ends_at: str(row.ends_at), location: str(row.location) },
-        new URL(path, siteUrl).toString(),
+        new URL(address, siteUrl).toString(),
         host,
       )
       if (entry) entries.push(entry)

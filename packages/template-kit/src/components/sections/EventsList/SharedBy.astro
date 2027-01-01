@@ -1,0 +1,24 @@
+---
+// "Shared by Travis County": the quiet line under an event another
+// organization shares, naming it, as every events layout draws it. The
+// event's own organization draws nothing. A span on a line of its own, so it
+// also sits inside a chip that is one link (the calendar's, the week's).
+interface Props {
+  /** The organization that shares the event (an EventRow's `sharedBy`), or null. */
+  name: string | null
+}
+
+const { name } = Astro.props
+---
+{name && <span class="event-shared-by">Shared by {name}</span>}
+
+<style>
+  .event-shared-by {
+    display: block;
+    margin-top: 0.25rem;
+    color: var(--muted);
+    font-size: var(--text-xs);
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+</style>

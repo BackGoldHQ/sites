@@ -41,6 +41,7 @@ import type { Section, ShiftsListRow } from '@backgold/content'
 import Band from '@backgold/template-kit/components/sections/Band.astro'
 import SectionHead from '@backgold/template-kit/components/sections/SectionHead.astro'
 import LiveCounts from '@backgold/template-kit/components/sections/EventsList/LiveCounts.astro'
+import SharedBy from '@backgold/template-kit/components/sections/EventsList/SharedBy.astro'
 import { eventsOf, monthName, whenOf, type When } from '@backgold/template-kit/components/sections/EventsList/events.ts'
 import { links, linkOf, type Link } from '@backgold/template-kit/lib/section'
 import { text } from '@backgold/template-kit/lib/format'
@@ -72,6 +73,8 @@ interface Row {
   link: Link | null
   /** The event a shift is part of, on this site. */
   partOf: Link | null
+  /** The organization that shares the event; null on a shift and on the organization's own event. */
+  sharedBy: string | null
   action: Link | null
   /** The button draws as the outline sticker (closed, full). */
   quiet: boolean
@@ -135,6 +138,7 @@ const shiftRow = (shift: ShiftsListRow): Row => {
     type: null,
     link: linkOf(shift.title, page),
     partOf: partOf(shift),
+    sharedBy: null,
     action: linkOf(action.label, page),
     quiet: action.quiet,
     closed: shift.state === 'closed',
@@ -160,6 +164,7 @@ const rows: Row[] =
         type: e.type,
         link: e.link,
         partOf: null,
+        sharedBy: e.sharedBy,
         action: e.action,
         quiet: e.closed,
         closed: e.closed,
@@ -249,6 +254,7 @@ const SHIFT_LABELS = JSON.stringify(Object.fromEntries(Object.entries(SHIFT_ACTI
                         {row.partOf && <span><Doodle name="calendar" />Part of <a href={row.partOf.href}>{row.partOf.label}</a></span>}
                       </p>
                     )}
+                    <SharedBy name={row.sharedBy} />
                     {row.kind === 'shift' ? (
                       <p class="np-spots">
                         <span class="np-dots" aria-hidden="true"></span>

@@ -16,7 +16,7 @@ export default defineConfig({
   // (src/frame/) are routes of their own, since Astro routes no page whose
   // path starts `_`.
   integrations: [
-    backgold(),
+    backgold({ sharedEvents: true }),
     templateKit({ template: './src/template.ts' }),
     {
       name: 'nonprofit-frame-css',

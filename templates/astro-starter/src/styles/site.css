@@ -741,7 +741,8 @@ main:focus {
 .event-when {
   font-weight: 600;
 }
-.event-where {
+.event-where,
+.event-shared {
   color: var(--muted);
 }
 

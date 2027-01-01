@@ -502,6 +502,12 @@ the starter's catch-all reads `client.event(slug)` and draws
 `EventPage.astro`, with BackGold's RSVP and tickets as the event's `embed`.
 An ended event keeps its page; a slug with no public event is the 404.
 
+The organization can also list events that connected organizations share with
+it. `backgold({ sharedEvents: true })` in `astro.config.mjs` asks for them. A
+row with `shared_by` is one: link it to its `url` exactly as given (the other
+organization's page; your site has none for it) and say whose it is, as
+`EventsList.astro` does with "Shared by".
+
 ### The store
 
 In the starter a Store section is BackGold's frame. To draw a catalog of
@@ -743,7 +749,7 @@ another layout, the same file draws it unless you register one under
 | Blog (Blog) | The newest posts | `Blog.astro` | copy heading; reads the posts itself | The posts | `EntryCard.astro` |
 | Collection (Collection) | Entries of one type | `Collection.astro` | copy heading; rows title, summary, url, image_url, publish_at, terms, authors | The entries | `EntryCard.astro` |
 | ContentPost (Content piece) | One featured entry | `ContentPost.astro` | copy heading; one row title, slug, date | The entry | The feature |
-| EventsList (Upcoming events) | What is on | `EventsList.astro` | copy heading; rows title, starts_at, timezone, location, url; options.actions | The events | The rows |
+| EventsList (Upcoming events) | What is on | `EventsList.astro` | copy heading; rows title, starts_at, timezone, location, url, shared_by; options.actions | The events | The rows |
 | VideoEmbed (Video) | A video | `VideoEmbed.astro` | copy caption; media url or videoUrl, videoPosterUrl | The section | The frame |
 | PdfEmbed (PDF) | A document in the page | `PdfEmbed.astro` | copy title, caption; media pdfUrl | The section | The frame |
 | Countdown (Countdown) | Time left | `Countdown.astro` | copy heading; one row deadline | The section, or a campaign's date | The numerals |

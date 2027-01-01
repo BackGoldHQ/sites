@@ -29,6 +29,7 @@ import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
 import LiveCounts from './LiveCounts.astro'
+import SharedBy from './SharedBy.astro'
 import SectionHead from '../SectionHead.astro'
 import { eventsOf, type EventRow } from './events'
 import { links } from '../../../lib/section'
@@ -84,6 +85,7 @@ const dayOf = (e: EventRow) => (e.when ? `${e.when.year}-${pad(e.when.monthIndex
                     )}
                   </p>
                 )}
+                <SharedBy name={event.sharedBy} />
               </div>
               {(event.type || event.id || event.closed) && (
                 <p class="sh-facts">

@@ -635,7 +635,7 @@ blocks whose rows are worth rendering yourself:
 
 | `source` | Each row | Notes |
 | --- | --- | --- |
-| `events` | `id`, `title`, `starts_at`, `ends_at`, `timezone`, `location`, `is_virtual`, `type`, `registration_closed`, `url` | As many rows as the block shows (its own limit, six by default). `timezone` is the event's IANA zone, or `null`: show `starts_at` in that zone, as BackGold's own list does. `type` is `rally`, `convention`, `fundraiser`, `blank` or `null`. When `registration_closed` is `true`, keep the row and its link but offer no RSVP. `copy.eventsEmptyCta` is the line to show when there are no rows. |
+| `events` | `id`, `title`, `starts_at`, `ends_at`, `timezone`, `location`, `is_virtual`, `type`, `registration_closed`, `url` | As many rows as the block shows (its own limit, six by default). `timezone` is the event's IANA zone, or `null`: show `starts_at` in that zone, as BackGold's own list does. `type` is `rally`, `convention`, `fundraiser`, `blank` or `null`. When `registration_closed` is `true`, keep the row and its link but offer no RSVP. `copy.eventsEmptyCta` is the line to show when there are no rows. A read that asks with `?shared=1` also lists events that connected organizations share with yours: such a row carries `shared_by`, that organization's name, and its `url` is the event's page on that organization's own address. Link to it as given, and show whose event it is. |
 | `regions` | `region`, `status` (`lit` or `dark`), `url`, `is_new` | `url` is the region's link, or `null`. `is_new` marks a newly lit region. |
 | `candidates` | `name`, `office`, `level`, `region`, `issues`, `status`, `donate_url`, `web_url`, `image_url` | `image_url` is the candidate's headshot, or `null`. `level`, `issues` and `donate_url` are always `null`, `[]` and `null` today. `copy.candidatesEmptyCta` is the line to show when there are no rows. |
 | `platform` | `num`, `title`, `ethos`, `icon`, `planks` (`headline`, `plain`, `full`) | `num` is the number BackGold prints beside the section (its place, two digits, when the section has none of its own). `ethos` and `icon` are always `null` today. |
@@ -1260,15 +1260,15 @@ site (`site`, `pages`, `types`, `events`, `authors`, `redirects`, `sitemap`,
 | Method | Reads | On `404` |
 | --- | --- | --- |
 | `site()` | `GET /site` | throws |
-| `menu(key)` | `GET /menus/{key}` | `null` |
+| `menu(key, { sharedEvents? })` | `GET /menus/{key}` | `null` |
 | `pages()` | `GET /pages` | throws |
-| `page(slug, { preview? })` | `GET /pages/{slug}` | `null` |
+| `page(slug, { preview?, sharedEvents? })` | `GET /pages/{slug}` | `null` |
 | `section(key)` | `GET /sections/{key}` | `null` |
 | `types()` | `GET /types` | throws |
 | `entries(type, { term?, q?, limit?, cursor?, preview? })` | `GET /entries/{type}`, one page; `q` searches titles and summaries (2 to 80 characters, one page of at most 20) | `null` |
 | `allEntries(type, { term?, limit?, preview? })` | `GET /entries/{type}`, every page, as an async iterator of entries | yields nothing |
 | `entry(type, slug, { preview? })` | `GET /entries/{type}/{slug}` | `null` |
-| `events({ type?, cursor?, limit? })` | `GET /events`, the upcoming public events, one page | throws |
+| `events({ type?, cursor?, limit?, sharedEvents? })` | `GET /events`, the upcoming public events, one page | throws |
 | `event(slug)` | `GET /events/{slug}`, one public event for its page at `/events/<slug>` (unlisted and ended ones included) | `null` |
 | `eventConvention(slug)` | `GET /events/{slug}/convention`, one event's packages, program, sponsors and phase as they stand now (never stored) | `null` |
 | `shifts({ cursor?, limit? })` | `GET /shifts`, the open volunteer shifts, one page | throws |
@@ -1280,11 +1280,18 @@ site (`site`, `pages`, `types`, `events`, `authors`, `redirects`, `sitemap`,
 | `redirects()` | `GET /redirects` | throws |
 | `sitemap()` | `GET /sitemap` | throws |
 | `areas({ holds })` | `GET /areas?holds=…`, the areas for a route with no BackGold page behind it | throws |
-| `preview(token)` | `GET /preview/{token}` (a secret key) | `null` |
+| `preview(token, { sharedEvents? })` | `GET /preview/{token}` (a secret key) | `null` |
 | `raw(path, query?, { preview? })` | any other `GET` under the base URL | `null` |
 
 `preview: true` reads drafts as `?preview=1` does (section 4), and needs a
 secret key.
+
+`sharedEvents: true` sends `?shared=1`: the answer also lists the events that
+connected organizations share with yours (section 5's `events` rows), and a
+menu shows its Events link when one of those is all there is to list.
+`createClient({ sharedEvents: true })` asks on each of these reads. An event
+another organization shares has no page on your site: `event(slug)` is `null`
+for it.
 
 **A convention's page.** `eventConvention(slug)` is for the sections of an
 event's page that sell and schedule it: its `phase`, `going` and

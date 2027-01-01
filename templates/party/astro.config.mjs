@@ -12,5 +12,5 @@ export default defineConfig({
   adapter: cloudflare({ imageService: 'passthrough' }),
   session: false,
   // The kit draws every page (its routes) with this template's config.
-  integrations: [backgold(), templateKit({ template: './src/template.ts' })],
+  integrations: [backgold({ sharedEvents: true }), templateKit({ template: './src/template.ts' })],
 })

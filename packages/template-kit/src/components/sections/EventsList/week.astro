@@ -25,6 +25,7 @@ import type { ComponentProps } from 'astro/types'
 import type Default from './index.astro'
 import Band from '../Band.astro'
 import LiveCounts from './LiveCounts.astro'
+import SharedBy from './SharedBy.astro'
 import SectionHead from '../SectionHead.astro'
 import { eventsOf, monthName, type EventRow } from './events'
 import { links } from '../../../lib/section'
@@ -90,6 +91,7 @@ const count = (n: number) => (n === 1 ? '1 event' : `${n} events`)
                       <a class="wk-event" href={event.link.href} rel={event.link.rel}>
                         {(event.type || event.when?.time) && <span class="wk-kind">{[event.type, event.when?.time].filter(Boolean).join(' · ')}</span>}
                         <span class="wk-title">{event.title}</span>
+                        <SharedBy name={event.sharedBy} />
                         {event.id && <span class="wk-live" data-bg-live={event.id}></span>}
                         {event.closed && <span class="wk-closed">Registration closed</span>}
                       </a>
@@ -97,6 +99,7 @@ const count = (n: number) => (n === 1 ? '1 event' : `${n} events`)
                       <span class="wk-event">
                         {(event.type || event.when?.time) && <span class="wk-kind">{[event.type, event.when?.time].filter(Boolean).join(' · ')}</span>}
                         <span class="wk-title">{event.title}</span>
+                        <SharedBy name={event.sharedBy} />
                       </span>
                     )}
                   </li>

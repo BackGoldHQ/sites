@@ -6,13 +6,16 @@
 // upcoming events only, soonest first). Null when there is none or the read
 // fails: the page then draws its plain "Latest in the archive".
 import type { BackgoldContent } from '@backgold/content'
-import { eventPagePath, eventsListing } from '@backgold/template-kit/lib/events'
+import { eventLinks, eventsListing } from '@backgold/template-kit/lib/events'
+import { linkOf, type Link } from '@backgold/template-kit/lib/section'
 
 export interface NextMeeting {
   /** "Oct 22, 2026", in the event's own zone. */
   date: string
-  /** The event's page on this site. */
-  href: string
+  /** The event's page: on this site, or a shared event's on its organization's address. */
+  link: Link
+  /** The organization that shares the event; null for her own. */
+  sharedBy: string | null
 }
 
 /** Whether an event is a board meeting: a Hearing, or a title naming a board meeting. */
@@ -36,9 +39,10 @@ export async function nextBoardMeeting(client: BackgoldContent, request: Request
     const listing = await eventsListing(client, request, { limit: 50 })
     for (const row of listing?.events ?? []) {
       if (!isBoardMeeting(row.type, row.title) || typeof row.starts_at !== 'string') continue
-      const href = eventPagePath(row.url)
+      const { page, sharedBy } = eventLinks(row)
+      const link = linkOf('Events', page)
       const date = dayOf(row.starts_at, row.timezone)
-      if (href && date) return { date, href }
+      if (link && date) return { date, link, sharedBy }
     }
     return null
   } catch {
