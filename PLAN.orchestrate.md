@@ -127,7 +127,7 @@ code does now.
 ## Tasks
 
 - [x] T0 `starter-route-readers`
-- [ ] T1 `starter-sections`
+- [x] T1 `starter-sections`
 - [ ] T2 `starter-courses`
 - [ ] T3 `starter-convention`
 - [ ] T4 `starter-store`
